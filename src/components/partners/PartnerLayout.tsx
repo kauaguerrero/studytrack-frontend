@@ -38,6 +38,7 @@ import {
   Sparkles,
   ArrowLeftRight,
   TriangleAlert,
+  FileText,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -364,6 +365,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     ...(perm('redacoes_enabled')  ? [{ href: `/partners/${org.slug}/redacoes`,  icon: PenLine,         label: 'Redações',         shortLabel: 'Redações'  }] : []),
     ...(perm('simulados_enabled') ? [{ href: `/partners/${org.slug}/simulados`, icon: ClipboardCheck,  label: 'Simulados',        shortLabel: 'Simulados' }] : []),
     ...(perm('video_lessons_enabled', false) ? [{ href: `/partners/${org.slug}/aulas`, icon: Video, label: 'Aulas', shortLabel: 'Aulas' }] : []),
+    ...(perm('materiais_enabled', false) ? [{ href: `/partners/${org.slug}/materiais`, icon: FileText, label: 'Material', shortLabel: 'Material' }] : []),
     { href: `/partners/${org.slug}/alunos/convidar`, icon: UserPlus,        label: 'Adicionar Alunos', shortLabel: 'Adicionar' },
     ...(perm('suporte_enabled')   ? [{ href: `/partners/${org.slug}/suporte`,   icon: LifeBuoy,        label: 'Suporte',          shortLabel: 'Suporte'   }] : []),
     ...(org.hasAssociates        ? [{ href: `/partners/${org.slug}/associados`, icon: UsersRound,      label: 'Associados',        shortLabel: 'Equipe'    }] : []),
@@ -373,6 +375,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
   const studentNavItems: NavItemDef[] = [
     { href: `/partners/${org.slug}/student/dashboard`,          icon: Home,           label: 'Início',         shortLabel: 'Início'      },
     ...(perm('banco_questoes_enabled') ? [{ href: `/partners/${org.slug}/student/banco-de-questoes`, icon: BookOpen,       label: 'Questões',       shortLabel: 'Questão'    }] : []),
+    ...(perm('materiais_enabled', false)    ? [{ href: `/partners/${org.slug}/student/materiais`,    icon: FileText,       label: 'Material',       shortLabel: 'Material'   }] : []),
     ...(perm('simulados_enabled')      ? [{ href: `/partners/${org.slug}/student/simulado`,          icon: ClipboardCheck, label: 'Simulados',      shortLabel: 'Simulado'   }] : []),
     ...(perm('ranking_enabled')        ? [{ href: `/partners/${org.slug}/student/ranking`,           icon: Trophy,         label: 'Ranking',        shortLabel: 'Ranking'     }] : []),
     ...(perm('titulos_enabled')        ? [{ href: `/partners/${org.slug}/student/titulos`,           icon: BadgeCheck,     label: 'Títulos',        shortLabel: 'Título'     }] : []),
