@@ -10,6 +10,7 @@ import {
 } from '@/components/partners/founder-ui';
 import { ModuleGuard } from '@/components/partners/ModuleGuard';
 import { Radio, Plus, X, LogOut, Loader2 } from 'lucide-react';
+import { BBB_MEETING_ENDED_MESSAGE } from '@/lib/liveClassExit';
 
 // ── Tipos ─────────────────────────────────────────────────────────────────────
 
@@ -333,6 +334,22 @@ function AulasVivoFounderContent({ slug, initialData }: { slug: string; initialD
     setJoinMessage(null);
     clearPoll();
   }
+
+  // Avisado pela página `/aulas-vivo/encerrada` (destino do `logoutURL` do
+  // BBB) quando o professor sai pelo controle nativo do BBB, não pelo botão
+  // "Sair" daqui — sem isso o iframe ficava preso na tela de logout do
+  // próprio BBB.
+  useEffect(() => {
+    function onMessage(event: MessageEvent) {
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type === BBB_MEETING_ENDED_MESSAGE) {
+        handleLeave();
+      }
+    }
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ── Tela cheia de videochamada ────────────────────────────────────────────
 
