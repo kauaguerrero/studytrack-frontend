@@ -9,6 +9,7 @@ import { readableBrandText } from '@/lib/brand-color';
 import { RevealGroup, RevealItem, ElevatedCard, SectionTitle } from '@/components/partners/founder-ui';
 import { ModuleGuard } from '@/components/partners/ModuleGuard';
 import { Radio, Clock, Loader2, AlertCircle, LogOut, Calendar } from 'lucide-react';
+import { BBB_MEETING_ENDED_MESSAGE } from '@/lib/liveClassExit';
 
 // ── Tipos ─────────────────────────────────────────────────────────────────────
 
@@ -183,6 +184,22 @@ export default function StudentAulasVivoPage() {
     setActiveJoinUrl(null);
     setActiveClassTitle(null);
   }
+
+  // Avisado pela página `/aulas-vivo/encerrada` (destino do `logoutURL` do
+  // BBB) quando o aluno sai pelo controle nativo do BBB, não pelo botão
+  // "Sair da aula" daqui — sem isso o iframe ficava preso na tela de logout
+  // do próprio BBB.
+  useEffect(() => {
+    function onMessage(event: MessageEvent) {
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type === BBB_MEETING_ENDED_MESSAGE) {
+        handleLeaveActiveClass();
+      }
+    }
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ── JSX ───────────────────────────────────────────────────────────────────
 
