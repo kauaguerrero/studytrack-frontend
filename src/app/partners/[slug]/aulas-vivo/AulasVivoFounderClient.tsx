@@ -104,6 +104,11 @@ interface FormState {
   durationMinutes: string;
 }
 
+// Teto pro polling de "entrar na sala" — cobre folga além do pior caso
+// normal (join chamado logo após a aula virar 'live'), sem ficar preso pra
+// sempre caso o cron externo de provisionamento pare de rodar.
+const MAX_JOIN_POLL_MS = 5 * 60 * 1000;
+
 const EMPTY_FORM: FormState = {
   title: '',
   description: '',
@@ -131,6 +136,7 @@ function AulasVivoFounderContent({ slug, initialData }: { slug: string; initialD
   const [joinError, setJoinError] = useState<string | null>(null);
 
   const pollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pollDeadlineRef = useRef<number | null>(null);
 
   const clearPoll = useCallback(() => {
     if (pollTimeoutRef.current) {
@@ -287,6 +293,7 @@ function AulasVivoFounderContent({ slug, initialData }: { slug: string; initialD
     setJoinError(null);
     setJoiningId(liveClass.id);
     setJoinMessage(null);
+    pollDeadlineRef.current = Date.now() + MAX_JOIN_POLL_MS;
     await pollJoin(liveClass.id);
   }
 
@@ -315,6 +322,17 @@ function AulasVivoFounderContent({ slug, initialData }: { slug: string; initialD
           setJoinError(notReady.error);
           return;
         }
+        if (pollDeadlineRef.current !== null && Date.now() >= pollDeadlineRef.current) {
+          clearPoll();
+          pollDeadlineRef.current = null;
+          setJoiningId(null);
+          setJoinMessage(null);
+          setJoinError(
+            'A sala está demorando mais que o esperado para ficar pronta. Tente de novo em alguns minutos ou fale com o suporte.',
+          );
+          return;
+        }
+
         setJoinMessage('Preparando a sala, aguarde...');
         const retryAfter = (notReady as JoinNotReadyResponse).retry_after_seconds ?? 10;
         pollTimeoutRef.current = setTimeout(() => {
@@ -333,6 +351,7 @@ function AulasVivoFounderContent({ slug, initialData }: { slug: string; initialD
     setJoiningId(null);
     setJoinMessage(null);
     clearPoll();
+    pollDeadlineRef.current = null;
   }
 
   // Avisado pela página `/aulas-vivo/encerrada` (destino do `logoutURL` do

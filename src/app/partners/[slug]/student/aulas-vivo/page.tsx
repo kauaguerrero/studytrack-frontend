@@ -64,6 +64,11 @@ async function getAuthHeader(): Promise<Record<string, string>> {
   return { Authorization: `Bearer ${token}` };
 }
 
+// Teto pro polling de "entrar na sala" — cobre folga além do pior caso
+// normal, sem ficar preso pra sempre caso o cron externo de provisionamento
+// pare de rodar.
+const MAX_JOIN_POLL_MS = 5 * 60 * 1000;
+
 // ── Página ────────────────────────────────────────────────────────────────────
 
 export default function StudentAulasVivoPage() {
@@ -81,6 +86,7 @@ export default function StudentAulasVivoPage() {
   const [joinError, setJoinError] = useState<string | null>(null);
 
   const pollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pollDeadlineRef = useRef<number | null>(null);
 
   function clearPoll() {
     if (pollTimeoutRef.current) {
@@ -157,6 +163,16 @@ export default function StudentAulasVivoPage() {
 
       // Ainda não está pronta: continua aguardando e tenta de novo
       // (já tratamos 409/!res.ok acima, então o único caso restante é "pending")
+      if (pollDeadlineRef.current !== null && Date.now() >= pollDeadlineRef.current) {
+        clearPoll();
+        pollDeadlineRef.current = null;
+        setWaitingClass(null);
+        setJoinError(
+          'A sala está demorando mais que o esperado para ficar pronta. Tente de novo em alguns minutos.',
+        );
+        return;
+      }
+
       const pending = data as JoinPendingResponse;
       setWaitingClass(liveClass);
       const retrySeconds = pending.retry_after_seconds > 0 ? pending.retry_after_seconds : 10;
@@ -171,16 +187,19 @@ export default function StudentAulasVivoPage() {
   function handleJoinClick(liveClass: LiveClass) {
     setJoinError(null);
     setWaitingClass(liveClass);
+    pollDeadlineRef.current = Date.now() + MAX_JOIN_POLL_MS;
     pollJoin(liveClass);
   }
 
   function handleCancelWaiting() {
     clearPoll();
+    pollDeadlineRef.current = null;
     setWaitingClass(null);
   }
 
   function handleLeaveActiveClass() {
     clearPoll();
+    pollDeadlineRef.current = null;
     setActiveJoinUrl(null);
     setActiveClassTitle(null);
   }
