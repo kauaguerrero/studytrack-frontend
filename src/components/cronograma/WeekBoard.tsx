@@ -255,7 +255,7 @@ function DayColumn({
               {hhmm(day.start_time)}
             </span>
           )}
-          {day.review_only && !day.blocked && (
+          {(day.review_only || day.review_date) && !day.blocked && (
             <span className="inline-flex items-center gap-0.5 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300"
               title="Dia de revisão: sem conteúdo novo, só revisões (as próximas são adiantadas para cá)">
               <RotateCcw className="h-2.5 w-2.5" /> Revisão
@@ -281,8 +281,11 @@ function DayColumn({
         </div>
       </header>
 
+      {/* Rolagem interna só quando o dia tem mais cards do que cabem (maxH medido). Sem isso,
+          overflow-y-auto + overscroll-contain prendiam a roda do mouse até em dia vazio e a
+          página não descia. */}
       <div ref={listRef}
-        className={`cronograma-day-scroll -mr-1 flex flex-col gap-1.5 overflow-y-auto overscroll-contain pr-1 ${empty ? "flex-1" : ""}`}
+        className={`cronograma-day-scroll -mr-1 flex flex-col gap-1.5 pr-1 ${maxH ? 'overflow-y-auto overscroll-contain' : 'overflow-visible'} ${empty ? "flex-1" : ""}`}
         style={maxH ? { maxHeight: maxH } : undefined}
         tabIndex={maxH ? 0 : undefined}
         aria-label={maxH ? `${cardCount} itens, role para ver todos` : undefined}>

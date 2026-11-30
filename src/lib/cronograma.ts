@@ -115,6 +115,8 @@ export interface DayInfo {
   blocked: boolean;
   /** Dia da semana marcado como "só revisão" na rotina. */
   review_only?: boolean;
+  /** Data avulsa só de revisão pedida pelo aluno (sem o card "Revisão da semana"). */
+  review_date?: boolean;
   /** Escolha feita no card "Revisão da semana" (null = ainda não fez). */
   weekly_review?: 'top_errors' | 'simulado' | 'redacao' | 'outro' | null;
   /** Simulado/redação reservados neste dia (já descontados de `capacity`). */
@@ -237,7 +239,7 @@ export interface Proposal {
 
 export interface EditableTime {
   index: number;
-  op: 'set_day_capacity' | 'set_weekday_capacity' | 'set_review_day';
+  op: 'set_day_capacity' | 'set_weekday_capacity' | 'set_review_day' | 'set_review_date';
   label: string;
   minutes: number;
   routine_minutes: number;
