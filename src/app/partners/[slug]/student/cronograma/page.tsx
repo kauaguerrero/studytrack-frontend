@@ -536,6 +536,7 @@ function CronogramaInner() {
                 redacao: `/partners/${slug}/student/redacoes/nova`,
                 flashcards: `/partners/${slug}/student/flashcards`,
                 lista_magica: `/partners/${slug}/student/lista-magica`,
+                meus_erros: `/partners/${slug}/student/meus-erros`,
               })[kind]}
             />
           )}

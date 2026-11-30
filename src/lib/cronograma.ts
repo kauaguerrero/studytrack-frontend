@@ -47,7 +47,7 @@ export interface ProjectedItem extends NodeView {
 
 export type BlockKind = 'simulado' | 'redacao';
 /** Blocos que a escola liga (não são escolha do aluno): flashcards todo dia, lista mágica 1x/semana. */
-export type AutoBlockKind = 'flashcards' | 'lista_magica';
+export type AutoBlockKind = 'flashcards' | 'lista_magica' | 'meus_erros';
 export type DayBlockKind = BlockKind | AutoBlockKind;
 
 /** Tempo reservado na semana para simulado/redação (fora do conteúdo). */

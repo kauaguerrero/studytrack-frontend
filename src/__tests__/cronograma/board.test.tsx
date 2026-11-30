@@ -121,6 +121,16 @@ describe('WeekBoard', () => {
     expect(within(day('SEG 09/11')).getByText('1h reservados')).toBeInTheDocument();
     expect(within(day('SEG 09/11')).queryByRole('link')).toBeNull();
   });
+  it('CT-W15g meus erros: card com atalho para a página de erros e progresso da semana', () => {
+    const days = week();
+    days[2] = { ...days[2], blocks: [
+      { kind: 'meus_erros', label: 'Meus erros', minutes: 30, auto: true, status: 'pending', detail: '2 erros refeitos na semana' },
+    ] };
+    board([], { days, blockHref: (k) => `/x/${k}` });
+    const hoje = within(day('QUA 11/11'));
+    expect(hoje.getByRole('link', { name: /Refazer meus erros: 30min reservados/ })).toHaveAttribute('href', '/x/meus_erros');
+    expect(hoje.getByText('2 erros refeitos na semana')).toBeInTheDocument();
+  });
   it('CT-W15f flashcards e lista mágica: status de hoje, link só enquanto falta', () => {
     const days = week();
     days[2] = { ...days[2], blocks: [

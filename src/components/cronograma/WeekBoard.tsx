@@ -13,7 +13,7 @@ import {
   useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { AlertTriangle, CheckCircle2, Pin, RotateCcw, MoreHorizontal, Ban, ClipboardList, PenLine, GraduationCap, Sparkles, Layers, Wand2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Pin, RotateCcw, MoreHorizontal, Ban, ClipboardList, PenLine, GraduationCap, Sparkles, Layers, Wand2, Flame } from 'lucide-react';
 import {
   AREA_STYLE, LOAD_STYLE, WEEKDAY_SHORT, formatDayMonth, formatMinutes, hhmm, weekdayIndex,
   type DayBlockKind, type ClassOccurrence, type DayBlock, type DayInfo, type PlanItem,
@@ -420,6 +420,7 @@ const BLOCK_STYLE: Record<DayBlockKind, { icon: typeof ClipboardList; cta: strin
   redacao: { icon: PenLine, cta: 'Escrever redação' },
   flashcards: { icon: Layers, cta: 'Revisar flashcards' },
   lista_magica: { icon: Wand2, cta: 'Fazer a lista' },
+  meus_erros: { icon: Flame, cta: 'Refazer meus erros' },
 };
 
 /** Simulado/redação reservados na rotina: não é conteúdo do planner, é um atalho. */
