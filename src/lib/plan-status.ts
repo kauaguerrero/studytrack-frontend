@@ -1,0 +1,68 @@
+// Situação do aluno no plano da escola (tela Planos). Puro, sem I/O — testado em
+// src/__tests__/planos/plan-status.test.ts.
+import { addDaysToDateKey, diffDaysBetweenDateKeys, toBrtDateKeyFromIso } from '@/lib/brt-date';
+
+export type PlanSituation = 'sem_plano' | 'sem_pagamento' | 'em_dia' | 'vencendo' | 'vencido';
+
+export interface PlanStatusInput {
+  plan_id?: string | null;
+  plan_assignment_status?: 'active' | 'inactive' | null;
+  plan_last_payment_at?: string | null;
+  plan_duration_days?: number | null;
+}
+
+export interface PlanStatus {
+  situation: PlanSituation;
+  /** Data (YYYY-MM-DD, BRT) em que vence; null sem plano/pagamento. */
+  expiresOn: string | null;
+  /** Dias até vencer (negativo = vencido há N dias). */
+  daysLeft: number | null;
+  label: string;
+}
+
+export const EXPIRING_WINDOW_DAYS = 7;
+
+function fmt(dateKey: string): string {
+  const [, m, d] = dateKey.split('-');
+  return `${d}/${m}`;
+}
+
+export function planStatus(s: PlanStatusInput, today: string): PlanStatus {
+  if (!s.plan_id) return { situation: 'sem_plano', expiresOn: null, daysLeft: null, label: 'Sem plano' };
+  const paid = toBrtDateKeyFromIso(s.plan_last_payment_at);
+  const duration = Number(s.plan_duration_days || 0);
+  if (!paid || duration <= 0) {
+    return { situation: 'sem_pagamento', expiresOn: null, daysLeft: null, label: 'Sem pagamento registrado' };
+  }
+  const expiresOn = addDaysToDateKey(paid, duration);
+  if (!expiresOn) return { situation: 'sem_pagamento', expiresOn: null, daysLeft: null, label: 'Sem pagamento registrado' };
+  const daysLeft = diffDaysBetweenDateKeys(today, expiresOn);
+  if (daysLeft === null) return { situation: 'sem_pagamento', expiresOn: null, daysLeft: null, label: 'Sem pagamento registrado' };
+  if (s.plan_assignment_status === 'inactive' || daysLeft < 0) {
+    const ago = Math.abs(daysLeft);
+    return {
+      situation: 'vencido', expiresOn, daysLeft,
+      label: daysLeft < 0 ? `Vencido há ${ago} dia${ago === 1 ? '' : 's'}` : 'Inativo',
+    };
+  }
+  if (daysLeft <= EXPIRING_WINDOW_DAYS) {
+    return {
+      situation: 'vencendo', expiresOn, daysLeft,
+      label: daysLeft === 0 ? 'Vence hoje' : `Vence em ${daysLeft} dia${daysLeft === 1 ? '' : 's'}`,
+    };
+  }
+  return { situation: 'em_dia', expiresOn, daysLeft, label: `Em dia · até ${fmt(expiresOn)}` };
+}
+
+/** Converte "39,90" / "39.90" / "R$ 1.234,50" em centavos; null se inválido. */
+export function parseReaisToCents(input: string): number | null {
+  const raw = input.replace(/[R$\s]/g, '');
+  if (!raw) return 0;
+  const normalized = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
+  if (!/^\d+(\.\d{0,2})?$/.test(normalized)) return null;
+  return Math.round(Number(normalized) * 100);
+}
+
+export function centsToReaisInput(cents: number): string {
+  return (cents / 100).toFixed(2).replace('.', ',');
+}
