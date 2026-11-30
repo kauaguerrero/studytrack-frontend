@@ -80,7 +80,8 @@ export async function POST(
       organization_id: orgId,
       plan_tier: planTier,
       subscription_status: 'active',
-      public_profile: false,
+      // Aluno de escola nasce com perfil público, como nos cadastros do backend (convite/importação).
+      public_profile: role === 'student',
       onboarding_completed: role === 'founder',
       joined_organization_at: new Date().toISOString(),
     })
