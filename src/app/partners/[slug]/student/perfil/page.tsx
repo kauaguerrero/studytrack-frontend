@@ -8,6 +8,7 @@ import { useStudentTheme } from '@/contexts/StudentThemeContext'
 import useSWR from 'swr'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
+import { type ExamTrack } from '@/lib/exam-tracks'
 import { useOrg } from '@/contexts/OrgContext'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -69,6 +70,7 @@ interface ProfileData {
   subscription_status: string
   subscription_plan: string
   focus_area: string | null
+  exam_tracks?: ExamTrack[] | null
   study_pace: string | null
   study_period: string | null
   days_per_week: number | null
@@ -309,6 +311,7 @@ export default function PerfilPage() {
   const [targetUniversity, setTargetUniversity] = useState('')
   const [schoolYear, setSchoolYear] = useState('')
   const [focusArea, setFocusArea] = useState('')
+  const [examTracks, setExamTracks] = useState<ExamTrack[]>([])
   const [savingJourney, setSavingJourney] = useState(false)
 
   // States - Rotina
@@ -424,6 +427,7 @@ export default function PerfilPage() {
     setTargetUniversity(p.target_university ?? '')
     setSchoolYear(p.school_year ?? '')
     setFocusArea(p.focus_area ?? 'enem_geral')
+    setExamTracks(p.exam_tracks ?? [])
     setStudyPace(p.study_pace ?? 'moderate')
     setStudyPeriod(p.study_period ?? '')
     setDaysPerWeek(typeof p.days_per_week === 'number' ? Math.min(7, Math.max(1, p.days_per_week)) : 5)
@@ -750,6 +754,7 @@ export default function PerfilPage() {
     target_university: targetUniversity || null,
     school_year: schoolYear || null,
     focus_area: focusArea || 'enem_geral',
+    ...(org.permissions?.concursos_enabled ? { exam_tracks: examTracks.length ? examTracks : null } : {}),
   }, setSavingJourney)
 
   useEffect(() => {
@@ -1486,6 +1491,29 @@ export default function PerfilPage() {
                           </SelectContent>
                         </Select>
                       </div>
+                      {org.permissions?.concursos_enabled && (
+                        <div className="space-y-2 sm:col-span-2" role="group" aria-labelledby="exam-tracks-label">
+                          <Label id="exam-tracks-label" className="text-slate-700 dark:text-slate-200 font-bold">Você estuda para</Label>
+                          <div className="flex flex-wrap gap-2">
+                            {(['vestibular', 'concurso'] as const).map((t) => {
+                              const on = examTracks.includes(t)
+                              return (
+                                <button key={t} type="button" aria-pressed={on}
+                                  onClick={() => setExamTracks((cur) => (on ? cur.filter((x) => x !== t) : [...cur, t]))}
+                                  className={`rounded-full border px-4 py-2 text-sm font-bold transition ${on
+                                    ? 'border-transparent text-white shadow-sm'
+                                    : 'border-slate-200 bg-slate-50/50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300'}`}
+                                  style={on ? { background: BRAND_PRIMARY } : undefined}>
+                                  {t === 'vestibular' ? 'Vestibular / ENEM' : 'Concurso'}
+                                </button>
+                              )
+                            })}
+                          </div>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            O banco de questões mostra só esse tipo. Marque os dois para escolher entre eles.
+                          </p>
+                        </div>
+                      )}
                     </div>
                   </CardContent>
                   <CardFooter className="bg-slate-50/60 dark:bg-white/[0.03] px-5 py-4 sm:px-8 sm:py-5 flex justify-end">

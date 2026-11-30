@@ -6,6 +6,7 @@
  * Apenas o layout/UI foi elevado: brand colors, mobile-first, Framer Motion, Dark Mode.
  */
 
+import { bankQuestionTypes, type BankQuestionType, type ExamTrack } from '@/lib/exam-tracks';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
@@ -183,7 +184,10 @@ export default function BancoDeQuestoes() {
   const [filterYears, setFilterYears] = useState<string[]>([]);
   const [filterDifficulties, setFilterDifficulties] = useState<string[]>([]);
 
-  const [questionType, setQuestionType] = useState<'vestibular' | 'concurso' | 'todos'>(
+  // Tipo de questão pelo que o aluno estuda (perfil): a seleção só aparece para quem faz os dois.
+  const [examTracks, setExamTracks] = useState<ExamTrack[] | null>(null);
+  const bankTypes = bankQuestionTypes(!!org.permissions?.concursos_enabled, examTracks);
+  const [questionType, setQuestionType] = useState<BankQuestionType>(
     () => org.permissions?.concursos_enabled ? 'todos' : 'vestibular'
   );
   const [filterRole, setFilterRole] = useState('Todas');
@@ -255,11 +259,15 @@ export default function BancoDeQuestoes() {
           // era lida.
           const profileRes = await supabase
             .from('profiles')
-            .select('full_name')
+            .select('full_name, exam_tracks')
             .eq('id', user.id)
             .single();
 
           setUserProfile(profileRes.data);
+          const tracks = (profileRes.data?.exam_tracks ?? null) as ExamTrack[] | null;
+          setExamTracks(tracks);
+          const { initial } = bankQuestionTypes(!!org.permissions?.concursos_enabled, tracks);
+          setQuestionType((cur) => (cur === initial ? cur : initial));
         }
       } catch (error) {
         await reportError('QuestionBankInitError', String(error), { flow: 'question_bank_init' });
@@ -725,7 +733,7 @@ export default function BancoDeQuestoes() {
               <span className="inline-flex items-center gap-2 whitespace-nowrap">Ver questões <ArrowRight size={17} /></span>
             </button>
           </div>
-          {org.permissions?.concursos_enabled && <div className="mb-4 grid w-full grid-cols-3 gap-2">
+          {bankTypes.showSelector && <div className="mb-4 grid w-full grid-cols-3 gap-2">
             {(['todos', 'concurso', 'vestibular'] as const).map(type => <button key={type} type="button" onClick={() => { if (questionType === type) return; setQuestionType(type); if (type === 'vestibular') { setFilterRole('Todas'); setFilterInstitution('Todas'); setFilterArea('Todas'); setFilterRegion('Todas'); } setAllQuestionMeta([]); }} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200" style={questionType === type ? { background: 'var(--brand-primary)', color: brandTextColor } : {}}>{type === 'concurso' ? <Briefcase size={18} /> : type === 'vestibular' ? <GraduationCap size={18} /> : <BookOpen size={18} />}{type === 'concurso' ? 'Concursos' : type === 'vestibular' ? 'Vestibular' : 'Todas'}</button>)}
           </div>}
           {questionType !== 'vestibular' && <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
