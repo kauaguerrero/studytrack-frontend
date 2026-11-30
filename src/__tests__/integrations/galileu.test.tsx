@@ -41,7 +41,7 @@ describe('Galileu — gestor', () => {
       }
       if (path === '/integrations/galileu/enabled') { st = { ...st, enabled: JSON.parse(String(init?.body)).enabled }; return Promise.resolve(st); }
       if (path === '/integrations/galileu/links') return Promise.resolve(links);
-      if (path === '/integrations/galileu/links/auto') return Promise.resolve({ linked_now: 1, linked_by_cpf: 0, linked_by_email: 1, without_match: 1, already_linked: 0 });
+      if (path === '/integrations/galileu/links/auto') return Promise.resolve({ linked_now: 1, linked_by_cpf: 0, linked_by_name: 0, linked_by_email: 1, without_match: 1, already_linked: 0 });
       if (path.startsWith('/integrations/galileu/search')) return Promise.resolve({ results: [{ id_aluno: '222', nome: 'Beatriz Lima', email: null, rm: 'R2', cpf: '***.654.321-**' }] });
       if (path === '/integrations/galileu/links/u2' && m === 'PUT') return Promise.resolve({ ok: true });
       return Promise.reject(new Error(`${m} ${path}`));
@@ -62,7 +62,7 @@ describe('Galileu — gestor', () => {
     expect(await screen.findByText('1 de 2 alunos ligados ao cadastro do Galileu.')).toBeInTheDocument();
     expect(screen.getByText(/Galileu: Ana Souza · pelo e-mail/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Vincular por CPF e e-mail/ }));
-    expect(await screen.findByText(/1 aluno\(s\) vinculado\(s\) \(0 pelo CPF, 1 pelo e-mail\)\. 1 sem correspondência/)).toBeInTheDocument();
+    expect(await screen.findByText(/1 aluno\(s\) vinculado\(s\) \(0 pelo CPF, 1 pelo e-mail, 0 pelo nome completo\)\. 1 sem correspondência/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Vincular' }));
     const dlg = screen.getByRole('dialog', { name: 'Vincular ao Galileu' });

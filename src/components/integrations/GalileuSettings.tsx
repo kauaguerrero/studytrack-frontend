@@ -80,11 +80,12 @@ export function GalileuSettings() {
     if (r) { setSt(r); setMsg(r.ok ? { ok: true, text: 'Conexão com o Galileu ok.' } : { ok: false, text: r.error || 'Falhou.' }); }
   };
   const autoLink = async () => {
-    const r = await run('auto', () => integrationsFetch<{ linked_now: number; linked_by_cpf?: number; linked_by_email?: number; without_match: number }>(slug, `${base}/links/auto`, { method: 'POST' }));
+    const r = await run('auto', () => integrationsFetch<{ linked_now: number; linked_by_cpf?: number; linked_by_name?: number; linked_by_email?: number; without_match: number }>(slug, `${base}/links/auto`, { method: 'POST' }));
     if (r) {
       const cpf = r.linked_by_cpf ?? 0;
-      const email = r.linked_by_email ?? r.linked_now - cpf;
-      setMsg({ ok: true, text: `${r.linked_now} aluno(s) vinculado(s) (${cpf} pelo CPF, ${email} pelo e-mail). ${r.without_match} sem correspondência: confira as sugestões ou vincule à mão.` });
+      const name = r.linked_by_name ?? 0;
+      const email = r.linked_by_email ?? r.linked_now - cpf - name;
+      setMsg({ ok: true, text: `${r.linked_now} aluno(s) vinculado(s) (${cpf} pelo CPF, ${email} pelo e-mail, ${name} pelo nome completo). ${r.without_match} sem correspondência: confira as sugestões ou vincule à mão.` });
       void loadLinks();
     }
   };

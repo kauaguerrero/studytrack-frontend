@@ -44,7 +44,7 @@ export interface LinkOverview { students: LinkRow[]; linked: number; total: numb
 export interface MyCpf { cpf: string | null; pending: string | null }
 
 export const MATCHED_BY_LABEL: Record<MatchedBy, string> = {
-  email: 'pelo e-mail', cpf: 'pelo CPF', manual: 'manual', nome: 'pelo nome (confirmado)',
+  email: 'pelo e-mail', cpf: 'pelo CPF', manual: 'manual', nome: 'pelo nome completo',
 };
 
 /** Só dígitos, no máximo 11; formata 000.000.000-00 enquanto digita. */
