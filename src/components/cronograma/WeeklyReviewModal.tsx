@@ -50,7 +50,7 @@ export function WeeklyReviewModal({ slug, date, onClose }: { slug: string; date:
   }, [date, topics]);
 
   const bank = `/partners/${slug}/student/banco-de-questoes`;
-  const practice = (t: HotTopic) => `${bank}?${new URLSearchParams({ subject: t.subject, topic: t.discipline }).toString()}`;
+  const practice = (t: HotTopic) => `${bank}?${new URLSearchParams(t.discipline ? { subject: t.subject, topic: t.discipline } : { subject: t.subject }).toString()}`;
 
   return (
     <Dialog open={!!date} onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -77,7 +77,7 @@ export function WeeklyReviewModal({ slug, date, onClose }: { slug: string; date:
                     {topics.map((t) => (
                       <li key={`${t.subject}|${t.discipline}`}>
                         <Link href={practice(t)} onClick={() => choose('top_errors')} className="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 text-[12.5px] hover:shadow-sm dark:bg-slate-900">
-                          <span className="min-w-0 truncate font-semibold text-slate-800 dark:text-white/85">{t.discipline}</span>
+                          <span className="min-w-0 truncate font-semibold text-slate-800 dark:text-white/85">{t.discipline || `${t.subject} (sem subtema)`}</span>
                           <span className="shrink-0 text-[11px] text-slate-500 dark:text-white/50">{t.correct}/{t.answers} · refazer →</span>
                         </Link>
                       </li>

@@ -251,7 +251,7 @@ function MeusErros() {
       title="Meus erros"
       aside={topics && topics.length > 0 ? <>
         <HeroStat label="Temas" value={topics.length} hint="com erro" />
-        <HeroStat label="Mais quente" value={topics[0].discipline} hint={topics[0].subject} className="hidden sm:block" />
+        <HeroStat label="Mais quente" value={topics[0].discipline || 'Sem subtema'} hint={topics[0].subject} className="hidden sm:block" />
         <HeroStat label="Refazer" value={topics.reduce((a, t) => a + t.questions.length, 0)} hint="questões" />
       </> : undefined}
       description="Banco, simulados e provas juntos: errar esquenta o tema, acertar depois esfria."
@@ -380,7 +380,8 @@ function MeusErros() {
               const recent = Math.max(1, Math.round(t.heat));
               const acc = t.answers ? Math.round((t.correct / t.answers) * 100) : null;
               const isOpen = open === key;
-              const practice = `${bank}?subject=${encodeURIComponent(t.subject)}&topic=${encodeURIComponent(t.discipline)}&from=meus-erros`;
+              // Erro de gabarito sem subtema: o tema é a matéria inteira.
+              const practice = `${bank}?subject=${encodeURIComponent(t.subject)}${t.discipline ? `&topic=${encodeURIComponent(t.discipline)}` : ''}&from=meus-erros`;
               const ids = t.questions.map((q) => q.id);
               return (
                 <li key={key} className="partner-elevated-card relative overflow-hidden rounded-[20px] bg-white dark:bg-slate-900">
@@ -392,7 +393,7 @@ function MeusErros() {
                           <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">#{rank.get(key)} · {t.subject}</span>
                           <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${lv.badge}`}><lv.icon className="h-3 w-3" />{lv.label}</span>
                         </div>
-                        <p className="font-display mt-1 text-[17px] font-black leading-snug text-slate-900 dark:text-white">{t.discipline}</p>
+                        <p className="font-display mt-1 text-[17px] font-black leading-snug text-slate-900 dark:text-white">{t.discipline || 'Sem subtema'}</p>
                       </div>
                       {acc != null && (
                         <div className="shrink-0 text-right">
