@@ -148,7 +148,8 @@ function SidebarNavItem({
   showNotification,
   onClick,
   external,
-}: NavItemDef & { collapsed?: boolean; showNotification?: boolean; onClick?: () => void }) {
+  onDark,
+}: NavItemDef & { collapsed?: boolean; showNotification?: boolean; onClick?: () => void; onDark?: boolean }) {
   const pathname = usePathname();
   const isActive = !external && (pathname === href || pathname.startsWith(href + '/'));
 
@@ -158,13 +159,20 @@ function SidebarNavItem({
       onClick={onClick}
       target={external ? '_blank' : undefined}
       rel={external ? 'noopener noreferrer' : undefined}
-      style={isActive ? { backgroundColor: 'var(--brand-primary)' } : undefined}
+      style={isActive && !onDark ? { backgroundColor: 'var(--brand-primary)' } : undefined}
+      aria-current={isActive ? 'page' : undefined}
       className={cn(
         'partner-nav-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors relative',
         collapsed && 'justify-center px-2',
-        isActive
-          ? 'text-white'
-          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100',
+        onDark
+          // Sidebar na cor escura da escola: sem bloco colorido no ativo, só um
+          // realce translúcido e o texto acendendo — mais discreto.
+          ? isActive
+            ? 'bg-white/[0.12] text-white'
+            : 'text-white/60 hover:bg-white/[0.06] hover:text-white'
+          : isActive
+            ? 'text-white'
+            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100',
       )}
     >
       <span className="relative inline-flex shrink-0">
@@ -203,12 +211,14 @@ function ProfileCompletionNudge({
   completedCount,
   totalCount,
   onNavigate,
+  onDark = false,
 }: {
   collapsed: boolean;
   slug: string;
   completedCount: number;
   totalCount: number;
   onNavigate?: () => void;
+  onDark?: boolean;
 }) {
   const pct = Math.round((completedCount / totalCount) * 100);
   const href = `/partners/${slug}/student/perfil?tab=personal&completar=1`;
@@ -224,11 +234,17 @@ function ProfileCompletionNudge({
             aria-label={`Complete seu perfil — ${completedCount} de ${totalCount} concluído`}
           >
             <div
-              className="flex h-9 w-9 items-center justify-center rounded-full [--ring-track:rgb(226_232_240)] dark:[--ring-track:rgb(51_65_85)]"
-              style={{ background: `conic-gradient(var(--brand-ink, var(--brand-primary)) ${pct}%, var(--ring-track) ${pct}%)` }}
+              className={cn(
+                'flex h-9 w-9 items-center justify-center rounded-full',
+                onDark ? '[--ring-track:rgb(255_255_255_/_0.15)]' : '[--ring-track:rgb(226_232_240)] dark:[--ring-track:rgb(51_65_85)]',
+              )}
+              style={{ background: `conic-gradient(${onDark ? 'rgb(255 255 255 / 0.8)' : 'var(--brand-ink, var(--brand-primary))'} ${pct}%, var(--ring-track) ${pct}%)` }}
             >
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-white dark:bg-slate-900">
-                <Sparkles className="h-3.5 w-3.5" style={{ color: 'var(--brand-ink, var(--brand-primary))' }} />
+              <div
+                className={cn('flex h-7 w-7 items-center justify-center rounded-full', !onDark && 'bg-white dark:bg-slate-900')}
+                style={onDark ? { background: 'var(--brand-sidebar, #0f172a)' } : undefined}
+              >
+                <Sparkles className="h-3.5 w-3.5" style={{ color: onDark ? 'rgb(255 255 255 / 0.8)' : 'var(--brand-ink, var(--brand-primary))' }} />
               </div>
             </div>
           </Link>
@@ -245,23 +261,26 @@ function ProfileCompletionNudge({
       href={href}
       onClick={onNavigate}
       aria-label={`Complete seu perfil — ${completedCount} de ${totalCount} concluído`}
-      className="mx-3 block shrink-0 rounded-lg border px-2.5 py-2 transition-colors hover:bg-slate-50 dark:hover:bg-white/5"
-      style={{
+      className={cn(
+        'mx-3 block shrink-0 rounded-lg px-2.5 py-2 transition-colors',
+        onDark ? 'bg-white/[0.06] hover:bg-white/[0.1]' : 'border hover:bg-slate-50 dark:hover:bg-white/5',
+      )}
+      style={onDark ? undefined : {
         borderColor: 'color-mix(in srgb, var(--brand-primary) 22%, transparent)',
         background: 'color-mix(in srgb, var(--brand-primary) 6%, transparent)',
       }}
     >
       <div className="flex items-center gap-1.5">
-        <Sparkles className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--brand-ink, var(--brand-primary))' }} />
-        <p className="min-w-0 flex-1 truncate text-xs font-bold text-slate-800 dark:text-slate-100">Complete seu perfil</p>
-        <span className="shrink-0 text-[11px] font-semibold tabular-nums text-slate-500 dark:text-slate-400">
+        <Sparkles className="h-3.5 w-3.5 shrink-0" style={{ color: onDark ? 'rgb(255 255 255 / 0.7)' : 'var(--brand-ink, var(--brand-primary))' }} />
+        <p className={cn('min-w-0 flex-1 truncate text-xs font-bold', onDark ? 'text-white/85' : 'text-slate-800 dark:text-slate-100')}>Complete seu perfil</p>
+        <span className={cn('shrink-0 text-[11px] font-semibold tabular-nums', onDark ? 'text-white/50' : 'text-slate-500 dark:text-slate-400')}>
           {completedCount}/{totalCount}
         </span>
       </div>
-      <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+      <div className={cn('mt-1.5 h-1 w-full overflow-hidden rounded-full', onDark ? 'bg-white/10' : 'bg-slate-200 dark:bg-white/10')}>
         <div
           className="h-full rounded-full transition-[width] duration-500 ease-out"
-          style={{ width: `${pct}%`, background: 'var(--brand-primary)' }}
+          style={{ width: `${pct}%`, background: onDark ? 'rgb(255 255 255 / 0.75)' : 'var(--brand-primary)' }}
         />
       </div>
     </Link>
@@ -552,16 +571,22 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
 
   const collapsed = !isHovered;
 
+  // Sidebar desktop na cor escura da escola (--brand-sidebar), sem bordas e com
+  // tons translúcidos. A Edificar tem tema próprio no globals.css e fica como está.
+  const darkSidebar = org.slug !== 'edificar';
+
   const SidebarContent = ({
     collapsed: c = false,
     onNavigate,
+    dark: d = false,
   }: {
     collapsed?: boolean;
     onNavigate?: () => void;
+    dark?: boolean;
   }) => (
     <div className="flex h-full flex-col">
       {/* Logo + org name */}
-      <div className={cn('partner-sidebar-brand flex items-center gap-3 border-b dark:border-slate-800 px-4 py-4', c && 'justify-center px-2')}>
+      <div className={cn('partner-sidebar-brand flex items-center gap-3 px-4 py-4', d ? 'border-b border-white/[0.06]' : 'border-b dark:border-slate-800', c && 'justify-center px-2')}>
         {org.logo_url ? (
           <Image
             src={org.logo_url}
@@ -573,17 +598,17 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
         ) : (
           <div
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white text-xs font-bold"
-            style={{ backgroundColor: 'var(--brand-primary)' }}
+            style={{ backgroundColor: d ? 'rgb(255 255 255 / 0.1)' : 'var(--brand-primary)' }}
           >
             <GraduationCap className="h-4 w-4" />
           </div>
         )}
         {!c && (
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+            <p className={cn('truncate text-sm font-semibold', d ? 'text-white' : 'text-slate-900 dark:text-white')}>
               {org.name}
             </p>
-            <p className="text-xs text-slate-500">
+            <p className={cn('text-xs', d ? 'text-white/45' : 'text-slate-500')}>
               {variant === 'student' ? 'Portal do Aluno' : isAssociate ? 'Portal Associado' : 'Portal Parceiro'}
             </p>
           </div>
@@ -596,15 +621,20 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
           ativos) a lista rola dentro da sidebar em vez de empurrar itens e o
           rodapé para fora da tela. overflow-x fica oculto para a transição de
           largura do hover não criar barra horizontal. */}
-      <div className="partner-sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain">
+      {/* Recolhida, a barra de rolagem some (a lista continua rolando com a roda do mouse). */}
+      <div className={cn(
+        'partner-sidebar-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain',
+        c && 'partner-sidebar-scroll-hidden',
+        d && 'partner-sidebar-scroll-dark',
+      )}>
         <nav className={cn('partner-sidebar-links space-y-1 py-4', c ? 'px-2' : 'px-3')}>
           {navItems.map((item, idx) => (
             <Fragment key={item.href}>
             {item.section && item.section !== navItems[idx - 1]?.section && (
               c ? (
-                idx > 0 && <div aria-hidden className="mx-2 my-2 border-t border-slate-200 dark:border-slate-800" />
+                idx > 0 && <div aria-hidden className={cn('mx-2 my-2 border-t', d ? 'border-white/[0.08]' : 'border-slate-200 dark:border-slate-800')} />
               ) : (
-                <p className={cn('partner-sidebar-section px-3 pb-1 text-[10.5px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500', idx > 0 ? 'pt-4' : 'pt-0')}>
+                <p className={cn('partner-sidebar-section px-3 pb-1 text-[10.5px] font-bold uppercase tracking-[0.14em]', d ? 'text-white/35' : 'text-slate-400 dark:text-slate-500', idx > 0 ? 'pt-4' : 'pt-0')}>
                   {item.section}
                 </p>
               )
@@ -612,6 +642,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
             <SidebarNavItem
               {...item}
               collapsed={c}
+              onDark={d}
               onClick={onNavigate}
               showNotification={
                 variant === 'student' && (
@@ -632,17 +663,18 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
               completedCount={profileCompletedCount}
               totalCount={profileTotalCount}
               onNavigate={onNavigate}
+              onDark={d}
             />
           </div>
         )}
       </div>
 
       {/* User footer */}
-      <div className={cn('border-t dark:border-slate-800 py-3', c ? 'px-2' : 'px-3')}>
-        <div className={cn('partner-sidebar-profile flex items-center gap-3 rounded-lg bg-slate-50 dark:bg-slate-800 px-3 py-2', c && 'justify-center px-2')}>
+      <div className={cn('py-3', d ? 'border-t border-white/[0.06]' : 'border-t dark:border-slate-800', c ? 'px-2' : 'px-3')}>
+        <div className={cn('partner-sidebar-profile flex items-center gap-3 rounded-lg px-3 py-2', d ? 'bg-transparent' : 'bg-slate-50 dark:bg-slate-800', c && 'justify-center px-2')}>
           <div
-            className="relative w-9 h-9 shrink-0 rounded-full overflow-hidden flex items-center justify-center text-xs font-bold text-white"
-            style={{ backgroundColor: 'var(--brand-primary)' }}
+            className={cn('relative w-9 h-9 shrink-0 rounded-full overflow-hidden flex items-center justify-center text-xs font-bold text-white', d && 'ring-1 ring-white/20')}
+            style={{ backgroundColor: d ? 'rgb(255 255 255 / 0.1)' : 'var(--brand-primary)' }}
           >
             {userProfile.avatarUrl ? (
               <Image
@@ -667,11 +699,11 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
         {!c && (
           <>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-slate-900 dark:text-white">
+                <p className={cn('truncate text-sm font-medium', d ? 'text-white/90' : 'text-slate-900 dark:text-white')}>
                   {userProfile.fullName}
                 </p>
                 <div className="flex items-center gap-2">
-                  <p className="text-xs text-slate-500">
+                  <p className={cn('text-xs', d ? 'text-white/45' : 'text-slate-500')}>
                     {variant === 'student' ? 'Aluno' : isAssociate ? 'Associado' : 'Founder'}
                   </p>
                   {userProfile.isTestAccount && (
@@ -685,7 +717,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7 shrink-0 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className={cn('h-7 w-7 shrink-0', d ? 'text-white/45 hover:bg-white/10 hover:text-white' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200')}
                 onClick={async () => {
                   onNavigate?.();
                   await requestSignOut();
@@ -733,11 +765,12 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
           className={cn(
-            'partner-sidebar hidden md:flex md:flex-col shrink-0 border-r dark:border-slate-800 bg-white dark:bg-slate-900 transition-[width] duration-300 ease-in-out overflow-hidden will-change-[width]',
+            'partner-sidebar hidden md:flex md:flex-col shrink-0 transition-[width] duration-300 ease-in-out overflow-hidden will-change-[width]',
+            darkSidebar ? 'partner-sidebar-brand-bg' : 'border-r dark:border-slate-800 bg-white dark:bg-slate-900',
             collapsed ? 'w-20' : 'w-64'
           )}
         >
-          <SidebarContent collapsed={collapsed} />
+          <SidebarContent collapsed={collapsed} dark={darkSidebar} />
         </aside>
       )}
 

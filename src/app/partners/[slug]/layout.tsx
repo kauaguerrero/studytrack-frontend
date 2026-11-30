@@ -16,6 +16,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getPartnerOrgBySlug } from '@/lib/partner-org';
 import { OrgProvider } from '@/contexts/OrgContext';
+import { sidebarBrandBackground } from '@/lib/brand-color';
 import { normalizeOrgTypewriterTagline, type OrgTypewriterTagline } from '@/lib/org-typewriter-tagline';
 import { normalizeOrgApprovedPhotos, type OrgApprovedPhoto } from '@/lib/org-approved-photos';
 import { pingDemoOrgAccess } from '@/lib/demo-org-access';
@@ -285,6 +286,7 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
           --brand-primary: ${safePrimary};
           --brand-secondary: ${safeSecondary};
           --brand-accent: ${safeAccent};
+          --brand-sidebar: ${sidebarBrandBackground([safePrimary, safeSecondary, safeAccent])};
         }
       `}</style>
       <div className="partner-founder-scope" data-partner-slug={slug}>

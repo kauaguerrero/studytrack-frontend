@@ -567,3 +567,31 @@
 [data-student-theme-root].dark a.bg-background:hover {
   background-color: var(--color-slate-700);
 }
+
+/* ── Sidebar do portal na cor escura da escola (PartnerLayout) ──────────────── */
+.partner-sidebar-brand-bg {
+  background: var(--brand-sidebar, #0f172a);
+  color: #fff;
+}
+/* Recolhida: sem barra de rolagem (a lista ainda rola com a roda do mouse). */
+.partner-sidebar-scroll-hidden {
+  scrollbar-width: none;
+}
+.partner-sidebar-scroll-hidden::-webkit-scrollbar {
+  display: none;
+}
+/* Aberta, no fundo escuro: barra fina e quase invisível. */
+.partner-sidebar-scroll-dark {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+.partner-sidebar-scroll-dark::-webkit-scrollbar {
+  width: 6px;
+}
+.partner-sidebar-scroll-dark::-webkit-scrollbar-track {
+  background: transparent;
+}
+.partner-sidebar-scroll-dark::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
