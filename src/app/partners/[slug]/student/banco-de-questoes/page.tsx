@@ -259,12 +259,18 @@ export default function BancoDeQuestoes() {
           // era lida.
           const profileRes = await supabase
             .from('profiles')
-            .select('full_name, exam_tracks')
+            .select('full_name')
             .eq('id', user.id)
             .single();
 
           setUserProfile(profileRes.data);
-          const tracks = (profileRes.data?.exam_tracks ?? null) as ExamTrack[] | null;
+          // Vestibular/concurso: quem define é a gestão (plano do aluno na escola).
+          const { data: { session } } = await supabase.auth.getSession();
+          const apiBase = (process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:5000').replace(/\/$/, '');
+          const tr = await fetch(`${apiBase}/api/account/exam-tracks`, {
+            headers: { Authorization: `Bearer ${session?.access_token ?? ''}` }, cache: 'no-store',
+          }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+          const tracks = (tr?.exam_tracks ?? null) as ExamTrack[] | null;
           setExamTracks(tracks);
           const { initial } = bankQuestionTypes(!!org.permissions?.concursos_enabled, tracks);
           setQuestionType((cur) => (cur === initial ? cur : initial));

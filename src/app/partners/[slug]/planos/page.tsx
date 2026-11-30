@@ -41,6 +41,8 @@ import {
   RevealGroup, RevealItem, ElevatedCard, KpiCard, SectionTitle, BrandButton,
 } from '@/components/partners/founder-ui';
 import { readableBrandText, onBrandText } from '@/lib/brand-color';
+import { ExamTracksPicker, examTracksLabel } from '@/components/partners/ExamTracksPicker';
+import type { ExamTrack } from '@/lib/exam-tracks';
 
 interface CustomPlan {
   id: string;
@@ -52,6 +54,8 @@ interface CustomPlan {
   credits_period: 'week' | 'month';
   is_active: boolean | string | number | null;
   students_total: number;
+  /** Tipo de questões do banco para os alunos do plano (null = não define). */
+  exam_tracks?: ExamTrack[] | null;
 }
 
 interface StudentItem {
@@ -131,6 +135,9 @@ export default function PartnerPlansPage() {
   const [durationDays, setDurationDays] = useState('30');
   const [creditsLimit, setCreditsLimit] = useState('4');
   const [creditsPeriod, setCreditsPeriod] = useState<'week' | 'month'>('month');
+  const [planTracks, setPlanTracks] = useState<ExamTrack[]>([]);
+  const [savingTracksId, setSavingTracksId] = useState<string | null>(null);
+  const concursos = !!org.permissions?.concursos_enabled;
   const [studentSearch, setStudentSearch] = useState('');
   const deferredStudentSearch = useDeferredValue(studentSearch);
 
@@ -299,6 +306,7 @@ export default function PartnerPlansPage() {
           credits_limit: credits,
           credits_period: creditsPeriod,
           is_active: true,
+          ...(concursos ? { exam_tracks: planTracks.length ? planTracks : null } : {}),
         }),
       });
 
@@ -314,11 +322,37 @@ export default function PartnerPlansPage() {
       setDurationDays('30');
       setCreditsLimit('4');
       setCreditsPeriod('month');
+      setPlanTracks([]);
       await loadData();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Erro ao criar plano.');
     } finally {
       setSavingPlan(false);
+    }
+  }
+
+  async function handlePlanTracks(plan: CustomPlan, next: ExamTrack[]) {
+    const token = await getAccessToken();
+    if (!token) return;
+    const before = plan.exam_tracks ?? null;
+    setPlans((list) => list.map((p) => (p.id === plan.id ? { ...p, exam_tracks: next.length ? next : null } : p)));
+    setSavingTracksId(plan.id);
+    try {
+      const res = await fetch(`${api}/api/partners/${org.slug}/plans/${plan.id}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ exam_tracks: next.length ? next : null }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || 'Erro ao salvar o tipo de questões.');
+      }
+      toast.success(`${plan.name}: ${examTracksLabel(next).toLowerCase()}.`);
+    } catch (err) {
+      setPlans((list) => list.map((p) => (p.id === plan.id ? { ...p, exam_tracks: before } : p)));
+      toast.error(err instanceof Error ? err.message : 'Erro ao salvar o tipo de questões.');
+    } finally {
+      setSavingTracksId(null);
     }
   }
 
@@ -672,6 +706,16 @@ export default function PartnerPlansPage() {
                   </div>
                 </div>
 
+                {concursos && (
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-white/50">Tipo de questões</label>
+                    <ExamTracksPicker value={planTracks} onChange={setPlanTracks} />
+                    <p className="text-[11px] text-slate-500 dark:text-white/35">
+                      O banco de questões dos alunos deste plano mostra só esse tipo. Marque os dois para o aluno escolher.
+                    </p>
+                  </div>
+                )}
+
                 <BrandButton type="submit" disabled={savingPlan} hex={org.brand_primary} className="w-full sm:w-auto">
                   <Plus className="h-4 w-4" />
                   {savingPlan ? 'Criando plano...' : 'Criar plano'}
@@ -741,6 +785,17 @@ export default function PartnerPlansPage() {
                             <p className="font-semibold text-slate-900 dark:text-slate-100">{plan.students_total}</p>
                           </div>
                         </div>
+
+                        {concursos && (
+                          <div className="mt-3 rounded-lg bg-slate-50 p-2 dark:bg-white/5">
+                            <p className="mb-1.5 text-xs text-slate-500 dark:text-white/40">
+                              Tipo de questões · <span className="font-semibold text-slate-700 dark:text-white/75">{examTracksLabel(plan.exam_tracks)}</span>
+                            </p>
+                            <ExamTracksPicker size="sm" label={`Tipo de questões de ${plan.name}`}
+                              value={plan.exam_tracks ?? []} disabled={savingTracksId === plan.id}
+                              onChange={(next) => void handlePlanTracks(plan, next)} />
+                          </div>
+                        )}
 
                         <Button
                           size="sm"
