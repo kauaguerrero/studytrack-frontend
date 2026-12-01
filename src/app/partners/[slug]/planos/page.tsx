@@ -19,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { onBrandText } from '@/lib/brand-color';
 import { todayBrtDateKey, toBrtDateKeyFromIso } from '@/lib/brt-date';
-import { planStatus, type PlanSituation, type PlanStatus } from '@/lib/plan-status';
+import { galileuPlanStatus, planStatus, type GalileuFinance, type PlanSituation, type PlanStatus } from '@/lib/plan-status';
 import type { ExamTrack } from '@/lib/exam-tracks';
 import { cn } from '@/lib/utils';
 
@@ -111,6 +111,7 @@ export default function PartnerPlansPage() {
   const [loading, setLoading] = useState(true);
   // Último pagamento vindo do Galileu (alunos vinculados): user_id -> AAAA-MM-DD.
   const [galileuPaid, setGalileuPaid] = useState<Record<string, string>>({});
+  const [galileuFin, setGalileuFin] = useState<Record<string, GalileuFinance>>({});
   const [galileuState, setGalileuState] = useState<'off' | 'syncing' | 'ok' | 'error'>('off');
 
   const [search, setSearch] = useState('');
@@ -183,6 +184,7 @@ export default function PartnerPlansPage() {
       if (!r?.configured) { setGalileuState('off'); return; }
       const items: Record<string, string> = r.items ?? {};
       setGalileuPaid(items);
+      setGalileuFin(r.details ?? {});
       const updated: string[] = r.updated ?? [];
       if (updated.length) {
         setAssignments((prev) => {
@@ -210,15 +212,16 @@ export default function PartnerPlansPage() {
     return students.map((student) => {
       const assignment = assignments[student.id] ?? null;
       const plan = assignment?.plan_id ? planById.get(assignment.plan_id) ?? null : null;
-      const status = planStatus({
+      const local = planStatus({
         plan_id: plan ? plan.id : null,
         plan_assignment_status: assignment?.status ?? null,
         plan_last_payment_at: assignment?.last_payment_at ?? null,
         plan_duration_days: plan?.duration_days ?? null,
       }, today);
+      const status = galileuPlanStatus(galileuFin[student.id], local, today);
       return { student, assignment, plan, status };
     });
-  }, [students, assignments, planById]);
+  }, [students, assignments, planById, galileuFin]);
 
   const counts = useMemo(() => {
     const c: Record<Filter, number> = { todos: rows.length, em_dia: 0, vencendo: 0, vencido: 0, sem_pagamento: 0, sem_plano: 0 };
@@ -502,7 +505,7 @@ export default function PartnerPlansPage() {
                       {galileuState !== 'off' && (
                         <p className="mt-0.5 text-[12px] text-slate-500 dark:text-white/50">
                           {galileuState === 'syncing' && 'Buscando pagamentos no Galileu…'}
-                          {galileuState === 'ok' && `Pagamentos dos ${Object.keys(galileuPaid).length} aluno(s) vinculados vêm do Galileu. Os demais, registre aqui.`}
+                          {galileuState === 'ok' && `${Object.keys(galileuFin).length} aluno(s) vinculados ao Galileu: pagamento e situação vêm de lá. Os demais, registre aqui.`}
                           {galileuState === 'error' && (
                             <>Não deu para buscar os pagamentos no Galileu. <button type="button" className="font-bold underline" onClick={() => void syncGalileu()}>Tentar de novo</button></>
                           )}
@@ -559,15 +562,16 @@ export default function PartnerPlansPage() {
                 ) : (
                   <div>
                     {/* Cabeçalho da tabela (desktop) */}
-                    <div className="hidden grid-cols-[28px_minmax(180px,1.4fr)_minmax(170px,1fr)_150px_minmax(150px,0.9fr)_116px] items-center gap-3 border-b border-slate-100 px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:border-white/5 dark:text-white/35 lg:grid">
+                    <div className="hidden grid-cols-[28px_minmax(180px,1.4fr)_minmax(160px,1fr)_96px_150px_minmax(150px,0.9fr)_116px] items-center gap-3 border-b border-slate-100 px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:border-white/5 dark:text-white/35 lg:grid">
                       <input type="checkbox" aria-label="Selecionar todos" checked={allVisibleSelected} onChange={toggleAll} className="h-4 w-4 accent-[var(--brand-primary)]" />
-                      <span>Aluno</span><span>Plano</span><span>Último pagamento</span><span>Situação</span><span className="text-right">Ação</span>
+                      <span>Aluno</span><span>Plano</span><span>Integrações</span><span>Último pagamento</span><span>Situação</span><span className="text-right">Ação</span>
                     </div>
                     <ul className="divide-y divide-slate-100 dark:divide-white/5">
                       {visible.map((row) => (
                         <StudentRow key={row.student.id} row={row} today={today}
                           plans={activePlans} planById={planById} showCredits={showCredits}
                           galileuDate={galileuPaid[row.student.id] ?? null} onCreatePlan={() => openCreate()}
+                          integrations={galileuFin[row.student.id] ? ['Galileu'] : []}
                           selected={selected.has(row.student.id)} busy={busyRows.has(row.student.id) || !!bulkBusy}
                           brandHex={org.brand_primary}
                           onToggle={() => toggleOne(row.student.id)}
@@ -663,10 +667,11 @@ export default function PartnerPlansPage() {
 }
 
 function StudentRow({
-  row, today, plans, planById, showCredits, selected, busy, brandHex, onToggle, onPlan, onPayment, onPaidToday, galileuDate, onCreatePlan,
+  row, today, plans, planById, showCredits, selected, busy, brandHex, onToggle, onPlan, onPayment, onPaidToday, galileuDate, onCreatePlan, integrations,
 }: {
   galileuDate: string | null;
   onCreatePlan: () => void;
+  integrations: string[];
   row: Row;
   today: string;
   plans: CustomPlan[];
@@ -693,10 +698,11 @@ function StudentRow({
   const credits = showCredits && plan && student.essay_credits_limit != null
     ? `${student.essay_credits_remaining ?? 0}/${student.essay_credits_limit} redações ${student.essay_credits_period === 'week' ? 'na semana' : 'no mês'}`
     : null;
-  const canPay = !!plan && paid !== today;
+  // Vinculado a uma integração: o pagamento vem de lá, registrar à mão não muda a situação.
+  const canPay = !!plan && paid !== today && integrations.length === 0;
 
   return (
-    <li className={cn('grid grid-cols-[28px_1fr] gap-x-3 gap-y-2 px-4 py-3 transition-colors lg:grid-cols-[28px_minmax(180px,1.4fr)_minmax(170px,1fr)_150px_minmax(150px,0.9fr)_116px] lg:items-center',
+    <li className={cn('grid grid-cols-[28px_1fr] gap-x-3 gap-y-2 px-4 py-3 transition-colors lg:grid-cols-[28px_minmax(180px,1.4fr)_minmax(160px,1fr)_96px_150px_minmax(150px,0.9fr)_116px] lg:items-center',
       selected && 'bg-[color-mix(in_srgb,var(--brand-primary)_6%,transparent)]', busy && 'opacity-60')}>
       <input type="checkbox" aria-label={`Selecionar ${student.full_name}`} checked={selected} onChange={onToggle}
         className="mt-2.5 h-4 w-4 accent-[var(--brand-primary)] lg:mt-0" />
@@ -734,15 +740,19 @@ function StudentRow({
         </Select>
       </div>
 
+      <div className="col-start-2 flex min-h-0 items-center lg:col-start-auto lg:min-h-9">
+        {integrations.length > 0 ? integrations.map((name) => (
+          <span key={name} title={`Vinculado ao ${name}: pagamento e situação vêm de lá`}
+            className="rounded-full bg-sky-50 px-2 py-0.5 text-[10.5px] font-bold text-sky-700 dark:bg-sky-500/10 dark:text-sky-300">{name}</span>
+        )) : <span className="hidden text-[12px] text-slate-300 dark:text-white/25 lg:inline">—</span>}
+      </div>
+
       <div className="col-start-2 flex items-center gap-2 lg:col-start-auto">
         <span className="text-[11.5px] font-semibold text-slate-500 lg:hidden">Pago em</span>
         <Input type="date" value={plan ? date : (galileuDate ?? '')} max={today} disabled={busy || !plan} aria-label={`Último pagamento de ${student.full_name}`}
           onChange={(e) => setDraftDate(e.target.value)} onBlur={commitDate}
           onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
           className="h-9 w-[150px] disabled:opacity-40" />
-        {galileuDate && (plan ? galileuDate === paid : true) && (
-          <span title="Data do último pagamento registrado no Galileu" className="rounded-full bg-sky-50 px-2 py-0.5 text-[10.5px] font-bold text-sky-700 dark:bg-sky-500/10 dark:text-sky-300">Galileu</span>
-        )}
       </div>
 
       <div className="col-start-2 flex items-center justify-between gap-2 lg:contents">

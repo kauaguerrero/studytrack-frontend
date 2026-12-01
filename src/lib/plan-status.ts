@@ -54,6 +54,44 @@ export function planStatus(s: PlanStatusInput, today: string): PlanStatus {
   return { situation: 'em_dia', expiresOn, daysLeft, label: `Em dia · até ${fmt(expiresOn)}` };
 }
 
+/** Resumo do financeiro do aluno no Galileu (POST /plans/galileu-sync → details). */
+export interface GalileuFinance {
+  paid_date: string | null;
+  overdue_count: number;
+  overdue_total: number;
+  next_due: string | null;
+  amount: number | null;
+}
+
+function brl(v: number): string {
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+/**
+ * Aluno com plano e vinculado ao Galileu: a situação vem das parcelas de lá (atrasadas e
+ * próximo vencimento), não da data + duração do plano. Sem parcela em aberto: usa o cálculo local.
+ */
+export function galileuPlanStatus(fin: GalileuFinance | null | undefined, local: PlanStatus, today: string): PlanStatus {
+  if (!fin || local.situation === 'sem_plano') return local;
+  if (fin.overdue_count > 0) {
+    const n = fin.overdue_count;
+    return {
+      situation: 'vencido', expiresOn: null, daysLeft: null,
+      label: `${n} parcela${n === 1 ? '' : 's'} atrasada${n === 1 ? '' : 's'} · ${brl(fin.overdue_total)}`,
+    };
+  }
+  if (!fin.next_due) return local;
+  const daysLeft = diffDaysBetweenDateKeys(today, fin.next_due);
+  if (daysLeft === null) return local;
+  if (daysLeft <= EXPIRING_WINDOW_DAYS) {
+    return {
+      situation: 'vencendo', expiresOn: fin.next_due, daysLeft,
+      label: daysLeft === 0 ? 'Parcela vence hoje' : `Parcela vence em ${daysLeft} dia${daysLeft === 1 ? '' : 's'}`,
+    };
+  }
+  return { situation: 'em_dia', expiresOn: fin.next_due, daysLeft, label: `Em dia · próxima ${fmt(fin.next_due)}` };
+}
+
 /** Converte "39,90" / "39.90" / "R$ 1.234,50" em centavos; null se inválido. */
 export function parseReaisToCents(input: string): number | null {
   const raw = input.replace(/[R$\s]/g, '');
