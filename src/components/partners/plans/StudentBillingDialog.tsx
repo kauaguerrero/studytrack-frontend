@@ -15,7 +15,7 @@ export type BillingDraft = Omit<StudentBilling, 'student_id'>;
 const STATUS_OPTIONS: { value: StudentBilling['status']; label: string; hint: string; icon: React.ElementType; on: string }[] = [
   { value: 'active', label: 'Ativo', hint: 'Cobrança normal.', icon: PlayCircle, on: 'border-emerald-400 bg-emerald-50 dark:border-emerald-500/40 dark:bg-emerald-500/10' },
   { value: 'standby', label: 'Standby', hint: 'Pausa com a vaga mantida; não entra no esperado.', icon: PauseCircle, on: 'border-amber-400 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10' },
-  { value: 'inactive', label: 'Inativo', hint: 'Saiu ou trancou; fora da renda e das cobranças.', icon: UserX, on: 'border-slate-400 bg-slate-100 dark:border-white/30 dark:bg-white/10' },
+  { value: 'inactive', label: 'Inativo', hint: 'Perde o acesso ao portal: vê só o recado para falar com o financeiro ou pagar pelo Pix. Fora da renda.', icon: UserX, on: 'border-slate-400 bg-slate-100 dark:border-white/30 dark:bg-white/10' },
 ];
 
 export function StudentBillingDialog({ open, studentName, planPriceLabel, initial, today, onClose, onSave }: {

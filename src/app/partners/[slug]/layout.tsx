@@ -51,6 +51,7 @@ export interface OrgBranding {
   essay_window_end_time: string | null;
   whatsapp_support?: string | null;
   whatsapp_finance?: string | null;
+  finance_pix_code?: string | null;
 }
 
 interface PartnersLayoutProps {
@@ -235,6 +236,7 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
     essay_window_end_time:   org.essay_window_end_time ?? null,
     whatsapp_support:        org.whatsapp_support ?? null,
     whatsapp_finance:        org.whatsapp_finance ?? null,
+    finance_pix_code:        org.finance_pix_code ?? null,
   };
   const safePrimary = sanitizeCssHexColor(branding.brand_primary, '#6366f1');
   const safeSecondary = sanitizeCssHexColor(branding.brand_secondary, '#8b5cf6');

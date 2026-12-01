@@ -30,6 +30,8 @@ export interface OrgBranding {
   /** WhatsApp da escola (só dígitos, com DDI) — fase 9. */
   whatsapp_support?: string | null;
   whatsapp_finance?: string | null;
+  /** Pix do financeiro (chave ou copia e cola), mostrado ao aluno com matrícula inativa. */
+  finance_pix_code?: string | null;
 }
 
 interface UserProfile {

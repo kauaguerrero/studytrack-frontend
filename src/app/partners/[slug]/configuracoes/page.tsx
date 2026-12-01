@@ -186,6 +186,7 @@ export default function ConfiguracoesPage() {
   const [contactEmail, setContactEmail] = useState('');
   const [waSupport, setWaSupport] = useState(org.whatsapp_support ?? '');
   const [waFinance, setWaFinance] = useState(org.whatsapp_finance ?? '');
+  const [pixCode, setPixCode] = useState(org.finance_pix_code ?? '');
   const [themeMode, setThemeMode] = useState<'light' | 'dark'>(
     userProfile.themePreference === 'dark' ? 'dark' : 'light',
   );
@@ -511,6 +512,7 @@ export default function ConfiguracoesPage() {
       // WhatsApp (fase 9): vazio apaga; o backend normaliza para só dígitos com DDI.
       payload.whatsapp_support = waSupport.trim();
       payload.whatsapp_finance = waFinance.trim();
+      payload.finance_pix_code = pixCode.trim();
 
       const res = await fetch(`${api}/api/partners/${org.slug}/settings`, {
         method: 'PATCH',
@@ -1208,6 +1210,11 @@ export default function ConfiguracoesPage() {
                 <Input id="whatsapp_finance" inputMode="tel" placeholder="(34) 3333-4444" value={waFinance} onChange={(e) => setWaFinance(e.target.value)} />
               </div>
               <p className="text-[11px] text-slate-500 sm:col-span-2">Aparecem no menu do aluno como atalhos de WhatsApp. Deixe vazio para esconder.</p>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="finance_pix_code" className="text-xs">Pix do financeiro</Label>
+                <Input id="finance_pix_code" maxLength={600} placeholder="Chave Pix ou código copia e cola" value={pixCode} onChange={(e) => setPixCode(e.target.value)} />
+                <p className="text-[11px] text-slate-500">Aparece, junto do WhatsApp do financeiro, para o aluno com matrícula inativa (que não acessa o portal).</p>
+              </div>
             </div>
           </div>
         </ElevatedCard>
