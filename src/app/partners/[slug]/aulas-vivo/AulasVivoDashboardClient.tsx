@@ -75,17 +75,24 @@ function formatDateTime(iso: string): string {
   }
 }
 
-/** "faltam 2h 14min 08s para começar a aula agendada" — mesmo espírito do
- * countdown da janela de envio de redação (useEssayWindowStatus), mas com
- * segundos: aqui é só um indicador visual no hero, não uma regra de negócio
- * que precisa de sincronia fina com o relógio do servidor. */
+/** "faltam 2h 14min 08s..." quando é hoje/logo; "faltam 3d 4h..." quando é
+ * dias à frente — precisão decrescente, mesmo espírito do countdown da
+ * janela de envio de redação (useEssayWindowStatus: "2d 4h" / "3h 12min"),
+ * só que aqui com segundos no caso próximo (indicador visual, não precisa
+ * de sincronia fina com o relógio do servidor). */
 function formatCountdownWithSeconds(totalSeconds: number): string {
   if (totalSeconds <= 0) return 'a aula já deveria ter começado';
-  const h = Math.floor(totalSeconds / 3600);
-  const m = Math.floor((totalSeconds % 3600) / 60);
-  const s = totalSeconds % 60;
   const pad = (n: number) => String(n).padStart(2, '0');
-  const parts = h > 0 ? `${h}h ${pad(m)}min ${pad(s)}s` : `${m}min ${pad(s)}s`;
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  const parts = days > 0
+    ? `${days}d ${hours}h`
+    : hours > 0
+      ? `${hours}h ${pad(minutes)}min ${pad(seconds)}s`
+      : `${minutes}min ${pad(seconds)}s`;
   return `faltam ${parts} para começar a aula agendada`;
 }
 
@@ -134,6 +141,23 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
     return () => {
       cancelled = true;
       clearInterval(interval);
+    };
+  }, [loadDashboard]);
+
+  // Sem isso, uma aba deixada em segundo plano só atualizaria no próximo
+  // tick do setInterval acima — e navegadores atrasam/pausam timers de abas
+  // em background, então podia demorar bem mais que 30s de verdade (ex:
+  // founder volta pra essa aba depois de mexer em outra). Mesmo padrão de
+  // useEssayWindowStatus.ts.
+  useEffect(() => {
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') void loadDashboard();
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
     };
   }, [loadDashboard]);
 
@@ -370,8 +394,8 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
             <p className="flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-white/35">
               <Lightbulb className="h-3.5 w-3.5 shrink-0" />
               {focusClass
-                ? <>As métricas abaixo aparecem depois que &ldquo;{focusClass.title}&rdquo; acontecer pela primeira vez e for encerrada — por enquanto, veja como a tela vai ficar.</>
-                : 'Agende uma aula pra ver as métricas reais aqui — por enquanto, veja como a tela vai ficar.'}
+                ? <>As métricas abaixo aparecem depois que &ldquo;{focusClass.title}&rdquo; acontecer pela primeira vez e for encerrada.</>
+                : 'Agende uma aula pra ver as métricas reais aqui.'}
             </p>
           )}
           <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${kpiTiles.length}, minmax(0, 1fr))` }}>

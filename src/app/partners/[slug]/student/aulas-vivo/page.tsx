@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
@@ -87,27 +87,40 @@ function StudentAulasVivoContent() {
 
   const { activeJoinUrl, joiningId, joinMessage, joinError, setJoinError, handleJoin, handleLeave } = useLiveClassJoin(slug);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      setLoading(true);
-      try {
-        const headers = await getAuthHeader();
-        const res = await fetch(`${api}/api/partners/${slug}/live-classes/student-dashboard`, { headers, cache: 'no-store' });
-        if (!res.ok || cancelled) return;
-        const data: StudentDashboard = await res.json();
-        if (!cancelled) setDashboard(data);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+  const loadDashboard = useCallback(async () => {
+    try {
+      const headers = await getAuthHeader();
+      const res = await fetch(`${api}/api/partners/${slug}/live-classes/student-dashboard`, { headers, cache: 'no-store' });
+      if (!res.ok) return;
+      const data: StudentDashboard = await res.json();
+      setDashboard(data);
+    } finally {
+      setLoading(false);
     }
-    load();
-    const interval = setInterval(load, 30_000);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
   }, [api, slug]);
+
+  useEffect(() => {
+    setLoading(true);
+    loadDashboard();
+    const interval = setInterval(loadDashboard, 30_000);
+    return () => clearInterval(interval);
+  }, [loadDashboard]);
+
+  // Sem isso, uma aba deixada em segundo plano (ex: founder agendando numa
+  // outra aba) só atualizaria no próximo tick do setInterval acima — e
+  // navegadores atrasam/pausam timers de abas em background, então podia
+  // demorar bem mais que 30s de verdade. Mesmo padrão de useEssayWindowStatus.ts.
+  useEffect(() => {
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') void loadDashboard();
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [loadDashboard]);
 
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 30_000);
