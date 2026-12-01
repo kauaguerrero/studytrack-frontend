@@ -46,9 +46,8 @@ async function loadAllStudents(slug: string): Promise<StudentRow[]> {
   return out;
 }
 
-const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
-interface ClassFormData { name: string; goal: ClassGoal; exam_date: string | null; default_review_weekdays: number[] }
+interface ClassFormData { name: string; goal: ClassGoal; exam_date: string | null }
 
 function ClassForm({
   initial,
@@ -64,14 +63,13 @@ function ClassForm({
   const [name, setName] = useState(initial?.name ?? '');
   const [goal, setGoal] = useState<ClassGoal>(initial?.goal ?? 'ENEM');
   const [examDate, setExamDate] = useState(initial?.exam_date ?? '');
-  const [review, setReview] = useState<number[]>(initial?.default_review_weekdays ?? []);
   return (
     <form
       className="grid gap-3 sm:grid-cols-[1fr_180px_170px_auto] sm:items-end"
       onSubmit={(e) => {
         e.preventDefault();
         if (!name.trim()) return;
-        onSubmit({ name: name.trim(), goal, exam_date: examDate || null, default_review_weekdays: review });
+        onSubmit({ name: name.trim(), goal, exam_date: examDate || null });
       }}
     >
       <div>
@@ -91,20 +89,6 @@ function ClassForm({
         <label className={labelCls} htmlFor="class-exam">Data da prova</label>
         <input id="class-exam" type="date" className={inputCls} value={examDate}
           onChange={(e) => setExamDate(e.target.value)} />
-      </div>
-      <div className="sm:col-span-4">
-        <span className={labelCls}>Dia de revisão da semana (padrão do cronograma dos alunos)</span>
-        <div className="flex flex-wrap gap-1.5">
-          {WEEKDAYS.map((w, i) => (
-            <button key={w} type="button" aria-pressed={review.includes(i)}
-              onClick={() => setReview((r) => (r.includes(i) ? r.filter((x) => x !== i) : [...r, i].sort()))}
-              className={`rounded-full border px-3 py-1 text-xs font-semibold ${review.includes(i)
-                ? 'border-violet-500 bg-violet-50 text-violet-800 dark:bg-violet-500/15 dark:text-violet-200'
-                : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}>
-              {w}
-            </button>
-          ))}
-        </div>
       </div>
       <div className="flex gap-2 sm:col-span-4 sm:justify-end">
         <button type="button" onClick={onCancel}
@@ -297,7 +281,7 @@ export default function TurmasPage() {
                           </p>
                           <p className="mt-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
                             {c.student_count ?? 0} {c.student_count === 1 ? 'aluno' : 'alunos'}
-                            {c.default_review_weekdays?.length ? ` · revisão: ${c.default_review_weekdays.map((d) => WEEKDAYS[d]).join(', ')}` : ''}
+                            
                           </p>
                           {!c.archived_at && (
                             <div className="mt-2 flex flex-wrap gap-1.5">

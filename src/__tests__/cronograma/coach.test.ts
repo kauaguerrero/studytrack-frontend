@@ -43,4 +43,17 @@ describe('mensagens do card Como você está indo', () => {
     expect(ids({ retention_pct: 40 })).toContain('memoria');
     expect(ids({ done_minutes_7d: 600, done_minutes_prev_7d: 300 })).toContain('acelerou');
   });
+  it('CT-C20 dias só de revisão demais: aviso de ajuste com quanto conteúdo fica de fora', () => {
+    const over = { code: 'too_many_review_days', review_days: [0, 1, 2, 3, 4], left_out: 40, left_out_without_review_days: 10, message: '' };
+    const [m, ...rest] = coachMessages({ ...base, left_out: 40, extra_weekly_minutes: 300, review_overload: over });
+    expect(m.id).toBe('revisao-demais');
+    expect(m.tone).toBe('warn');
+    expect(m.title).toBe('Revisões demais: 5 dias só de revisão');
+    expect(m.body).toContain('40 conteúdos ficam para depois da prova, 30 deles por causa dos dias só de revisão');
+    expect(m.action?.kind).toBe('routine');
+    expect(rest.map((x) => x.id)).not.toContain('cobertura');
+  });
+  it('CT-C21 sem excesso de revisão, nenhum aviso de revisão', () => {
+    expect(ids({ review_overload: null })).not.toContain('revisao-demais');
+  });
 });

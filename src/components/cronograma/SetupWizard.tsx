@@ -3,7 +3,7 @@
 // Primeiro acesso: 3 passos, sem IA. O plano é gerado na hora pelo backend.
 
 import { useState } from 'react';
-import { Loader2, CalendarDays, Clock, Gauge, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Loader2, CalendarDays, Clock, Gauge, ArrowRight, ArrowLeft, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { ElevatedCard } from '@/components/partners/founder-ui';
 import { AREA_STYLE, WEEKDAY_LONG, cronogramaFetch, formatDayMonth, parseISODate, type Area, type ClassSummary, type LevelingSummary } from '@/lib/cronograma';
@@ -19,7 +19,7 @@ export function SetupWizard({
   onCreated,
 }: {
   defaults: { exam_date: string; days_per_week: number; hours_per_day: number };
-  /** Turma do aluno: a data da prova e os dias de revisão vêm dela. */
+  /** Turma do aluno: a data da prova vem dela. Os dias de revisão o próprio aluno marca. */
   klass?: ClassSummary | null;
   /** Com nivelamento, o resultado dele é o ponto de partida: sem autoavaliação. */
   leveling?: LevelingSummary | null;
@@ -39,23 +39,27 @@ export function SetupWizard({
   const [saving, setSaving] = useState(false);
   // Horário em que começa a estudar em cada dia (opcional): "" = não informado.
   const [startTimes, setStartTimes] = useState<string[]>(() => Array(7).fill(''));
+  // Dias só de revisão: o aluno marca quantos quiser.
+  const [review, setReview] = useState<number[]>([]);
 
   const weekly = capacity.reduce((a, b) => a + b, 0);
 
   const create = async () => {
     setSaving(true);
     try {
-      await cronogramaFetch('/setup', {
+      const r = await cronogramaFetch<{ warnings?: string[] }>('/setup', {
         method: 'POST',
         body: JSON.stringify({
           // Mesma data da turma: não envia, e o plano continua acompanhando a turma.
           ...(classExam && examDate === classExam ? {} : { exam_date: examDate }),
           start_times: Object.fromEntries(startTimes.map((t, wd) => [String(wd), t]).filter(([wd, t]) => t && capacity[Number(wd)] > 0)),
           capacity: Object.fromEntries(capacity.map((m, wd) => [String(wd), m])),
+          review_weekdays: review.filter((wd) => capacity[wd] > 0),
           ...(levelingRows.length ? {} : { self_assessment: Object.fromEntries(AREAS.map((a) => [a, confidence[a] / 4])) }),
         }),
       });
       toast.success('Cronograma criado!');
+      for (const w of r?.warnings ?? []) toast.warning(w, { duration: 10000 });
       onCreated();
     } catch (e) {
       toast.error((e as Error).message);
@@ -119,10 +123,20 @@ export function SetupWizard({
                     aria-label={`Horário de início na ${label}`} title="Que horas você começa (opcional)"
                     onChange={(e) => setStartTimes((t) => t.map((v, i) => (i === wd ? e.target.value : v)))}
                     className="w-[92px] rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-[12.5px] text-slate-900 disabled:opacity-30 dark:border-white/10 dark:bg-slate-900 dark:text-white" />
+                  <button type="button" aria-pressed={review.includes(wd) && capacity[wd] > 0} disabled={capacity[wd] === 0}
+                    aria-label={`${label}: ${review.includes(wd) ? 'dia de revisão' : 'dia normal'}`} title="Dia só de revisão"
+                    onClick={() => setReview((r) => (r.includes(wd) ? r.filter((x) => x !== wd) : [...r, wd].sort()))}
+                    className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[11.5px] font-bold transition disabled:opacity-30 ${review.includes(wd) && capacity[wd] > 0
+                      ? 'bg-violet-600 text-white'
+                      : 'border border-slate-200 text-slate-600 dark:border-white/10 dark:text-white/65'}`}>
+                    <RotateCcw className="h-3 w-3" /> Revisão
+                  </button>
                 </div>
               ))}
             </div>
-            <p className="text-[12.5px] text-slate-500 dark:text-white/50">Total: <b>{Math.round(weekly / 6) / 10}h por semana</b></p>
+            <p className="text-[12.5px] text-slate-500 dark:text-white/50">
+              Total: <b>{Math.round(weekly / 6) / 10}h por semana</b>. Marque <b>Revisão</b> nos dias que quiser só revisar, sem conteúdo novo. Dá para mudar depois em Minha rotina.
+            </p>
           </div>
         )}
 

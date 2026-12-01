@@ -103,9 +103,10 @@ function RoutineForm({ initial, today, busy, onClose, onSave }: {
   const cycleMinutes = [...Array(cyc.work).fill(cyc.workMin), ...Array(cyc.off).fill(cyc.offMin)] as number[];
   const blockOn = (wd: number) => blocks.filter((b) => b.weekday === wd).reduce((s, b) => s + b.minutes, 0);
 
-  // Conteúdo novo por semana (fora dos dias de revisão e dos blocos) — o backend confere de novo.
+  // Tempo de estudo por semana fora dos blocos — o backend confere de novo. Dias de revisão
+  // não entram na conta: o aluno pode marcar quantos quiser, até a semana toda.
   const newMinutes = mode === 'week'
-    ? DAYS.reduce((s, _, wd) => s + (review.has(wd) ? 0 : Math.max(0, (cap[wd] ?? 0) - blockOn(wd))), 0)
+    ? DAYS.reduce((s, _, wd) => s + Math.max(0, (cap[wd] ?? 0) - blockOn(wd)), 0)
     : Math.round((cycleMinutes.reduce((a, b) => a + b, 0) / cycleMinutes.length) * 7);
   const reviewWithoutTime = mode === 'week' && [...review].some((wd) => (cap[wd] ?? 0) <= 0);
   const badPeriod = periods.some((p) => !p.from || p.from < today || (p.until && p.until < p.from));
@@ -116,7 +117,7 @@ function RoutineForm({ initial, today, busy, onClose, onSave }: {
     : mode === 'cycle' && cycleMinutes.every((m) => m <= 0)
       ? 'Coloque tempo de estudo na folga ou no dia de trabalho.'
       : newMinutes < 60
-        ? 'Deixe pelo menos 1 hora por semana para conteúdo novo, fora dos dias de revisão e dos blocos.'
+        ? 'Deixe pelo menos 1 hora por semana de estudo, fora dos blocos.'
         : badPeriod
           ? 'Confira as datas das mudanças: o início é a partir de hoje e o fim vem depois do início.'
           : '';
