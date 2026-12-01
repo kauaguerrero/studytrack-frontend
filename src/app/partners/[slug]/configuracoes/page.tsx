@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { BRAZIL_TIMEZONES, DEFAULT_BRAZIL_TIMEZONE } from '@/lib/brazil-timezones';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { RevenueViewersCard } from '@/components/partners/RevenueViewersCard';
 import { onBrandText } from '@/lib/brand-color';
 import {
   applyPartnerStaffTheme,
@@ -810,6 +811,8 @@ export default function ConfiguracoesPage() {
         </RevealItem>
 
         <div className="flex flex-col gap-5">
+
+        <RevenueViewersCard slug={org.slug} />
 
         {/* Identidade Visual */}
         <RevealItem>

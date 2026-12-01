@@ -1,0 +1,112 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { Loader2, Wallet } from 'lucide-react';
+import { toast } from 'sonner';
+import { createClient } from '@/lib/supabase/client';
+import { ElevatedCard, RevealItem } from '@/components/partners/founder-ui';
+
+interface Viewer { id: string; name: string | null; email: string | null; can_view: boolean; is_me: boolean }
+
+/**
+ * Configurações: quais gestores veem a renda do mês no dashboard.
+ * Só aparece para quem já vê (o backend devolve 403 para os outros).
+ */
+export function RevenueViewersCard({ slug }: { slug: string }) {
+  const [items, setItems] = useState<Viewer[] | null>(null);
+  const [draft, setDraft] = useState<Set<string>>(new Set());
+  const [saving, setSaving] = useState(false);
+  const [hidden, setHidden] = useState(false);
+
+  const request = useCallback(async (init?: RequestInit) => {
+    const { data: { session } } = await createClient().auth.getSession();
+    if (!session) throw new Error('Sessão expirada. Entre de novo.');
+    const api = (process.env.NEXT_PUBLIC_API_URL || 'https://studytrack-backend.fly.dev').replace(/\/$/, '');
+    const res = await fetch(`${api}/api/partners/${encodeURIComponent(slug)}/revenue/viewers`, {
+      ...init, headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+    });
+    const data = await res.json().catch(() => null);
+    if (res.status === 403) { setHidden(true); return null; }
+    if (!res.ok) throw new Error(data?.error || 'Não foi possível concluir.');
+    return data as { items: Viewer[] };
+  }, [slug]);
+
+  const apply = (data: { items: Viewer[] } | null) => {
+    if (!data) return;
+    setItems(data.items);
+    setDraft(new Set(data.items.filter((i) => i.can_view).map((i) => i.id)));
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    request().then((d) => { if (!cancelled) apply(d); }).catch(() => { if (!cancelled) setHidden(true); });
+    return () => { cancelled = true; };
+  }, [request]);
+
+  if (hidden) return null;
+  const current = new Set((items ?? []).filter((i) => i.can_view).map((i) => i.id));
+  const dirty = draft.size !== current.size || [...draft].some((id) => !current.has(id));
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      apply(await request({ method: 'PUT', body: JSON.stringify({ user_ids: [...draft] }) }));
+      toast.success('Acesso à renda atualizado.');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Não foi possível salvar.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <RevealItem>
+    <ElevatedCard accentColor="#10b981">
+    <div className="p-5">
+      <div className="flex items-start gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300">
+          <Wallet className="h-[18px] w-[18px]" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="font-bold text-slate-900 dark:text-white">Renda no dashboard</h2>
+          <p className="text-sm text-slate-500">
+            O card &quot;Renda do mês&quot; (arrecadado / esperado com os planos pagos) só aparece para os gestores marcados aqui.
+          </p>
+        </div>
+      </div>
+      {!items ? (
+        <p className="mt-4 flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</p>
+      ) : (
+        <>
+          <ul className="mt-4 space-y-1.5">
+            {items.map((v) => (
+              <li key={v.id}>
+                <label className="flex cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-slate-50 dark:hover:bg-white/5">
+                  <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={draft.has(v.id)} disabled={v.is_me || saving}
+                    onChange={(e) => setDraft((prev) => {
+                      const next = new Set(prev);
+                      if (e.target.checked) next.add(v.id); else next.delete(v.id);
+                      return next;
+                    })} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-slate-800 dark:text-white/90">{v.name}{v.is_me ? ' (você)' : ''}</span>
+                    <span className="block truncate text-xs text-slate-500">{v.email}</span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <p className="text-xs text-slate-400">Você não pode tirar o seu próprio acesso.</p>
+            <button type="button" disabled={!dirty || saving} onClick={() => void save()}
+              className="rounded-xl border px-4 py-2 text-sm font-bold disabled:opacity-50">
+              {saving ? 'Salvando...' : 'Salvar'}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+    </ElevatedCard>
+    </RevealItem>
+  );
+}
