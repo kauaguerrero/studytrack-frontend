@@ -1,60 +1,70 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useOrg } from '@/contexts/OrgContext';
-import { cn } from '@/lib/utils';
 import { readableBrandText } from '@/lib/brand-color';
-import { RevealGroup, RevealItem, ElevatedCard, SectionTitle } from '@/components/partners/founder-ui';
+import {
+  ElevatedCard, SectionTitle, BrandButton, BrandHero, HERO_ACCENT_COLOR,
+} from '@/components/partners/founder-ui';
+import { ProgressRing } from '@/components/partners/ProgressRing';
 import { ModuleGuard } from '@/components/partners/ModuleGuard';
-import { Radio, Clock, Loader2, AlertCircle, LogOut, Calendar } from 'lucide-react';
-import { BBB_MEETING_ENDED_MESSAGE } from '@/lib/liveClassExit';
+import {
+  Radio, Loader2, LogOut, Calendar, Zap, TrendingUp, X,
+} from 'lucide-react';
+import { EngagementSeriesChart, type EngagementTrendPoint } from './EngagementSeriesChart';
+import { useLiveClassJoin } from '../../aulas-vivo/useLiveClassJoin';
 
-// ── Tipos ─────────────────────────────────────────────────────────────────────
+// ── Tipos (espelham live_class_analytics_service.get_student_dashboard) ──────
 
-type LiveClassStatus = 'scheduled' | 'provisioning' | 'live' | 'ended' | 'failed' | 'cancelled';
-
-interface LiveClass {
+interface NextClass {
   id: string;
   title: string;
   description: string | null;
   starts_at: string;
-  duration_minutes: number | null;
-  max_participants: number | null;
-  status: LiveClassStatus;
-  created_at: string;
+  duration_minutes: number;
+  status: 'scheduled' | 'provisioning' | 'live' | 'ended' | 'failed' | 'cancelled';
+  creator_name?: string | null;
 }
 
-interface JoinPendingResponse {
-  ready: false;
-  status: 'scheduled' | 'provisioning';
-  retry_after_seconds: number;
+interface RecentClass {
+  live_class_id: string;
+  title: string;
+  starts_at: string;
+  engagement_score: number;
 }
 
-interface JoinErrorResponse {
-  ready: false;
-  status: 'failed' | 'ended' | 'cancelled';
-  error: string;
+interface StudentDashboard {
+  next_class: NextClass | null;
+  attended_classes: number;
+  total_ended_classes: number;
+  presence_pct: number | null;
+  engagement_avg: number | null;
+  engagement_trend: EngagementTrendPoint[];
+  engagement_delta_last4_pp: number | null;
+  recent_classes: RecentClass[];
 }
-
-interface JoinSuccessResponse {
-  ready: true;
-  join_url: string;
-}
-
-type JoinResponse = JoinSuccessResponse | JoinPendingResponse | JoinErrorResponse;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function formatStartsAt(isoDate: string): string {
+function formatDateTime(iso: string): string {
   try {
-    return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeStyle: 'short' }).format(
-      new Date(isoDate)
-    );
+    return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso));
   } catch {
-    return isoDate;
+    return iso;
   }
+}
+
+function formatCountdown(startsAtIso: string, now: number): string | null {
+  const diffMs = new Date(startsAtIso).getTime() - now;
+  if (diffMs <= 0) return null;
+  const totalMinutes = Math.ceil(diffMs / 60_000);
+  if (totalMinutes < 60) return `${totalMinutes} min`;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${hours}h${minutes > 0 ? ` ${minutes}min` : ''}`;
 }
 
 async function getAuthHeader(): Promise<Record<string, string>> {
@@ -64,350 +74,272 @@ async function getAuthHeader(): Promise<Record<string, string>> {
   return { Authorization: `Bearer ${token}` };
 }
 
-// Teto pro polling de "entrar na sala" — cobre folga além do pior caso
-// normal, sem ficar preso pra sempre caso o cron externo de provisionamento
-// pare de rodar.
-const MAX_JOIN_POLL_MS = 5 * 60 * 1000;
-
 // ── Página ────────────────────────────────────────────────────────────────────
 
-export default function StudentAulasVivoPage() {
+function StudentAulasVivoContent() {
   const { slug } = useParams<{ slug: string }>();
   const { org } = useOrg();
-  const liveClassesEnabled = org.permissions?.live_classes_enabled === true;
+  const api = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:5000';
 
-  const [liveClasses, setLiveClasses] = useState<LiveClass[]>([]);
+  const [dashboard, setDashboard] = useState<StudentDashboard | null>(null);
   const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
 
-  // Classe sendo aguardada (sala ainda não pronta) e classe ativa (iframe aberto)
-  const [waitingClass, setWaitingClass] = useState<LiveClass | null>(null);
-  const [activeJoinUrl, setActiveJoinUrl] = useState<string | null>(null);
-  const [activeClassTitle, setActiveClassTitle] = useState<string | null>(null);
-  const [joinError, setJoinError] = useState<string | null>(null);
-
-  const pollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pollDeadlineRef = useRef<number | null>(null);
-
-  function clearPoll() {
-    if (pollTimeoutRef.current) {
-      clearTimeout(pollTimeoutRef.current);
-      pollTimeoutRef.current = null;
-    }
-  }
-
-  // ── Fetch lista de aulas ──────────────────────────────────────────────────
-
-  async function loadLiveClasses() {
-    setLoading(true);
-    try {
-      const api = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:5000';
-      const headers = await getAuthHeader();
-      const res = await fetch(`${api}/api/partners/${slug}/live-classes`, {
-        headers,
-        cache: 'no-store',
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      const list: LiveClass[] = data.live_classes ?? [];
-      list.sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
-      setLiveClasses(list);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const { activeJoinUrl, joiningId, joinMessage, joinError, setJoinError, handleJoin, handleLeave } = useLiveClassJoin(slug);
 
   useEffect(() => {
-    if (!liveClassesEnabled) return;
-    loadLiveClasses();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug, liveClassesEnabled]);
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      try {
+        const headers = await getAuthHeader();
+        const res = await fetch(`${api}/api/partners/${slug}/live-classes/student-dashboard`, { headers, cache: 'no-store' });
+        if (!res.ok || cancelled) return;
+        const data: StudentDashboard = await res.json();
+        if (!cancelled) setDashboard(data);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    const interval = setInterval(load, 30_000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [api, slug]);
 
-  // Garante que nenhum polling fique pendente após desmontar o componente
   useEffect(() => {
-    return () => clearPoll();
+    const interval = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(interval);
   }, []);
 
-  // ── Entrar na aula ─────────────────────────────────────────────────────────
+  const brandPrimary = org.brand_primary || '#2563eb';
+  const nextClass = dashboard?.next_class ?? null;
+  const countdown = nextClass && nextClass.status === 'scheduled' ? formatCountdown(nextClass.starts_at, now) : null;
+  const isLive = nextClass?.status === 'live';
+  const isWaiting = Boolean(nextClass) && joiningId === nextClass?.id && !activeJoinUrl;
 
-  async function pollJoin(liveClass: LiveClass) {
-    try {
-      const api = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:5000';
-      const headers = await getAuthHeader();
-      const res = await fetch(`${api}/api/partners/${slug}/live-classes/${liveClass.id}/join`, {
-        method: 'POST',
-        headers,
-      });
+  // ── Tela cheia de videochamada ────────────────────────────────────────────
 
-      if (res.status === 409) {
-        const data = (await res.json()) as JoinErrorResponse;
-        setJoinError(data.error ?? 'Não foi possível entrar nesta aula.');
-        setWaitingClass(null);
-        return;
-      }
-
-      if (!res.ok) {
-        setJoinError('Erro ao entrar na aula. Tente novamente.');
-        setWaitingClass(null);
-        return;
-      }
-
-      const data = (await res.json()) as JoinResponse;
-
-      if (data.ready) {
-        setActiveJoinUrl(data.join_url);
-        setActiveClassTitle(liveClass.title);
-        setWaitingClass(null);
-        setJoinError(null);
-        return;
-      }
-
-      // Ainda não está pronta: continua aguardando e tenta de novo
-      // (já tratamos 409/!res.ok acima, então o único caso restante é "pending")
-      if (pollDeadlineRef.current !== null && Date.now() >= pollDeadlineRef.current) {
-        clearPoll();
-        pollDeadlineRef.current = null;
-        setWaitingClass(null);
-        setJoinError(
-          'A sala está demorando mais que o esperado para ficar pronta. Tente de novo em alguns minutos.',
-        );
-        return;
-      }
-
-      const pending = data as JoinPendingResponse;
-      setWaitingClass(liveClass);
-      const retrySeconds = pending.retry_after_seconds > 0 ? pending.retry_after_seconds : 10;
-      clearPoll();
-      pollTimeoutRef.current = setTimeout(() => pollJoin(liveClass), retrySeconds * 1000);
-    } catch {
-      setJoinError('Erro ao entrar na aula. Verifique sua conexão e tente novamente.');
-      setWaitingClass(null);
-    }
+  if (activeJoinUrl) {
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col bg-slate-950">
+        <div className="flex items-center justify-between px-4 py-3">
+          <div className="flex items-center gap-2 text-white/80">
+            <Radio className="h-4 w-4 text-emerald-400" />
+            <span className="text-sm font-bold">Aula ao vivo</span>
+          </div>
+          <BrandButton onClick={handleLeave} color="#ef4444">
+            <LogOut className="h-4 w-4" />
+            Sair
+          </BrandButton>
+        </div>
+        <div className="relative flex-1 px-2 pb-2">
+          <iframe
+            src={activeJoinUrl}
+            className="absolute inset-0 h-full w-full rounded-xl"
+            allow="camera; microphone; display-capture; autoplay; fullscreen"
+            allowFullScreen
+          />
+        </div>
+      </div>
+    );
   }
 
-  function handleJoinClick(liveClass: LiveClass) {
-    setJoinError(null);
-    setWaitingClass(liveClass);
-    pollDeadlineRef.current = Date.now() + MAX_JOIN_POLL_MS;
-    pollJoin(liveClass);
+  // ── Aguardando a sala ficar pronta ───────────────────────────────────────
+
+  if (isWaiting) {
+    return (
+      <div className="flex h-full min-h-0 flex-col gap-4 p-4 md:p-5 lg:p-6">
+        <ElevatedCard accentColor="#f59e0b" className="flex flex-1 items-center justify-center">
+          <div className="flex flex-col items-center justify-center gap-4 p-10 text-center">
+            <Loader2 className="h-9 w-9 animate-spin text-amber-500" />
+            <div>
+              <p className="font-display text-base font-black text-slate-900 dark:text-white">
+                {joinMessage ?? 'Preparando a sala, aguarde...'}
+              </p>
+              <p className="mt-1.5 text-sm text-slate-500 dark:text-white/50">{nextClass?.title}</p>
+            </div>
+          </div>
+        </ElevatedCard>
+      </div>
+    );
   }
-
-  function handleCancelWaiting() {
-    clearPoll();
-    pollDeadlineRef.current = null;
-    setWaitingClass(null);
-  }
-
-  function handleLeaveActiveClass() {
-    clearPoll();
-    pollDeadlineRef.current = null;
-    setActiveJoinUrl(null);
-    setActiveClassTitle(null);
-  }
-
-  // Avisado pela página `/aulas-vivo/encerrada` (destino do `logoutURL` do
-  // BBB) quando o aluno sai pelo controle nativo do BBB, não pelo botão
-  // "Sair da aula" daqui — sem isso o iframe ficava preso na tela de logout
-  // do próprio BBB.
-  useEffect(() => {
-    function onMessage(event: MessageEvent) {
-      if (event.origin !== window.location.origin) return;
-      if (event.data?.type === BBB_MEETING_ENDED_MESSAGE) {
-        handleLeaveActiveClass();
-      }
-    }
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── JSX ───────────────────────────────────────────────────────────────────
 
   return (
-    <ModuleGuard permKey="live_classes_enabled" defaultEnabled={false}>
-      <RevealGroup className="mx-auto max-w-5xl space-y-4 px-4 py-5 md:px-6 md:py-8 md:space-y-5">
-
-        {/* ── Cabeçalho ───────────────────────────────────────────────────── */}
-        <RevealItem className="flex items-center gap-3">
-          <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-            style={{
-              background: 'color-mix(in srgb, var(--brand-primary) 16%, white)',
-              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.8), 0 2px 8px color-mix(in srgb, var(--brand-primary) 22%, transparent)',
-            }}
-          >
-            <Radio className="h-5 w-5" style={{ color: readableBrandText(org.brand_primary, 'var(--brand-primary)', 46) }} />
-          </div>
-          <div className="min-w-0">
-            <h1 className="font-display text-xl font-black text-slate-900 dark:text-white">Aulas ao Vivo</h1>
-            <p className="text-[12px] text-slate-500 dark:text-white/45">Participe das aulas ao vivo da sua turma</p>
-          </div>
-        </RevealItem>
-
-        {/* ── Tela da aula ativa (iframe BBB em tela cheia) ──────────────────── */}
-        {activeJoinUrl ? (
-          <RevealItem className="space-y-3">
-            <ElevatedCard accentColor="#10b981">
-              <div className="flex items-center justify-between gap-3 p-4">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-emerald-600 dark:text-emerald-400">
-                    Ao vivo agora
-                  </p>
-                  <h2 className="truncate font-display text-base font-black text-slate-900 dark:text-white">
-                    {activeClassTitle}
-                  </h2>
+    <div className="grid h-full min-h-0 grid-rows-[auto_1fr_1fr] gap-3 p-4 md:p-5 lg:p-6">
+      <div className="flex flex-col gap-2.5">
+        <BrandHero padding="compact" smokeColorHex={org.brand_primary}>
+          {!loading && !nextClass ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="mb-1.5 flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wide text-white/70">
+                    Aula ao Vivo
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleLeaveActiveClass}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-2 text-[12.5px] font-bold text-slate-600 transition hover:bg-slate-200 dark:bg-white/10 dark:text-white/70 dark:hover:bg-white/15"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  Sair da aula
-                </button>
+                <h1 className="font-display text-lg font-black text-white lg:text-xl">Nenhuma aula agendada</h1>
+                <p className="mt-1 text-[12.5px] text-white/60">
+                  Quando sua turma agendar a próxima aula, ela aparece aqui com data, hora e botão de entrada.
+                </p>
               </div>
-            </ElevatedCard>
-            <div className="relative h-[75vh] w-full overflow-hidden rounded-[20px] bg-black shadow-lg">
-              <iframe
-                key={activeJoinUrl}
-                src={activeJoinUrl}
-                className="absolute inset-0 h-full w-full"
-                allow="camera; microphone; display-capture; autoplay; fullscreen"
-                allowFullScreen
-              />
             </div>
-          </RevealItem>
-        ) : waitingClass ? (
-          /* ── Tela de espera (aguardando sala ficar pronta) ────────────────── */
-          <RevealItem>
-            <ElevatedCard accentColor="#f59e0b">
-              <div className="flex flex-col items-center justify-center gap-4 p-10 text-center lg:p-16">
-                <Loader2 className="h-9 w-9 animate-spin text-amber-500" />
-                <div>
-                  <p className="font-display text-base font-black text-slate-900 dark:text-white">
-                    Preparando a sala, aguarde...
-                  </p>
-                  <p className="mt-1.5 text-sm text-slate-500 dark:text-white/50">
-                    {waitingClass.title}
-                  </p>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="mb-1.5 flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wide text-white/70">
+                    <span className="relative flex h-1.5 w-1.5">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
+                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-400" />
+                    </span>
+                    Aula ao Vivo
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleCancelWaiting}
-                  className="mt-1 text-[12.5px] font-bold text-slate-500 underline-offset-2 hover:underline dark:text-white/45"
-                >
-                  Cancelar e voltar para a lista
-                </button>
+                <h1 className="font-display truncate text-lg font-black text-white lg:text-xl">{nextClass?.title}</h1>
+                <p className="mt-1 truncate text-[12.5px] text-white/60">
+                  {nextClass && formatDateTime(nextClass.starts_at)}
+                  {nextClass?.creator_name ? ` · Prof. ${nextClass.creator_name}` : ''}
+                </p>
               </div>
-            </ElevatedCard>
-          </RevealItem>
-        ) : (
-          <>
-            {joinError && (
-              <RevealItem>
-                <div className="flex items-start gap-2.5 rounded-[16px] bg-red-50 px-4 py-3 text-sm font-semibold text-red-600 dark:bg-red-500/10 dark:text-red-400">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{joinError}</span>
-                </div>
-              </RevealItem>
-            )}
 
-            {loading ? (
-              <RevealItem className="space-y-3">
-                {[1, 2, 3].map((k) => (
-                  <div key={k} className="h-28 animate-pulse rounded-[20px] bg-slate-200 dark:bg-white/10" />
-                ))}
-              </RevealItem>
-            ) : liveClasses.length === 0 ? (
-              <RevealItem>
-                <ElevatedCard accentColor="var(--brand-primary)">
-                  <div className="p-10 text-center">
-                    <Radio className="mx-auto mb-3 h-8 w-8 text-slate-300 dark:text-white/20" />
-                    <p className="text-sm text-slate-500 dark:text-white/45">
-                      Nenhuma aula ao vivo agendada no momento.
-                    </p>
+              <div className="flex items-center gap-3">
+                {countdown && (
+                  <div className="rounded-xl bg-white/10 px-3.5 py-2 text-right">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-white/50">A aula começa em</p>
+                    <p className="font-display text-base font-black text-white">{countdown}</p>
                   </div>
-                </ElevatedCard>
-              </RevealItem>
-            ) : (
-              <RevealItem className="space-y-3">
-                <SectionTitle kicker="Sua turma" title="Próximas aulas" hex={org.brand_primary} />
-                <div className="space-y-3">
-                  {liveClasses.map((lc) => {
-                    const isLive = lc.status === 'live';
-                    const isProvisioning = lc.status === 'provisioning';
-                    return (
-                      <ElevatedCard
-                        key={lc.id}
-                        accentColor={isLive ? '#10b981' : isProvisioning ? '#f59e0b' : 'var(--brand-primary)'}
-                        className={cn(isLive && 'ring-1 ring-emerald-400/60')}
-                      >
-                        <div className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <h3 className="truncate font-display text-[15px] font-bold text-slate-900 dark:text-white">
-                                {lc.title}
-                              </h3>
-                              {isLive && (
-                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
-                                  <span className="relative flex h-1.5 w-1.5">
-                                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-                                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                  </span>
-                                  AO VIVO AGORA
-                                </span>
-                              )}
-                              {isProvisioning && (
-                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-600 dark:text-amber-400">
-                                  <Loader2 className="h-2.5 w-2.5 animate-spin" />
-                                  Sala sendo preparada...
-                                </span>
-                              )}
-                            </div>
-                            {lc.description && (
-                              <p className="mt-1 text-sm text-slate-500 dark:text-white/50">{lc.description}</p>
-                            )}
-                            <div className="mt-2 flex flex-wrap items-center gap-3 text-[12px] text-slate-400 dark:text-white/35">
-                              <span className="inline-flex items-center gap-1.5">
-                                <Calendar className="h-3.5 w-3.5" />
-                                {lc.status === 'scheduled'
-                                  ? `Agendada para ${formatStartsAt(lc.starts_at)}`
-                                  : formatStartsAt(lc.starts_at)}
-                              </span>
-                              {lc.duration_minutes != null && (
-                                <span className="inline-flex items-center gap-1.5">
-                                  <Clock className="h-3.5 w-3.5" />
-                                  {lc.duration_minutes} min
-                                </span>
-                              )}
-                            </div>
-                          </div>
+                )}
+                <BrandButton
+                  onClick={() => nextClass && handleJoin(nextClass)}
+                  disabled={!isLive}
+                  color={HERO_ACCENT_COLOR}
+                >
+                  Entrar na aula
+                </BrandButton>
+              </div>
+            </div>
+          )}
+        </BrandHero>
 
-                          <button
-                            type="button"
-                            disabled={!isLive}
-                            onClick={() => handleJoinClick(lc)}
-                            className={cn(
-                              'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-[13px] font-extrabold transition-transform disabled:cursor-not-allowed disabled:opacity-40',
-                              isLive && 'hover:scale-[1.02] active:scale-[0.97]',
-                            )}
-                            style={
-                              isLive
-                                ? { background: '#10b981', color: '#fff', boxShadow: '0 6px 16px -6px #10b981' }
-                                : { background: 'var(--muted, #e2e8f0)', color: '#64748b' }
-                            }
-                          >
-                            Entrar na aula
-                          </button>
-                        </div>
-                      </ElevatedCard>
-                    );
-                  })}
-                </div>
-              </RevealItem>
-            )}
-          </>
+        {joinError && (
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-600 dark:bg-red-500/10 dark:text-red-400">
+            <span>{joinError}</span>
+            <button type="button" onClick={() => setJoinError(null)} className="shrink-0">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         )}
-      </RevealGroup>
+      </div>
+
+      {/* ── Sobre a aula + participação ─────────────────────────────────── */}
+      <div className="grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-2">
+        <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
+            <SectionTitle kicker="Detalhes" title="Sobre a aula" hex={org.brand_primary} />
+            <div className="min-h-0 flex-1 overflow-y-auto text-[12.5px] text-slate-600 dark:text-white/60">
+              {nextClass?.description || 'Sem descrição cadastrada para esta aula.'}
+            </div>
+          </div>
+        </ElevatedCard>
+
+        <ElevatedCard accentColor="var(--brand-secondary)" className="flex min-h-0 flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
+            <SectionTitle kicker="Histórico" title="Sua participação em aulas ao vivo" hex={org.brand_primary} />
+            <div className="flex min-h-0 flex-1 items-center gap-4">
+              <ProgressRing value={dashboard?.presence_pct ?? 0} size={78} strokeWidth={8} color={brandPrimary}>
+                <span className="font-display text-base font-black text-slate-900 dark:text-white">
+                  {dashboard?.presence_pct != null ? `${dashboard.presence_pct}%` : '—'}
+                </span>
+              </ProgressRing>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-slate-500 dark:text-white/45">Presença</p>
+                <p className="text-[12px] text-slate-400 dark:text-white/35">
+                  {dashboard?.attended_classes ?? 0} de {dashboard?.total_ended_classes ?? 0} aulas
+                </p>
+                <div className="mt-2.5 flex items-center gap-1.5">
+                  <Zap className="h-3.5 w-3.5 text-amber-500" />
+                  <p className="text-[11px] font-bold text-slate-500 dark:text-white/45">
+                    Engajamento {dashboard?.engagement_avg != null ? `${dashboard.engagement_avg}%` : '—'}
+                  </p>
+                </div>
+                <p className="text-[12px] text-slate-400 dark:text-white/35">Média nas interações</p>
+              </div>
+            </div>
+          </div>
+        </ElevatedCard>
+      </div>
+
+      {/* ── Desempenho + últimas aulas ───────────────────────────────────── */}
+      <div className="grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-2">
+        <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
+            <div className="flex items-start justify-between gap-3">
+              <SectionTitle kicker="Tendência" title="Seu desempenho nas aulas ao vivo" hex={org.brand_primary} />
+              <div className="shrink-0 text-right">
+                <p className="font-display text-base font-black text-slate-900 dark:text-white">
+                  {dashboard?.engagement_avg != null ? `${dashboard.engagement_avg}%` : '—'}
+                </p>
+                <p className="text-[10px] text-slate-400 dark:text-white/35">Média de engajamento</p>
+                {dashboard?.engagement_delta_last4_pp != null && (
+                  <p className={dashboard.engagement_delta_last4_pp >= 0 ? 'text-[10px] font-bold text-emerald-600 dark:text-emerald-400' : 'text-[10px] font-bold text-red-500'}>
+                    {dashboard.engagement_delta_last4_pp >= 0 ? '↗ +' : '↘ '}{dashboard.engagement_delta_last4_pp} p.p. (últimas 4 aulas)
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="min-h-0 flex-1">
+              <EngagementSeriesChart data={dashboard?.engagement_trend ?? []} brandPrimary={brandPrimary} />
+            </div>
+          </div>
+        </ElevatedCard>
+
+        <ElevatedCard accentColor="var(--brand-secondary)" className="flex min-h-0 flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
+            <SectionTitle
+              kicker="Histórico"
+              title="Últimas aulas ao vivo"
+              hex={org.brand_primary}
+              action={
+                <Link href={`/partners/${slug}/student/aulas-vivo/historico`} className="text-[12px] font-bold" style={{ color: readableBrandText(org.brand_primary, 'var(--brand-primary)') }}>
+                  Ver todas
+                </Link>
+              }
+            />
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {!dashboard?.recent_classes?.length ? (
+                <p className="py-4 text-center text-[12.5px] text-slate-400 dark:text-white/30">Nenhuma aula encerrada ainda.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {dashboard.recent_classes.map((c) => (
+                    <li key={c.live_class_id} className="flex items-center justify-between gap-3 rounded-lg px-1 py-1">
+                      <div className="min-w-0">
+                        <p className="truncate text-[12.5px] font-bold text-slate-700 dark:text-white/75">{c.title}</p>
+                        <p className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-white/35">
+                          <Calendar className="h-3 w-3" /> {formatDateTime(c.starts_at)}
+                        </p>
+                      </div>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+                        <TrendingUp className="h-3 w-3" /> {c.engagement_score}%
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </ElevatedCard>
+      </div>
+    </div>
+  );
+}
+
+
+export default function StudentAulasVivoPage() {
+  return (
+    <ModuleGuard permKey="live_classes_enabled" defaultEnabled={false}>
+      <StudentAulasVivoContent />
     </ModuleGuard>
   );
 }
