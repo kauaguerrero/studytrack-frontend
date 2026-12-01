@@ -774,17 +774,22 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
           )}
         </aside>
       ) : (
-        <aside
-          onMouseEnter={handleMouseEnter}
-          onMouseLeave={handleMouseLeave}
-          className={cn(
-            'partner-sidebar hidden md:flex md:flex-col shrink-0 transition-[width] duration-300 ease-in-out overflow-hidden will-change-[width]',
-            darkSidebar ? 'partner-sidebar-brand-bg' : 'border-r dark:border-slate-800 bg-white dark:bg-slate-900',
-            collapsed ? 'w-20' : 'w-64'
-          )}
-        >
-          <SidebarContent collapsed={collapsed} dark={darkSidebar} />
-        </aside>
+        // Espaço fixo de w-20 no layout; aberta no hover, a sidebar passa POR CIMA do conteúdo.
+        // Antes ela empurrava a página: cada quadro da animação recalculava o layout inteiro
+        // (gráficos, cards, fumaça) e páginas pesadas como "Meu desempenho" travavam.
+        <div className="relative hidden w-20 shrink-0 md:block">
+          <aside
+            onMouseEnter={handleMouseEnter}
+            onMouseLeave={handleMouseLeave}
+            className={cn(
+              'partner-sidebar absolute inset-y-0 left-0 z-[45] flex flex-col overflow-hidden transition-[width,box-shadow] duration-300 ease-in-out will-change-[width]',
+              darkSidebar ? 'partner-sidebar-brand-bg' : 'border-r dark:border-slate-800 bg-white dark:bg-slate-900',
+              collapsed ? 'w-20' : 'w-64 shadow-[12px_0_40px_-12px_rgba(2,6,23,0.45)]'
+            )}
+          >
+            <SidebarContent collapsed={collapsed} dark={darkSidebar} />
+          </aside>
+        </div>
       )}
 
       {/* ── Main content ───────────────────────────────────────────────────── */}
