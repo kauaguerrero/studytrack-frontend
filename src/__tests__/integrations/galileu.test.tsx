@@ -59,7 +59,9 @@ describe('Galileu — gestor', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Ligar financeiro para os alunos' }));
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Ligar financeiro para os alunos' })).toBeChecked());
 
-    expect(await screen.findByText('1 de 2 alunos ligados ao cadastro do Galileu.')).toBeInTheDocument();
+    expect(await screen.findByText('1 de 2')).toBeInTheDocument();
+    // a lista fica dentro do card do Galileu e abre sozinha quando falta vincular alguém
+    expect(screen.getByRole('button', { name: /Alunos vinculados/ })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText(/Galileu: Ana Souza · pelo e-mail/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Vincular por CPF e e-mail/ }));
     expect(await screen.findByText(/1 aluno\(s\) vinculado\(s\) \(0 pelo CPF, 1 pelo e-mail, 0 pelo nome completo\)\. 1 sem correspondência/)).toBeInTheDocument();
@@ -148,7 +150,7 @@ describe('Galileu: CPF e sugestão pelo nome (P24)', () => {
       return Promise.reject(new Error(`${init?.method} ${path}`));
     });
     render(<GalileuSettings />);
-    expect(await screen.findByText(/1 sugestão\(ões\) pelo nome para confirmar · 1 CPF\(s\) informado\(s\) por alunos para aprovar/)).toBeInTheDocument();
+    expect(await screen.findByText('2 para revisar')).toBeInTheDocument();
     expect(screen.getByText('BEATRIZ LIMA')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Confirmar vínculo/ }));
     expect(await screen.findByText('Vínculo confirmado.')).toBeInTheDocument();

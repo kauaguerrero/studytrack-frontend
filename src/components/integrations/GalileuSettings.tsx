@@ -6,8 +6,8 @@
 // (o gestor confirma ou descarta) ou manual. O CPF pode vir do gestor (aqui ou na
 // planilha) ou do aluno (perfil), e aí só vale depois da aprovação.
 
-import { useCallback, useEffect, useState } from 'react';
-import { Check, CheckCircle2, KeyRound, Link2, Loader2, Plug, Search, Sparkles, Trash2, Unlink, X, XCircle } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Check, CheckCircle2, ChevronDown, KeyRound, Link2, Loader2, Plug, Search, Sparkles, Trash2, Unlink, Users, X, XCircle } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import {
   formatCpfInput, integrationsFetch, isValidCpf, MATCHED_BY_LABEL,
@@ -21,6 +21,18 @@ const btnPrimary = `${btn} bg-slate-900 text-white dark:bg-white dark:text-slate
 const btnGhost = `${btn} border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:text-white/80 dark:hover:bg-white/10`;
 const input = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5 dark:text-white';
 
+type LinkFilter = 'todos' | 'pendentes' | 'sem' | 'vinculados';
+
+/** Recalcula os totais depois de uma mudança local (otimista). */
+function recount(o: LinkOverview, students: LinkRow[]): LinkOverview {
+  return {
+    ...o, students,
+    linked: students.filter((r) => r.link).length,
+    suggestions: students.filter((r) => !r.link && r.suggestion).length,
+    cpf_pending: students.filter((r) => r.cpf_pending).length,
+  };
+}
+
 export function GalileuSettings() {
   const { org } = useOrg();
   const slug = org.slug;
@@ -31,6 +43,10 @@ export function GalileuSettings() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [links, setLinks] = useState<LinkOverview | null>(null);
   const [linksError, setLinksError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [open, setOpen] = useState<boolean | null>(null);
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<LinkFilter>('todos');
   const [linking, setLinking] = useState<LinkRow | null>(null);
   const [cpfFor, setCpfFor] = useState<LinkRow | null>(null);
 
@@ -52,18 +68,24 @@ export function GalileuSettings() {
     try { setSt(await integrationsFetch<GalileuStatus>(slug, base)); }
     catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Erro ao carregar.' }); }
   }, [slug]);
+  // Atualiza sem apagar a lista da tela (o usuário continua trabalhando enquanto recarrega).
   const loadLinks = useCallback(async () => {
     setLinksError(null);
+    setRefreshing(true);
     try { setLinks(await integrationsFetch<LinkOverview>(slug, `${base}/links`)); }
     catch (e) { setLinksError(e instanceof Error ? e.message : 'Erro ao carregar os alunos.'); }
+    finally { setRefreshing(false); }
   }, [slug]);
-  useEffect(() => { void loadStatus(); }, [loadStatus]);
-  useEffect(() => { if (st?.configured) void loadLinks(); }, [st?.configured, loadLinks]);
+  // Status e lista em paralelo (antes a lista só começava depois do status).
+  useEffect(() => { void loadStatus(); void loadLinks(); }, [loadStatus, loadLinks]);
+
+  const patchRow = (userId: string, fn: (r: LinkRow) => LinkRow) =>
+    setLinks((o) => (o ? recount(o, o.students.map((r) => (r.user_id === userId ? fn(r) : r))) : o));
 
   const saveKey = async () => {
     const r = await run('key', () => integrationsFetch<GalileuStatus>(slug, `${base}/key`, { method: 'PUT', body: JSON.stringify({ key }) }),
       'Chave testada e salva.');
-    if (r) { setSt(r); setKey(''); }
+    if (r) { setSt(r); setKey(''); void loadLinks(); }
   };
   const removeKey = async () => {
     if (!window.confirm('Apagar a chave e desligar o financeiro para os alunos?')) return;
@@ -86,6 +108,7 @@ export function GalileuSettings() {
       const name = r.linked_by_name ?? 0;
       const email = r.linked_by_email ?? r.linked_now - cpf - name;
       setMsg({ ok: true, text: `${r.linked_now} aluno(s) vinculado(s) (${cpf} pelo CPF, ${email} pelo e-mail, ${name} pelo nome completo). ${r.without_match} sem correspondência: confira as sugestões ou vincule à mão.` });
+      setOpen(true);
       void loadLinks();
     }
   };
@@ -95,19 +118,49 @@ export function GalileuSettings() {
     const r = await run(`sg-${row.user_id}`, () => integrationsFetch(slug, `${base}/links/${row.user_id}/suggestion/${decision}`,
       { method: 'POST', body: JSON.stringify({ external_student_id: sug.id_aluno }) }),
       decision === 'confirm' ? 'Vínculo confirmado.' : 'Sugestão descartada. Vincule à mão quando achar o cadastro certo.');
-    if (r) void loadLinks();
+    if (r) {
+      patchRow(row.user_id, (x) => decision === 'confirm'
+        ? { ...x, suggestion: null, link: { external_student_id: sug.id_aluno, matched_by: 'nome', galileu: sug } }
+        : { ...x, suggestion: null });
+      void loadLinks();
+    }
   };
   const reviewCpf = async (row: LinkRow, decision: 'approve' | 'reject') => {
     const r = await run(`cp-${row.user_id}`, () => integrationsFetch<{ ok: boolean; linked?: boolean }>(slug, `${base}/links/${row.user_id}/cpf/${decision}`, { method: 'POST' }));
     if (r) {
       setMsg({ ok: true, text: decision === 'reject' ? 'CPF recusado.' : r.linked ? 'CPF aprovado e aluno vinculado pelo CPF.' : 'CPF aprovado. Nenhum aluno do Galileu tem esse CPF ainda.' });
+      patchRow(row.user_id, (x) => ({ ...x, cpf_pending: null, cpf: decision === 'approve' ? x.cpf_pending : x.cpf }));
       void loadLinks();
     }
   };
   const unlink = async (row: LinkRow) => {
     const r = await run(`un-${row.user_id}`, () => integrationsFetch(slug, `${base}/links/${row.user_id}`, { method: 'DELETE' }));
-    if (r) void loadLinks();
+    if (r) { patchRow(row.user_id, (x) => ({ ...x, link: null })); void loadLinks(); }
   };
+
+  const pendingCount = (links?.suggestions ?? 0) + (links?.cpf_pending ?? 0);
+  // Aberta por padrão quando há algo para resolver; senão recolhida.
+  const expanded = open ?? (!!links && (pendingCount > 0 || links.linked < links.total));
+  const counts = useMemo(() => {
+    const s = links?.students ?? [];
+    return {
+      todos: s.length,
+      pendentes: s.filter((r) => r.cpf_pending || (!r.link && r.suggestion)).length,
+      sem: s.filter((r) => !r.link).length,
+      vinculados: s.filter((r) => r.link).length,
+    };
+  }, [links]);
+  const visible = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return (links?.students ?? [])
+      .filter((r) => filter === 'todos'
+        || (filter === 'pendentes' && (r.cpf_pending || (!r.link && r.suggestion)))
+        || (filter === 'sem' && !r.link)
+        || (filter === 'vinculados' && r.link))
+      .filter((r) => !term || (r.name ?? '').toLowerCase().includes(term) || (r.email ?? '').toLowerCase().includes(term)
+        || (r.link?.galileu?.nome ?? '').toLowerCase().includes(term));
+  }, [links, q, filter]);
+  const pct = links?.total ? Math.round((links.linked / links.total) * 100) : 0;
 
   return (
     <PageShell
@@ -119,10 +172,10 @@ export function GalileuSettings() {
     >
 
       {msg && (
-        <p role="status" className={`mt-4 rounded-xl p-3 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300' : 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300'}`}>{msg.text}</p>
+        <p role="status" className={`rounded-xl p-3 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300' : 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300'}`}>{msg.text}</p>
       )}
 
-      <section className={`${card} mt-5`}>
+      <section className={card}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-black text-slate-900 dark:text-white">Galileu — financeiro</h2>
@@ -172,77 +225,108 @@ export function GalileuSettings() {
             <p className="text-xs text-slate-400 dark:text-white/40">A chave fica cifrada no servidor e nunca aparece de novo nesta tela.</p>
           </div>
         )}
-      </section>
 
-      {st?.configured && (
-        <section className={`${card} mt-5`}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-black text-slate-900 dark:text-white">Alunos vinculados</h2>
-              <p className="text-sm text-slate-500 dark:text-white/55">
-                {links ? `${links.linked} de ${links.total} alunos ligados ao cadastro do Galileu.` : 'Cada aluno precisa estar ligado ao cadastro dele no Galileu.'}
-              </p>
-              {!!links && ((links.suggestions ?? 0) > 0 || (links.cpf_pending ?? 0) > 0) && (
-                <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
-                  {[(links.suggestions ?? 0) > 0 && `${links.suggestions} sugestão(ões) pelo nome para confirmar`,
-                    (links.cpf_pending ?? 0) > 0 && `${links.cpf_pending} CPF(s) informado(s) por alunos para aprovar`].filter(Boolean).join(' · ')}
-                </p>
-              )}
-            </div>
-            <button type="button" className={btnPrimary} disabled={busy === 'auto'} onClick={() => void autoLink()}>
-              {busy === 'auto' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />} Vincular por CPF e e-mail
+        {st?.configured && (
+          <div className="mt-5 rounded-2xl border border-slate-200 dark:border-white/10">
+            <button type="button" aria-expanded={expanded} aria-controls="galileu-links" onClick={() => setOpen(!expanded)}
+              className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-white/5">
+              <Users className="h-5 w-5 shrink-0 text-slate-500 dark:text-white/60" />
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-2 text-[15px] font-black text-slate-900 dark:text-white">
+                  Alunos vinculados
+                  {links && <span className="text-[13px] font-bold text-slate-500 dark:text-white/55">{links.linked} de {links.total}</span>}
+                  {pendingCount > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">{pendingCount} para revisar</span>}
+                  {refreshing && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" aria-label="Atualizando" />}
+                </span>
+                {links ? (
+                  <span className="mt-1.5 flex items-center gap-2">
+                    <span className="h-1.5 max-w-xs flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+                      <span className="block h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+                    </span>
+                    <span className="text-[11.5px] text-slate-500 dark:text-white/50">Cada aluno ligado ao cadastro dele no Galileu</span>
+                  </span>
+                ) : !linksError && <span className="text-xs text-slate-500">Carregando…</span>}
+              </span>
+              <ChevronDown className={`h-5 w-5 shrink-0 text-slate-400 transition-transform ${expanded ? 'rotate-180' : ''}`} />
             </button>
+
+            {expanded && (
+              <div id="galileu-links" className="border-t border-slate-100 px-4 pb-4 pt-3 dark:border-white/10">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="relative sm:w-64">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input aria-label="Buscar aluno" placeholder="Buscar aluno" className={`${input} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} />
+                  </div>
+                  <button type="button" className={btnPrimary} disabled={busy === 'auto'} onClick={() => void autoLink()}>
+                    {busy === 'auto' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />} Vincular por CPF e e-mail
+                  </button>
+                </div>
+                <div className="mt-3 flex gap-1.5 overflow-x-auto pb-0.5" role="tablist" aria-label="Filtrar alunos">
+                  {([['todos', 'Todos'], ['pendentes', 'Para revisar'], ['sem', 'Sem vínculo'], ['vinculados', 'Vinculados']] as const).map(([k, label]) => (
+                    <button key={k} type="button" role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}
+                      className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-bold ${filter === k ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'border border-slate-200 text-slate-600 dark:border-white/10 dark:text-white/70'}`}>
+                      {label} <span className="opacity-70">{counts[k]}</span>
+                    </button>
+                  ))}
+                </div>
+                {linksError && <p className="mt-3 text-sm text-red-600 dark:text-red-300">{linksError} <button type="button" className="font-bold underline" onClick={() => void loadLinks()}>Tentar de novo</button></p>}
+                {!links ? (
+                  !linksError && <div className="mt-4 flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div>
+                ) : visible.length === 0 ? (
+                  <p className="mt-4 text-sm text-slate-500 dark:text-white/50">Nenhum aluno com esse filtro.</p>
+                ) : (
+                  <ul className="mt-2 divide-y divide-slate-100 dark:divide-white/10">
+                    {visible.map((row) => (
+                      <li key={row.user_id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-slate-900 dark:text-white">
+                            {row.link ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" aria-label="Vinculado" /> : <span className="h-2 w-2 shrink-0 rounded-full bg-slate-300" aria-label="Sem vínculo" />}
+                            {row.name || row.email || 'Aluno'}
+                          </p>
+                          <p className="truncate text-xs text-slate-500 dark:text-white/50">
+                            {row.link
+                              ? <>Galileu: {row.link.galileu?.nome ?? `#${row.link.external_student_id}`} · {MATCHED_BY_LABEL[row.link.matched_by] ?? row.link.matched_by}</>
+                              : <>Sem vínculo · {row.email}</>}
+                            {' · '}{row.cpf ? <>CPF {row.cpf}</> : 'sem CPF'}
+                          </p>
+                          {row.cpf_pending && (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
+                              <span>O aluno informou o CPF <b>{row.cpf_pending}</b></span>
+                              <button type="button" className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-1 font-bold text-white disabled:opacity-50"
+                                disabled={busy === `cp-${row.user_id}`} onClick={() => void reviewCpf(row, 'approve')}><Check className="h-3.5 w-3.5" /> Aprovar CPF</button>
+                              <button type="button" className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-2.5 py-1 font-bold text-slate-700 disabled:opacity-50 dark:border-white/15 dark:text-white/80"
+                                disabled={busy === `cp-${row.user_id}`} onClick={() => void reviewCpf(row, 'reject')}><X className="h-3.5 w-3.5" /> Recusar CPF</button>
+                            </div>
+                          )}
+                          {!row.link && row.suggestion && (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-700 dark:text-white/80">
+                              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                              <span>Sugestão pelo nome: <b>{row.suggestion.nome}</b>{row.suggestion.rm ? ` · RM ${row.suggestion.rm}` : ''}{row.suggestion.email ? ` · ${row.suggestion.email}` : ''}</span>
+                              <button type="button" className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-1 font-bold text-white disabled:opacity-50 dark:bg-white dark:text-slate-900"
+                                disabled={busy === `sg-${row.user_id}`} onClick={() => void suggestion(row, 'confirm')}><Check className="h-3.5 w-3.5" /> Confirmar vínculo</button>
+                              <button type="button" className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-2.5 py-1 font-bold text-slate-700 disabled:opacity-50 dark:border-white/15 dark:text-white/80"
+                                disabled={busy === `sg-${row.user_id}`} onClick={() => void suggestion(row, 'dismiss')}><X className="h-3.5 w-3.5" /> Descartar</button>
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex gap-2">
+                          <button type="button" aria-label={`CPF de ${row.name ?? row.email ?? 'aluno'}`} className={btnGhost} onClick={() => setCpfFor(row)}>{row.cpf ? 'Trocar CPF' : 'CPF'}</button>
+                          <button type="button" className={btnGhost} onClick={() => setLinking(row)}>{row.link ? 'Trocar' : 'Vincular'}</button>
+                          {row.link && (
+                            <button type="button" aria-label={`Desvincular ${row.name ?? ''}`} className={btnGhost} disabled={busy === `un-${row.user_id}`} onClick={() => void unlink(row)}>
+                              <Unlink className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
           </div>
-          {linksError && <p className="mt-3 text-sm text-red-600 dark:text-red-300">{linksError}</p>}
-          {!links ? (
-            !linksError && <div className="mt-4 flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div>
-          ) : (
-            <ul className="mt-4 divide-y divide-slate-100 dark:divide-white/10">
-              {links.students.map((row) => (
-                <li key={row.user_id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{row.name || row.email || 'Aluno'}</p>
-                    <p className="truncate text-xs text-slate-500 dark:text-white/50">
-                      {row.link
-                        ? <>Galileu: {row.link.galileu?.nome ?? `#${row.link.external_student_id}`} · {MATCHED_BY_LABEL[row.link.matched_by] ?? row.link.matched_by}</>
-                        : <>Sem vínculo · {row.email}</>}
-                      {' · '}{row.cpf ? <>CPF {row.cpf}</> : 'sem CPF'}
-                    </p>
-                    {row.cpf_pending && (
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
-                        <span>O aluno informou o CPF <b>{row.cpf_pending}</b></span>
-                        <button type="button" className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-1 font-bold text-white disabled:opacity-50"
-                          disabled={busy === `cp-${row.user_id}`} onClick={() => void reviewCpf(row, 'approve')}><Check className="h-3.5 w-3.5" /> Aprovar CPF</button>
-                        <button type="button" className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-2.5 py-1 font-bold text-slate-700 disabled:opacity-50 dark:border-white/15 dark:text-white/80"
-                          disabled={busy === `cp-${row.user_id}`} onClick={() => void reviewCpf(row, 'reject')}><X className="h-3.5 w-3.5" /> Recusar CPF</button>
-                      </div>
-                    )}
-                    {!row.link && row.suggestion && (
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-700 dark:text-white/80">
-                        <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                        <span>Sugestão pelo nome: <b>{row.suggestion.nome}</b>{row.suggestion.rm ? ` · RM ${row.suggestion.rm}` : ''}{row.suggestion.email ? ` · ${row.suggestion.email}` : ''}</span>
-                        <button type="button" className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-1 font-bold text-white disabled:opacity-50 dark:bg-white dark:text-slate-900"
-                          disabled={busy === `sg-${row.user_id}`} onClick={() => void suggestion(row, 'confirm')}><Check className="h-3.5 w-3.5" /> Confirmar vínculo</button>
-                        <button type="button" className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-2.5 py-1 font-bold text-slate-700 disabled:opacity-50 dark:border-white/15 dark:text-white/80"
-                          disabled={busy === `sg-${row.user_id}`} onClick={() => void suggestion(row, 'dismiss')}><X className="h-3.5 w-3.5" /> Descartar</button>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex gap-2">
-                    <button type="button" aria-label={`CPF de ${row.name ?? row.email ?? 'aluno'}`} className={btnGhost} onClick={() => setCpfFor(row)}>{row.cpf ? 'Trocar CPF' : 'CPF'}</button>
-                    <button type="button" className={btnGhost} onClick={() => setLinking(row)}>{row.link ? 'Trocar' : 'Vincular'}</button>
-                    {row.link && (
-                      <button type="button" aria-label={`Desvincular ${row.name ?? ''}`} className={btnGhost} disabled={busy === `un-${row.user_id}`} onClick={() => void unlink(row)}>
-                        <Unlink className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
+        )}
+      </section>
 
       {cpfFor && (
         <CpfDialog slug={slug} row={cpfFor} onClose={() => setCpfFor(null)}

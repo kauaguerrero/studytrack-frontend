@@ -63,7 +63,12 @@ export function ReviewQueue({ slug, onChange }: { slug: string; onChange?: (pend
 
   if (!groups) return <div className="mt-5 flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div>;
   if (!groups.length) {
-    return <p className="mt-5 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-white/5 dark:text-white/70">Nada aguardando aprovação.</p>;
+    return (
+      <div className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-white/5 dark:text-white/70">
+        <p className="font-bold text-slate-800 dark:text-white">Nada aguardando aprovação.</p>
+        <p className="mt-1">Os alunos também podem criar baralhos. Quando um deles pedir para compartilhar com a turma, o pedido aparece aqui para você revisar os cartões antes de liberar.</p>
+      </div>
+    );
   }
 
   return (

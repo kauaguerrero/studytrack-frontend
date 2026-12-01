@@ -7,6 +7,7 @@ import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { FileSpreadsheet, Loader2, Plus, Trash2 } from 'lucide-react';
 import { parseCardsCsv, type CardDraft, type RejectedRow } from '@/lib/flashcards';
+import { FLASHCARDS_TEMPLATE, downloadCsvTemplate } from '@/lib/csv-template';
 
 const inputCls =
   'w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
@@ -60,6 +61,10 @@ export function CardsEditor({ slug, csvPath, cards, onChange }: {
         <button type="button" onClick={() => fileRef.current?.click()} disabled={importing} title="Colunas: frente; verso"
           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-50 dark:border-white/10 dark:text-white/80">
           {importing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5" />} Importar planilha
+        </button>
+        <button type="button" onClick={() => downloadCsvTemplate('modelo-flashcards.csv', FLASHCARDS_TEMPLATE)}
+          className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-500 underline-offset-2 hover:underline dark:text-white/60">
+          Baixar modelo (frente; verso)
         </button>
       </div>
       {rejected.length > 0 && (
