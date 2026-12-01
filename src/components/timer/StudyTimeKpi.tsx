@@ -8,8 +8,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Timer as TimerIcon } from 'lucide-react';
 import { formatDuration, formatSplit, timerFetch, type TimerReport } from '@/lib/timer';
+import { DayBarsChart } from './DayBarsChart';
 
-const WEEKDAY = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 export function splitWeeks(report: TimerReport) {
   const days = report.by_day;
@@ -38,7 +38,6 @@ export function StudyTimeKpi({ slug, accent }: { slug: string; accent: string })
   if (failed) return null;
 
   const w = report ? splitWeeks(report) : null;
-  const max = Math.max(1, ...(w?.cur ?? []).map((d) => d.seconds));
   const top = report?.by_subject[0];
   const DeltaIcon = w?.delta == null ? ArrowRight : w.delta > 0 ? ArrowUpRight : w.delta < 0 ? ArrowDownRight : ArrowRight;
   const deltaTone = w?.delta == null ? 'text-slate-500 dark:text-slate-400'
@@ -98,26 +97,7 @@ export function StudyTimeKpi({ slug, accent }: { slug: string; accent: string })
         </div>
 
         <div>
-          <div className="flex h-28 items-end gap-2" aria-label="Tempo por dia">
-            {(w?.cur ?? Array.from({ length: 7 }, (_, i) => ({ date: String(i), seconds: 0 }))).map((d, i, arr) => {
-              const isToday = i === arr.length - 1;
-              const wd = d.date.length === 10 ? WEEKDAY[new Date(`${d.date}T12:00:00`).getDay()] : '';
-              return (
-                <div key={d.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5"
-                  title={d.date.length === 10 ? `${d.date.slice(8, 10)}/${d.date.slice(5, 7)}: ${formatDuration(d.seconds)}` : undefined}>
-                  <div className="w-full max-w-[34px] rounded-lg transition-all duration-500"
-                    style={{
-                      height: `${Math.max(6, (d.seconds / max) * 100)}%`,
-                      background: d.seconds
-                        ? `linear-gradient(180deg, ${accent}, color-mix(in srgb, ${accent} 55%, white))`
-                        : 'rgba(148,163,184,0.18)',
-                      boxShadow: isToday && d.seconds ? `0 4px 14px color-mix(in srgb, ${accent} 35%, transparent)` : undefined,
-                    }} />
-                  <span className={`text-[10px] font-semibold ${isToday ? 'text-slate-900 dark:text-white' : 'text-slate-400'}`}>{wd}</span>
-                </div>
-              );
-            })}
-          </div>
+          <DayBarsChart days={w?.cur ?? Array.from({ length: 7 }, (_, i) => ({ date: String(i), seconds: 0 }))} color={accent} height={112} />
           <div className="mt-3 flex justify-end">
             <Link href={`/partners/${slug}/student/timer`} className="inline-flex items-center gap-1 text-xs font-semibold hover:underline" style={{ color: accent }}>
               Abrir o timer <ArrowRight className="h-3.5 w-3.5" />

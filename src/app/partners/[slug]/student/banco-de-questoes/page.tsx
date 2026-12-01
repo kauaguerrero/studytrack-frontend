@@ -17,6 +17,7 @@ import {
   ArrowLeft, ArrowRight, Lock,
   CheckCircle2, Circle, Loader2, Calendar,
   BarChart, Flag, Flame, BookOpen, Landmark, Layers, ChevronDown, Trash2, Briefcase, GraduationCap,
+  ChevronLeft, ChevronRight, SlidersHorizontal,
 } from 'lucide-react';
 import { QuestionCard } from '@/components/questions/QuestionCard';
 import { ReportDialog } from '@/components/questions/ReportDialog';
@@ -666,6 +667,11 @@ export default function BancoDeQuestoes() {
   }, [questions]);
   const currentTestletInfo = currentQ ? testletPositionMap.get(currentQ.id) : undefined;
   const isNextDisabled = currentIdx >= questions.length - 1;
+  // Quantos filtros estão valendo (botão "Filtros" mostra o número).
+  const activeFilterCount =
+    [filterSubjects, filterBanks, filterTopics, filterYears, filterDifficulties].filter((v) => v.length > 0).length +
+    [filterRole, filterInstitution, filterArea, filterRegion].filter((v) => v && v !== 'Todas').length;
+  const totalShown = totalQuestionsFound || questions.length;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -758,7 +764,7 @@ export default function BancoDeQuestoes() {
 
         </section>
       ) : (
-        <header className="mx-auto flex max-w-4xl items-center justify-between gap-3 border-b border-slate-200 px-4 py-5 dark:border-slate-800"><div className="flex items-center gap-3">{fromErrors ? <a href={errorsHref} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><ArrowLeft size={17} /> Meus erros</a> : <button onClick={handleOpenFilters} aria-label="Voltar aos filtros" className="rounded-xl p-2 text-slate-700 dark:text-slate-200"><ArrowLeft size={20} /></button>}<h1 className="text-xl font-bold text-slate-900 dark:text-white">{fromErrors && isDeepLink ? 'Refazer erros' : 'Banco de Questões'}</h1></div>{!(fromErrors && isDeepLink) && <button onClick={handleOpenFilters} className="rounded-xl border border-[var(--brand-ink,var(--brand-primary))] px-4 py-2 text-sm font-bold text-[var(--brand-ink,var(--brand-primary))] dark:border-[color-mix(in_srgb,var(--brand-primary)_45%,white)] dark:text-[color-mix(in_srgb,var(--brand-primary)_45%,white)]">Filtros</button>}</header>
+        <header className="mx-auto flex max-w-4xl items-center justify-between gap-3 border-b border-slate-200 px-4 py-5 dark:border-slate-800"><div className="flex items-center gap-3">{fromErrors ? <a href={errorsHref} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><ArrowLeft size={17} /> Meus erros</a> : <button onClick={handleOpenFilters} aria-label="Voltar aos filtros" className="rounded-xl p-2 text-slate-700 dark:text-slate-200"><ArrowLeft size={20} /></button>}<h1 className="text-xl font-bold text-slate-900 dark:text-white">{fromErrors && isDeepLink ? 'Refazer erros' : 'Banco de Questões'}</h1></div>{!(fromErrors && isDeepLink) && <button onClick={handleOpenFilters} aria-label={activeFilterCount ? `Filtros (${activeFilterCount} ativos)` : 'Filtros'} className="relative inline-flex items-center gap-2 rounded-xl border border-[var(--brand-ink,var(--brand-primary))] px-3.5 py-2 text-sm font-bold text-[var(--brand-ink,var(--brand-primary))] transition hover:bg-[color-mix(in_srgb,var(--brand-primary)_8%,transparent)] dark:border-[color-mix(in_srgb,var(--brand-primary)_45%,white)] dark:text-[color-mix(in_srgb,var(--brand-primary)_45%,white)]"><SlidersHorizontal size={16} />Filtros{activeFilterCount > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-black tabular-nums" style={{ background: 'var(--brand-primary)', color: brandTextColor }}>{activeFilterCount}</span>}</button>}</header>
       )}
 
       {planItem && !isMenuOpen && (
@@ -785,19 +791,22 @@ export default function BancoDeQuestoes() {
           <motion.div initial={fadeSlideInitial} animate={fadeSlideAnimate} transition={fadeSlideTransition}>
 
             {/* Counter bar — visible on ALL screens */}
-            <div className="flex items-center justify-between mb-4 px-0.5">
+            <div className="flex items-center justify-between mb-2.5 px-0.5">
               <div className="flex items-center gap-2 flex-wrap">
                 <span
-                  className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg border ${isTabTodo
+                  data-testid="question-counter"
+                  className={`inline-flex items-center gap-1.5 text-[12px] font-bold px-2 py-0.5 rounded-full border ${isTabTodo
                     ? 'border-[color-mix(in_srgb,var(--brand-primary)_20%,transparent)] bg-[color-mix(in_srgb,var(--brand-primary)_8%,transparent)] text-[var(--brand-ink,var(--brand-primary))] dark:border-[color-mix(in_srgb,var(--brand-primary)_40%,transparent)] dark:bg-[color-mix(in_srgb,var(--brand-primary)_25%,transparent)] dark:text-[color-mix(in_srgb,var(--brand-primary)_45%,white)]'
                     : 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 border-emerald-100 dark:border-emerald-800'
                     }`}
                 >
                   {isTabTodo
-                    ? <Circle size={9} fill="currentColor" />
+                    ? <Circle size={7} fill="currentColor" />
                     : <CheckCircle2 size={11} />
                   }
-                  {`Questão ${currentIdx + 1} de ${totalQuestionsFound || questions.length}`}
+                  <span className="tabular-nums" aria-label={`Questão ${currentIdx + 1} de ${totalShown}`}>
+                    {currentIdx + 1}<span className="opacity-50">/{totalShown}</span>
+                  </span>
                 </span>
 
                 {fromErrors && isDeepLink && (
@@ -828,19 +837,23 @@ export default function BancoDeQuestoes() {
                   <ArrowLeft size={12} /> Ver todas
                 </a>
               ) : (
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 px-3 py-1 rounded-lg border border-slate-100 dark:border-slate-800 shadow-sm">
-                  {totalQuestionsFound > 0
-                    ? `${totalQuestionsFound} questões`
-                    : activeTab !== 'done'
-                      ? 'Nesta trilha'
-                      : 'Histórico'}
-                </span>
+                <div className="flex items-center gap-0.5" role="group" aria-label="Navegar entre questões">
+                  <button type="button" onClick={handlePrev} disabled={currentIdx === 0} aria-label="Questão anterior"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 disabled:hover:bg-transparent dark:hover:bg-slate-800 dark:hover:text-slate-200">
+                    <ChevronLeft size={16} />
+                  </button>
+                  <button type="button" onClick={handleNext} aria-label="Próxima questão"
+                    disabled={(isNextDisabled && !hasMore && !isLockedByQuota) || (loadingMore && currentIdx === questions.length - 1)}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 disabled:hover:bg-transparent dark:hover:bg-slate-800 dark:hover:text-slate-200">
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
               )}
             </div>
 
             {/* Progress bar: position in loaded questions */}
             {questions.length > 1 && (
-              <div className="mb-5 h-1 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div className="mb-4 h-0.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                 <motion.div
                   className="h-full rounded-full"
                   style={{ background: 'var(--brand-primary)' }}

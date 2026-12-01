@@ -158,7 +158,9 @@ function plainSnippet(s: string | null | undefined): string {
       .replace(/\^/g, '')
       .replace(/_/g, ''))
     .replace(/\s+/g, ' ')
-    .trim();
+    .trim()
+    // Trecho cortado no meio da frase começa minúsculo: sobe a primeira letra.
+    .replace(/^\p{Ll}/u, (c) => c.toUpperCase());
 }
 
 function formatDate(iso: string | null): string {
@@ -296,7 +298,7 @@ function MeusErros() {
                   <div className="absolute inset-x-0 top-0 h-1" style={{ background: lv.color }} />
                   <div className="flex items-center gap-2">
                     <LvIcon className="h-4 w-4 shrink-0" style={{ color: lv.color }} />
-                    <p className="truncate text-[10.5px] font-bold uppercase tracking-[0.06em] text-slate-500 sm:text-[11px] sm:tracking-[0.12em] dark:text-slate-400"><span className="sm:hidden">{lv.short}</span><span className="hidden sm:inline">{lv.label}</span></p>
+                    <p className="truncate text-[12px] font-bold text-slate-500 sm:text-[12.5px] dark:text-slate-400"><span className="sm:hidden">{lv.short}</span><span className="hidden sm:inline">{lv.label}</span></p>
                   </div>
                   <p className="font-display mt-1 text-[28px] font-black leading-none text-slate-900 dark:text-white">{n}</p>
                   <p className="mt-1 hidden text-[11.5px] text-slate-500 sm:block dark:text-slate-400">{lv.hint}</p>
@@ -390,7 +392,7 @@ function MeusErros() {
                     <div className="flex items-start gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">#{rank.get(key)} · {t.subject}</span>
+                          <span className="text-[12px] font-semibold text-slate-500 dark:text-slate-400">#{rank.get(key)} · {t.subject}</span>
                           <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${lv.badge}`}><lv.icon className="h-3 w-3" />{lv.label}</span>
                         </div>
                         <p className="font-display mt-1 text-[17px] font-black leading-snug text-slate-900 dark:text-white">{t.discipline || 'Sem subtema'}</p>
@@ -415,7 +417,7 @@ function MeusErros() {
                         <span className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white shadow-md dark:border-slate-900"
                           style={{ left: `${pos * 100}%`, background: lv.color }} />
                       </div>
-                      <div className="mt-1 flex justify-between text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400">
+                      <div className="mt-1 flex justify-between text-[11px] font-semibold text-slate-400">
                         <span>Frio</span><span>Morno</span><span>Quente</span>
                       </div>
                     </div>
@@ -494,7 +496,7 @@ function HeatPreview() {
             <p className="text-[13.5px] font-black text-slate-900 dark:text-white">{t.d}</p>
             <span className="rounded-full px-2 py-0.5 text-[10px] font-bold text-white" style={{ background: t.c }}>{t.l}</span>
           </div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{t.s}</p>
+          <p className="text-[11.5px] font-semibold text-slate-500">{t.s}</p>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
             <div className="h-full rounded-full" style={{ width: `${t.r * 100}%`, background: 'linear-gradient(90deg, #38bdf8, #f59e0b, #ef4444)', backgroundSize: `${100 / t.r}% 100%` }} />
           </div>

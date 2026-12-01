@@ -133,6 +133,21 @@ function adaptiveTextStyle(hex: string | undefined | null, cssVar: string) {
   };
 }
 
+/** KPIs do Início vindos de /analytics/dashboard-kpis (o que mostra evolução de verdade). */
+interface DashboardKpis {
+  accuracy_7d: number | null;
+  accuracy_prev_7d: number | null;
+  questions_7d: number;
+  questions_prev_7d: number;
+  active_days_7d: number;
+  weakest: { subject: string; accuracy: number; answers: number } | null;
+  last_simulado: { accuracy: number | null; delta: number | null; tri_score: number | null; total_questions: number } | null;
+}
+
+function signed(n: number, unit: string): string {
+  return `${n >= 0 ? '+' : '−'}${Math.abs(n)}${unit}`;
+}
+
 /** Badge de conquista/liderança pro canto superior direito dos KpiCards — só
  * texto colorido (sem chip/fundo, mais legível), na mesma fonte cursiva do
  * typewriter do hero (.font-script). Largura capada pra não competir com o
@@ -307,6 +322,7 @@ export function DashboardClient({
   const [activityFeed, setActivityFeed] = useState<FeedItem[]>([]);
   const [feedLoading, setFeedLoading] = useState(true);
   const [lastActivity, setLastActivity] = useState<{ type: 'question' | 'simulado' | 'essay' | null; subject: string | null }>({ type: null, subject: null });
+  const [kpis, setKpis] = useState<DashboardKpis | null>(null);
   // Cronograma Inteligente: quando o aluno tem plano, o CTA do hero vira
   // "Continuar cronograma" e abre a decisão única (banco × simulado / revisão).
   const [cronogramaNext, setCronogramaNext] = useState<NextItem | null>(null);
@@ -393,6 +409,13 @@ export function DashboardClient({
       })
         .then((r) => r.ok ? r.json() : null)
         .then((data) => { if (data) setLastActivity({ type: data.type ?? null, subject: data.subject ?? null }); })
+        .catch(() => {});
+
+      fetch(`${api}/api/student/analytics/dashboard-kpis`, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      })
+        .then((r) => r.ok ? r.json() : null)
+        .then((data: DashboardKpis | null) => { if (data) setKpis(data); })
         .catch(() => {});
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1118,8 +1141,77 @@ export function DashboardClient({
             </RevealItem>
           )}
 
-          {/* ── KPIs pessoais ─────────────────────────────────────────────── */}
+          {/* ── KPIs de evolução: acerto, ritmo, ponto fraco e último simulado ── */}
           <RevealItem className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+            <KpiCard
+              title="Acerto na semana"
+              value={kpis?.accuracy_7d != null ? `${kpis.accuracy_7d}%` : '—'}
+              subtitle={kpis
+                ? kpis.accuracy_7d == null
+                  ? 'Responda questões para medir'
+                  : kpis.accuracy_prev_7d != null ? `${signed(kpis.accuracy_7d - kpis.accuracy_prev_7d, ' p.p.')} vs. semana passada` : 'Últimos 7 dias'
+                : undefined}
+              loading={kpis === null && !org.is_mock}
+              icon={Target}
+              href={`/partners/${slug}/student/desempenho`}
+              accentColor="#10b981"
+              accentHex="#10b981"
+            />
+            <KpiCard
+              title="Questões na semana"
+              value={kpis ? kpis.questions_7d : '—'}
+              subtitle={kpis
+                ? `${kpis.active_days_7d} de 7 dias estudando${kpis.questions_prev_7d ? ` · ${kpis.questions_prev_7d} na anterior` : ''}`
+                : `${questionsCount.toLocaleString('pt-BR')} no total`}
+              loading={kpis === null && !org.is_mock}
+              icon={BookOpen}
+              href={`/partners/${slug}/student/banco-de-questoes`}
+              accentColor={secondaryAccent.cssVar}
+              accentHex={secondaryAccent.hex ?? undefined}
+              topRightBadge={(hasQuestionsLeaderBadge || hasAccuracyLeaderBadge) ? (
+                <div className="flex flex-col items-end gap-1">
+                  {hasQuestionsLeaderBadge && (
+                    <KpiTopBadge icon={BookOpen} label="Mais questões" colorLight="#B45309" colorDark="#FBBF24" />
+                  )}
+                  {hasAccuracyLeaderBadge && (
+                    <KpiTopBadge icon={Target} label="Maior acerto" colorLight="#15803D" colorDark="#4ADE80" />
+                  )}
+                </div>
+              ) : undefined}
+            />
+            <KpiCard
+              title="Ponto fraco"
+              value={kpis?.weakest?.subject ?? (kpis ? 'Sem dados' : '—')}
+              subtitle={kpis?.weakest
+                ? `${kpis.weakest.accuracy}% de acerto em 30 dias · treinar agora`
+                : kpis ? 'Faça 10+ questões de uma matéria' : undefined}
+              loading={kpis === null && !org.is_mock}
+              icon={Flame}
+              href={kpis?.weakest
+                ? `/partners/${slug}/student/banco-de-questoes?subject=${encodeURIComponent(kpis.weakest.subject)}`
+                : `/partners/${slug}/student/meus-erros`}
+              accentColor="#ef4444"
+              accentHex="#ef4444"
+            />
+            <KpiCard
+              title="Último simulado"
+              value={kpis?.last_simulado?.accuracy != null ? `${kpis.last_simulado.accuracy}%` : '—'}
+              subtitle={kpis?.last_simulado
+                ? [
+                    kpis.last_simulado.tri_score ? `Nota TRI ${Math.round(kpis.last_simulado.tri_score)}` : `${kpis.last_simulado.total_questions} questões`,
+                    kpis.last_simulado.delta != null ? `${signed(kpis.last_simulado.delta, ' p.p.')} vs. o anterior` : null,
+                  ].filter(Boolean).join(' · ')
+                : simuladosCount > 0 ? `${simuladosCount} feitos` : 'Faça o primeiro simulado'}
+              loading={kpis === null && !org.is_mock}
+              icon={FileText}
+              href={`/partners/${slug}/student/simulado`}
+              accentColor="var(--brand-accent)"
+              accentHex={org.brand_accent}
+            />
+          </RevealItem>
+
+          {/* ── Hábito: sequência e nível (gamificação, em segundo plano) ── */}
+          <RevealItem className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:gap-4">
             <KpiCard
               title="Sequência"
               value={effectiveCurrentStreak}
@@ -1156,34 +1248,6 @@ export function DashboardClient({
                   }
                 />
               }
-            />
-            <KpiCard
-              title="Questões"
-              value={questionsCount}
-              subtitle="Respondidas por você"
-              icon={BookOpen}
-              href={`/partners/${slug}/student/banco-de-questoes`}
-              accentColor={secondaryAccent.cssVar}
-              accentHex={secondaryAccent.hex ?? undefined}
-              topRightBadge={(hasQuestionsLeaderBadge || hasAccuracyLeaderBadge) ? (
-                <div className="flex flex-col items-end gap-1">
-                  {hasQuestionsLeaderBadge && (
-                    <KpiTopBadge icon={BookOpen} label="Mais questões" colorLight="#B45309" colorDark="#FBBF24" />
-                  )}
-                  {hasAccuracyLeaderBadge && (
-                    <KpiTopBadge icon={Target} label="Maior acerto" colorLight="#15803D" colorDark="#4ADE80" />
-                  )}
-                </div>
-              ) : undefined}
-            />
-            <KpiCard
-              title="Simulados"
-              value={simuladosCount}
-              subtitle="Realizados por você"
-              icon={FileText}
-              href={`/partners/${slug}/student/simulado`}
-              accentColor="var(--brand-accent)"
-              accentHex={org.brand_accent}
             />
             <KpiCard
               title="Nível"

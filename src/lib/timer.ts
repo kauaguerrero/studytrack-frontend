@@ -147,5 +147,11 @@ export function useStudyTimer(slug: string, enabled = true) {
     resume: () => act('/resume'),
     stop: (note?: string) => act('/stop', { note: note || undefined }),
     discard: () => act('/discard'),
+    /** Troca de matéria: encerra o atual (o tempo vai para o diário) e começa outro já rodando. */
+    switchSubject: async (subject: string) => {
+      const r = await act('/stop', {});
+      await act('/start', { subject });
+      return r;
+    },
   };
 }

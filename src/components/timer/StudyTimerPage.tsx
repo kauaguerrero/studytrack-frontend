@@ -10,11 +10,12 @@ import { useOrg } from '@/contexts/OrgContext';
 import { CUSTOM_SUBJECTS } from '@/lib/simuladoSubjects';
 import { formatClock, formatDuration, timerFetch, useStudyTimer, type TimerReport } from '@/lib/timer';
 import { HeroStat, StudentPage, pageCard, primaryBtn } from '@/components/partners/PageShell';
+import { DayBarsChart } from './DayBarsChart';
+import { SubjectPicker } from './SubjectPicker';
 
 export const TIMER_SUBJECTS = [...CUSTOM_SUBJECTS.filter((s) => s.value !== 'Todas').map((s) => s.value), 'Redação', 'Outra'];
 
 const FOCUS_CYCLE = 25 * 60;
-const WEEKDAY = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 const inputCls =
   'w-full rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
@@ -46,7 +47,6 @@ export function StudyTimerPage() {
 
   const timer = t.timer;
   const running = timer?.status === 'running';
-  const maxDay = Math.max(1, ...(report?.by_day ?? []).map((d) => d.seconds));
   const maxSubj = Math.max(1, ...(report?.by_subject ?? []).map((s) => s.seconds));
   const todayTotal = t.todaySeconds + (timer ? t.seconds : 0);
   // anel: um ciclo de foco de 25 min enquanto roda; parado, fica cheio e apagado
@@ -123,22 +123,17 @@ export function StudyTimerPage() {
               </div>
             ) : (
               <div className="mt-6 w-full">
-                <p className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">O que você vai estudar?</p>
-                <div className="mt-3 flex flex-wrap justify-center gap-2" role="radiogroup" aria-label="Matéria">
-                  {TIMER_SUBJECTS.map((s) => (
-                    <button key={s} type="button" role="radio" aria-checked={subject === s} onClick={() => setSubject(s)}
-                      className={`rounded-full px-3.5 py-1.5 text-[13px] font-bold transition ${subject === s ? 'text-white shadow-md' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/[0.07] dark:text-slate-300 dark:hover:bg-white/10'}`}
-                      style={subject === s ? { background: 'var(--brand-primary)' } : undefined}>
-                      {s}
-                    </button>
-                  ))}
+                <p className="text-center text-[15px] font-bold text-slate-800 dark:text-white">O que você vai estudar?</p>
+                <p className="mt-0.5 text-center text-[12.5px] text-slate-500 dark:text-slate-400">Escolha a matéria; o assunto é opcional.</p>
+                <div className="mt-4">
+                  <SubjectPicker value={subject} onPick={setSubject} disabled={busy} />
                 </div>
                 <div className="mx-auto mt-4 flex max-w-md flex-col gap-3 sm:flex-row">
                   <input aria-label="Assunto" className={inputCls} placeholder="Assunto (opcional): ex. Funções" maxLength={120}
                     value={discipline} onChange={(e) => setDiscipline(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !busy) void run(() => t.start(subject, discipline.trim() || null)); }} />
                   <button type="button" disabled={busy} onClick={() => void run(() => t.start(subject, discipline.trim() || null))} className={`${primaryBtn} shrink-0 px-6`}>
-                    <Play className="h-4 w-4" fill="currentColor" strokeWidth={0} /> Começar
+                    <Play className="h-4 w-4" fill="currentColor" strokeWidth={0} /> Começar {subject}
                   </button>
                 </div>
               </div>
@@ -165,17 +160,9 @@ export function StudyTimerPage() {
             </div>
           </div>
 
-          <div className="mt-5 flex h-32 items-end gap-1.5" aria-label="Tempo por dia">
-            {(report?.by_day ?? Array.from({ length: days }, (_, i) => ({ date: String(i), seconds: 0 }))).map((d) => (
-              <div key={d.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
-                <div title={d.date.length > 5 ? `${d.date.slice(8, 10)}/${d.date.slice(5, 7)}: ${formatDuration(d.seconds)}` : undefined}
-                  className="w-full rounded-md transition-all"
-                  style={{ height: `${Math.max(4, (d.seconds / maxDay) * 100)}%`, background: d.seconds ? 'var(--brand-primary)' : 'rgba(148,163,184,0.22)' }} />
-                {days <= 7 && d.date.length > 5 && (
-                  <span className="text-[10px] font-bold uppercase text-slate-400">{WEEKDAY[new Date(`${d.date}T12:00:00`).getDay()]}</span>
-                )}
-              </div>
-            ))}
+          <div className="mt-8">
+            <DayBarsChart days={report?.by_day ?? Array.from({ length: days }, (_, i) => ({ date: String(i), seconds: 0 }))}
+              color="var(--brand-primary)" height={128} showWeekday={days <= 7} />
           </div>
 
           {!report || !report.total_seconds ? (

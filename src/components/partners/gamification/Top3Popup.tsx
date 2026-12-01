@@ -1,10 +1,12 @@
 'use client';
 
+// Popup "você entrou no top 3": pódio do mês (2º · 1º · 3º), quem vem logo atrás e quanto
+// falta para subir mais. Paleta própria para claro e escuro (o tema dos popups só diz qual).
+
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowUpRight, Award, Crown, EyeOff, Gift, Sparkles, Trophy, X, Zap } from 'lucide-react';
+import { ArrowUpRight, Crown, EyeOff, Medal, Swords, Target, X } from 'lucide-react';
 import type { PartnerRankingEntry, PartnerRankingResponse } from '@/types/gamification';
 import { usePopupTheme } from './popupTheme';
-import { getGamificationTitleMeta, getProgressTierMeta } from './titleSystem';
 import { getInitials, getRankingDisplayName, isAnonymousRankingEntry } from '@/lib/ranking-privacy';
 
 interface Props {
@@ -14,450 +16,177 @@ interface Props {
   onDismiss: () => void;
 }
 
-const RANK_THEMES = {
-  1: {
-    gradient: 'linear-gradient(135deg, #FFD700 0%, #F59E0B 50%, #D97706 100%)',
-    glow: '#F59E0B',
-    ring: '#F59E0B55',
-    bg: 'linear-gradient(180deg, #F59E0B18 0%, #F59E0B08 50%, transparent 100%)',
-    textColor: '#FFD700',
-    icon: Crown,
-  },
-  2: {
-    gradient: 'linear-gradient(135deg, #E2E8F0 0%, #94A3B8 50%, #64748B 100%)',
-    glow: '#94A3B8',
-    ring: '#94A3B844',
-    bg: 'linear-gradient(180deg, #94A3B812 0%, #94A3B806 50%, transparent 100%)',
-    textColor: '#CBD5E1',
-    icon: Trophy,
-  },
-  3: {
-    gradient: 'linear-gradient(135deg, #CD7F32 0%, #B45309 50%, #92400E 100%)',
-    glow: '#B45309',
-    ring: '#B4530944',
-    bg: 'linear-gradient(180deg, #B4530912 0%, #B4530906 50%, transparent 100%)',
-    textColor: '#D97706',
-    icon: Award,
-  },
+const MEDAL = {
+  1: { from: '#fde68a', via: '#f59e0b', to: '#b45309', text: '#92400e', glow: 'rgba(245,158,11,0.45)', height: 118, label: 'Ouro' },
+  2: { from: '#f1f5f9', via: '#94a3b8', to: '#475569', text: '#334155', glow: 'rgba(148,163,184,0.45)', height: 88, label: 'Prata' },
+  3: { from: '#fed7aa', via: '#c2410c', to: '#7c2d12', text: '#7c2d12', glow: 'rgba(194,65,12,0.4)', height: 68, label: 'Bronze' },
 } as const;
 
-const ROW_HEIGHT = 58;
-const ROW_GAP = 8;
-const SWAP_DELAY = 1.1;
-const SWAP_DURATION = 1.2;
+const pts = (n: number) => n.toLocaleString('pt-BR');
+const firstName = (s: string) => s.split(' ')[0] || s;
 
-function formatPoints(pts: number): string {
-  return pts.toLocaleString('pt-BR');
-}
-
-function FloatingParticles() {
-  const data = [
-    { left: 12, top: 18, delay: 0.2, duration: 4.4, size: 4 },
-    { left: 84, top: 16, delay: 1.1, duration: 5.2, size: 5 },
-    { left: 26, top: 68, delay: 0.6, duration: 4.8, size: 3 },
-    { left: 72, top: 62, delay: 1.5, duration: 5.4, size: 4 },
-    { left: 56, top: 34, delay: 0.9, duration: 4.6, size: 3 },
-  ];
-
+function Avatar({ entry, isSelf, size, ring }: { entry: PartnerRankingEntry; isSelf: boolean; size: number; ring: string }) {
+  const anon = isAnonymousRankingEntry(entry, isSelf);
+  const style = { width: size, height: size, boxShadow: `0 0 0 3px ${ring}` };
+  if (anon) {
+    return <div className="flex items-center justify-center rounded-full bg-slate-600 text-white" style={style}><EyeOff className="h-4 w-4" /></div>;
+  }
+  if (entry.avatar_url) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={entry.avatar_url} alt="" className="rounded-full object-cover" style={style} />;
+  }
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      {data.map((p, i) => (
-        <motion.div
-          key={i}
-          className="absolute rounded-full"
-          style={{
-            width: p.size,
-            height: p.size,
-            left: `${p.left}%`,
-            top: `${p.top}%`,
-            background: 'rgba(245, 158, 11, 0.22)',
-          }}
-          animate={{ y: [0, -22, 0], opacity: [0.2, 0.65, 0.2], scale: [1, 1.3, 1] }}
-          transition={{ duration: p.duration, delay: p.delay, repeat: Infinity, ease: 'easeInOut' }}
-        />
-      ))}
-    </div>
-  );
-}
-
-function RankingSliceRow({
-  entry,
-  isSelf,
-  rankOverride,
-  forcePrize,
-  highlight,
-  popupTheme,
-}: {
-  entry: PartnerRankingEntry;
-  isSelf: boolean;
-  rankOverride?: number;
-  forcePrize?: boolean;
-  highlight?: boolean;
-  popupTheme: ReturnType<typeof usePopupTheme>;
-}) {
-  const rank = rankOverride ?? entry.rank;
-  const isTop3 = rank <= 3;
-  const theme = isTop3 ? RANK_THEMES[rank as 1 | 2 | 3] : null;
-  const isPrize = forcePrize ?? isTop3;
-  const titleMeta = getGamificationTitleMeta(entry.gamification_title);
-  const progressMeta = getProgressTierMeta(entry.progress_tier);
-  const ProgressIcon = progressMeta.Icon;
-  const isAnonymous = isAnonymousRankingEntry(entry, isSelf);
-
-  return (
-    <div
-      className="group relative flex h-[58px] items-center gap-3 rounded-xl px-3 py-2"
-      style={
-        highlight
-          ? {
-              background: 'color-mix(in srgb, var(--brand-primary) 10%, transparent)',
-              boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--brand-primary) 25%, transparent)',
-            }
-          : {
-              ...popupTheme.rankingRowStyle,
-            }
-      }
-    >
-      <div className="flex w-8 shrink-0 items-center justify-center">
-        {theme ? (
-          <div
-            className="flex h-6.5 w-6.5 items-center justify-center rounded-lg"
-            style={{ background: theme.bg, border: `1px solid ${theme.ring}` }}
-          >
-            <theme.icon className="h-3 w-3" style={{ color: theme.textColor }} />
-          </div>
-        ) : (
-          <span className={`text-[11px] font-bold tabular-nums ${popupTheme.rankingRowSubtextClass}`}>{rank}</span>
-        )}
-      </div>
-
-      <div className="relative shrink-0">
-        {isAnonymous ? (
-          <div
-            className="flex h-8 w-8 items-center justify-center rounded-full text-white"
-            style={{
-              background: isSelf ? 'var(--brand-primary)' : 'linear-gradient(135deg, #475569, #334155)',
-              border: isSelf
-                ? '2px solid var(--brand-primary)'
-                : theme
-                  ? `2px solid ${theme.glow}44`
-                  : '2px solid #475569',
-            }}
-          >
-            <EyeOff className="h-3.5 w-3.5" />
-          </div>
-        ) : entry.avatar_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={entry.avatar_url}
-            alt=""
-            className="h-8 w-8 rounded-full object-cover"
-            style={{
-              border: isSelf
-                ? '2px solid var(--brand-primary)'
-                : theme
-                  ? `2px solid ${theme.glow}55`
-                  : '2px solid transparent',
-            }}
-          />
-        ) : (
-          <div
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-bold text-white"
-            style={{
-              background: isSelf
-                ? 'var(--brand-primary)'
-                : theme
-                  ? theme.gradient
-                  : 'linear-gradient(135deg, #334155, #1E293B)',
-              border: isSelf
-                ? '2px solid var(--brand-primary)'
-                : theme
-                  ? `2px solid ${theme.glow}44`
-                  : '2px solid #475569',
-            }}
-          >
-            {getInitials(entry.full_name)}
-          </div>
-        )}
-
-        {isSelf && (
-          <motion.div
-            className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-slate-950"
-            style={{ background: 'var(--brand-primary)' }}
-            animate={{ scale: [1, 1.15, 1] }}
-            transition={{ duration: 2.2, repeat: Infinity }}
-          />
-        )}
-      </div>
-
-      <div className="min-w-0 flex-1">
-        <p
-          className={`truncate text-[13px] font-semibold ${popupTheme.rankingRowTextClass}`}
-          style={isSelf ? { color: 'var(--brand-ink, var(--brand-primary))' } : undefined}
-        >
-          {getRankingDisplayName(entry, { isSelf, withYouSuffix: true })}
-        </p>
-        <div className="mt-0.5 flex items-center gap-1">
-          <ProgressIcon className="h-2.5 w-2.5" style={{ color: progressMeta.color }} />
-          <p className="text-[9px] font-semibold" style={{ color: progressMeta.color }}>
-            {progressMeta.title}
-          </p>
-        </div>
-        <p className={`text-[9px] ${popupTheme.rankingRowSubtextClass}`}>{titleMeta.title}</p>
-      </div>
-
-      <div className="flex shrink-0 flex-col items-end gap-1">
-        <div className="flex items-center gap-1">
-          {isPrize && <Zap className="h-3 w-3" style={{ color: 'var(--brand-ink, var(--brand-primary))' }} />}
-          <span
-            className={`text-[13px] font-extrabold tabular-nums ${popupTheme.rankingRowValueClass}`}
-            style={isTop3 && theme ? { color: theme.textColor } : undefined}
-          >
-            {formatPoints(entry.monthly_points)}
-          </span>
-        </div>
-        {isPrize ? (
-          <span
-            className="flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold text-white"
-            style={{
-              background:
-                'linear-gradient(135deg, var(--brand-primary), color-mix(in srgb, var(--brand-primary) 80%, #000))',
-            }}
-          >
-            <Gift className="h-2 w-2" />
-            aprovação
-          </span>
-        ) : (
-          <span className={`text-[9px] font-medium ${popupTheme.rankingRowSubtextClass}`}>pts</span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function PrizeZoneDivider({ cutoff }: { cutoff: number }) {
-  return (
-    <div className="relative my-2 flex items-center gap-3 px-1">
-      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-500/20 to-transparent" />
-      <span className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-amber-500/50">
-        <Gift className="h-2.5 w-2.5" />
-        líderes do mês — top {cutoff}
-      </span>
-      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-500/20 to-transparent" />
+    <div className="flex items-center justify-center rounded-full bg-gradient-to-br from-slate-500 to-slate-700 font-bold text-white"
+      style={{ ...style, fontSize: size * 0.34 }}>
+      {getInitials(entry.full_name)}
     </div>
   );
 }
 
 export function Top3Popup({ position, ranking, slug, onDismiss }: Props) {
-  const shouldReduce = useReducedMotion();
-  const theme = usePopupTheme('ranking');
-  const selfEntry = ranking?.user_context?.self ?? null;
-  const currentTop4 = (ranking?.ranking ?? []).slice(0, 4);
-  const canShowShift =
-    !!selfEntry &&
-    selfEntry.rank === position &&
-    position >= 1 &&
-    position <= 3 &&
-    currentTop4.length >= 4;
+  const reduce = !!useReducedMotion();
+  const { isDark } = usePopupTheme('ranking');
+  const self = ranking?.user_context?.self ?? null;
+  const list = ranking?.ranking ?? [];
+  const byRank = (r: number) => list.find((e) => e.rank === r) ?? null;
+  const podium = ([2, 1, 3] as const).map((r) => ({ rank: r, entry: byRank(r) }));
+  const chaser = byRank(4);
+  const selfPts = self?.monthly_points ?? byRank(position)?.monthly_points ?? 0;
+  const above = position > 1 ? byRank(position - 1) : null;
+  const below = byRank(position + 1);
+  const cutoff = ranking?.prize_cutoff ?? 3;
 
-  const beforeRows = canShowShift
-    ? currentTop4.map((entry) => {
-        if (entry.user_id === selfEntry?.user_id) return { ...entry, rank: 4 };
-        if (entry.rank > position && entry.rank <= 4) return { ...entry, rank: entry.rank - 1 };
-        return entry;
-      }).sort((a, b) => a.rank - b.rank)
-    : currentTop4;
+  const goal = position === 1
+    ? below ? { icon: Crown, text: `Você lidera com ${pts(selfPts - below.monthly_points)} pts de vantagem sobre ${firstName(getRankingDisplayName(below, {}))}.` } : null
+    : above ? { icon: Target, text: `Faltam ${pts(Math.max(1, above.monthly_points - selfPts + 1))} pts para passar ${firstName(getRankingDisplayName(above, {}))} e ficar em ${position - 1}º.` } : null;
 
-  const handleOpenRanking = () => {
-    window.location.assign(`/partners/${slug}/student/ranking`);
-  };
+  const c = isDark
+    ? { card: 'bg-slate-950 text-white ring-1 ring-white/10', muted: 'text-white/55', soft: 'text-white/75', panel: 'bg-white/[0.04] ring-1 ring-white/10', close: 'text-white/60 hover:bg-white/10', secondary: 'bg-white/[0.06] text-white hover:bg-white/10 ring-1 ring-white/10', base: '#0f172a' }
+    : { card: 'bg-white text-slate-900 ring-1 ring-slate-200', muted: 'text-slate-500', soft: 'text-slate-600', panel: 'bg-slate-50 ring-1 ring-slate-200/80', close: 'text-slate-500 hover:bg-slate-100', secondary: 'bg-slate-100 text-slate-800 hover:bg-slate-200', base: '#ffffff' };
+  const m = MEDAL[position];
 
   return (
     <motion.div
-      className="fixed inset-0 z-[9500] flex items-center justify-center px-4 py-4 sm:py-6"
-      style={{
-        ...theme.overlayStyle,
-        paddingTop: 'max(env(safe-area-inset-top), 1rem)',
-        paddingRight: 'max(env(safe-area-inset-right), 1rem)',
-        paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)',
-        paddingLeft: 'max(env(safe-area-inset-left), 1rem)',
-      }}
-      initial={shouldReduce ? {} : { opacity: 0 }}
-      animate={shouldReduce ? {} : { opacity: 1 }}
-      exit={shouldReduce ? {} : { opacity: 0 }}
-      transition={{ duration: 0.25 }}
-      aria-live="polite"
-      aria-label={`Você entrou no top ${position}`}
+      className="fixed inset-0 z-[9500] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)', paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)' }}
+      initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      onClick={(e) => { if (e.target === e.currentTarget) onDismiss(); }}
     >
       <motion.div
-        className="relative flex w-full max-w-[920px] flex-col overflow-hidden rounded-[30px] shadow-[0_40px_120px_rgba(0,0,0,0.5)]"
-        style={{ ...theme.cardStyle, maxHeight: 'min(92dvh, 760px)' }}
-        initial={shouldReduce ? {} : { y: 20, opacity: 0, scale: 0.985 }}
-        animate={shouldReduce ? {} : { y: 0, opacity: 1, scale: 1 }}
-        exit={shouldReduce ? {} : { y: 20, opacity: 0, scale: 0.985 }}
-        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+        role="dialog" aria-modal="true" aria-label={`Você está em ${position}º lugar no ranking`}
+        className={`relative flex w-full max-w-[520px] flex-col overflow-hidden rounded-[28px] shadow-[0_40px_120px_-20px_rgba(0,0,0,0.55)] ${c.card}`}
+        style={{ maxHeight: 'min(92dvh, 780px)' }}
+        initial={reduce ? false : { y: 24, scale: 0.97, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }}
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
       >
-        <div className="pointer-events-none absolute inset-0">
-          <div className="absolute -left-16 top-14 h-44 w-44 rounded-full bg-white/5 blur-3xl" />
-          <div
-            className="absolute -right-10 top-6 h-48 w-48 rounded-full blur-3xl"
-            style={{ background: 'color-mix(in srgb, var(--brand-primary) 20%, transparent)' }}
-          />
-          <FloatingParticles />
-        </div>
+        {/* Brilho da medalha atrás do topo */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-72"
+          style={{ background: `radial-gradient(60% 100% at 50% 0%, ${m.glow}, transparent 70%)` }} />
+        {!reduce && Array.from({ length: 14 }).map((_, i) => (
+          <motion.span key={i} aria-hidden className="pointer-events-none absolute top-0 h-2 w-1 rounded-sm"
+            style={{ left: `${6 + ((i * 37) % 88)}%`, background: [m.via, '#38bdf8', '#a78bfa', '#34d399'][i % 4] }}
+            initial={{ y: -20, opacity: 0, rotate: 0 }}
+            animate={{ y: 220 + (i % 5) * 30, opacity: [0, 1, 1, 0], rotate: 180 + i * 40 }}
+            transition={{ duration: 2.2 + (i % 4) * 0.3, delay: 0.2 + (i % 7) * 0.08, ease: 'easeOut' }} />
+        ))}
 
-        <div className={`relative z-10 flex items-start justify-between gap-3 px-4 py-3 sm:gap-4 sm:px-5 ${theme.isDark ? 'border-b border-white/8' : 'border-b border-slate-200/80'}`}>
-          <div className="flex min-w-0 items-start gap-3">
-            <div
-              className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
-              style={{
-                background: 'color-mix(in srgb, var(--brand-primary) 16%, transparent)',
-                color: '#fde68a',
-              }}
+        <button type="button" onClick={onDismiss} aria-label="Fechar"
+          className={`absolute right-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full transition ${c.close}`}>
+          <X className="h-4 w-4" />
+        </button>
+
+        <div className="relative z-10 overflow-y-auto px-5 pb-5 pt-7 sm:px-7">
+          {/* Cabeçalho centralizado: medalha + título */}
+          <div className="flex flex-col items-center text-center">
+            <motion.div
+              className="flex h-16 w-16 items-center justify-center rounded-full text-[26px] font-black shadow-lg"
+              style={{ background: `linear-gradient(145deg, ${m.from}, ${m.via} 55%, ${m.to})`, color: '#fff', boxShadow: `0 12px 30px -8px ${m.glow}, inset 0 2px 0 rgba(255,255,255,0.5)` }}
+              initial={reduce ? false : { scale: 0.4, rotate: -20 }} animate={{ scale: 1, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 16, delay: 0.1 }}
             >
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className={`text-[10px] font-bold uppercase tracking-[0.22em] ${theme.mutedClass}`}>
-                Movimento no ranking
-              </p>
-              <h2 className={`mt-1 text-lg font-black sm:text-[28px] ${theme.titleClass}`}>
-                Você entrou no top 3
-              </h2>
-              <p className={`mt-1.5 max-w-xl text-[13px] leading-relaxed sm:text-sm ${theme.bodyClass}`}>
-                Você está no topo do ranking. A disputa acontece logo abaixo.
-              </p>
-            </div>
+              {position === 1 ? <Crown className="h-7 w-7" /> : <span className="drop-shadow">{position}º</span>}
+            </motion.div>
+            <p className={`mt-4 text-[11px] font-bold uppercase tracking-[0.2em] ${c.muted}`}>Ranking do mês</p>
+            <h2 className="mt-1 text-[26px] font-black leading-tight sm:text-[30px]">
+              {position === 1 ? 'Você está em 1º lugar!' : `Você subiu para o ${position}º lugar`}
+            </h2>
+            <p className={`mt-1.5 max-w-sm text-[14px] leading-relaxed ${c.soft}`}>
+              Você entrou no top {cutoff}, a zona de aprovação do mês. Agora é segurar a posição.
+            </p>
           </div>
 
-          <button
-            onClick={onDismiss}
-            className={`rounded-full p-2 transition-colors ${theme.closeButtonClass}`}
-            aria-label="Fechar"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="relative z-10 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-5">
-          <div className="space-y-3">
-            <div className="rounded-[24px] p-3.5 sm:p-4" style={theme.elevatedPanelStyle}>
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <Crown className="h-4 w-4 text-amber-300" />
-                  <p className={`text-xs font-bold uppercase tracking-[0.16em] ${theme.rankingRowSubtextClass}`}>
-                    Trecho do ranking
-                  </p>
-                </div>
-                <div className={`rounded-full border px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.14em] ${theme.rankingRowSubtextClass}`} style={theme.panelStyle}>
-                  top 4 -&gt; top 3
-                </div>
-              </div>
-
-              {beforeRows.length > 0 ? (
-                <div className="rounded-2xl p-2.5" style={theme.panelStyle}>
-                  <div className="mb-2 flex items-center justify-between gap-3 px-1">
-                    <div>
-                      <p className={`text-[9px] font-bold uppercase tracking-[0.14em] ${theme.rankingRowSubtextClass}`}>
-                        Antes da sua questão
+          {/* Pódio 2º · 1º · 3º */}
+          <div className="mt-6 grid grid-cols-3 items-end gap-2.5 sm:gap-3">
+            {podium.map(({ rank, entry }, i) => {
+              const med = MEDAL[rank];
+              const isSelf = !!entry && entry.user_id === self?.user_id;
+              return (
+                <div key={rank} className="flex min-w-0 flex-col items-center">
+                  {entry ? (
+                    <motion.div className="mb-2 flex min-w-0 max-w-full flex-col items-center"
+                      initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.45 + i * 0.12 }}>
+                      <div className="relative">
+                        <Avatar entry={entry} isSelf={isSelf} size={rank === 1 ? 56 : 46} ring={isSelf ? 'var(--brand-primary)' : med.via} />
+                        {rank === 1 && <Crown className="absolute -top-4 left-1/2 h-5 w-5 -translate-x-1/2 text-amber-400 drop-shadow" />}
+                      </div>
+                      <p className="mt-1.5 max-w-full truncate text-[13px] font-bold">
+                        {isSelf ? 'Você' : firstName(getRankingDisplayName(entry, { isSelf }))}
                       </p>
-                      <p className={`mt-0.5 text-[13px] font-semibold ${theme.softTextClass}`}>
-                        Você estava logo abaixo da zona de liderança.
-                      </p>
-                    </div>
-                    {canShowShift && (
-                      <motion.div
-                        className="rounded-full border border-emerald-400/15 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.14em] text-emerald-300"
-                        initial={shouldReduce ? {} : { opacity: 0 }}
-                        animate={shouldReduce ? {} : { opacity: [0, 0, 1] }}
-                        transition={{ duration: SWAP_DELAY + SWAP_DURATION + 0.3 }}
-                      >
-                        agora você está dentro
-                      </motion.div>
-                    )}
-                  </div>
-
-                  <div
-                    className="relative overflow-hidden rounded-2xl"
-                    style={{ height: currentTop4.length * ROW_HEIGHT + (currentTop4.length - 1) * ROW_GAP + 30 }}
+                      <p className={`text-[12px] font-semibold tabular-nums ${c.muted}`}>{pts(entry.monthly_points)} pts</p>
+                    </motion.div>
+                  ) : (
+                    <p className={`mb-2 text-[12px] ${c.muted}`}>vaga livre</p>
+                  )}
+                  <motion.div
+                    className="relative flex w-full items-start justify-center overflow-hidden rounded-t-2xl pt-2"
+                    style={{
+                      background: `linear-gradient(180deg, ${med.from}, ${med.via} 70%, ${med.to})`,
+                      boxShadow: isSelf ? `0 0 0 3px ${c.base}, 0 0 0 5px var(--brand-primary)` : undefined,
+                    }}
+                    initial={reduce ? false : { height: 0 }} animate={{ height: med.height }}
+                    transition={{ duration: 0.7, delay: 0.2 + i * 0.1, ease: [0.22, 1, 0.36, 1] }}
                   >
-                    <div className="absolute inset-x-0 top-0 z-0">
-                      <PrizeZoneDivider cutoff={ranking?.prize_cutoff ?? 3} />
-                    </div>
-
-                    <div className="absolute inset-x-0 top-[30px]">
-                      {beforeRows.map((entry) => {
-                        const isSelf = entry.user_id === selfEntry?.user_id;
-                        const finalRank = currentTop4.find((item) => item.user_id === entry.user_id)?.rank ?? entry.rank;
-                        const initialY = (entry.rank - 1) * (ROW_HEIGHT + ROW_GAP);
-                        const finalY = (finalRank - 1) * (ROW_HEIGHT + ROW_GAP);
-
-                        return (
-                          <motion.div
-                            key={entry.user_id}
-                            className="absolute inset-x-0"
-                            initial={shouldReduce ? {} : { y: initialY, opacity: 0 }}
-                            animate={
-                              shouldReduce
-                                ? { y: finalY, opacity: 1 }
-                                : { y: finalY, opacity: 1 }
-                            }
-                            transition={{
-                              opacity: { duration: 0.35, delay: 0.15 },
-                              y: {
-                                duration: canShowShift ? SWAP_DURATION : 0.45,
-                                delay: canShowShift ? SWAP_DELAY : 0.15,
-                                ease: [0.22, 1, 0.36, 1],
-                              },
-                            }}
-                          >
-                            <RankingSliceRow
-                              entry={entry}
-                              isSelf={isSelf}
-                              rankOverride={finalRank}
-                              highlight={isSelf}
-                              forcePrize={finalRank <= (ranking?.prize_cutoff ?? 3)}
-                              popupTheme={theme}
-                            />
-                          </motion.div>
-                        );
-                      })}
-                    </div>
-                  </div>
+                    <span aria-hidden className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/40 to-transparent" />
+                    <span className="relative text-[22px] font-black text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]">{rank}</span>
+                  </motion.div>
                 </div>
-              ) : (
-                <div className="rounded-xl px-4 py-5 text-center" style={theme.panelStyle}>
-                  <p className={`text-sm font-semibold ${theme.softTextClass}`}>Ranking indisponível no momento</p>
-                </div>
-              )}
-            </div>
+              );
+            })}
+          </div>
 
-            <div className="rounded-2xl px-4 py-3" style={theme.elevatedPanelStyle}>
-              <div className="flex items-start gap-3">
-                <Trophy className="mt-0.5 h-4 w-4 text-amber-300" />
-                <p className={`text-[13px] leading-relaxed ${theme.softTextClass}`}>
-                  Agora você está visível na zona mais disputada do mês. O objetivo continua o mesmo: sustentar a posição e correr para os <span className={`font-black ${theme.titleClass}`}>1.000 pts</span>.
-                </p>
+          {/* Logo atrás + meta */}
+          <div className={`mt-4 space-y-2 rounded-2xl p-3 ${c.panel}`}>
+            {chaser && (
+              <div className="flex items-center gap-3">
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[12px] font-black ${isDark ? 'bg-white/10' : 'bg-white ring-1 ring-slate-200'}`}>4º</span>
+                <Avatar entry={chaser} isSelf={false} size={32} ring="transparent" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13.5px] font-bold">{getRankingDisplayName(chaser, {})}</p>
+                  <p className={`text-[12px] ${c.muted}`}>logo atrás do pódio</p>
+                </div>
+                <span className="flex items-center gap-1 text-[13px] font-bold tabular-nums">
+                  <Swords className="h-3.5 w-3.5 text-rose-500" /> {pts(chaser.monthly_points)} pts
+                </span>
               </div>
-            </div>
+            )}
+            {goal && (
+              <div className={`flex items-start gap-2.5 ${chaser ? `border-t pt-2 ${isDark ? 'border-white/10' : 'border-slate-200'}` : ''}`}>
+                <goal.icon className="mt-0.5 h-4 w-4 shrink-0" style={{ color: m.via }} />
+                <p className={`text-[13.5px] leading-snug ${c.soft}`}>{goal.text}</p>
+              </div>
+            )}
           </div>
         </div>
 
-        <div className={`relative z-10 flex flex-col gap-3 px-4 py-3 sm:flex-row sm:px-5 ${theme.isDark ? 'border-t border-white/8' : 'border-t border-slate-200/80'}`}>
-          <button
-            onClick={onDismiss}
-            className={`flex-1 rounded-2xl border px-4 py-3 text-sm font-bold transition-colors ${theme.secondaryButtonClass}`}
-          >
-            Fechar
+        <div className={`relative z-10 flex flex-col-reverse gap-2 border-t px-5 py-4 sm:flex-row sm:px-7 ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
+          <button type="button" onClick={onDismiss} className={`flex-1 rounded-2xl px-4 py-3 text-sm font-bold transition ${c.secondary}`}>
+            Continuar estudando
           </button>
-          <button
-            type="button"
-            onClick={handleOpenRanking}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-black transition-opacity hover:opacity-90 ${theme.primaryButtonClass}`}
-            style={theme.primaryButtonStyle}
-          >
-            Ver ranking completo
-            <ArrowUpRight className="h-4 w-4" />
+          <button type="button" onClick={() => window.location.assign(`/partners/${slug}/student/ranking`)}
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-black text-white shadow-lg transition hover:brightness-110"
+            style={{ background: 'linear-gradient(135deg, var(--brand-primary), color-mix(in srgb, var(--brand-primary) 70%, #000))' }}>
+            <Medal className="h-4 w-4" /> Ver ranking completo <ArrowUpRight className="h-4 w-4" />
           </button>
         </div>
       </motion.div>
