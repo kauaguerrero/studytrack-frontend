@@ -162,7 +162,7 @@ describe('WeekBoard', () => {
     const m = within(day('QUA 11/11')).getByRole('meter');
     expect(m).toHaveAttribute('aria-valuenow', '100');
     expect(m).toHaveAccessibleName('Carga do dia: Pesado');
-    expect(within(day('QUA 11/11')).getByText('216/120min')).toBeInTheDocument();
+    expect(m).toHaveTextContent('216/120min');
   });
   it('CT-W18b barra do dia é o progresso: 1/1 enche a barra', () => {
     board([item({ status: 'done', minutes: 30 })]);
@@ -251,20 +251,22 @@ describe('WeekBoard', () => {
     const { container } = board([it1], { highlightIds: new Set([it1.id]) });
     expect(container.querySelector('.ring-amber-400')).not.toBeNull();
   });
-  it('CT-W31 com mais de 3 cards aparece "+N · role para ver"', () => {
+  it('CT-W31 com mais de 3 cards aparece "+N itens · ver o dia inteiro", que abre o foco', () => {
     board([item(), item(), item(), item({ kind: 'review' }), item()]);
-    expect(within(day('QUA 11/11')).getByText('+2 · role para ver')).toBeInTheDocument();
+    const more = within(day('QUA 11/11')).getByRole('button', { name: '+2 itens, ver o dia inteiro' });
+    fireEvent.click(more);
+    expect(screen.getByRole('dialog', { name: /Dia em foco: QUA 11\/11/ })).toBeInTheDocument();
   });
   it('CT-W32 com 3 cards não há rolagem', () => {
     board([item(), item(), item()]);
-    expect(screen.queryByText(/role para ver/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /ver o dia inteiro/ })).toBeNull();
   });
-  it('CT-W33 dica de rolagem some quando os cards voltam a ser 3', () => {
+  it('CT-W33 aviso some quando os cards voltam a ser 3', () => {
     const its = [item(), item(), item(), item()];
     const r = board(its);
-    expect(screen.getByText('+1 · role para ver')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '+1 item, ver o dia inteiro' })).toBeInTheDocument();
     r.rerender(<WeekBoard days={week()} items={its.slice(0, 3)} today={TODAY} onMove={r.onMove} onOpenItem={r.onOpenItem} onOpenReviews={r.onOpenReviews} />);
-    expect(screen.queryByText(/role para ver/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /ver o dia inteiro/ })).toBeNull();
   });
 });
 

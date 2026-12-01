@@ -894,7 +894,9 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
 
         {/* Page content — extra bottom padding on mobile for bottom tab bar */}
         <main className={cn('partner-main min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 pb-24 md:pb-8', compactSidebar ? 'md:p-5' : 'md:p-8')}>
-          {children}
+          {/* Aluno: largura máxima em telas muito largas (zoom 50–67%, monitor ultrawide) para as
+              linhas de texto e os cards não se esticarem por 2.000+ px. Até ~1900 px nada muda. */}
+          {isPartnerStudent ? <div className="mx-auto w-full max-w-[1760px]">{children}</div> : children}
         </main>
         {showTimerWidget && <StudyTimerWidget slug={org.slug} />}
       </div>
