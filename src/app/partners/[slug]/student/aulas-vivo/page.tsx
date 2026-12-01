@@ -129,8 +129,17 @@ function StudentAulasVivoContent() {
 
   const brandPrimary = org.brand_primary || '#2563eb';
   const nextClass = dashboard?.next_class ?? null;
-  const countdown = nextClass && nextClass.status === 'scheduled' ? formatCountdown(nextClass.starts_at, now) : null;
   const isLive = nextClass?.status === 'live';
+  // O backend marca `status: 'live'` assim que o servidor termina de
+  // provisionar, o que pode ser até 30 min ANTES do horário marcado (lead
+  // time de provisionamento). O botão só deve liberar quando o horário
+  // marcado realmente chegou, mesmo que a sala já esteja pronta — por isso
+  // o countdown continua aparecendo (baseado em `starts_at`, não no
+  // `status`) até esse horário, mesmo com a sala já em 'live'.
+  const countdown = nextClass && (nextClass.status === 'scheduled' || isLive)
+    ? formatCountdown(nextClass.starts_at, now)
+    : null;
+  const canJoin = isLive && !countdown;
   const isWaiting = Boolean(nextClass) && joiningId === nextClass?.id;
 
   // ── Aguardando a sala ficar pronta (depois disso, a aula abre numa aba
@@ -200,7 +209,7 @@ function StudentAulasVivoContent() {
                 )}
                 <BrandButton
                   onClick={() => nextClass && handleJoin(nextClass)}
-                  disabled={!isLive}
+                  disabled={!canJoin}
                   color={HERO_ACCENT_COLOR}
                 >
                   Entrar na aula
