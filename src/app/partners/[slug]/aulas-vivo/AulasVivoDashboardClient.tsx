@@ -171,8 +171,15 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
   const focusClass = dashboard?.focus_class ?? null;
   const isLive = focusClass?.status === 'live';
   const isScheduled = focusClass?.status === 'scheduled';
-  const secondsUntilStart = focusClass && isScheduled
-    ? Math.max(0, Math.round((new Date(focusClass.starts_at).getTime() - now) / 1000))
+  const startsAtMs = focusClass ? new Date(focusClass.starts_at).getTime() : null;
+  // O backend marca `status: 'live'` assim que o servidor termina de
+  // provisionar, o que pode ser até 30 min ANTES do horário marcado (lead
+  // time de provisionamento). O botão só deve liberar quando o horário
+  // marcado realmente chegou, mesmo que a sala já esteja pronta.
+  const hasReachedStart = startsAtMs != null && now >= startsAtMs;
+  const canJoin = isLive && hasReachedStart;
+  const secondsUntilStart = focusClass && (isScheduled || isLive) && !hasReachedStart && startsAtMs != null
+    ? Math.max(0, Math.round((startsAtMs - now) / 1000))
     : null;
 
   const kpiTiles = useMemo(() => {
@@ -263,7 +270,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
               <div className="flex h-full flex-wrap items-center justify-between gap-4">
                 <div className="min-w-0 flex-1">
                   <div className="mb-1.5 flex items-center gap-2">
-                    {isLive ? (
+                    {canJoin ? (
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wide text-emerald-300">
                         <Radio className="h-3 w-3" /> Ao vivo
                       </span>
@@ -307,7 +314,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                   ) : (
                     <BrandButton
                       onClick={() => focusClass && handleJoin(focusClass)}
-                      disabled={!isLive || joiningId === focusClass?.id}
+                      disabled={!canJoin || joiningId === focusClass?.id}
                       color={HERO_ACCENT_COLOR}
                       className="w-full !justify-center"
                     >
@@ -315,7 +322,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                       Entrar na aula
                     </BrandButton>
                   )}
-                  {isScheduled && secondsUntilStart != null && (
+                  {secondsUntilStart != null && (
                     <p className="text-center text-[10.5px] font-semibold leading-tight text-white/55">
                       {formatCountdownWithSeconds(secondsUntilStart)}
                     </p>
