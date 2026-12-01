@@ -248,7 +248,7 @@ function StudentAulasVivoContent() {
 
       {/* ── Sobre a aula + participação ─────────────────────────────────── */}
       <div className="grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-2">
-        <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden">
+        <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
           <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
             <SectionTitle kicker="Detalhes" title="Sobre a aula" hex={org.brand_primary} />
             <div className="min-h-0 flex-1 overflow-y-auto text-[12.5px] text-slate-600 dark:text-white/60">
@@ -257,7 +257,7 @@ function StudentAulasVivoContent() {
           </div>
         </ElevatedCard>
 
-        <ElevatedCard accentColor="var(--brand-secondary)" className="flex min-h-0 flex-col overflow-hidden">
+        <ElevatedCard accentColor="var(--brand-secondary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
           <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
             <SectionTitle kicker="Histórico" title="Sua participação em aulas ao vivo" hex={org.brand_primary} />
             <div className="flex min-h-0 flex-1 items-center gap-4">
@@ -286,7 +286,7 @@ function StudentAulasVivoContent() {
 
       {/* ── Desempenho + últimas aulas ───────────────────────────────────── */}
       <div className="grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-2">
-        <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden">
+        <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
           <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
             <div className="flex items-start justify-between gap-3">
               <SectionTitle kicker="Tendência" title="Seu desempenho nas aulas ao vivo" hex={org.brand_primary} />
@@ -308,7 +308,7 @@ function StudentAulasVivoContent() {
           </div>
         </ElevatedCard>
 
-        <ElevatedCard accentColor="var(--brand-secondary)" className="flex min-h-0 flex-col overflow-hidden">
+        <ElevatedCard accentColor="var(--brand-secondary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
           <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
             <SectionTitle
               kicker="Histórico"
