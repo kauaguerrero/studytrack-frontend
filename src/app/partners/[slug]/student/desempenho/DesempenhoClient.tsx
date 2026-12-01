@@ -17,7 +17,6 @@ import {
 } from 'recharts';
 import {
   AlertCircle,
-  ArrowLeft,
   ArrowRight,
   Award,
   BarChart3,
@@ -36,10 +35,12 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { reportError } from '@/lib/reportError';
 import { useOrg } from '@/contexts/OrgContext';
+import { StudentPage } from '@/components/partners/PageShell';
 import { toast } from 'sonner';
 import { ESSAY_TYPE_CONFIGS, normalizeEssayType, pickDominantEssayType, type EssayType } from '@/lib/essay-types';
 import { cn } from '@/lib/utils';
 import { RevealGroup, RevealItem } from '@/components/partners/founder-ui';
+import { StudyTimeKpi } from '@/components/timer/StudyTimeKpi';
 import { StreakFlame } from '@/components/partners/gamification/StreakFlame';
 import { getStreakStage } from '@/components/partners/gamification/streakEvolution';
 import { readableBrandText } from '@/lib/brand-color';
@@ -439,10 +440,13 @@ function MetricShell({
   className,
   children,
   accent,
+  tinted,
 }: {
   className?: string;
   children: React.ReactNode;
   accent?: string;
+  /** KPI: fundo levemente tingido pela cor da métrica (os cartões deixam de ser todos iguais). */
+  tinted?: boolean;
 }) {
   return (
     <section
@@ -450,6 +454,7 @@ function MetricShell({
         'partner-elevated-card partner-elevated-card-hover group relative overflow-hidden rounded-[24px] border-0 bg-white p-5 transition-all duration-200 dark:bg-slate-900',
         className,
       )}
+      style={tinted && accent ? { backgroundImage: `linear-gradient(160deg, ${hexToRgba(accent, 0.13)}, ${hexToRgba(accent, 0.02)} 60%)` } : undefined}
     >
       {accent && (
         <div
@@ -487,11 +492,11 @@ function KPI({
 }) {
   const iconColor = readableBrandText(accent, accent, 42);
   return (
-    <MetricShell accent={accent} className={cn('flex h-full flex-col justify-between gap-4', className)}>
+    <MetricShell accent={accent} tinted className={cn('flex h-full flex-col justify-between gap-4', className)}>
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">{label}</p>
-          <div className="mt-3 text-3xl font-semibold tracking-tight text-slate-950 dark:text-white">{value}</div>
+        <div className="min-w-0">
+          <p className="text-[12px] font-bold" style={{ color: iconColor }}>{label}</p>
+          <div className="font-display mt-2 text-[30px] font-black leading-none text-slate-950 dark:text-white">{value}</div>
         </div>
         <div
           className="flex h-11 w-11 items-center justify-center rounded-2xl"
@@ -865,28 +870,12 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
   void credits;
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(255,255,255,0.92),_rgba(241,245,249,0.98)_42%,_#e2e8f0_100%)] text-slate-900 dark:bg-[radial-gradient(circle_at_top_left,_rgba(51,65,85,0.4),_rgba(15,23,42,0.98)_34%,_#020617_100%)] dark:text-slate-100">
-      <div className="mx-auto max-w-7xl px-4 py-5 md:px-6 md:py-7">
-        <RevealGroup className="space-y-4 lg:space-y-5">
-          <RevealItem>
-          <Link
-            href={`/partners/${slug}/student/dashboard`}
-            className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Dashboard
-          </Link>
-          </RevealItem>
-
-          <RevealItem className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: readableBrandText(org.brand_primary, 'var(--brand-primary)') }}>
-                Meu raio-x
-              </p>
-              <h1 className="font-display text-2xl font-black tracking-tight text-slate-950 dark:text-white md:text-3xl">Desempenho</h1>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">Redações, simulados e hábitos.</p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
+    <StudentPage
+      kicker="Meu raio-x"
+      icon={BarChart3}
+      title="Desempenho"
+      description="Redações, simulados, questões e hábitos num lugar só."
+      actions={<>
               {org.permissions?.concursos_enabled && (
                 <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 dark:border-white/10 dark:bg-white/[0.05]" role="group" aria-label="Modalidade do desempenho" title="Sequência, pontos e ranking continuam gerais.">
                   {([['all', 'Todas'], ['vestibular', 'Vestibular'], ['concurso', 'Concursos']] as const).map(([type, label]) => (
@@ -909,9 +898,9 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
                   {summary.month_label}
                 </span>
               )}
-            </div>
-          </RevealItem>
-
+      </>}
+    >
+        <RevealGroup className="space-y-4 lg:space-y-5">
           <RevealItem className="grid gap-3 sm:grid-cols-2 lg:grid-cols-12 lg:gap-4">
             <KPI
               className="lg:col-span-2"
@@ -973,12 +962,18 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
             />
           </RevealItem>
 
+          {org.permissions?.timer_enabled === true && (
+            <RevealItem>
+              <StudyTimeKpi slug={slug} accent={readableBrandText(org.brand_primary, '#4f46e5', 42)} />
+            </RevealItem>
+          )}
+
           <RevealItem className="grid gap-3 lg:grid-cols-12 lg:gap-4">
             <MetricShell className="lg:col-span-12">
               <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
                 <div className="min-w-0">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Evolução recente</p>
-                  <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">Atividade</h2>
+                  <h2 className="mt-2 text-2xl font-display font-black text-slate-950 dark:text-white">Atividade</h2>
                 </div>
                 <div className={cn(SOFT_CARD_CLASS, 'w-full px-4 py-3 text-sm text-slate-600 sm:w-auto dark:text-slate-200')}>
                   {essayTrendDelta != null
@@ -1002,7 +997,7 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
               <div className="mt-4 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
                 <div className="flex w-full flex-wrap gap-2 sm:w-auto">
                   {([
-                    { key: 'questions', label: 'Questões', color: org.brand_primary },
+                    { key: 'questions', label: 'Questões', color: `var(--brand-ink, ${org.brand_primary})` },
                     { key: 'simulations', label: 'Simulados', color: '#2563eb' },
                     { key: 'essays', label: 'Redações', color: '#0f766e' },
                   ] as const).map((item) => {
@@ -1104,7 +1099,7 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
               <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
                 <div className="min-w-0">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Simulados</p>
-                  <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">Evolução do TRI</h2>
+                  <h2 className="mt-2 text-2xl font-display font-black text-slate-950 dark:text-white">Evolução do TRI</h2>
                 </div>
                 <div className={cn(SOFT_CARD_CLASS, 'w-full px-4 py-3 text-sm text-slate-600 sm:w-auto dark:text-slate-200')}>
                   {triTrendDelta != null
@@ -1156,7 +1151,7 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
               <div className="relative flex flex-col items-start justify-between gap-4 sm:flex-row">
                 <div className="min-w-0">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Redação em profundidade</p>
-                  <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">Análise Detalhada</h2>
+                  <h2 className="mt-2 text-2xl font-display font-black text-slate-950 dark:text-white">Análise Detalhada</h2>
                 </div>
                 <div className="flex w-full items-center gap-2 sm:w-auto">
                   <button
@@ -1360,7 +1355,7 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
               <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
                 <div className="min-w-0">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Performance por matéria</p>
-                  <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">Todas as matérias</h2>
+                  <h2 className="mt-2 text-2xl font-display font-black text-slate-950 dark:text-white">Todas as matérias</h2>
                 </div>
                 <div className="rounded-2xl bg-slate-950 p-2 text-white dark:bg-white/10">
                   <BarChart3 className="h-5 w-5" />
@@ -1368,8 +1363,8 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
               </div>
 
               <div className="mt-4 rounded-2xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-500 dark:bg-white/5 dark:text-slate-400">
-                <p><span className="font-semibold" style={{ color: 'var(--brand-primary)' }}>Precisão</span> — sua taxa de acerto na matéria.</p>
-                <p className="mt-1"><span className="font-semibold" style={{ color: 'var(--brand-primary)' }}>Volume relativo</span> — quantas questões você já fez ali, na comparação com as outras matérias. Barra curta = poucos dados = não confie no % de precisão ainda.</p>
+                <p><span className="font-semibold" style={{ color: 'var(--brand-ink, var(--brand-primary))' }}>Precisão</span> — sua taxa de acerto na matéria.</p>
+                <p className="mt-1"><span className="font-semibold" style={{ color: 'var(--brand-ink, var(--brand-primary))' }}>Volume relativo</span> — quantas questões você já fez ali, na comparação com as outras matérias. Barra curta = poucos dados = não confie no % de precisão ainda.</p>
               </div>
 
               <div className="mt-4 flex gap-2">
@@ -1451,7 +1446,7 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
               <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
                 <div className="min-w-0">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Pontos de atenção</p>
-                  <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">Conteúdos com mais dificuldade</h2>
+                  <h2 className="mt-2 text-2xl font-display font-black text-slate-950 dark:text-white">Conteúdos com mais dificuldade</h2>
                 </div>
                 <div className="rounded-2xl bg-rose-600 p-2 text-white">
                   <AlertCircle className="h-5 w-5" />
@@ -1497,7 +1492,7 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
               <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
                 <div className="min-w-0">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Consistência e hábitos</p>
-                  <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">Ritmo recente</h2>
+                  <h2 className="mt-2 text-2xl font-display font-black text-slate-950 dark:text-white">Ritmo recente</h2>
                 </div>
                 <div className="rounded-2xl bg-slate-950 p-2 text-white dark:bg-white/10">
                   <CalendarDays className="h-5 w-5" />
@@ -1548,7 +1543,7 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
                 <div className="mb-4 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
                   <div className="flex w-full flex-wrap gap-2 sm:w-auto">
                     {([
-                      { key: 'questions', label: 'Questões', color: org.brand_primary },
+                      { key: 'questions', label: 'Questões', color: `var(--brand-ink, ${org.brand_primary})` },
                       { key: 'simulados', label: 'Simulados', color: '#2563eb' },
                     ] as const).map((item) => {
                       const active = visibleHabitsMetrics.includes(item.key);
@@ -1629,7 +1624,7 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
               <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
                 <div className="min-w-0">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Apoio</p>
-                  <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">Simulados e ranking</h2>
+                  <h2 className="mt-2 text-2xl font-display font-black text-slate-950 dark:text-white">Simulados e ranking</h2>
                 </div>
                 <div className="rounded-2xl bg-slate-950 p-2 text-white dark:bg-white/10">
                   <Gauge className="h-5 w-5" />
@@ -1642,19 +1637,19 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
                   <div className="mt-3 grid gap-3 text-sm text-slate-700 sm:grid-cols-2 dark:text-slate-200">
                     <div>
                       <p className="text-slate-400">Melhor TRI</p>
-                      <p className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{bestSimuladoTri || '—'}</p>
+                      <p className="mt-1 text-lg font-display font-black text-slate-950 dark:text-white">{bestSimuladoTri || '—'}</p>
                     </div>
                     <div>
                       <p className="text-slate-400">Média recente</p>
-                      <p className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{recentSimuladoAvg != null ? `${recentSimuladoAvg}%` : '—'}</p>
+                      <p className="mt-1 text-lg font-display font-black text-slate-950 dark:text-white">{recentSimuladoAvg != null ? `${recentSimuladoAvg}%` : '—'}</p>
                     </div>
                     <div>
                       <p className="text-slate-400">Último</p>
-                      <p className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{lastSimulado ? `${lastSimulado.percentage}%` : '—'}</p>
+                      <p className="mt-1 text-lg font-display font-black text-slate-950 dark:text-white">{lastSimulado ? `${lastSimulado.percentage}%` : '—'}</p>
                     </div>
                     <div>
                       <p className="text-slate-400">Área mais estável</p>
-                      <p className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{mostConsistentArea?.subject || '—'}</p>
+                      <p className="mt-1 text-lg font-display font-black text-slate-950 dark:text-white">{mostConsistentArea?.subject || '—'}</p>
                     </div>
                   </div>
                 </div>
@@ -1664,19 +1659,19 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
                   <div className="mt-3 grid gap-3 text-sm text-slate-700 sm:grid-cols-2 dark:text-slate-200">
                     <div>
                       <p className="text-slate-400">Posição</p>
-                      <p className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{summary?.rank_position ? `#${summary.rank_position}` : '—'}</p>
+                      <p className="mt-1 text-lg font-display font-black text-slate-950 dark:text-white">{summary?.rank_position ? `#${summary.rank_position}` : '—'}</p>
                     </div>
                     <div>
                       <p className="text-slate-400">Pontos</p>
-                      <p className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{summary?.monthly_points ?? 0}</p>
+                      <p className="mt-1 text-lg font-display font-black text-slate-950 dark:text-white">{summary?.monthly_points ?? 0}</p>
                     </div>
                     <div>
                       <p className="text-slate-400">Top 3</p>
-                      <p className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{summary?.rank_position && summary.rank_position <= (summary.prize_cutoff || 3) ? 0 : (summary?.points_to_top3 ?? 0)} pts</p>
+                      <p className="mt-1 text-lg font-display font-black text-slate-950 dark:text-white">{summary?.rank_position && summary.rank_position <= (summary.prize_cutoff || 3) ? 0 : (summary?.points_to_top3 ?? 0)} pts</p>
                     </div>
                     <div>
                       <p className="text-slate-400">Faixa visível</p>
-                      <p className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{ranking?.ranking?.length || 0}</p>
+                      <p className="mt-1 text-lg font-display font-black text-slate-950 dark:text-white">{ranking?.ranking?.length || 0}</p>
                     </div>
                   </div>
                 </div>
@@ -1684,7 +1679,6 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
             </MetricShell>
           </RevealItem>
         </RevealGroup>
-      </div>
-    </div>
+    </StudentPage>
   );
 }

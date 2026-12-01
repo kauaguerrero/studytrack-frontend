@@ -6,6 +6,7 @@
  * Apenas o layout/UI foi elevado: brand colors, mobile-first, Framer Motion, Dark Mode.
  */
 
+import { bankQuestionTypes, type BankQuestionType, type ExamTrack } from '@/lib/exam-tracks';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
@@ -15,7 +16,8 @@ import { useOrg } from '@/contexts/OrgContext';
 import {
   ArrowLeft, ArrowRight, Lock,
   CheckCircle2, Circle, Loader2, Calendar,
-  BarChart, Flag, BookOpen, Landmark, Layers, ChevronDown, Trash2, Briefcase, GraduationCap,
+  BarChart, Flag, Flame, BookOpen, Landmark, Layers, ChevronDown, Trash2, Briefcase, GraduationCap,
+  ChevronLeft, ChevronRight, SlidersHorizontal,
 } from 'lucide-react';
 import { QuestionCard } from '@/components/questions/QuestionCard';
 import { ReportDialog } from '@/components/questions/ReportDialog';
@@ -26,6 +28,7 @@ import { usePopupQueue } from '@/components/partners/gamification/PopupQueueCont
 import { getStreakStage, crossedStageBoundary } from '@/components/partners/gamification/streakEvolution';
 import { toast } from 'sonner';
 import { ModuleGuard } from '@/components/partners/ModuleGuard';
+import { StudyProgressBar } from '@/components/cronograma/StudyProgressBar';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -142,7 +145,11 @@ export default function BancoDeQuestoes() {
   const [currentIdx, setCurrentIdx] = useState(0);
 
   // ── State: Filters & Logic ──────────────────────────────────────────────────
-  const [activeTab, setActiveTab] = useState<'todo' | 'done' | 'all'>('all');
+  // ?plan_item=<id> vem do card do Cronograma: abre direto nas questões "A fazer"
+  // (sem repetir as já respondidas) e mostra a barra de progresso do card.
+  const planItem = searchParams.get('plan_item');
+  const [answerTick, setAnswerTick] = useState(0);
+  const [activeTab, setActiveTab] = useState<'todo' | 'done' | 'all'>(() => (planItem ? 'todo' : 'all'));
 
   // Pré-seleciona a matéria quando o CTA "Continue de onde parou" chega com
   // ?subject=X (última matéria que o aluno estava respondendo). Lista vazia =
@@ -154,15 +161,34 @@ export default function BancoDeQuestoes() {
 
   // Deep-link de report: quando ?question_id=UUID vem da página de reports do aluno,
   // exibe apenas essa questão específica (ignora filtros e paginação).
-  const questionIdParam = searchParams.get('question_id');
+  const questionIdSingle = searchParams.get('question_id');
+  // ?question_ids=a,b,c vem de "Meus erros": refazer as questões erradas em
+  // sequência (?start=N abre já na N-ésima). ?from=meus-erros troca os
+  // "voltar" para levar de volta à página de erros.
+  const questionIdsParam = searchParams.get('question_ids');
+  const deepKey = useMemo(
+    () => (questionIdSingle ? [questionIdSingle] : (questionIdsParam ?? '').split(',').map((x) => x.trim()).filter(Boolean)).join(','),
+    [questionIdSingle, questionIdsParam],
+  );
+  const isDeepLink = deepKey.length > 0;
+  const fromErrors = searchParams.get('from') === 'meus-erros';
+  const errorsHref = `/partners/${org.slug}/student/meus-erros`;
+  const startIdx = Math.max(0, Number(searchParams.get('start') ?? 0) || 0);
 
   // Todos os filtros são de múltipla escolha; lista vazia = sem filtro.
   const [filterBanks, setFilterBanks] = useState<string[]>([]);
-  const [filterTopics, setFilterTopics] = useState<string[]>([]);
+  // ?topic=X vem do Cronograma Inteligente (discipline do conteúdo do dia).
+  const [filterTopics, setFilterTopics] = useState<string[]>(() => {
+    const topic = searchParams.get('topic');
+    return topic ? [topic] : [];
+  });
   const [filterYears, setFilterYears] = useState<string[]>([]);
   const [filterDifficulties, setFilterDifficulties] = useState<string[]>([]);
 
-  const [questionType, setQuestionType] = useState<'vestibular' | 'concurso' | 'todos'>(
+  // Tipo de questão pelo que o aluno estuda (perfil): a seleção só aparece para quem faz os dois.
+  const [examTracks, setExamTracks] = useState<ExamTrack[] | null>(null);
+  const bankTypes = bankQuestionTypes(!!org.permissions?.concursos_enabled, examTracks);
+  const [questionType, setQuestionType] = useState<BankQuestionType>(
     () => org.permissions?.concursos_enabled ? 'todos' : 'vestibular'
   );
   const [filterRole, setFilterRole] = useState('Todas');
@@ -178,7 +204,7 @@ export default function BancoDeQuestoes() {
   const [allQuestionMeta, setAllQuestionMeta] = useState<QuestionMetaRow[]>([]);
 
   // ── State: UI Controls ──────────────────────────────────────────────────────
-  const [isMenuOpen, setIsMenuOpen] = useState(!questionIdParam);
+  const [isMenuOpen, setIsMenuOpen] = useState(!isDeepLink && !planItem && !fromErrors);
 
   // ── State: Loading & User ───────────────────────────────────────────────────
   const [loading, setLoading] = useState(false);
@@ -239,6 +265,16 @@ export default function BancoDeQuestoes() {
             .single();
 
           setUserProfile(profileRes.data);
+          // Vestibular/concurso: quem define é a gestão (plano do aluno na escola).
+          const { data: { session } } = await supabase.auth.getSession();
+          const apiBase = (process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:5000').replace(/\/$/, '');
+          const tr = await fetch(`${apiBase}/api/account/exam-tracks`, {
+            headers: { Authorization: `Bearer ${session?.access_token ?? ''}` }, cache: 'no-store',
+          }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+          const tracks = (tr?.exam_tracks ?? null) as ExamTrack[] | null;
+          setExamTracks(tracks);
+          const { initial } = bankQuestionTypes(!!org.permissions?.concursos_enabled, tracks);
+          setQuestionType((cur) => (cur === initial ? cur : initial));
         }
       } catch (error) {
         await reportError('QuestionBankInitError', String(error), { flow: 'question_bank_init' });
@@ -354,9 +390,10 @@ export default function BancoDeQuestoes() {
 
   const topicNames = useMemo(() => availableTopics.map((t) => t.name), [availableTopics]);
 
-  // ── Single-question mode: busca questão específica via deep-link de report ────
+  // ── Modo lista fixa: uma questão (deep-link de report) ou várias em sequência
+  // (refazer erros). Busca todas em paralelo e mantém a ordem pedida.
   useEffect(() => {
-    if (!questionIdParam || !userId) return;
+    if (!isDeepLink || !userId) return;
     setLoading(true);
     setHasMore(false);
     void (async () => {
@@ -364,13 +401,14 @@ export default function BancoDeQuestoes() {
         const supabase = createClient();
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.access_token) return;
-        const res = await fetch(`/api/proxy/questions/${questionIdParam}`, {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-          cache: 'no-store',
-        });
-        if (!res.ok) return;
-        const q = await res.json() as Record<string, unknown>;
-        const transformed = {
+        const results = await Promise.all(deepKey.split(',').map(async (id) => {
+          const res = await fetch(`/api/proxy/questions/${encodeURIComponent(id)}`, {
+            headers: { Authorization: `Bearer ${session.access_token}` },
+            cache: 'no-store',
+          });
+          return res.ok ? (await res.json() as Record<string, unknown>) : null;
+        }));
+        const list = results.filter((q): q is Record<string, unknown> => !!q).map((q) => ({
           id: String(q.id ?? ''),
           external_id: String(q.external_id ?? ''),
           year: Number(q.exam_year ?? 0),
@@ -384,21 +422,21 @@ export default function BancoDeQuestoes() {
           explanation: (q.ai_reasoning as Record<string, string> | null)?.thought ?? '',
           images: q.images,
           metadata: q.metadata,
-        };
-        setQuestions([transformed as never]);
-        setCurrentIdx(0);
+        }));
+        setQuestions(list as never[]);
+        setCurrentIdx(Math.min(startIdx, Math.max(0, list.length - 1)));
       } catch (err) {
         void reportError('QuestionBankDeepLinkError', String(err));
       } finally {
         setLoading(false);
       }
     })();
-  }, [questionIdParam, userId]);
+  }, [deepKey, isDeepLink, userId, startIdx]);
 
   // ── Filter reset ─────────────────────────────────────────────────────────────
   useEffect(() => {
     // Não rodar o fetch normal quando estamos exibindo uma questão específica de report
-    if (questionIdParam) return;
+    if (isDeepLink) return;
     if (userId) {
       setQuestions([]);
       setPage(1);
@@ -514,11 +552,11 @@ export default function BancoDeQuestoes() {
 
   // ── Infinite scroll ───────────────────────────────────────────────────────────
   useEffect(() => {
-    if (questionIdParam) return; // sem paginação no modo questão única
+    if (isDeepLink) return; // sem paginação no modo questão única
     if (!loadingMore && hasMore && questions.length > 0 && currentIdx >= questions.length - 3) {
       if (!isLoadingRef.current) fetchQuestions(page + 1, true);
     }
-  }, [currentIdx, questions.length, hasMore, loadingMore, page, fetchQuestions, questionIdParam]);
+  }, [currentIdx, questions.length, hasMore, loadingMore, page, fetchQuestions, isDeepLink]);
 
   // ── Handlers ──────────────────────────────────────────────────────────────────
   const handleQuotaLimitReached = (_reasonCode: string) => {
@@ -547,6 +585,7 @@ export default function BancoDeQuestoes() {
   const handleAnswerResult = useCallback(
     (qId: string, result: { is_correct?: boolean; new_streak?: number; streak_updated?: boolean; gamification?: { points_awarded: number; shield_awarded?: boolean } }) => {
       answeredQuestionIdsRef.current.add(qId);
+      if (planItem) setAnswerTick((t) => t + 1);
       if (activeTab === 'todo') {
         setTotalQuestionsFound((current) => Math.max(0, current - 1));
       }
@@ -561,14 +600,8 @@ export default function BancoDeQuestoes() {
         const current = parseInt(sessionStorage.getItem(SESSION_KEY) || '0', 10);
         sessionStorage.setItem(SESSION_KEY, String(current + pts));
 
-        // RPC só para usuários sem org_id: o backend não atualizou monthly_points
-        if (!hasBackendGamification && userId) {
-          const supabase = createClient();
-          supabase.rpc('increment_monthly_points', { user_id: userId, points: 2 })
-            .then(({ error }) => {
-              if (error) reportError('MonthlyPointsUpdateError', String(error), { user_id: userId });
-            });
-        }
+        // Pontos são gravados só pelo backend (increment_monthly_points é
+        // service_role desde 2026-11-26); aqui só o contador da sessão.
       }
       if (result.gamification?.shield_awarded) {
         sessionStorage.setItem('qsr_shield_earned', '1');
@@ -587,7 +620,7 @@ export default function BancoDeQuestoes() {
         });
       }
     },
-    [SESSION_KEY, activeTab, enqueuePopup, userId],
+    [SESSION_KEY, activeTab, enqueuePopup, userId, planItem],
   );
 
   const handleOpenFilters = useCallback(() => {
@@ -601,8 +634,8 @@ export default function BancoDeQuestoes() {
     // A resposta já foi confirmada pela API antes de chegar aqui. Recarregar
     // garante que "A fazer", a contagem e as opções cruzadas reflitam o banco,
     // mas sem trocar a UI por um estado de carregamento.
-    if (!questionIdParam) void fetchQuestions(1, false, 0, undefined, true);
-  }, [activeTab, fetchQuestions, questionIdParam]);
+    if (!isDeepLink) void fetchQuestions(1, false, 0, undefined, true);
+  }, [activeTab, fetchQuestions, isDeepLink]);
 
   // ── Keyboard shortcuts ────────────────────────────────────────────────────────
   const currentQ = questions[currentIdx];
@@ -634,6 +667,11 @@ export default function BancoDeQuestoes() {
   }, [questions]);
   const currentTestletInfo = currentQ ? testletPositionMap.get(currentQ.id) : undefined;
   const isNextDisabled = currentIdx >= questions.length - 1;
+  // Quantos filtros estão valendo (botão "Filtros" mostra o número).
+  const activeFilterCount =
+    [filterSubjects, filterBanks, filterTopics, filterYears, filterDifficulties].filter((v) => v.length > 0).length +
+    [filterRole, filterInstitution, filterArea, filterRegion].filter((v) => v && v !== 'Todas').length;
+  const totalShown = totalQuestionsFound || questions.length;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -657,7 +695,9 @@ export default function BancoDeQuestoes() {
   // ─────────────────────────────────────────────────────────────────────────────
   return (
     <ModuleGuard permKey="banco_questoes_enabled">
-    <div className="bg-[#F5F5F7] dark:bg-slate-950/50 overscroll-none">
+    {/* Mesmo fundo das outras páginas do aluno, cobrindo o padding do <main>: antes era um
+        bloco de outra cor (roxo translúcido no escuro) recortado dentro do fundo da plataforma. */}
+    <div className="-m-4 min-h-screen bg-slate-50 px-0 pb-4 pt-0 dark:bg-slate-950 md:-m-8 md:pb-8 overscroll-none">
 
       <ReportDialog
         open={reportDialogOpen}
@@ -705,7 +745,7 @@ export default function BancoDeQuestoes() {
               <span className="inline-flex items-center gap-2 whitespace-nowrap">Ver questões <ArrowRight size={17} /></span>
             </button>
           </div>
-          {org.permissions?.concursos_enabled && <div className="mb-4 grid w-full grid-cols-3 gap-2">
+          {bankTypes.showSelector && <div className="mb-4 grid w-full grid-cols-3 gap-2">
             {(['todos', 'concurso', 'vestibular'] as const).map(type => <button key={type} type="button" onClick={() => { if (questionType === type) return; setQuestionType(type); if (type === 'vestibular') { setFilterRole('Todas'); setFilterInstitution('Todas'); setFilterArea('Todas'); setFilterRegion('Todas'); } setAllQuestionMeta([]); }} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200" style={questionType === type ? { background: 'var(--brand-primary)', color: brandTextColor } : {}}>{type === 'concurso' ? <Briefcase size={18} /> : type === 'vestibular' ? <GraduationCap size={18} /> : <BookOpen size={18} />}{type === 'concurso' ? 'Concursos' : type === 'vestibular' ? 'Vestibular' : 'Todas'}</button>)}
           </div>}
           {questionType !== 'vestibular' && <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -724,7 +764,11 @@ export default function BancoDeQuestoes() {
 
         </section>
       ) : (
-        <header className="mx-auto flex max-w-4xl items-center justify-between gap-3 border-b border-slate-200 px-4 py-5 dark:border-slate-800"><div className="flex items-center gap-3"><button onClick={handleOpenFilters} aria-label="Voltar aos filtros" className="rounded-xl p-2 text-slate-700 dark:text-slate-200"><ArrowLeft size={20} /></button><h1 className="text-xl font-bold text-slate-900 dark:text-white">Banco de Questões</h1></div><button onClick={handleOpenFilters} className="rounded-xl border border-[var(--brand-primary)] px-4 py-2 text-sm font-bold text-[var(--brand-primary)] dark:border-[color-mix(in_srgb,var(--brand-primary)_45%,white)] dark:text-[color-mix(in_srgb,var(--brand-primary)_45%,white)]">Filtros</button></header>
+        <header className="mx-auto flex max-w-4xl items-center justify-between gap-3 border-b border-slate-200 px-4 py-5 dark:border-slate-800"><div className="flex items-center gap-3">{fromErrors ? <a href={errorsHref} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><ArrowLeft size={17} /> Meus erros</a> : <button onClick={handleOpenFilters} aria-label="Voltar aos filtros" className="rounded-xl p-2 text-slate-700 dark:text-slate-200"><ArrowLeft size={20} /></button>}<h1 className="text-xl font-bold text-slate-900 dark:text-white">{fromErrors && isDeepLink ? 'Refazer erros' : 'Banco de Questões'}</h1></div>{!(fromErrors && isDeepLink) && <button onClick={handleOpenFilters} aria-label={activeFilterCount ? `Filtros (${activeFilterCount} ativos)` : 'Filtros'} className="relative inline-flex items-center gap-2 rounded-xl border border-[var(--brand-ink,var(--brand-primary))] px-3.5 py-2 text-sm font-bold text-[var(--brand-ink,var(--brand-primary))] transition hover:bg-[color-mix(in_srgb,var(--brand-primary)_8%,transparent)] dark:border-[color-mix(in_srgb,var(--brand-primary)_45%,white)] dark:text-[color-mix(in_srgb,var(--brand-primary)_45%,white)]"><SlidersHorizontal size={16} />Filtros{activeFilterCount > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-black tabular-nums" style={{ background: 'var(--brand-primary)', color: brandTextColor }}>{activeFilterCount}</span>}</button>}</header>
+      )}
+
+      {planItem && !isMenuOpen && (
+        <StudyProgressBar slug={org.slug} itemId={planItem} answerTick={answerTick} />
       )}
 
       {/* ── Main Content ─────────────────────────────────────────────────────── */}
@@ -747,22 +791,31 @@ export default function BancoDeQuestoes() {
           <motion.div initial={fadeSlideInitial} animate={fadeSlideAnimate} transition={fadeSlideTransition}>
 
             {/* Counter bar — visible on ALL screens */}
-            <div className="flex items-center justify-between mb-4 px-0.5">
+            <div className="flex items-center justify-between mb-2.5 px-0.5">
               <div className="flex items-center gap-2 flex-wrap">
                 <span
-                  className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg border ${isTabTodo
-                    ? 'border-[color-mix(in_srgb,var(--brand-primary)_20%,transparent)] bg-[color-mix(in_srgb,var(--brand-primary)_8%,transparent)] text-[var(--brand-primary)] dark:border-[color-mix(in_srgb,var(--brand-primary)_40%,transparent)] dark:bg-[color-mix(in_srgb,var(--brand-primary)_25%,transparent)] dark:text-[color-mix(in_srgb,var(--brand-primary)_45%,white)]'
+                  data-testid="question-counter"
+                  className={`inline-flex items-center gap-1.5 text-[12px] font-bold px-2 py-0.5 rounded-full border ${isTabTodo
+                    ? 'border-[color-mix(in_srgb,var(--brand-primary)_20%,transparent)] bg-[color-mix(in_srgb,var(--brand-primary)_8%,transparent)] text-[var(--brand-ink,var(--brand-primary))] dark:border-[color-mix(in_srgb,var(--brand-primary)_40%,transparent)] dark:bg-[color-mix(in_srgb,var(--brand-primary)_25%,transparent)] dark:text-[color-mix(in_srgb,var(--brand-primary)_45%,white)]'
                     : 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 border-emerald-100 dark:border-emerald-800'
                     }`}
                 >
                   {isTabTodo
-                    ? <Circle size={9} fill="currentColor" />
+                    ? <Circle size={7} fill="currentColor" />
                     : <CheckCircle2 size={11} />
                   }
-                  {`Questão ${currentIdx + 1} de ${totalQuestionsFound || questions.length}`}
+                  <span className="tabular-nums" aria-label={`Questão ${currentIdx + 1} de ${totalShown}`}>
+                    {currentIdx + 1}<span className="opacity-50">/{totalShown}</span>
+                  </span>
                 </span>
 
-                {questionIdParam && (
+                {fromErrors && isDeepLink && (
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 px-2.5 py-1 rounded-lg border border-red-100 dark:border-red-900">
+                    <Flame size={11} /> Refazendo seus erros
+                  </span>
+                )}
+
+                {isDeepLink && !fromErrors && (
                   <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 px-2.5 py-1 rounded-lg border border-amber-100 dark:border-amber-800">
                     <Flag size={10} /> Do seu report
                   </span>
@@ -776,27 +829,31 @@ export default function BancoDeQuestoes() {
               </div>
 
               {/* Total ou voltar ao banco quando em modo questão única */}
-              {questionIdParam ? (
-                <a
+              {isDeepLink ? (
+                fromErrors ? null : <a
                   href={`/partners/${org.slug}/student/banco-de-questoes`}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 bg-white dark:bg-slate-900 px-3 py-1 rounded-lg border border-slate-100 dark:border-slate-800 shadow-sm transition-colors"
                 >
                   <ArrowLeft size={12} /> Ver todas
                 </a>
               ) : (
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 px-3 py-1 rounded-lg border border-slate-100 dark:border-slate-800 shadow-sm">
-                  {totalQuestionsFound > 0
-                    ? `${totalQuestionsFound} questões`
-                    : activeTab !== 'done'
-                      ? 'Nesta trilha'
-                      : 'Histórico'}
-                </span>
+                <div className="flex items-center gap-0.5" role="group" aria-label="Navegar entre questões">
+                  <button type="button" onClick={handlePrev} disabled={currentIdx === 0} aria-label="Questão anterior"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 disabled:hover:bg-transparent dark:hover:bg-slate-800 dark:hover:text-slate-200">
+                    <ChevronLeft size={16} />
+                  </button>
+                  <button type="button" onClick={handleNext} aria-label="Próxima questão"
+                    disabled={(isNextDisabled && !hasMore && !isLockedByQuota) || (loadingMore && currentIdx === questions.length - 1)}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 disabled:hover:bg-transparent dark:hover:bg-slate-800 dark:hover:text-slate-200">
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
               )}
             </div>
 
             {/* Progress bar: position in loaded questions */}
             {questions.length > 1 && (
-              <div className="mb-5 h-1 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div className="mb-4 h-0.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                 <motion.div
                   className="h-full rounded-full"
                   style={{ background: 'var(--brand-primary)' }}
@@ -933,7 +990,14 @@ export default function BancoDeQuestoes() {
 
                 <div className="h-7 w-px bg-slate-100 dark:bg-slate-800 shrink-0" />
 
-                {/* Next */}
+                {/* Next — no fim da sequência de erros, volta para Meus erros */}
+                {fromErrors && isDeepLink && isNextDisabled ? (
+                  <a href={errorsHref}
+                    className="flex-[2] font-bold py-3.5 rounded-xl shadow-sm transition-all flex justify-center items-center gap-2 active:scale-[0.97] hover:brightness-105"
+                    style={{ background: 'var(--brand-primary)', color: brandTextColor }}>
+                    <CheckCircle2 size={17} /> <span className="text-sm">Concluir e voltar</span>
+                  </a>
+                ) : (
                 <button
                   onClick={handleNext}
                   disabled={
@@ -959,6 +1023,7 @@ export default function BancoDeQuestoes() {
                     </>
                   )}
                 </button>
+                )}
 
               </div>
             </div>

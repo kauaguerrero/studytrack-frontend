@@ -18,8 +18,8 @@ import {
   CHART_TOOLTIP_STYLE as TOOLTIP_STYLE, CHART_TOOLTIP_STYLE_DARK as TOOLTIP_STYLE_DARK,
 } from '@/components/partners/founder-ui';
 import {
-  Users, Activity, BookOpen, FileText, ArrowUpRight,
-  Video, Target, Zap, Calendar,
+  Users, BookOpen, FileText, ArrowUpRight,
+  Video, Target, Zap, Calendar, Wallet,
 } from 'lucide-react';
 import {
   Area, AreaChart, XAxis, YAxis,
@@ -27,6 +27,31 @@ import {
 } from 'recharts';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
+
+/** GET /api/partners/<slug>/revenue — só para quem o gestor liberou. */
+interface RevenueSummary {
+  visible: boolean;
+  enabled?: boolean;
+  has_data?: boolean;
+  base?: 'all' | 'plan';
+  unpaid_students?: number;
+  source?: 'galileu' | 'manual' | 'galileu_error';
+  month?: string;
+  expected_cents?: number;
+  collected_cents?: number;
+  students?: number;
+  paying_students?: number;
+}
+
+function brlCompact(cents: number): string {
+  return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: cents % 100 ? 2 : 0 });
+}
+
+function monthName(month?: string): string {
+  if (!month) return 'mês';
+  const [y, m] = month.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, 15).toLocaleDateString('pt-BR', { month: 'long' });
+}
 
 interface OrgStats {
   total_students: number;
@@ -289,6 +314,25 @@ export default function FounderDashboardClient({
   const [loading, setLoading] = useState(initialStats === null);
   const [analyticsData, setAnalyticsData] = useState<AnalyticsData | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
+  const [revenue, setRevenue] = useState<RevenueSummary | null>(null);
+
+  // Renda do mês: o backend decide quem vê (gestor escolhe em Configurações).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data: { session } } = await createClient().auth.getSession();
+        if (!session) return;
+        const api = (process.env.NEXT_PUBLIC_API_URL || 'https://studytrack-backend.fly.dev').replace(/\/$/, '');
+        const res = await fetch(`${api}/api/partners/${slug}/revenue`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+        if (res.ok && !cancelled) setRevenue(await res.json());
+      } catch {
+        // sem card de renda
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [slug]);
+  const showRevenue = !!revenue?.visible && revenue.enabled !== false && !!revenue.has_data;
 
   useEffect(() => {
     async function fetchMissing() {
@@ -578,26 +622,16 @@ export default function FounderDashboardClient({
           <div className="contents lg:flex lg:flex-col lg:gap-5">
 
             {/* KPIs */}
-            <RevealItem className="order-1 grid grid-cols-2 gap-3 lg:order-none lg:grid-cols-4 lg:gap-4">
+            <RevealItem className={`order-1 grid grid-cols-2 gap-3 lg:order-none lg:gap-4 ${showRevenue ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
               <KpiCard
-                title="Alunos"
-                value={students.length}
-                subtitle={`de ${org.max_students} vagas`}
+                title={`Alunos ativos · ${metricLabel}`}
+                value={`${activeValue ?? '—'}/${students.length}`}
+                subtitle={`${activeRate}% ativos · ${students.length} de ${org.max_students} vagas`}
                 icon={Users}
                 href={`/partners/${org.slug}/alunos`}
                 loading={loading}
                 accentColor="var(--brand-primary)"
                 accentHex={org.brand_primary}
-                delta={null}
-              />
-              <KpiCard
-                title={`Ativos · ${metricLabel}`}
-                value={activeValue ?? '—'}
-                subtitle={`${activeRate}% do total`}
-                icon={Activity}
-                loading={loading}
-                accentColor="var(--brand-secondary)"
-                accentHex={org.brand_secondary}
                 delta={stats ? getDelta(
                   activeValue,
                   stats.prev_active_today,
@@ -606,6 +640,36 @@ export default function FounderDashboardClient({
                 ) : null}
                 deltaLabel={deltaLabel}
               />
+              {showRevenue && revenue && (() => {
+                const expected = revenue.expected_cents ?? 0;
+                const collected = revenue.collected_cents ?? 0;
+                const pct = expected > 0 ? Math.min(100, Math.round((collected / expected) * 100)) : 0;
+                return (
+                  <KpiCard
+                    title={`Renda · ${monthName(revenue.month)}`}
+                    value={brlCompact(collected)}
+                    subtitle={`de ${brlCompact(expected)} esperados`}
+                    icon={Wallet}
+                    href={`/partners/${org.slug}/planos`}
+                    accentColor="#10b981"
+                    accentHex="#10b981"
+                    delta={null}
+                    footer={
+                      <div className="mt-2">
+                        <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Arrecadado do esperado">
+                          <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
+                        </div>
+                        <p className="mt-1 flex flex-wrap justify-between gap-x-2 text-[10.5px] text-slate-400 dark:text-white/40">
+                          <span>{pct}% arrecadado{revenue.source === 'galileu_error' ? ' · Galileu fora do ar' : ''}</span>
+                          <span className={(revenue.unpaid_students ?? 0) > 0 ? 'font-bold text-amber-600 dark:text-amber-300' : ''}>
+                            {revenue.unpaid_students ?? 0} de {revenue.students ?? 0} sem pagamento
+                          </span>
+                        </p>
+                      </div>
+                    }
+                  />
+                );
+              })()}
               <KpiCard
                 title={`Questões · ${metricLabel}`}
                 value={questionsValue ?? '—'}

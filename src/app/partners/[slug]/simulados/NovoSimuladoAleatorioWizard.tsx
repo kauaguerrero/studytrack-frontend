@@ -8,6 +8,8 @@ import { DateTimeField } from '@/components/partners/simulado/DateTimeField';
 import { DurationTimerField } from '@/components/partners/simulado/DurationTimerField';
 import { useFounderConcursoFacets } from '@/hooks/useFounderConcursoFacets';
 import { CUSTOM_SUBJECTS } from '@/lib/simuladoSubjects';
+import type { OrgClass } from '@/lib/org-classes';
+import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
 import {
   BANK_LABELS, DIFFICULTY_LABELS, FORMATS_BY_BANK, resolveQty, isQtyLocked,
   buildDistributionHintLines, WEIGHT_KEYS_BY_BANK, UEG_GROUP_PRESETS, UEG_GROUP_COURSES,
@@ -39,6 +41,9 @@ interface Props {
   setLocationName: (v: string) => void;
   locationAddress: string;
   setLocationAddress: (v: string) => void;
+  classes: OrgClass[];
+  visibleClassIds: string[];
+  setVisibleClassIds: (ids: string[]) => void;
   // Vestibular/Concurso também já foi decidido antes deste wizard (Etapa 1
   // do seletor, anterior até à modalidade) — só muda o que a etapa "Banca"
   // pergunta e de onde vem o catálogo de matérias.
@@ -53,6 +58,7 @@ interface Props {
 
 export function NovoSimuladoAleatorioWizard({
   slug, form, setForm, modality, locationName, setLocationName, locationAddress, setLocationAddress,
+  classes, visibleClassIds, setVisibleClassIds,
   simuladoFormat, brandTextColor, onClose, onReviewAndCreate,
 }: Props) {
   const [wizardStep, setWizardStep] = useState<StepKey>('titulo');
@@ -289,7 +295,7 @@ export function NovoSimuladoAleatorioWizard({
                         type="checkbox"
                         checked={!form.exclude_foreign_language}
                         onChange={(e) => setForm((f) => ({ ...f, exclude_foreign_language: !e.target.checked }))}
-                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300"
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 dark:border-white/15"
                         style={ringStyle}
                       />
                       <span>
@@ -455,6 +461,13 @@ export function NovoSimuladoAleatorioWizard({
                       </button>
                     </div>
                   </div>
+                  <label className="flex items-start gap-2 rounded-xl border border-slate-200 p-3 text-xs text-slate-700 dark:border-slate-700 dark:text-slate-200">
+                    <input type="checkbox" className="mt-0.5" checked={Boolean(form.is_leveling)}
+                      onChange={(e) => setForm((f) => ({ ...f, is_leveling: e.target.checked }))} />
+                    <span><span className="font-semibold">É um nivelamento</span>
+                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">Cada aluno recebe uma faixa por matéria (Básico, Intermediário…) e você vê a matriz da turma.</span>
+                    </span>
+                  </label>
                   {/* Não tem efeito pra Impresso (handleSaveImpresso sempre usa a
                       lista fixa do preview) — nem aparece nesse caso, pra não
                       mostrar um controle que não muda nada. Pra Híbrido, o
@@ -558,6 +571,7 @@ export function NovoSimuladoAleatorioWizard({
                     <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Detalhes (opcional)</p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">Instruções pra turma e, se o formato for Personalizado, a matéria.</p>
                   </div>
+                  <ClassVisibilityPicker classes={classes} value={visibleClassIds} onChange={setVisibleClassIds} />
                   {form.bank === 'ENEM' && (
                     <div>
                       <label className={labelCls}>Título do cabeçalho no PDF (opcional)</label>

@@ -72,13 +72,15 @@ export function ExternalSimuladosTable({ simulados, onEdit }: Props) {
             {simulados.map((sim) => (
               <tr
                 key={sim.id}
-                onClick={() => onEdit(sim)}
+                onClick={() => { if (sim.source !== 'gestao') onEdit(sim); }}
                 className="group cursor-pointer border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/40"
               >
                 <td className="max-w-[14rem] px-4 py-3">
                   <div className="flex items-center gap-2">
                     <span className="truncate font-bold text-slate-800 dark:text-slate-100" title={sim.title}>{sim.title}</span>
-                    <Pencil size={12} className="shrink-0 text-slate-300 opacity-0 transition-opacity group-hover:opacity-100" />
+                    {sim.source === 'gestao'
+                      ? <span className="shrink-0 rounded-full bg-sky-50 px-2 py-0.5 text-[10.5px] font-bold text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">Lançado pela escola</span>
+                      : <Pencil size={12} className="shrink-0 text-slate-300 opacity-0 transition-opacity group-hover:opacity-100" />}
                   </div>
                 </td>
                 <td className="px-2 py-3 text-slate-500 dark:text-slate-400">{formatDayBR(sim.day1_date)}</td>
@@ -103,12 +105,13 @@ export function ExternalSimuladosTable({ simulados, onEdit }: Props) {
             <button
               key={sim.id}
               type="button"
-              onClick={() => onEdit(sim)}
+              onClick={() => { if (sim.source !== 'gestao') onEdit(sim); }}
               className="w-full rounded-2xl border border-slate-100 bg-white p-4 text-left shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate font-bold text-slate-900 dark:text-slate-100">{sim.title}</p>
+                  {sim.source === 'gestao' && <p className="mt-0.5 text-[11px] font-bold text-sky-700 dark:text-sky-300">Lançado pela escola</p>}
                   <p className="mt-0.5 text-xs text-slate-400">
                     {formatDayBR(sim.day1_date, true)}
                     {sim.day2_date && ` e ${formatDayBR(sim.day2_date, true)}`}

@@ -972,7 +972,7 @@ function HistoryModal({
         onClick={onClose}
       >
         <motion.div
-          className="w-full max-w-sm overflow-hidden rounded-2xl shadow-2xl bg-white dark:bg-[#0F0F0F] border border-slate-200 dark:border-white/[0.08]"
+          className="w-full max-w-sm overflow-hidden rounded-2xl shadow-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/[0.08]"
           style={{ maxHeight: 'min(92dvh, 680px)' }}
           initial={{ y: 24, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
@@ -1141,7 +1141,7 @@ export default function RankingPage() {
 
   return (
     <ModuleGuard permKey="ranking_enabled">
-    <div className="relative min-h-screen -m-4 md:-m-8 px-4 py-5 md:px-8 md:py-8 bg-slate-50 dark:bg-[#080808]">
+    <div className="relative min-h-screen -m-4 md:-m-8 px-4 py-5 md:px-8 md:py-8 bg-slate-50 dark:bg-slate-950">
       <RevealGroup className="relative mx-auto max-w-[900px] space-y-5 pb-8">
 
         {/* ── Header — switch Ranking (org) / Ranking Nacional ────────────── */}
