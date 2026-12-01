@@ -414,7 +414,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
 
         {/* ── Gráficos ───────────────────────────────────────────────────── */}
         <div className="grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-2">
-          <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden">
+          <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
             <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
               <SectionTitle kicker="Ao longo da aula" title="Participação ao longo da aula" hex={org.brand_primary} />
               <div className="min-h-0 flex-1">
@@ -422,7 +422,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
               </div>
             </div>
           </ElevatedCard>
-          <ElevatedCard accentColor="var(--brand-secondary)" className="flex min-h-0 flex-col overflow-hidden">
+          <ElevatedCard accentColor="var(--brand-secondary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
             <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
               <SectionTitle kicker="Por recurso" title="Interações por recurso" hex={org.brand_primary} />
               <div className="min-h-0 flex-1">
@@ -434,7 +434,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
 
         {/* ── Top participantes + insights ─────────────────────────────────── */}
         <div className="grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-2">
-          <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden">
+          <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
             <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
               <SectionTitle kicker="Ranking" title="Alunos mais participativos" hex={org.brand_primary} />
               <div className="min-h-0 flex-1 overflow-y-auto">
@@ -465,7 +465,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
               </div>
             </div>
           </ElevatedCard>
-          <ElevatedCard accentColor="var(--brand-secondary)" className="flex min-h-0 flex-col overflow-hidden">
+          <ElevatedCard accentColor="var(--brand-secondary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
             <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
               <SectionTitle kicker="Automático" title="Principais insights" hex={org.brand_primary} />
               <div className="min-h-0 flex-1 overflow-y-auto">

@@ -58,10 +58,21 @@ export function ElevatedCard({
   children,
   className,
   accentColor,
+  fillHeight = false,
 }: {
   children: React.ReactNode;
   className?: string;
   accentColor?: string;
+  /** Opt-in: faz o wrapper interno (`relative z-10`) participar da cadeia
+   * flex (`flex h-full min-h-0 flex-col`) em vez de só envolver o conteúdo
+   * sem altura própria. Necessário quando `className` já passa `flex ...
+   * flex-1` esperando que os filhos (ex: um recharts `ResponsiveContainer`)
+   * recebam altura MEDIDA de verdade — sem isso, o wrapper quebra a cadeia
+   * no meio e o filho vira 0px de altura silenciosamente (gráfico
+   * "desaparece", enquanto texto comum ainda mostra algo por ter altura
+   * própria). Padrão `false`: comportamento idêntico ao de sempre, não
+   * afeta nenhum uso existente deste componente. */
+  fillHeight?: boolean;
 }) {
   return (
     <Card
@@ -78,7 +89,7 @@ export function ElevatedCard({
           style={{ background: `linear-gradient(90deg, ${accentColor}, color-mix(in srgb, ${accentColor} 40%, white))` }}
         />
       )}
-      <div className="relative z-10">{children}</div>
+      <div className={cn('relative z-10', fillHeight && 'flex h-full min-h-0 flex-col')}>{children}</div>
     </Card>
   );
 }
