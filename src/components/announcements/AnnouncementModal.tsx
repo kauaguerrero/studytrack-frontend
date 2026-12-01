@@ -186,17 +186,24 @@ export function AnnouncementFeedModal({ isOpen, onClose }: { isOpen: boolean; on
     }
   }, []);
 
+  // onClose vem como função nova a cada render do sino; guardada em ref para o efeito
+  // abaixo rodar só ao abrir. Antes ele dependia dela: marcar um aviso como lido atualizava
+  // o sino, que recriava onClose, que recarregava a lista, que abria e marcava o próximo
+  // não lido — em laço até zerar todos.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+
   useEffect(() => {
     if (!isOpen) return;
     setTab('all');
     void fetchFeed();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCloseRef.current(); };
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     setTimeout(() => closeRef.current?.focus(), 50);
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
-  }, [isOpen, fetchFeed, onClose]);
+  }, [isOpen, fetchFeed]);
 
   const markOne = useCallback(async (a: FeedAnnouncement) => {
     setItems((list) => list.map((x) => (x.id === a.id ? { ...x, is_read: true } : x)));

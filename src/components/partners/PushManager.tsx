@@ -149,6 +149,8 @@ export function PushManager() {
       const result = await requestAndSubscribe(session.access_token);
       if (result === 'subscribed') {
         toast.success('Notificações ativadas! Vamos te avisar quando sua sequência estiver em risco. 🔥');
+      } else if (result === 'unconfigured') {
+        toast.error('As notificações ainda não estão configuradas neste servidor. Sua permissão ficou salva: elas ativam sozinhas quando estiverem.');
       } else if (result !== 'denied') {
         toast.error('Não foi possível ativar as notificações agora.');
       }

@@ -31,7 +31,10 @@ import {
 /** GET /api/partners/<slug>/revenue — só para quem o gestor liberou. */
 interface RevenueSummary {
   visible: boolean;
-  has_paid_plans?: boolean;
+  enabled?: boolean;
+  has_data?: boolean;
+  base?: 'all' | 'plan';
+  unpaid_students?: number;
   source?: 'galileu' | 'manual' | 'galileu_error';
   month?: string;
   expected_cents?: number;
@@ -329,7 +332,7 @@ export default function FounderDashboardClient({
     })();
     return () => { cancelled = true; };
   }, [slug]);
-  const showRevenue = !!revenue?.visible && !!revenue.has_paid_plans;
+  const showRevenue = !!revenue?.visible && revenue.enabled !== false && !!revenue.has_data;
 
   useEffect(() => {
     async function fetchMissing() {
@@ -645,7 +648,7 @@ export default function FounderDashboardClient({
                   <KpiCard
                     title={`Renda · ${monthName(revenue.month)}`}
                     value={brlCompact(collected)}
-                    subtitle={`de ${brlCompact(expected)} esperados · ${revenue.paying_students ?? 0} de ${revenue.students ?? 0} pagaram`}
+                    subtitle={`de ${brlCompact(expected)} esperados`}
                     icon={Wallet}
                     href={`/partners/${org.slug}/planos`}
                     accentColor="#10b981"
@@ -656,8 +659,11 @@ export default function FounderDashboardClient({
                         <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Arrecadado do esperado">
                           <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
                         </div>
-                        <p className="mt-1 text-[10.5px] text-slate-400 dark:text-white/40">
-                          {pct}% arrecadado{revenue.source === 'galileu' ? ' · pagamentos do Galileu' : revenue.source === 'galileu_error' ? ' · Galileu fora do ar' : ''}
+                        <p className="mt-1 flex flex-wrap justify-between gap-x-2 text-[10.5px] text-slate-400 dark:text-white/40">
+                          <span>{pct}% arrecadado{revenue.source === 'galileu_error' ? ' · Galileu fora do ar' : ''}</span>
+                          <span className={(revenue.unpaid_students ?? 0) > 0 ? 'font-bold text-amber-600 dark:text-amber-300' : ''}>
+                            {revenue.unpaid_students ?? 0} de {revenue.students ?? 0} sem pagamento
+                          </span>
                         </p>
                       </div>
                     }

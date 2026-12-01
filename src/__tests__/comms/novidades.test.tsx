@@ -67,6 +67,18 @@ describe('novidades', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('CT-N05 o sino se redesenhar (onClose novo) não recarrega nem marca o próximo — sem laço', async () => {
+    const { rerender } = render(<AnnouncementFeedModal isOpen onClose={() => {}} />);
+    await waitFor(() => expect(posts()).toEqual([expect.stringMatching(/\/announcements\/a1\/read$/)]));
+    // o sino re-renderiza a cada refresh do contador e passa uma função nova
+    for (let i = 0; i < 3; i++) rerender(<AnnouncementFeedModal isOpen onClose={() => {}} />);
+    await new Promise((r) => setTimeout(r, 50));
+    const gets = fetchMock.mock.calls.filter((c) => (c[0] as string).endsWith('/announcements'));
+    expect(gets).toHaveLength(1);
+    expect(posts()).toHaveLength(1);
+    expect(screen.getByText('1 aviso não lido')).toBeInTheDocument();
+  });
+
   it('CT-N04 tempo relativo', () => {
     const now = new Date('2026-11-30T12:00:00-03:00');
     expect(relativeTime('2026-11-30T11:58:00-03:00', now)).toBe('há 2 min');

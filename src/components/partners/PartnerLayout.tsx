@@ -58,6 +58,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { ForcePasswordChangeModal } from '@/components/partners/ForcePasswordChangeModal';
+import { NavSearchDialog, NavSearchTrigger } from '@/components/partners/NavSearch';
 import { normalizeOrgApprovedPhotos, type OrgApprovedPhoto } from '@/lib/org-approved-photos';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -361,6 +362,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
   const { hasUnseenResolved } = useReportNotification();
   const [isHovered, setIsHovered] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [passwordModalDismissed, setPasswordModalDismissed] = useState(false);
   const [showUnsavedSignOutModal, setShowUnsavedSignOutModal] = useState(false);
   const [savingBeforeSignOut, setSavingBeforeSignOut] = useState(false);
@@ -627,6 +629,9 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
         c && 'partner-sidebar-scroll-hidden',
         d && 'partner-sidebar-scroll-dark',
       )}>
+        <div className={cn('pt-3', c ? 'px-2' : 'px-3')}>
+          <NavSearchTrigger collapsed={c} dark={d} onOpen={() => { onNavigate?.(); setSearchOpen(true); }} />
+        </div>
         <nav className={cn('partner-sidebar-links space-y-1 py-4', c ? 'px-2' : 'px-3')}>
           {navItems.map((item, idx) => (
             <Fragment key={item.href}>
@@ -919,6 +924,8 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
           </SheetContent>
         </Sheet>
       )}
+
+      <NavSearchDialog items={navItems} open={searchOpen} onOpenChange={setSearchOpen} />
 
       {showPasswordModal && (
         <ForcePasswordChangeModal onSuccess={() => setPasswordModalDismissed(true)} />

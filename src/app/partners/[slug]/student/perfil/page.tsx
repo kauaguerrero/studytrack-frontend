@@ -775,6 +775,8 @@ export default function PerfilPage() {
           toast.error('Permissão negada pelo navegador. Habilite nas configurações do site.')
         } else if (result === 'unsupported') {
           toast.error('Este navegador não suporta notificações push.')
+        } else if (result === 'unconfigured') {
+          toast.error('As notificações ainda não estão configuradas neste servidor. Sua permissão ficou salva: elas ativam sozinhas quando estiverem.')
         } else {
           toast.error('Não foi possível ativar as notificações agora.')
         }
