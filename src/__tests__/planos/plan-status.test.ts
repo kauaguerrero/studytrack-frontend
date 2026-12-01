@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planStatus, galileuPlanStatus, parseReaisToCents, centsToReaisInput } from '@/lib/plan-status';
+import { planStatus, galileuPlanStatus, billingPlanStatus, parseReaisToCents, centsToReaisInput, type StudentBilling } from '@/lib/plan-status';
 
 const T = '2026-11-30';
 const pay = (d: string) => `${d}T03:00:00+00:00`; // meia-noite BRT, como o backend grava
@@ -44,5 +44,23 @@ describe('situação pelo Galileu', () => {
     expect(galileuPlanStatus({ ...fin, overdue_count: 2, overdue_total: 1 }, sem, T)).toBe(sem);
     expect(galileuPlanStatus(undefined, local, T)).toBe(local);
     expect(galileuPlanStatus(fin, local, T)).toBe(local);
+  });
+});
+
+describe('cobrança definida pelo gestor', () => {
+  const venc = { situation: 'vencido', expiresOn: null, daysLeft: -3, label: 'Vencido há 3 dias' } as const;
+  const b = (o: Partial<StudentBilling>): StudentBilling => ({ student_id: 's', status: 'active', standby_until: null, pause_from: null, pause_until: null, custom_price_cents: null, note: null, ...o });
+  it('CT-P20 inativo e standby vêm antes do vencido', () => {
+    expect(billingPlanStatus(b({ status: 'inactive' }), venc, '2026-12-01').situation).toBe('inativo');
+    expect(billingPlanStatus(b({ status: 'standby', standby_until: '2026-12-20' }), venc, '2026-12-01').label).toBe('Standby · volta 20/12');
+  });
+  it('CT-P21 standby com volta já passada conta como ativo', () => {
+    expect(billingPlanStatus(b({ status: 'standby', standby_until: '2026-11-30' }), venc, '2026-12-01')).toBe(venc);
+  });
+  it('CT-P22 férias só durante o período', () => {
+    const f = b({ pause_from: '2026-12-01', pause_until: '2027-01-31' });
+    expect(billingPlanStatus(f, venc, '2026-12-01').label).toBe('Férias de pagamento · até 31/01');
+    expect(billingPlanStatus(f, venc, '2026-11-30')).toBe(venc);
+    expect(billingPlanStatus(null, venc, '2026-12-01')).toBe(venc);
   });
 });

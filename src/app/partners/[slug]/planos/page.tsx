@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, CheckCircle2, Coins, Pencil, Plus, Search, Trash2, Users, WalletCards, X,
+  AlertTriangle, CheckCircle2, Coins, Pencil, Plus, Search, Settings2, Trash2, Users, WalletCards, X,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useOrg } from '@/contexts/OrgContext';
@@ -19,7 +19,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { onBrandText } from '@/lib/brand-color';
 import { todayBrtDateKey, toBrtDateKeyFromIso } from '@/lib/brt-date';
-import { galileuPlanStatus, planStatus, type GalileuFinance, type PlanSituation, type PlanStatus } from '@/lib/plan-status';
+import { billingEffectiveStatus, billingPlanStatus, galileuPlanStatus, planStatus, type GalileuFinance, type PlanSituation, type PlanStatus, type StudentBilling } from '@/lib/plan-status';
+import { StudentBillingDialog, type BillingDraft } from '@/components/partners/plans/StudentBillingDialog';
 import type { ExamTrack } from '@/lib/exam-tracks';
 import { cn } from '@/lib/utils';
 
@@ -58,6 +59,7 @@ interface Row {
   assignment: Assignment | null;
   plan: CustomPlan | null;
   status: PlanStatus;
+  billing: StudentBilling | null;
 }
 
 type Filter = 'todos' | PlanSituation;
@@ -69,6 +71,9 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'sem_pagamento', label: 'Sem pagamento' },
   { value: 'sem_plano', label: 'Sem plano' },
   { value: 'em_dia', label: 'Em dia' },
+  { value: 'ferias', label: 'Férias' },
+  { value: 'standby', label: 'Standby' },
+  { value: 'inativo', label: 'Inativos' },
 ];
 
 const STATUS_STYLE: Record<PlanSituation, string> = {
@@ -77,10 +82,15 @@ const STATUS_STYLE: Record<PlanSituation, string> = {
   vencido: 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300',
   sem_pagamento: 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-white/60',
   sem_plano: 'bg-slate-100 text-slate-500 dark:bg-white/5 dark:text-white/45',
+  ferias: 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300',
+  standby: 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200',
+  inativo: 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-white/55',
 };
 
 // Ordem de prioridade: o que pede ação primeiro.
-const SITUATION_ORDER: Record<PlanSituation, number> = { vencido: 0, vencendo: 1, sem_pagamento: 2, sem_plano: 3, em_dia: 4 };
+const SITUATION_ORDER: Record<PlanSituation, number> = { vencido: 0, vencendo: 1, sem_pagamento: 2, sem_plano: 3, em_dia: 4, ferias: 5, standby: 6, inativo: 7 };
+
+const EMPTY_BILLING: BillingDraft = { status: 'active', standby_until: null, pause_from: null, pause_until: null, custom_price_cents: null, note: null };
 
 function isPlanActive(value: CustomPlan['is_active']): boolean {
   return value === true || value === 1 || value === '1' || value === 'true';
@@ -108,6 +118,8 @@ export default function PartnerPlansPage() {
   const [plans, setPlans] = useState<CustomPlan[]>([]);
   const [students, setStudents] = useState<StudentItem[]>([]);
   const [assignments, setAssignments] = useState<Record<string, Assignment>>({});
+  const [billing, setBilling] = useState<Record<string, StudentBilling>>({});
+  const [billingRow, setBillingRow] = useState<Row | null>(null);
   const [loading, setLoading] = useState(true);
   // Último pagamento vindo do Galileu (alunos vinculados): user_id -> AAAA-MM-DD.
   const [galileuPaid, setGalileuPaid] = useState<Record<string, string>>({});
@@ -149,11 +161,14 @@ export default function PartnerPlansPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [p, a, first] = await Promise.all([
+      const [p, a, first, b] = await Promise.all([
         call('/plans?include_inactive=true'),
         call('/plans/assignments'),
         call('/students?limit=100&page=1&sort=full_name&order=asc'),
+        // Cobrança por aluno é complementar: se falhar, a tela segue com tudo "ativo".
+        call('/plans/billing').catch(() => null),
       ]);
+      setBilling((b?.items ?? {}) as Record<string, StudentBilling>);
       setPlans(Array.isArray(p?.items) ? p.items : []);
       const map: Record<string, Assignment> = {};
       for (const row of (a?.items ?? []) as Assignment[]) map[row.student_id] = row;
@@ -218,13 +233,14 @@ export default function PartnerPlansPage() {
         plan_last_payment_at: assignment?.last_payment_at ?? null,
         plan_duration_days: plan?.duration_days ?? null,
       }, today);
-      const status = galileuPlanStatus(galileuFin[student.id], local, today);
-      return { student, assignment, plan, status };
+      const b = billing[student.id] ?? null;
+      const status = billingPlanStatus(b, galileuPlanStatus(galileuFin[student.id], local, today), today);
+      return { student, assignment, plan, status, billing: b };
     });
-  }, [students, assignments, planById, galileuFin]);
+  }, [students, assignments, planById, galileuFin, billing]);
 
   const counts = useMemo(() => {
-    const c: Record<Filter, number> = { todos: rows.length, em_dia: 0, vencendo: 0, vencido: 0, sem_pagamento: 0, sem_plano: 0 };
+    const c: Record<Filter, number> = { todos: rows.length, em_dia: 0, vencendo: 0, vencido: 0, sem_pagamento: 0, sem_plano: 0, ferias: 0, standby: 0, inativo: 0 };
     for (const r of rows) c[r.status.situation] += 1;
     return c;
   }, [rows]);
@@ -529,7 +545,7 @@ export default function PartnerPlansPage() {
                     </div>
                   </div>
                   <div role="tablist" aria-label="Situação" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
-                    {FILTERS.map((f) => {
+                    {FILTERS.filter((f) => !['ferias', 'standby', 'inativo'].includes(f.value) || counts[f.value] > 0 || filter === f.value).map((f) => {
                       const on = filter === f.value;
                       const n = counts[f.value];
                       const warn = (f.value === 'vencido' || f.value === 'vencendo') && n > 0;
@@ -584,6 +600,7 @@ export default function PartnerPlansPage() {
                           onPayment={(date) => row.plan && void changeRow(row, row.plan.id, date || null,
                             date ? `Pagamento de ${row.student.full_name} registrado.` : 'Pagamento removido.')}
                           onPaidToday={() => row.plan && void changeRow(row, row.plan.id, today, `${row.student.full_name}: pago hoje.`)}
+                          onBilling={() => setBillingRow(row)}
                         />
                       ))}
                     </ul>
@@ -640,6 +657,30 @@ export default function PartnerPlansPage() {
         <PlanFormSheet key={sheetKey} open={sheetOpen} onOpenChange={setSheetOpen} initial={sheetInitial} editing={!!editingPlan}
           showTracks={showTracks} showCredits={showCredits} hex={org.brand_primary} onSubmit={submitPlan} />
 
+        {billingRow && (
+          <StudentBillingDialog
+            key={billingRow.student.id}
+            open
+            studentName={billingRow.student.full_name}
+            planPriceLabel={billingRow.plan && billingRow.plan.price_cents > 0 ? formatMoney(billingRow.plan.price_cents) : null}
+            initial={billingRow.billing ? { ...EMPTY_BILLING, ...billingRow.billing } : EMPTY_BILLING}
+            today={today}
+            onClose={() => setBillingRow(null)}
+            onSave={async (draft) => {
+              const id = billingRow.student.id;
+              const saved = await call(`/students/${id}/billing`, { method: 'PUT', body: JSON.stringify(draft) }) as StudentBilling;
+              setBilling((prev) => {
+                const next = { ...prev };
+                const isDefault = saved.status === 'active' && !saved.pause_from && saved.custom_price_cents == null && !saved.note;
+                if (isDefault) delete next[id]; else next[id] = { ...saved, student_id: id };
+                return next;
+              });
+              setBillingRow(null);
+              toast.success(`Cobrança de ${billingRow.student.full_name} atualizada.`);
+            }}
+          />
+        )}
+
         <Dialog open={!!deleting} onOpenChange={(v) => !v && !deleteBusy && setDeleting(null)}>
           <DialogContent className="max-w-md">
             <DialogTitle>Excluir “{deleting?.name}”?</DialogTitle>
@@ -667,8 +708,9 @@ export default function PartnerPlansPage() {
 }
 
 function StudentRow({
-  row, today, plans, planById, showCredits, selected, busy, brandHex, onToggle, onPlan, onPayment, onPaidToday, galileuDate, onCreatePlan, integrations,
+  row, today, plans, planById, showCredits, selected, busy, brandHex, onToggle, onPlan, onPayment, onPaidToday, galileuDate, onCreatePlan, integrations, onBilling,
 }: {
+  onBilling: () => void;
   galileuDate: string | null;
   onCreatePlan: () => void;
   integrations: string[];
@@ -699,7 +741,9 @@ function StudentRow({
     ? `${student.essay_credits_remaining ?? 0}/${student.essay_credits_limit} redações ${student.essay_credits_period === 'week' ? 'na semana' : 'no mês'}`
     : null;
   // Vinculado a uma integração: o pagamento vem de lá, registrar à mão não muda a situação.
-  const canPay = !!plan && paid !== today && integrations.length === 0;
+  const charged = billingEffectiveStatus(row.billing, today) === 'active';
+  const canPay = !!plan && paid !== today && integrations.length === 0 && charged;
+  const exclusive = row.billing?.custom_price_cents;
 
   return (
     <li className={cn('grid grid-cols-[28px_1fr] gap-x-3 gap-y-2 px-4 py-3 transition-colors lg:grid-cols-[28px_minmax(180px,1.4fr)_minmax(160px,1fr)_96px_150px_minmax(150px,0.9fr)_116px] lg:items-center',
@@ -738,6 +782,11 @@ function StudentRow({
             )}
           </SelectContent>
         </Select>
+        {exclusive != null && (
+          <p className="mt-1 text-[11px] font-semibold text-violet-700 dark:text-violet-300" title={row.billing?.note ?? undefined}>
+            Valor exclusivo: {formatMoney(exclusive)}/mês
+          </p>
+        )}
       </div>
 
       <div className="col-start-2 flex min-h-0 items-center lg:col-start-auto lg:min-h-9">
@@ -756,11 +805,17 @@ function StudentRow({
       </div>
 
       <div className="col-start-2 flex items-center justify-between gap-2 lg:contents">
-      <div>
-        <span className={cn('inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-bold', STATUS_STYLE[status.situation])}>
+      <div className="flex min-w-0 items-center gap-1">
+        <span className={cn('inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-bold', STATUS_STYLE[status.situation])}
+          title={row.billing?.note ?? undefined}>
           {(status.situation === 'vencido' || status.situation === 'vencendo') && <AlertTriangle className="h-3 w-3" />}
           {status.label}
         </span>
+        <button type="button" onClick={onBilling} disabled={busy} aria-label={`Cobrança de ${student.full_name}`}
+          title="Standby, inativo, férias de pagamento, valor exclusivo"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40 dark:text-white/40 dark:hover:bg-white/10 dark:hover:text-white">
+          <Settings2 className="h-4 w-4" />
+        </button>
       </div>
 
       <div className="lg:text-right">

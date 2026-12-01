@@ -153,6 +153,8 @@ export interface CronogramaView {
 
 export interface CronogramaStatus {
   enabled: boolean;
+  /** Hoje no fuso de Brasília (servidor). */
+  today?: string;
   has_plan?: boolean;
   plan?: PlanSummary | null;
   defaults?: { exam_date: string; days_per_week: number; hours_per_day: number };
@@ -206,6 +208,14 @@ export interface Insights {
   weekly_minutes: number;
   /** Primeira mudança da semana por rotina com data, até a prova. */
   routine_change?: { from: string; weekly_minutes: number } | null;
+  /** Minutos cumpridos/planejados nos últimos 7 dias e nos 7 anteriores (sem hoje). */
+  done_minutes_7d?: number;
+  planned_minutes_7d?: number;
+  done_minutes_prev_7d?: number;
+  planned_minutes_prev_7d?: number;
+  /** Tempo dos conteúdos que ficam para depois da prova e quanto a mais por semana os faria caber. */
+  left_out_minutes?: number;
+  extra_weekly_minutes?: number;
 }
 
 export interface DiffEntry {

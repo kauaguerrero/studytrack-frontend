@@ -325,23 +325,26 @@ describe('InsightsPanel', () => {
     const { container } = render(<InsightsPanel data={null} />);
     expect(container.querySelector('.animate-pulse')).not.toBeNull();
   });
-  it('CT-I02 semanas e dias até a prova', () => {
+  it('CT-I02 semanas e dias até a prova no centro dos anéis', () => {
     render(<InsightsPanel data={insights()} />);
-    expect(screen.getByText('51 sem')).toBeInTheDocument();
-    expect(screen.getByText('361 dias')).toBeInTheDocument();
+    expect(screen.getByText('51')).toBeInTheDocument();
+    expect(screen.getByText('361 dias até o ENEM')).toBeInTheDocument();
   });
-  it('CT-I03 adiantado com delta positivo', () => {
+  it('CT-I03 adiantado vira "Tudo em dia" com a diferença', () => {
     render(<InsightsPanel data={insights({ pace: 'adiantado', pace_delta: 3 })} />);
-    expect(screen.getByText('Adiantado')).toBeInTheDocument();
-    expect(screen.getByText('3 conteúdos à frente')).toBeInTheDocument();
+    expect(screen.getByTestId('coach-main')).toHaveTextContent('Tudo em dia');
+    expect(screen.getByText('3 à frente')).toBeInTheDocument();
   });
-  it('CT-I04 atrasado com delta negativo mostra valor absoluto', () => {
-    render(<InsightsPanel data={insights({ pace: 'atrasado', pace_delta: -4 })} />);
-    expect(screen.getByText('4 conteúdos atrás')).toBeInTheDocument();
+  it('CT-I04 atrasado mostra valor absoluto e chama para ajustar a rotina', () => {
+    const onAction = vi.fn();
+    render(<InsightsPanel data={insights({ pace: 'atrasado', pace_delta: -4 })} onAction={onAction} />);
+    expect(screen.getByTestId('coach-main')).toHaveTextContent('4 conteúdos atrás do ideal');
+    fireEvent.click(screen.getByRole('button', { name: /Ajustar minha rotina/ }));
+    expect(onAction).toHaveBeenCalledWith('routine');
   });
   it('CT-I05 singular quando a diferença é 1 conteúdo', () => {
     render(<InsightsPanel data={insights({ pace: 'atrasado', pace_delta: -1 })} />);
-    expect(screen.getByText('1 conteúdo atrás')).toBeInTheDocument();
+    expect(screen.getByText('1 conteúdo atrás do ideal')).toBeInTheDocument();
   });
   it('CT-I06 memória sem revisões mostra traço', () => {
     render(<InsightsPanel data={insights({ retention_pct: null })} />);
@@ -352,24 +355,49 @@ describe('InsightsPanel', () => {
     expect(screen.queryByText('Geral')).toBeNull();
     expect(screen.getByText('12/100 · 12%')).toBeInTheDocument();
   });
-  it('CT-I08 freio do dia conta as revisões do quadro e as atrasadas', () => {
+  it('CT-I08 dia só de revisão conta as do quadro e as atrasadas', () => {
     render(<InsightsPanel data={insights({ brake_today: true, reviews_due_today: 9, reviews_overdue_today: 2 })} />);
-    expect(screen.getByText(/Hoje só revisão/)).toHaveTextContent('Hoje só revisão: 9 revisões no quadro, 2 atrasadas.');
+    expect(screen.getByText(/9 revisões no quadro/)).toHaveTextContent('9 revisões no quadro, 2 atrasadas.');
   });
   it('CT-I08b uma revisão, nenhuma atrasada', () => {
     render(<InsightsPanel data={insights({ brake_today: true, reviews_due_today: 1 })} />);
-    expect(screen.getByText(/Hoje só revisão/)).toHaveTextContent('Hoje só revisão: 1 revisão no quadro.');
+    expect(screen.getByText(/1 revisão no quadro\./)).toBeInTheDocument();
   });
-  it('CT-I09 conteúdos que ficam de fora com a área principal', () => {
-    render(<InsightsPanel data={insights({ left_out: 40, weekly_minutes: 450, left_out_by_area: [{ area: 'humanas', label: 'Humanas', count: 30 }] })} />);
-    expect(screen.getByText(/No ritmo atual \(7h30 por semana\)/)).toHaveTextContent('a maioria de Humanas');
+  it('CT-I09 conteúdos de fora dizem quanto tempo a mais resolve', () => {
+    render(<InsightsPanel data={insights({ pace: 'atrasado', pace_delta: -6, left_out: 40, weekly_minutes: 450, extra_weekly_minutes: 240, left_out_by_area: [{ area: 'humanas', label: 'Humanas', count: 30 }] })} />);
+    const main = screen.getByTestId('coach-main');
+    expect(main).toHaveTextContent('Adicione 4h por semana para cobrir tudo');
+    expect(main).toHaveTextContent('No ritmo atual (7h30 por semana), 40 conteúdos ficam para depois da prova (a maioria de Humanas)');
+    expect(main).toHaveTextContent('cerca de 50min por dia de segunda a sexta');
   });
   it('CT-I09b rotina que muda depois aparece no aviso de conteúdos de fora', () => {
-    render(<InsightsPanel data={insights({ left_out: 920, weekly_minutes: 2130, routine_change: { from: '2026-11-18', weekly_minutes: 210 } })} />);
-    expect(screen.getByText(/Com a sua rotina/)).toHaveTextContent('Com a sua rotina (35h30 por semana agora e 3h30 a partir de 18/11), 920 conteúdos');
+    render(<InsightsPanel data={insights({ pace: 'atrasado', pace_delta: -6, left_out: 920, weekly_minutes: 2130, extra_weekly_minutes: 600, routine_change: { from: '2026-11-18', weekly_minutes: 210 } })} />);
+    expect(screen.getByTestId('coach-main')).toHaveTextContent('Com a sua rotina (35h30 por semana agora e 3h30 a partir de 18/11), 920 conteúdos');
   });
-  it('CT-I10 nada de fora → sem aviso', () => {
+  it('CT-I10 nada de fora → sem aviso de cobertura', () => {
     render(<InsightsPanel data={insights()} />);
-    expect(screen.queryByText(/No ritmo atual/)).toBeNull();
+    expect(screen.queryByText(/por semana para cobrir tudo/)).toBeNull();
+  });
+});
+
+describe('WeekBoard · dia em foco', () => {
+  it('CT-W30 duplo clique abre o dia sozinho com botão de sair; Esc fecha', () => {
+    board([item({ id: 'a', topic: 'Funções' })]);
+    fireEvent.doubleClick(day('QUA 11/11'));
+    const dlg = screen.getByRole('dialog', { name: /Dia em foco: QUA 11\/11/ });
+    expect(within(dlg).getByText('Funções')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(screen.getByRole('dialog', { name: /QUI 12\/11/ })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('CT-W31 botão de expandir abre o foco; "Sair do foco" fecha; duplo clique num card não abre', () => {
+    board([item({ id: 'a', topic: 'Funções' })]);
+    fireEvent.doubleClick(screen.getByText('Funções'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Focar em SEG 09/11' }));
+    expect(screen.getByRole('dialog', { name: /SEG 09\/11/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Sair do foco/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

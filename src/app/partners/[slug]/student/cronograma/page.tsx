@@ -144,6 +144,12 @@ function CronogramaInner() {
   // Primeira carga: descobre "hoje" pelo backend (fuso de Brasília) e ancora na semana atual.
   useEffect(() => {
     if (!status?.has_plan || anchor) return;
+    // O /status já traz "hoje" (servidor novo): ancora direto, sem montar uma grade só para isso.
+    if (status.today) {
+      serverToday.current = status.today;
+      setAnchor(weekStart(status.today));
+      return;
+    }
     cronogramaFetch<CronogramaView>('/?days=1')
       .then((v) => { serverToday.current = v.today; setAnchor(weekStart(v.today)); })
       .catch((e) => { toast.error((e as Error).message); setViewFailed(true); });
@@ -585,9 +591,25 @@ function CronogramaInner() {
           </div>
         ) : (
           <section aria-label="Sua semana" className="min-w-0">
-          <div className="rounded-[22px] p-3.5 shadow-[0_2px_4px_-2px_rgba(15,23,42,0.08),0_22px_40px_-20px_rgba(15,23,42,0.45)] ring-1 ring-black/5 dark:ring-white/10"
-            style={{ background: 'var(--brand-primary)', color: onBrandText(org.brand_primary) }}>
-            <InsightsPanel data={insights} />
+          <div className="relative isolate overflow-hidden rounded-[26px] p-4 shadow-[0_2px_4px_-2px_rgba(15,23,42,0.08),0_30px_60px_-28px_rgba(15,23,42,0.6)] ring-1 ring-black/5 dark:ring-white/10 sm:p-5"
+            style={{
+              color: onBrandText(org.brand_primary),
+              background: [
+                'radial-gradient(90% 120% at 0% 0%, color-mix(in srgb, white 18%, transparent), transparent 55%)',
+                'radial-gradient(70% 90% at 100% 100%, color-mix(in srgb, #a855f7 38%, transparent), transparent 60%)',
+                'radial-gradient(50% 70% at 85% 0%, color-mix(in srgb, #22d3ee 22%, transparent), transparent 60%)',
+                'linear-gradient(140deg, var(--brand-primary), color-mix(in srgb, var(--brand-primary) 62%, #020617))',
+              ].join(', '),
+            }}>
+            {/* Grade pontilhada sutil + brilho animado: dá textura sem competir com o conteúdo. */}
+            <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 opacity-[0.16] [background-image:radial-gradient(currentColor_1px,transparent_1px)] [background-size:18px_18px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
+            <div aria-hidden className="pointer-events-none absolute -left-24 -top-24 -z-10 h-64 w-64 animate-[pulse_7s_ease-in-out_infinite] rounded-full bg-white/10 blur-3xl motion-reduce:animate-none" />
+            <InsightsPanel data={insights} onAction={(kind) => {
+              if (kind === 'routine') { setRoutineOpen(true); return; }
+              const first = view?.items.find((i) => i.date === today && i.status === 'pending' && !i.projected);
+              if (first) setStartTarget(first);
+              else toast.info('Nada pendente para hoje. Bom descanso!');
+            }} />
           </div>
           </section>
         )}

@@ -6,14 +6,15 @@
 // - Faixa no topo do dia: carga (verde/amarelo/vermelho) = minutos / capacidade do dia.
 // - Em modo prévia (sugestão do agente), o quadro é só leitura e destaca o que muda.
 
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { createPortal } from 'react-dom';
 import {
   DndContext, DragOverlay, PointerSensor, TouchSensor, KeyboardSensor,
   useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { AlertTriangle, CheckCircle2, Pin, RotateCcw, MoreHorizontal, Ban, ClipboardList, PenLine, GraduationCap, Sparkles, Layers, Wand2, Flame } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Pin, RotateCcw, MoreHorizontal, Ban, ClipboardList, PenLine, GraduationCap, Sparkles, Layers, Wand2, Flame, Maximize2, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   AREA_STYLE, LOAD_STYLE, WEEKDAY_SHORT, formatDayMonth, formatMinutes, hhmm, weekdayIndex,
   type DayBlockKind, type ClassOccurrence, type DayBlock, type DayInfo, type PlanItem,
@@ -21,6 +22,8 @@ import {
 
 // Máximo de cards visíveis por dia antes da rolagem interna.
 const VISIBLE_CARDS = 3;
+// Alvos onde o arraste/duplo clique é do próprio elemento (card, botão, link).
+const INTERACTIVE = 'button, a, input, textarea, select, [role="button"]';
 
 export interface ReviewGroup {
   key: string;
@@ -85,6 +88,22 @@ export function WeekBoard({
     useSensor(KeyboardSensor),
   );
   const [dragging, setDragging] = useState<PlanItem | null>(null);
+  // Dia em foco (duplo clique): aparece sozinho, expandido, com todos os controles.
+  const [focusDate, setFocusDate] = useState<string | null>(null);
+  const focusIdx = focusDate ? days.findIndex((d) => d.date === focusDate) : -1;
+  const focusDay = focusIdx >= 0 ? days[focusIdx] : null;
+  useEffect(() => {
+    if (!focusDate) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFocusDate(null);
+      else if (e.key === 'ArrowLeft' && focusIdx > 0) setFocusDate(days[focusIdx - 1].date);
+      else if (e.key === 'ArrowRight' && focusIdx < days.length - 1) setFocusDate(days[focusIdx + 1].date);
+    };
+    window.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+  }, [focusDate, focusIdx, days]);
 
   // No celular a faixa de dias abre já em "hoje" (sem mexer na rolagem vertical da página).
   const stripRef = useRef<HTMLDivElement>(null);
@@ -95,6 +114,44 @@ export function WeekBoard({
     const target = el.querySelector<HTMLElement>(`[data-date="${today}"]`) ?? el.querySelector<HTMLElement>('[data-date]');
     if (target) el.scrollLeft = target.offsetLeft - el.offsetLeft - (parseFloat(getComputedStyle(el).paddingLeft) || 0);
   }, [firstDay, today]);
+
+  // Arrastar a faixa de dias para os lados com o mouse (o toque já rola nativamente).
+  // Só quando os dias não cabem; nunca em cima de card/botão (lá o arraste move o conteúdo).
+  const pan = useRef<{ x: number; left: number; moved: boolean } | null>(null);
+  const onPanDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = stripRef.current;
+    if (e.pointerType !== 'mouse' || e.button !== 0 || !el || el.scrollWidth <= el.clientWidth + 1) return;
+    if ((e.target as HTMLElement).closest(INTERACTIVE)) return;
+    pan.current = { x: e.clientX, left: el.scrollLeft, moved: false };
+  };
+  const onPanMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = stripRef.current;
+    const p = pan.current;
+    if (!el || !p) return;
+    const dx = e.clientX - p.x;
+    if (!p.moved && Math.abs(dx) < 5) return;
+    if (!p.moved) {
+      p.moved = true;
+      el.setPointerCapture(e.pointerId);
+      el.style.scrollSnapType = 'none';
+      el.style.cursor = 'grabbing';
+    }
+    el.scrollLeft = p.left - dx;
+  };
+  const onPanUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = stripRef.current;
+    const p = pan.current;
+    pan.current = null;
+    if (!el || !p?.moved) return;
+    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+    el.style.cursor = '';
+    // Devolve o encaixe e alinha no dia mais próximo.
+    const pad = parseFloat(getComputedStyle(el).paddingLeft) || 0;
+    const offs = Array.from(el.querySelectorAll<HTMLElement>('[data-date]')).map((c) => c.offsetLeft - el.offsetLeft - pad);
+    const best = offs.reduce((b, o) => (Math.abs(o - el.scrollLeft) < Math.abs(b - el.scrollLeft) ? o : b), el.scrollLeft);
+    el.style.scrollSnapType = '';
+    el.scrollTo({ left: best, behavior: 'smooth' });
+  };
 
   const byDay = useMemo(() => {
     const m = new Map<string, { studies: PlanItem[]; reviews: ReviewGroup[] }>();
@@ -123,7 +180,8 @@ export function WeekBoard({
       {/* Celular/tablet: a semana rola de lado (com encaixe), começando em hoje.
           Desktop: 7 colunas num cartão só. */}
       <div ref={stripRef}
-        className="cronograma-week -mx-4 -my-2 flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-4 px-4 py-2 md:-mx-8 md:scroll-px-8 md:px-8 lg:m-0 lg:py-0 lg:grid lg:snap-none lg:grid-cols-7 lg:gap-0 lg:divide-x lg:divide-slate-100 lg:overflow-visible [scrollbar-width:none] lg:rounded-[20px] lg:bg-white lg:px-0 lg:shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.12)] dark:lg:shadow-[0_1px_2px_rgba(0,0,0,0.24),0_8px_24px_-12px_rgba(0,0,0,0.55)] dark:lg:divide-white/10 dark:lg:bg-slate-900">
+        onPointerDown={onPanDown} onPointerMove={onPanMove} onPointerUp={onPanUp} onPointerCancel={onPanUp}
+        className="cronograma-week cursor-grab lg:cursor-auto -mx-4 -my-2 flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-4 px-4 py-2 md:-mx-8 md:scroll-px-8 md:px-8 lg:m-0 lg:py-0 lg:grid lg:snap-none lg:grid-cols-7 lg:gap-0 lg:divide-x lg:divide-slate-100 lg:overflow-visible [scrollbar-width:none] lg:rounded-[20px] lg:bg-white lg:px-0 lg:shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.12)] dark:lg:shadow-[0_1px_2px_rgba(0,0,0,0.24),0_8px_24px_-12px_rgba(0,0,0,0.55)] dark:lg:divide-white/10 dark:lg:bg-slate-900">
         {days.map((d) => (
           <DayColumn
             key={d.date}
@@ -142,9 +200,58 @@ export function WeekBoard({
             blockHref={blockHref}
             onOpenClass={onOpenClass}
             onWeeklyReview={onWeeklyReview}
+            onFocus={() => setFocusDate(d.date)}
           />
         ))}
       </div>
+      {/* Portal no <body>: dentro do quadro, um ancestral com transform (animação de entrada)
+          prendia o "fixed" no bloco — o foco passava da tela e não rolava. */}
+      {focusDay && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[80] flex justify-center overflow-y-auto overscroll-contain bg-slate-950/60 px-3 py-4 backdrop-blur-[3px] sm:px-6 sm:py-8"
+          onClick={(e) => { if (e.target === e.currentTarget) setFocusDate(null); }}>
+          <motion.div role="dialog" aria-modal="true" aria-label={`Dia em foco: ${WEEKDAY_SHORT[weekdayIndex(focusDay.date)]} ${formatDayMonth(focusDay.date)}`}
+            initial={{ opacity: 0, scale: 0.96, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 0.22 }}
+            className="relative my-auto w-full max-w-6xl">
+            <div className="mb-2 flex items-center justify-between gap-2 text-white">
+              <div className="flex items-center gap-1.5">
+                <button type="button" aria-label="Dia anterior" disabled={focusIdx <= 0} onClick={() => setFocusDate(days[focusIdx - 1].date)}
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 transition hover:bg-white/25 disabled:opacity-30">
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button type="button" aria-label="Próximo dia" disabled={focusIdx >= days.length - 1} onClick={() => setFocusDate(days[focusIdx + 1].date)}
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 transition hover:bg-white/25 disabled:opacity-30">
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+                <span className="ml-1 hidden text-[12px] font-semibold text-white/75 sm:inline">Dia em foco · setas trocam o dia</span>
+              </div>
+              <button type="button" onClick={() => setFocusDate(null)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[13px] font-bold text-slate-900 shadow-lg transition hover:bg-slate-100">
+                <X className="h-4 w-4" /> Sair do foco
+              </button>
+            </div>
+            <DayColumn
+              key={`focus-${focusDay.date}`}
+              day={focusDay}
+              focused
+              isToday={focusDay.date === today}
+              isPast={focusDay.date < today}
+              studies={byDay.get(focusDay.date)?.studies ?? []}
+              reviews={byDay.get(focusDay.date)?.reviews ?? []}
+              weekDates={days.filter((x) => x.date >= today && !x.blocked).map((x) => x.date)}
+              readOnly={readOnly}
+              highlightIds={highlightIds}
+              onMove={onMove}
+              onOpenItem={onOpenItem}
+              onOpenReviews={onOpenReviews}
+              onUnblock={onUnblock}
+              blockHref={blockHref}
+              onOpenClass={onOpenClass}
+              onWeeklyReview={onWeeklyReview}
+            />
+          </motion.div>
+        </div>,
+        document.body,
+      )}
       <DragOverlay dropAnimation={null}>
         {dragging ? <StudyCardBody item={dragging} dragging /> : null}
       </DragOverlay>
@@ -154,8 +261,12 @@ export function WeekBoard({
 
 function DayColumn({
   day, isToday, isPast, studies, reviews, weekDates, readOnly, highlightIds, onMove, onOpenItem, onOpenReviews, onUnblock,
-  blockHref, onOpenClass, onWeeklyReview,
+  blockHref, onOpenClass, onWeeklyReview, focused, onFocus,
 }: {
+  /** Modo foco: o dia sozinho, sem limite de cards, sem ser alvo de arraste. */
+  focused?: boolean;
+  /** Duplo clique (ou o botão de expandir) abre o dia em foco. */
+  onFocus?: () => void;
   day: DayInfo;
   isToday: boolean;
   isPast: boolean;
@@ -172,7 +283,7 @@ function DayColumn({
   onOpenClass?: (occ: ClassOccurrence) => void;
   onWeeklyReview?: (date: string) => void;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: day.date, disabled: readOnly || isPast || day.blocked });
+  const { setNodeRef, isOver } = useDroppable({ id: focused ? `focus:${day.date}` : day.date, disabled: focused || readOnly || isPast || day.blocked });
   const load = LOAD_STYLE[day.level];
   const pct = Math.min(100, Math.round(day.ratio * 100));
   const blocks = day.blocked ? [] : (day.blocks ?? []);
@@ -196,7 +307,7 @@ function DayColumn({
     const measure = () => {
       const kids = Array.from(el.children) as HTMLElement[];
       // Usa a contagem real (não só o DOM): cards saindo na animação ainda estão no DOM.
-      if (cardCount <= VISIBLE_CARDS || kids.length <= VISIBLE_CARDS) { setMaxH(undefined); return; }
+      if (focused || cardCount <= VISIBLE_CARDS || kids.length <= VISIBLE_CARDS) { setMaxH(undefined); return; }
       const fourth = kids[VISIBLE_CARDS];
       // Mostra uma "pontinha" do 4º card para indicar que há mais.
       setMaxH(fourth.offsetTop - el.offsetTop + 18);
@@ -205,14 +316,21 @@ function DayColumn({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [cardCount]);
+  }, [cardCount, focused]);
 
   return (
     <section
       ref={setNodeRef}
-      data-date={day.date}
+      data-date={focused ? undefined : day.date}
+      onDoubleClick={onFocus ? (e) => {
+        if ((e.target as HTMLElement).closest(INTERACTIVE)) return;
+        onFocus();
+      } : undefined}
+      title={onFocus ? 'Clique duas vezes para focar neste dia' : undefined}
       aria-label={`${WEEKDAY_SHORT[weekdayIndex(day.date)]} ${formatDayMonth(day.date)}`}
-      className={[
+      className={focused ? [
+        'relative flex min-h-[45vh] w-full flex-col rounded-[24px] bg-white p-5 shadow-2xl dark:bg-slate-900 sm:p-6',
+      ].join(' ') : [
         'relative flex min-h-[210px] w-[80%] shrink-0 snap-start flex-col rounded-[20px] bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.24),0_8px_24px_-12px_rgba(0,0,0,0.55)] transition-colors dark:bg-slate-900 sm:w-[44%] md:w-[31%] lg:w-auto lg:min-h-[340px] lg:shrink lg:rounded-none lg:p-2.5 lg:shadow-none',
         isToday ? 'lg:bg-[color-mix(in_srgb,var(--brand-ink)_4%,transparent)]' : 'lg:bg-transparent lg:dark:bg-transparent',
         isOver ? 'bg-slate-50 dark:bg-white/5' : '',
@@ -249,7 +367,7 @@ function DayColumn({
           ) : null}
         </div>
         <div className="flex items-center gap-1.5">
-          <p className="font-display text-[17px] font-black leading-tight text-slate-900 dark:text-white">{formatDayMonth(day.date)}</p>
+          <p className={`font-display font-black leading-tight text-slate-900 dark:text-white ${focused ? 'text-[26px]' : 'text-[17px]'}`}>{formatDayMonth(day.date)}</p>
           {day.start_time && !day.blocked && day.capacity > 0 && (
             <span className="text-[10.5px] font-semibold tabular-nums text-slate-400 dark:text-white/40" title="Horário em que você começa a estudar">
               {hhmm(day.start_time)}
@@ -260,6 +378,13 @@ function DayColumn({
               title="Dia de revisão: sem conteúdo novo, só revisões (as próximas são adiantadas para cá)">
               <RotateCcw className="h-2.5 w-2.5" /> Revisão
             </span>
+          )}
+          {onFocus && (
+            <button type="button" onClick={onFocus} aria-label={`Focar em ${WEEKDAY_SHORT[weekdayIndex(day.date)]} ${formatDayMonth(day.date)}`}
+              title="Focar neste dia (ou clique duas vezes no dia)"
+              className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:text-white/40 dark:hover:bg-white/10 dark:hover:text-white">
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
           )}
         </div>
         {/* Progresso do dia (concluídos / total): contador + barra na mesma linha. */}
@@ -285,7 +410,10 @@ function DayColumn({
           overflow-y-auto + overscroll-contain prendiam a roda do mouse até em dia vazio e a
           página não descia. */}
       <div ref={listRef}
-        className={`cronograma-day-scroll -mr-1 flex flex-col gap-1.5 pr-1 ${maxH ? 'overflow-y-auto overscroll-contain' : 'overflow-visible'} ${empty ? "flex-1" : ""}`}
+        className={focused
+          // Foco: os cards em grade, aproveitando a largura (a página rola, não o dia).
+          ? `cronograma-day-scroll grid content-start gap-2.5 sm:grid-cols-2 lg:grid-cols-3 ${empty ? 'flex-1' : ''}`
+          : `cronograma-day-scroll -mr-1 flex flex-col gap-1.5 pr-1 ${maxH ? 'overflow-y-auto overscroll-contain' : 'overflow-visible'} ${empty ? "flex-1" : ""}`}
         style={maxH ? { maxHeight: maxH } : undefined}
         tabIndex={maxH ? 0 : undefined}
         aria-label={maxH ? `${cardCount} itens, role para ver todos` : undefined}>
@@ -339,7 +467,7 @@ function DayColumn({
         </AnimatePresence>
         {empty && (
           <p className={`${day.blocked && !isPast && onUnblock ? 'mx-auto mt-auto' : 'm-auto'} text-center text-[11.5px] text-slate-400 dark:text-white/35`}>
-            {day.blocked ? 'Dia livre' : day.capacity === 0 ? 'Folga' : isPast ? '' : 'Arraste um conteúdo para cá'}
+            {day.blocked ? 'Dia livre' : day.capacity === 0 ? 'Folga' : isPast ? (focused ? 'Nada ficou registrado neste dia.' : '') : focused ? 'Nada planejado neste dia ainda.' : 'Arraste um conteúdo para cá'}
           </p>
         )}
         {/* Dia bloqueado pelo aluno: um clique devolve o dia à rotina. */}

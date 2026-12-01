@@ -2,7 +2,7 @@
 // src/__tests__/planos/plan-status.test.ts.
 import { addDaysToDateKey, diffDaysBetweenDateKeys, toBrtDateKeyFromIso } from '@/lib/brt-date';
 
-export type PlanSituation = 'sem_plano' | 'sem_pagamento' | 'em_dia' | 'vencendo' | 'vencido';
+export type PlanSituation = 'sem_plano' | 'sem_pagamento' | 'em_dia' | 'vencendo' | 'vencido' | 'standby' | 'inativo' | 'ferias';
 
 export interface PlanStatusInput {
   plan_id?: string | null;
@@ -90,6 +90,40 @@ export function galileuPlanStatus(fin: GalileuFinance | null | undefined, local:
     };
   }
   return { situation: 'em_dia', expiresOn: fin.next_due, daysLeft, label: `Em dia · próxima ${fmt(fin.next_due)}` };
+}
+
+/** Cobrança por aluno definida pelo gestor (GET /plans/billing). Ausente = ativo, valor do plano. */
+export interface StudentBilling {
+  student_id: string;
+  status: 'active' | 'standby' | 'inactive';
+  standby_until: string | null;
+  pause_from: string | null;
+  pause_until: string | null;
+  custom_price_cents: number | null;
+  note: string | null;
+}
+
+/** Standby com data de volta já passada conta como ativo (igual ao backend). */
+export function billingEffectiveStatus(b: StudentBilling | null | undefined, today: string): StudentBilling['status'] {
+  if (!b) return 'active';
+  if (b.status === 'standby' && b.standby_until && b.standby_until < today) return 'active';
+  return b.status;
+}
+
+/**
+ * A decisão do gestor vem antes do pagamento: inativo, standby e férias de pagamento
+ * substituem "vencido"/"vencendo" (não há cobrança nesses casos).
+ */
+export function billingPlanStatus(b: StudentBilling | null | undefined, status: PlanStatus, today: string): PlanStatus {
+  const st = billingEffectiveStatus(b, today);
+  if (st === 'inactive') return { situation: 'inativo', expiresOn: null, daysLeft: null, label: 'Inativo' };
+  if (st === 'standby') {
+    return { situation: 'standby', expiresOn: null, daysLeft: null, label: b?.standby_until ? `Standby · volta ${fmt(b.standby_until)}` : 'Standby' };
+  }
+  if (b?.pause_from && b.pause_until && b.pause_from <= today && today <= b.pause_until) {
+    return { situation: 'ferias', expiresOn: b.pause_until, daysLeft: diffDaysBetweenDateKeys(today, b.pause_until), label: `Férias de pagamento · até ${fmt(b.pause_until)}` };
+  }
+  return status;
 }
 
 /** Converte "39,90" / "39.90" / "R$ 1.234,50" em centavos; null se inválido. */
