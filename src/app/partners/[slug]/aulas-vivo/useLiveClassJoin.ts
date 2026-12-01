@@ -2,13 +2,20 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { BBB_MEETING_ENDED_MESSAGE } from '@/lib/liveClassExit';
 
 // Lógica de "entrar na sala" (poll até a sala ficar pronta, ou devolver a
 // join_url direto se já estiver 'live') — extraída daqui pra ser reusada
 // tanto pelo dashboard de foco (hero com botão "Entrar na aula") quanto
 // pela página de gerenciamento (lista completa, 1 botão por linha). Mesmo
 // código, não uma abstração especulativa.
+//
+// A sala abre numa ABA/JANELA DEDICADA (`window.open`), igual Meet/Teams —
+// não mais embutida num <iframe> dentro do dashboard. `logoutURL` (passado
+// pelo backend em cada `join`, ver `bbb_service.get_join_url`) já leva o
+// usuário direto de volta pra rota de aulas ao vivo certa quando ele sai ou
+// quando a aula é encerrada — por isso não precisamos mais escutar nenhum
+// `postMessage` de volta: a aba do dashboard nunca fica "presa" esperando
+// nada, ela só continua mostrando a lista/dashboard normalmente.
 
 export interface JoinableLiveClass {
   id: string;
@@ -45,10 +52,16 @@ async function getAuthHeader(): Promise<Record<string, string>> {
 export function useLiveClassJoin(slug: string) {
   const api = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:5000';
 
-  const [activeJoinUrl, setActiveJoinUrl] = useState<string | null>(null);
   const [joiningId, setJoiningId] = useState<string | null>(null);
   const [joinMessage, setJoinMessage] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
+  // Só populado quando o `window.open` automático é bloqueado pelo
+  // navegador — acontece sobretudo no caminho de poll (sala ainda
+  // provisionando quando o aluno clicou), onde o "ready" chega bem depois
+  // do clique original e perde o gesto do usuário que a maioria dos
+  // bloqueadores de pop-up exige. Dá um link manual como saída, em vez de
+  // deixar a pessoa sem nenhum jeito de entrar na sala.
+  const [blockedJoinUrl, setBlockedJoinUrl] = useState<string | null>(null);
 
   const pollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollDeadlineRef = useRef<number | null>(null);
@@ -61,14 +74,6 @@ export function useLiveClassJoin(slug: string) {
   }, []);
 
   useEffect(() => clearPoll, [clearPoll]);
-
-  const handleLeave = useCallback(() => {
-    setActiveJoinUrl(null);
-    setJoiningId(null);
-    setJoinMessage(null);
-    clearPoll();
-    pollDeadlineRef.current = null;
-  }, [clearPoll]);
 
   // Função nomeada (não arrow) pra poder recursar chamando `poll` em vez de
   // `pollJoin` — referenciar o próprio `const pollJoin` de dentro do seu
@@ -89,7 +94,17 @@ export function useLiveClassJoin(slug: string) {
       if (res.ok && data.ready) {
         setJoiningId(null);
         setJoinMessage(null);
-        setActiveJoinUrl(data.join_url);
+        // Nome fixo por aula: clicar "Entrar na aula" de novo foca a mesma
+        // aba já aberta em vez de abrir uma nova a cada clique.
+        const win = window.open(data.join_url, `live-class-${liveClassId}`, 'noopener,noreferrer');
+        // `win` nulo/fechado = bloqueado pelo navegador — típico quando o
+        // "ready" só chegou depois de um ou mais ciclos de poll, sem gesto
+        // de usuário recente. Guarda a URL pra um link manual de saída.
+        if (!win || win.closed) {
+          setBlockedJoinUrl(data.join_url);
+        } else {
+          setBlockedJoinUrl(null);
+        }
         return;
       }
 
@@ -126,32 +141,18 @@ export function useLiveClassJoin(slug: string) {
     setJoinError(null);
     setJoiningId(liveClass.id);
     setJoinMessage(null);
+    setBlockedJoinUrl(null);
     pollDeadlineRef.current = Date.now() + MAX_JOIN_POLL_MS;
     pollJoin(liveClass.id);
   }, [clearPoll, pollJoin]);
 
-  // Avisado pela página `/aulas-vivo/encerrada` (destino do `logoutURL` do
-  // BBB) quando o usuário sai pelo controle nativo do BBB, não pelo botão
-  // "Sair" da nossa UI — sem isso o iframe ficava preso na tela de logout
-  // do próprio BBB.
-  useEffect(() => {
-    function onMessage(event: MessageEvent) {
-      if (event.origin !== window.location.origin) return;
-      if (event.data?.type === BBB_MEETING_ENDED_MESSAGE) {
-        handleLeave();
-      }
-    }
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, [handleLeave]);
-
   return {
-    activeJoinUrl,
     joiningId,
     joinMessage,
     joinError,
     setJoinError,
+    blockedJoinUrl,
+    setBlockedJoinUrl,
     handleJoin,
-    handleLeave,
   };
 }
