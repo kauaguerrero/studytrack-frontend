@@ -18,6 +18,8 @@ export interface ExternalSimulado {
   day1_date: string; // YYYY-MM-DD
   day2_date: string | null;
   is_enem_standard: boolean;
+  /** 'gestao' = lançado pela coordenação (o aluno só vê, não edita). */
+  source?: 'aluno' | 'gestao';
   linguagens_correct: number | null;
   linguagens_total: number | null;
   humanas_correct: number | null;

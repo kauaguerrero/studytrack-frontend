@@ -16,6 +16,8 @@ export interface NodeView {
   q_subject: string | null;
   q_discipline: string | null;
   difficulty: number;
+  /** Atividade do Plurall que a coordenação ligou ao tema (ou ao assunto). */
+  plurall_url?: string | null;
 }
 
 export interface PlanItem extends NodeView {

@@ -664,6 +664,8 @@ function CronogramaInner() {
 /** Link do Plurall da aula da mesma matéria no dia do card (ou a próxima da semana). */
 function plurallFor(view: CronogramaView | null, t: StartTarget | null): string | null {
   if (!view || !t || t.kind !== 'study') return null;
+  // 1º a atividade ligada ao tema/assunto (Atividades do Plurall); depois a da aula/matéria.
+  if (t.plurall_url) return t.plurall_url;
   const subj = (t.q_subject || t.subject || '').toLowerCase();
   const classes = view.days.flatMap((d) => d.classes ?? []).filter((c) => c.plurall_url && c.subject.toLowerCase() === subj);
   return (classes.find((c) => c.date === t.date) ?? classes[0])?.plurall_url ?? null;

@@ -157,8 +157,8 @@ export function StartStudyModal({
                       <ExternalLink className="h-5 w-5 text-violet-600 dark:text-violet-300" />
                     </span>
                     <span>
-                      <span className="block text-[14px] font-bold text-slate-900 dark:text-white">Material no Plurall</span>
-                      <span className="block text-[12px] text-slate-500 dark:text-white/55">Abre o conteúdo da aula numa nova aba.</span>
+                      <span className="block text-[14px] font-bold text-slate-900 dark:text-white">Atividade no Plurall</span>
+                      <span className="block text-[12px] text-slate-500 dark:text-white/55">Abre a atividade deste assunto numa nova aba.</span>
                     </span>
                   </a>
                 )}

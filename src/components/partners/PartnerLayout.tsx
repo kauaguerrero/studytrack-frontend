@@ -52,6 +52,7 @@ import {
   School,
   Flame,
   FileText,
+  BookMarked, FileSpreadsheet,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -418,6 +419,8 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     ...(perm('redacoes_enabled') ? [{ section: 'Ensino', href: `/partners/${org.slug}/redacoes`, icon: PenLine, label: 'Redações', shortLabel: 'Redações' }] : []),
     ...(perm('video_lessons_enabled', false) ? [{ section: 'Ensino', href: `/partners/${org.slug}/aulas`, icon: Video, label: 'Aulas', shortLabel: 'Aulas' }] : []),
     ...(perm('materiais_enabled', false) ? [{ section: 'Ensino', href: `/partners/${org.slug}/materiais`, icon: FileText, label: 'Material', shortLabel: 'Material' }] : []),
+    { section: 'Ensino', href: `/partners/${org.slug}/plurall`, icon: BookMarked, label: 'Atividades do Plurall', shortLabel: 'Plurall' },
+    { section: 'Ensino', href: `/partners/${org.slug}/resultados-externos`, icon: FileSpreadsheet, label: 'Resultados externos', shortLabel: 'Externos' },
     ...(perm('flashcards_enabled', false) ? [{ section: 'Ensino', href: `/partners/${org.slug}/flashcards`, icon: Layers, label: 'Flashcards', shortLabel: 'Cartões' }] : []),
     ...(perm('timer_enabled', false) ? [{ section: 'Ensino', href: `/partners/${org.slug}/tempo-de-estudo`, icon: Timer, label: 'Tempo de estudo', shortLabel: 'Tempo' }] : []),
     // Comunicação
@@ -476,6 +479,8 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
       ? [
           ...(perm('simulados_enabled') ? [{ href: `/partners/${org.slug}/simulados`, icon: ClipboardCheck, label: 'Simulados', shortLabel: 'Simulados' }] : []),
           { href: `/partners/${org.slug}/turmas`, icon: School, label: 'Turmas', shortLabel: 'Turmas' },
+          { href: `/partners/${org.slug}/plurall`, icon: BookMarked, label: 'Atividades do Plurall', shortLabel: 'Plurall' },
+          { href: `/partners/${org.slug}/resultados-externos`, icon: FileSpreadsheet, label: 'Resultados externos', shortLabel: 'Externos' },
         ]
       : []),
     ...(associatePerms.can_import
