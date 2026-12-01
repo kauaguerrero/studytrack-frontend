@@ -33,6 +33,7 @@ import {
   Menu,
   LifeBuoy,
   Video,
+  Radio,
   FlaskConical,
   GraduationCap,
   Upload,
@@ -418,6 +419,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     ...(perm('simulados_enabled') ? [{ section: 'Ensino', href: `/partners/${org.slug}/simulados`, icon: ClipboardCheck, label: 'Simulados', shortLabel: 'Simulados' }] : []),
     ...(perm('redacoes_enabled') ? [{ section: 'Ensino', href: `/partners/${org.slug}/redacoes`, icon: PenLine, label: 'Redações', shortLabel: 'Redações' }] : []),
     ...(perm('video_lessons_enabled', false) ? [{ section: 'Ensino', href: `/partners/${org.slug}/aulas`, icon: Video, label: 'Aulas', shortLabel: 'Aulas' }] : []),
+    ...(perm('live_classes_enabled', false) ? [{ section: 'Ensino', href: `/partners/${org.slug}/aulas-vivo`, icon: Radio, label: 'Aulas ao Vivo', shortLabel: 'Ao Vivo' }] : []),
     ...(perm('materiais_enabled', false) ? [{ section: 'Ensino', href: `/partners/${org.slug}/materiais`, icon: FileText, label: 'Material', shortLabel: 'Material' }] : []),
     { section: 'Ensino', href: `/partners/${org.slug}/plurall`, icon: BookMarked, label: 'Atividades do Plurall', shortLabel: 'Plurall' },
     { section: 'Ensino', href: `/partners/${org.slug}/resultados-externos`, icon: FileSpreadsheet, label: 'Resultados externos', shortLabel: 'Externos' },
@@ -448,6 +450,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     ...(perm('flashcards_enabled', false) ? [{ section: 'Estudar', href: `/partners/${org.slug}/student/flashcards`, icon: Layers, label: 'Flashcards', shortLabel: 'Cartões' }] : []),
     ...(perm('materiais_enabled', false) ? [{ section: 'Estudar', href: `/partners/${org.slug}/student/materiais`, icon: FileText, label: 'Material', shortLabel: 'Material' }] : []),
     ...(perm('video_lessons_enabled', false) ? [{ section: 'Estudar', href: `/partners/${org.slug}/student/aulas`, icon: Video, label: 'Aulas', shortLabel: 'Aulas' }] : []),
+    ...(perm('live_classes_enabled', false) ? [{ section: 'Estudar', href: `/partners/${org.slug}/student/aulas-vivo`, icon: Radio, label: 'Aulas ao Vivo', shortLabel: 'Ao Vivo' }] : []),
     // Provas e redação
     ...(perm('simulados_enabled') ? [{ section: 'Provas e redação', href: `/partners/${org.slug}/student/simulado`, icon: ClipboardCheck, label: 'Simulados', shortLabel: 'Simulado' }] : []),
     ...(perm('redacoes_enabled') ? [{ section: 'Provas e redação', href: `/partners/${org.slug}/student/redacoes`, icon: PenLine, label: 'Redações', shortLabel: 'Redação' }] : []),

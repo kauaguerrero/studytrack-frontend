@@ -58,10 +58,21 @@ export function ElevatedCard({
   children,
   className,
   accentColor,
+  fillHeight = false,
 }: {
   children: React.ReactNode;
   className?: string;
   accentColor?: string;
+  /** Opt-in: faz o wrapper interno (`relative z-10`) participar da cadeia
+   * flex (`flex h-full min-h-0 flex-col`) em vez de só envolver o conteúdo
+   * sem altura própria. Necessário quando `className` já passa `flex ...
+   * flex-1` esperando que os filhos (ex: um recharts `ResponsiveContainer`)
+   * recebam altura MEDIDA de verdade — sem isso, o wrapper quebra a cadeia
+   * no meio e o filho vira 0px de altura silenciosamente (gráfico
+   * "desaparece", enquanto texto comum ainda mostra algo por ter altura
+   * própria). Padrão `false`: comportamento idêntico ao de sempre, não
+   * afeta nenhum uso existente deste componente. */
+  fillHeight?: boolean;
 }) {
   return (
     <Card
@@ -78,7 +89,7 @@ export function ElevatedCard({
           style={{ background: `linear-gradient(90deg, ${accentColor}, color-mix(in srgb, ${accentColor} 40%, white))` }}
         />
       )}
-      <div className="relative z-10">{children}</div>
+      <div className={cn('relative z-10', fillHeight && 'flex h-full min-h-0 flex-col')}>{children}</div>
     </Card>
   );
 }
@@ -226,6 +237,67 @@ function ArrowUpRightIcon({ className }: { className?: string }) {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} className={cn('h-3.5 w-3.5', className)} strokeLinecap="round" strokeLinejoin="round">
       <line x1="7" y1="17" x2="17" y2="7" /><polyline points="7 7 17 7 17 17" />
     </svg>
+  );
+}
+
+// ─── KpiCardCompact (variante densa, pra caber várias numa linha sem scroll) ──
+
+/** Mesma linguagem visual do `KpiCard`, só que ~70-80px de altura em vez de
+ * ~110px — usado quando várias tiles precisam caber lado a lado numa
+ * viewport fixa (ex: os 5 KPIs do dashboard de aulas-vivo do founder, que
+ * não pode rolar). Sem delta/href/footer — propositalmente mais simples. */
+export function KpiCardCompact({
+  title,
+  value,
+  subtitle,
+  icon: Icon,
+  loading,
+  accentColor,
+  accentHex,
+}: {
+  title: string;
+  value: number | string;
+  subtitle?: string;
+  icon: React.ElementType;
+  loading?: boolean;
+  accentColor: string;
+  accentHex?: string;
+}) {
+  const iconBg = `color-mix(in srgb, ${accentColor} 16%, white)`;
+  const iconColor = readableBrandText(accentHex, accentColor, 46);
+
+  return (
+    <div
+      className={cn(
+        'relative flex h-full flex-col overflow-hidden rounded-2xl p-2.5',
+        'partner-elevated-card',
+        'bg-white dark:bg-slate-900',
+      )}
+    >
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
+        style={{ background: `linear-gradient(90deg, ${accentColor}, color-mix(in srgb, ${accentColor} 40%, white))` }}
+      />
+      <div className="flex items-center gap-1.5">
+        <div
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
+          style={{ background: iconBg }}
+        >
+          <Icon className="h-3.5 w-3.5" style={{ color: iconColor }} />
+        </div>
+      </div>
+      <div className="mt-1.5">
+        {loading ? (
+          <div className="h-5 w-12 animate-pulse rounded bg-slate-200 dark:bg-white/10" />
+        ) : (
+          <div className="font-display text-[18px] font-black leading-none text-slate-900 dark:text-white tabular-nums">{value}</div>
+        )}
+        <p className="mt-1 truncate text-[9px] font-bold uppercase tracking-[0.08em] text-slate-500 dark:text-white/50">{title}</p>
+        {subtitle && !loading && (
+          <p className="truncate text-[9.5px] text-slate-400 dark:text-white/30">{subtitle}</p>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -401,6 +473,7 @@ export function BrandHero({
   halftone = true,
   lighten = false,
   overlay,
+  padding = 'default',
 }: {
   children: React.ReactNode;
   className?: string;
@@ -414,13 +487,24 @@ export function BrandHero({
   lighten?: boolean;
   /** Camada opcional posicionada contra o root do card, não contra o wrapper do conteúdo. */
   overlay?: React.ReactNode;
+  /** 'compact' reduz o padding interno (p-3 lg:p-4 em vez de p-4 lg:p-6) —
+   * usado em dashboards que precisam caber sem scroll numa viewport fixa
+   * (ex: aulas-vivo). Padrão 'default' preserva o comportamento original. */
+  padding?: 'default' | 'compact';
 }) {
   const heroBg = lighten
     ? 'radial-gradient(120% 140% at 15% 0%, color-mix(in srgb, var(--brand-primary) 34%, #333f5c) 0%, color-mix(in srgb, var(--brand-primary) 16%, #232c44) 62%)'
     : 'radial-gradient(120% 140% at 15% 0%, color-mix(in srgb, var(--brand-primary) 45%, #101E45) 0%, color-mix(in srgb, var(--brand-primary) 16%, #060E27) 62%)';
   const heroShadow = '0 20px 48px -20px color-mix(in srgb, var(--brand-primary) 35%, rgba(6,14,39,0.6))';
   return (
-    <div className={cn('relative overflow-hidden rounded-[22px] p-4 lg:p-6', className)} style={{ background: heroBg, boxShadow: heroShadow }}>
+    <div
+      className={cn(
+        'relative overflow-hidden rounded-[22px]',
+        padding === 'compact' ? 'p-3 lg:p-4' : 'p-4 lg:p-6',
+        className,
+      )}
+      style={{ background: heroBg, boxShadow: heroShadow }}
+    >
       {halftone && (
         <div
           className="partner-halftone pointer-events-none absolute inset-0"
