@@ -278,6 +278,13 @@ export default function PartnerPlansPage() {
     });
   }, [call]);
 
+  /** Ao vincular a um plano: a data mais recente entre a já registrada e a do Galileu. */
+  const paymentFor = (r: Row) => {
+    const stored = r.assignment?.last_payment_at ? toBrtDateKeyFromIso(r.assignment.last_payment_at) : null;
+    const gal = galileuPaid[r.student.id] ?? null;
+    return stored && gal ? (gal > stored ? gal : stored) : stored ?? gal;
+  };
+
   async function changeRow(row: Row, planId: string | null, paymentDate: string | null, success: string) {
     setBusy(row.student.id, true);
     try {
@@ -567,7 +574,7 @@ export default function PartnerPlansPage() {
                           onPlan={(planId) => {
                             if (!planId) return void changeRow(row, null, null, `${row.student.full_name} saiu do plano.`);
                             const name = planById.get(planId)?.name ?? 'plano';
-                            void changeRow(row, planId, row.assignment?.last_payment_at ? toBrtDateKeyFromIso(row.assignment.last_payment_at) : null,
+                            void changeRow(row, planId, paymentFor(row),
                               `${row.student.full_name} → ${name}.`);
                           }}
                           onPayment={(date) => row.plan && void changeRow(row, row.plan.id, date || null,
@@ -601,8 +608,7 @@ export default function PartnerPlansPage() {
                 <Select value="" disabled={!!bulkBusy} onValueChange={(planId) => {
                   const plan = planById.get(planId);
                   if (!plan) return;
-                  void runBulk(`Vinculando a ${plan.name}…`, (r) => saveAssignment(r.student.id, plan.id,
-                    r.plan?.id === plan.id && r.assignment?.last_payment_at ? toBrtDateKeyFromIso(r.assignment.last_payment_at) : null));
+                  void runBulk(`Vinculando a ${plan.name}…`, (r) => saveAssignment(r.student.id, plan.id, paymentFor(r)));
                 }}>
                   <SelectTrigger className="h-9 min-w-[150px] flex-1 sm:w-[200px] sm:flex-none"><SelectValue placeholder="Mudar de plano…" /></SelectTrigger>
                   <SelectContent>{activePlans.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
@@ -730,11 +736,11 @@ function StudentRow({
 
       <div className="col-start-2 flex items-center gap-2 lg:col-start-auto">
         <span className="text-[11.5px] font-semibold text-slate-500 lg:hidden">Pago em</span>
-        <Input type="date" value={date} max={today} disabled={busy || !plan} aria-label={`Último pagamento de ${student.full_name}`}
+        <Input type="date" value={plan ? date : (galileuDate ?? '')} max={today} disabled={busy || !plan} aria-label={`Último pagamento de ${student.full_name}`}
           onChange={(e) => setDraftDate(e.target.value)} onBlur={commitDate}
           onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
           className="h-9 w-[150px] disabled:opacity-40" />
-        {galileuDate && galileuDate === paid && (
+        {galileuDate && (plan ? galileuDate === paid : true) && (
           <span title="Data do último pagamento registrado no Galileu" className="rounded-full bg-sky-50 px-2 py-0.5 text-[10.5px] font-bold text-sky-700 dark:bg-sky-500/10 dark:text-sky-300">Galileu</span>
         )}
       </div>
