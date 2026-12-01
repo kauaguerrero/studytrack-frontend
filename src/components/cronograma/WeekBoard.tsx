@@ -164,10 +164,19 @@ export function WeekBoard({
     return m;
   }, [days, items]);
 
+  // Enquanto arrasta: mãozinha em toda a tela e nada de seleção de texto (antes o cursor
+  // virava o de texto e o navegador selecionava os cards no caminho).
+  const dragCursor = (on: boolean) => {
+    document.body.style.cursor = on ? 'grabbing' : '';
+    document.body.style.userSelect = on ? 'none' : '';
+    if (on) window.getSelection()?.removeAllRanges();
+  };
   const onDragStart = (e: DragStartEvent) => {
+    dragCursor(true);
     setDragging(items.find((i) => i.id === e.active.id) ?? null);
   };
   const onDragEnd = (e: DragEndEvent) => {
+    dragCursor(false);
     setDragging(null);
     const to = e.over?.id as string | undefined;
     const item = items.find((i) => i.id === e.active.id);
@@ -176,7 +185,7 @@ export function WeekBoard({
   };
 
   return (
-    <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
+    <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => { dragCursor(false); setDragging(null); }}>
       {/* Celular/tablet: a semana rola de lado (com encaixe), começando em hoje.
           Desktop: 7 colunas num cartão só. */}
       <div ref={stripRef}
@@ -513,7 +522,7 @@ function DraggableStudy({
       className="relative"
     >
       <div ref={setNodeRef} {...attributes} {...listeners} onClick={onOpen}
-        className={`${readOnly ? '' : 'cursor-grab active:cursor-grabbing'} touch-manipulation rounded-xl ${highlighted ? 'ring-2 ring-amber-400' : ''}`}>
+        className={`${readOnly ? '' : 'cursor-grab select-none active:cursor-grabbing [-webkit-user-select:none]'} touch-manipulation rounded-xl ${highlighted ? 'ring-2 ring-amber-400' : ''}`}>
         <StudyCardBody item={item} />
       </div>
       {!readOnly && weekDates.length > 1 && (

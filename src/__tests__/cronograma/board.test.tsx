@@ -4,7 +4,7 @@ import { render, screen, within, fireEvent } from '@testing-library/react';
 import { WeekBoard } from '@/components/cronograma/WeekBoard';
 import { MonthGrid } from '@/components/cronograma/MonthGrid';
 import { InsightsPanel } from '@/components/cronograma/InsightsPanel';
-import { addDays, type PlanItem } from '@/lib/cronograma';
+import { addDays, formatMinutes, type PlanItem } from '@/lib/cronograma';
 import { MONDAY, TODAY, item, week, insights } from './fixtures';
 
 function board(items: PlanItem[], props: Partial<React.ComponentProps<typeof WeekBoard>> = {}) {
@@ -285,12 +285,18 @@ describe('MonthGrid', () => {
   });
   it('CT-M02 dias fora do mês ficam apagados', () => {
     grid();
-    expect(cell('26').className).toMatch(/opacity-60/);
-    expect(cell('11').className).not.toMatch(/opacity-60/);
+    expect(cell('26').className).toMatch(/opacity-55/);
+    expect(cell('11').className).not.toMatch(/opacity-55/);
   });
-  it('CT-M03 conta estudos por área e revisões', () => {
-    grid({ items: [item(), item(), item({ area: 'natureza' }), item({ kind: 'review' })] });
-    expect(cell('11')).toHaveTextContent('21↻1');
+  it('CT-M03 mostra as matérias, o tempo total e a barra por área', () => {
+    grid({ items: [item(), item(), item({ area: 'natureza', subject: 'Ecologia' }), item({ kind: 'review' })] });
+    const c = cell('11');
+    expect(c).toHaveTextContent('Funções');            // matéria sem repetir
+    expect(c).toHaveTextContent('Ecologia');
+    expect(c.textContent?.match(/Funções/g)).toHaveLength(1);
+    expect(c).toHaveTextContent(formatMinutes(4 * item().minutes));
+    const bar = [...c.querySelectorAll<HTMLElement>('span[style]')].map((e) => e.style.background);
+    expect(bar).toEqual(expect.arrayContaining(['rgb(37, 99, 235)', 'rgb(5, 150, 105)'])); // matemática + natureza
   });
   it('CT-M04 pulados não entram no resumo', () => {
     grid({ items: [item({ status: 'skipped' })] });
@@ -330,10 +336,14 @@ describe('InsightsPanel', () => {
     expect(screen.getByText('51')).toBeInTheDocument();
     expect(screen.getByText('361 dias até o ENEM')).toBeInTheDocument();
   });
+  it('CT-I20 tempo do timer/diário conta nos últimos 7 dias mesmo sem card concluído', () => {
+    render(<InsightsPanel data={insights({ done_minutes_7d: 0, studied_minutes_last_7d: 90 })} />);
+    expect(screen.getByText('1h30')).toBeInTheDocument();
+  });
   it('CT-I03 adiantado vira "Tudo em dia" com a diferença', () => {
     render(<InsightsPanel data={insights({ pace: 'adiantado', pace_delta: 3 })} />);
     expect(screen.getByTestId('coach-main')).toHaveTextContent('Tudo em dia');
-    expect(screen.getByText('3 à frente')).toBeInTheDocument();
+    expect(screen.getByText('12 feitos · meta 12')).toBeInTheDocument();
   });
   it('CT-I04 atrasado mostra valor absoluto e chama para ajustar a rotina', () => {
     const onAction = vi.fn();

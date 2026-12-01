@@ -1054,16 +1054,18 @@ export function DashboardClient({
                   de baixo mais escura simula profundidade 3D e "afunda" no clique/toque. */}
               {/* Largura limitada: o nome do conteúdo pode ser enorme e, com shrink-0, empurrava
                   a coluna para fora do hero quando a sidebar expandia. */}
-              <div className="flex min-w-0 flex-col items-center gap-2 lg:max-w-[460px] lg:shrink-0 lg:gap-3">
+              {/* O texto fica preso ao botão de retomada (coluna própria): o timer ao lado muda de
+                  largura ao rodar e, antes, empurrava o texto para a esquerda. */}
+              <div className="group/cta flex min-w-0 items-end justify-center gap-2.5 lg:max-w-[460px] lg:shrink-0">
+                {/* Timer em um toque, à esquerda da retomada (sem ir para outra página). */}
+                {org.permissions?.timer_enabled === true && <QuickTimerButton slug={slug} />}
+                <div className="flex min-w-0 flex-col items-center gap-2 lg:gap-3">
                 <p
-                  className="line-clamp-2 w-full max-w-[300px] text-center text-[11.5px] font-semibold leading-snug text-white/55"
+                  className="line-clamp-2 w-full max-w-[260px] text-center text-[11.5px] font-semibold leading-snug text-white/55"
                   title={resumeSubtitle}
                 >
                   {resumeSubtitle}
                 </p>
-                <div className="group/cta flex items-center justify-center gap-2.5">
-                {/* Timer em um toque, à esquerda da retomada (sem ir para outra página). */}
-                {org.permissions?.timer_enabled === true && <QuickTimerButton slug={slug} />}
                 <Link
                   href={cronogramaDoneToday && !cronogramaNext ? `/partners/${slug}/student/cronograma` : resumeHref}
                   onClick={(e) => {

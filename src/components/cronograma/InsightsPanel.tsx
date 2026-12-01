@@ -22,7 +22,7 @@ const TONE: Record<CoachTone, { icon: React.ElementType; accent: string; label: 
 
 const RINGS = [
   { key: 'conteudo', label: 'Conteúdo', color: '#34d399' },
-  { key: 'ritmo', label: 'Ritmo', color: '#38bdf8' },
+  { key: 'ritmo', label: 'Meta até hoje', color: '#38bdf8' },
   { key: 'memoria', label: 'Memória', color: '#c084fc' },
 ] as const;
 
@@ -45,10 +45,12 @@ export function InsightsPanel({ data, loading, onAction }: {
   const values = { conteudo: data.coverage_pct, ritmo, memoria: data.retention_pct ?? 0 };
   const subs = {
     conteudo: `${data.studied}/${data.total}`,
-    ritmo: data.pace === 'no_ritmo' ? 'no ideal' : `${Math.abs(data.pace_delta)} ${data.pace_delta > 0 ? 'à frente' : 'atrás'}`,
+    // Conteúdos feitos × meta até hoje (proporcional ao tempo desde que o plano foi criado).
+    ritmo: data.ideal_studied > 0 ? `${data.studied} feitos · meta ${data.ideal_studied}` : "começando agora",
     memoria: data.retention_pct == null ? 'sem revisões' : 'em 30 dias',
   };
-  const done7 = data.done_minutes_7d ?? 0;
+  // Tempo de estudo de verdade (timer + diário, com hoje) ou cards feitos, o que for maior.
+  const done7 = Math.max(data.done_minutes_7d ?? 0, data.studied_minutes_last_7d ?? 0);
   const planned7 = data.planned_minutes_7d ?? 0;
 
   return (
@@ -150,7 +152,7 @@ function MainMessage({ msg, onAction }: { msg: CoachMessage; onAction?: (k: Coac
       initial={reduced ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35 }}
-      className="relative flex flex-1 flex-col justify-center overflow-hidden rounded-2xl bg-white p-5 text-slate-900 shadow-[0_24px_50px_-24px_rgba(15,23,42,0.7)] dark:bg-slate-900 dark:text-white sm:p-6"
+      className="relative flex flex-1 flex-col justify-center overflow-hidden rounded-2xl border border-white/20 bg-white/[0.12] p-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_50px_-28px_rgba(0,0,0,0.6)] backdrop-blur-xl sm:p-6"
       data-testid="coach-main"
     >
       <span aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, ${t.accent} 16%, transparent), transparent 55%)` }} />
@@ -159,7 +161,7 @@ function MainMessage({ msg, onAction }: { msg: CoachMessage; onAction?: (k: Coac
         <Icon className="h-3.5 w-3.5" /> {t.label}
       </span>
       <h3 className="relative mt-3 font-display text-[24px] font-black leading-[1.1] sm:text-[28px]">{msg.title}</h3>
-      <p className="relative mt-2 max-w-[60ch] text-[14.5px] leading-relaxed text-slate-600 dark:text-white/75">{msg.body}</p>
+      <p className="relative mt-2 max-w-[60ch] text-[14.5px] leading-relaxed text-white/80">{msg.body}</p>
       {msg.action && onAction && (
         <button type="button" onClick={() => onAction(msg.action!.kind)}
           className="relative mt-4 inline-flex w-fit items-center gap-1.5 rounded-xl px-4 py-2.5 text-[13px] font-bold text-white shadow-sm transition-transform hover:-translate-y-0.5 active:translate-y-0"

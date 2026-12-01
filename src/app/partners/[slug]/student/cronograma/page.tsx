@@ -12,9 +12,8 @@ import { StudentPage, pageCard } from '@/components/partners/PageShell';
 import { CronogramaSkeleton } from '@/components/cronograma/CronogramaSkeleton';
 import { toast } from 'sonner';
 import { ModuleGuard } from '@/components/partners/ModuleGuard';
-import { ElevatedCard, RevealGroup, RevealItem, Segmented } from '@/components/partners/founder-ui';
+import { BrandHero, ElevatedCard, RevealGroup, RevealItem, Segmented } from '@/components/partners/founder-ui';
 import { useOrg } from '@/contexts/OrgContext';
-import { onBrandText } from '@/lib/brand-color';
 import { WeekBoard, type ReviewGroup } from '@/components/cronograma/WeekBoard';
 import { MonthGrid } from '@/components/cronograma/MonthGrid';
 import { InsightsPanel } from '@/components/cronograma/InsightsPanel';
@@ -204,16 +203,31 @@ function CronogramaInner() {
     }
   };
 
-  // Desbloquear um dia direto no quadro (sem IA, não gasta cota).
-  const unblock = async (date: string) => {
+  // Front otimista: aplica a mudança na hora e só depois confirma no backend.
+  // Se o backend recusar, volta para o estado anterior (e recarrega em conflito de versão).
+  const optimistic = async (patch: (v: CronogramaView) => CronogramaView, request: () => Promise<void>) => {
+    const before = view;
+    if (before) setView(patch(before));
     try {
-      await cronogramaFetch(`/days/${date}/unblock`, { method: 'POST' });
-      toast.success(`${formatDayMonth(date)} voltou para o cronograma.`);
+      await request();
       await refresh();
     } catch (e) {
+      if (before) setView(before);
       toast.error((e as Error).message);
+      if ((e as CronogramaApiError).status === 409) refresh();
     }
   };
+  const setItem = (id: string, fields: Partial<PlanItem>) => (v: CronogramaView): CronogramaView =>
+    ({ ...v, items: v.items.map((i) => (i.id === id ? { ...i, ...fields } : i)) });
+
+  // Desbloquear um dia direto no quadro (sem IA, não gasta cota).
+  const unblock = (date: string) => optimistic(
+    (v) => ({ ...v, days: v.days.map((d) => (d.date === date ? { ...d, blocked: false } : d)) }),
+    async () => {
+      await cronogramaFetch(`/days/${date}/unblock`, { method: 'POST' });
+      toast.success(`${formatDayMonth(date)} voltou para o cronograma.`);
+    },
+  );
 
   // "Minha rotina": tempo por dia + dias só de revisão (sem IA, sem cota).
   const saveRoutine = async (v: RoutineValue) => {
@@ -254,24 +268,21 @@ function CronogramaInner() {
     } finally { setActionBusy(false); }
   };
 
-  const complete = async (id: string) => {
-    setActionBusy(true);
-    try {
+  // Concluir/remarcar: o card muda na hora e o modal fecha; o replanejamento chega depois.
+  const complete = (id: string) => {
+    setStartTarget(null);
+    return optimistic(setItem(id, { status: 'done' }), async () => {
       await cronogramaFetch(`/items/${id}/complete`, { method: 'POST' });
       toast.success('Conteúdo concluído! A primeira revisão fica para amanhã.');
-      setStartTarget(null);
-      await refresh();
-    } catch (e) { toast.error((e as Error).message); } finally { setActionBusy(false); }
+    });
   };
 
-  const skip = async (id: string) => {
-    setActionBusy(true);
-    try {
+  const skip = (id: string) => {
+    setStartTarget(null);
+    return optimistic(setItem(id, { status: 'skipped' }), async () => {
       await cronogramaFetch(`/items/${id}/skip`, { method: 'POST' });
       toast('Conteúdo remarcado para outro dia.');
-      setStartTarget(null);
-      await refresh();
-    } catch (e) { toast.error((e as Error).message); } finally { setActionBusy(false); }
+    });
   };
 
   // Aula da turma: vou faltar / faltei / desfazer (sem IA, sem cota).
@@ -591,19 +602,9 @@ function CronogramaInner() {
           </div>
         ) : (
           <section aria-label="Sua semana" className="min-w-0">
-          <div className="relative isolate overflow-hidden rounded-[26px] p-4 shadow-[0_2px_4px_-2px_rgba(15,23,42,0.08),0_30px_60px_-28px_rgba(15,23,42,0.6)] ring-1 ring-black/5 dark:ring-white/10 sm:p-5"
-            style={{
-              color: onBrandText(org.brand_primary),
-              background: [
-                'radial-gradient(90% 120% at 0% 0%, color-mix(in srgb, white 18%, transparent), transparent 55%)',
-                'radial-gradient(70% 90% at 100% 100%, color-mix(in srgb, #a855f7 38%, transparent), transparent 60%)',
-                'radial-gradient(50% 70% at 85% 0%, color-mix(in srgb, #22d3ee 22%, transparent), transparent 60%)',
-                'linear-gradient(140deg, var(--brand-primary), color-mix(in srgb, var(--brand-primary) 62%, #020617))',
-              ].join(', '),
-            }}>
-            {/* Grade pontilhada sutil + brilho animado: dá textura sem competir com o conteúdo. */}
-            <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 opacity-[0.16] [background-image:radial-gradient(currentColor_1px,transparent_1px)] [background-size:18px_18px] [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
-            <div aria-hidden className="pointer-events-none absolute -left-24 -top-24 -z-10 h-64 w-64 animate-[pulse_7s_ease-in-out_infinite] rounded-full bg-white/10 blur-3xl motion-reduce:animate-none" />
+          {/* Mesmo fundo dos heros das páginas (fumaça na cor da escola), em vez do gradiente liso. */}
+          <BrandHero className="rounded-[26px] p-4 sm:p-5" smokeColorHex={org.brand_primary ?? undefined} halftone={false} lighten padding="compact">
+          <div className="relative z-10 text-white">
             <InsightsPanel data={insights} onAction={(kind) => {
               if (kind === 'routine') { setRoutineOpen(true); return; }
               const first = view?.items.find((i) => i.date === today && i.status === 'pending' && !i.projected);
@@ -611,6 +612,7 @@ function CronogramaInner() {
               else toast.info('Nada pendente para hoje. Bom descanso!');
             }} />
           </div>
+          </BrandHero>
           </section>
         )}
       </RevealItem>
