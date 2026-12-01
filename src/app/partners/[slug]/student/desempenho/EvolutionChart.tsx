@@ -134,7 +134,7 @@ export function EvolutionChart({ data, brandPrimary }: EvolutionChartProps) {
 
         <div className="mt-4 h-[300px] w-full">
           {filtered.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" debounce={150}>
               <AreaChart
                 data={filtered}
                 margin={{ top: 10, right: 10, left: 0, bottom: 0 }}

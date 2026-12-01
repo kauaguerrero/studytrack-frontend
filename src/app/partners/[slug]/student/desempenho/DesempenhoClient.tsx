@@ -1043,7 +1043,7 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
 
               <div className="mt-6 h-[260px] w-full sm:h-[320px]">
                 {filteredActivityChart.length ? (
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height="100%" debounce={150}>
                     <AreaChart data={filteredActivityChart} margin={{ left: -24, right: 20, top: 12, bottom: 0 }}>
                       <defs>
                         <linearGradient id="questionsFill" x1="0" y1="0" x2="0" y2="1">
@@ -1110,7 +1110,7 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
 
               <div className="mt-6 h-[220px] w-full sm:h-[280px]">
                 {triHistory.length ? (
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height="100%" debounce={150}>
                     <AreaChart data={triHistory} margin={{ left: -24, right: 20, top: 12, bottom: 0 }}>
                       <defs>
                         <linearGradient id="triFill" x1="0" y1="0" x2="0" y2="1">
@@ -1249,7 +1249,7 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
               <div className="mt-6 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
                 <div className={cn(CHART_CARD_CLASS, 'h-[250px] sm:h-[280px]')}>
                   {correctedEssays.length ? (
-                    <ResponsiveContainer width="100%" height="100%">
+                    <ResponsiveContainer width="100%" height="100%" debounce={150}>
                       <AreaChart
                         data={correctedEssays.map((essay) => ({
                           label: formatDateShort(essay.corrected_at || essay.submitted_at),
@@ -1586,7 +1586,7 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
                   </div>
                 </div>
                 {habitsChartData.length ? (
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height="100%" debounce={150}>
                     <BarChart data={habitsChartData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.22)" />
                       <XAxis dataKey="label" tickLine={false} axisLine={false} stroke="#94a3b8" fontSize={12} minTickGap={24} interval="preserveStartEnd" />
