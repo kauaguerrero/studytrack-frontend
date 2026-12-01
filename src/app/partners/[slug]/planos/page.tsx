@@ -109,6 +109,9 @@ export default function PartnerPlansPage() {
   const [students, setStudents] = useState<StudentItem[]>([]);
   const [assignments, setAssignments] = useState<Record<string, Assignment>>({});
   const [loading, setLoading] = useState(true);
+  // Último pagamento vindo do Galileu (alunos vinculados): user_id -> AAAA-MM-DD.
+  const [galileuPaid, setGalileuPaid] = useState<Record<string, string>>({});
+  const [galileuState, setGalileuState] = useState<'off' | 'syncing' | 'ok' | 'error'>('off');
 
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
@@ -171,6 +174,29 @@ export default function PartnerPlansPage() {
   }, [call]);
 
   useEffect(() => { void loadData(); }, [loadData]);
+
+  /** Puxa do Galileu o último pagamento dos alunos vinculados; o servidor só avança a data registrada. */
+  const syncGalileu = useCallback(async () => {
+    setGalileuState('syncing');
+    try {
+      const r = await call('/plans/galileu-sync', { method: 'POST' });
+      if (!r?.configured) { setGalileuState('off'); return; }
+      const items: Record<string, string> = r.items ?? {};
+      setGalileuPaid(items);
+      const updated: string[] = r.updated ?? [];
+      if (updated.length) {
+        setAssignments((prev) => {
+          const next = { ...prev };
+          for (const id of updated) if (next[id] && items[id]) next[id] = { ...next[id], last_payment_at: `${items[id]}T03:00:00+00:00` };
+          return next;
+        });
+      }
+      setGalileuState('ok');
+    } catch {
+      setGalileuState('error');
+    }
+  }, [call]);
+  useEffect(() => { void syncGalileu(); }, [syncGalileu]);
 
   const planById = useMemo(() => new Map(plans.map((p) => [p.id, p])), [plans]);
   const sortedPlans = useMemo(
@@ -464,7 +490,18 @@ export default function PartnerPlansPage() {
               <ElevatedCard>
                 <div className="flex flex-col gap-3 border-b border-slate-100 p-4 dark:border-white/5">
                   <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                    <h2 className="text-[16px] font-black text-slate-900 dark:text-white">Alunos</h2>
+                    <div>
+                      <h2 className="text-[16px] font-black text-slate-900 dark:text-white">Alunos</h2>
+                      {galileuState !== 'off' && (
+                        <p className="mt-0.5 text-[12px] text-slate-500 dark:text-white/50">
+                          {galileuState === 'syncing' && 'Buscando pagamentos no Galileu…'}
+                          {galileuState === 'ok' && `Pagamentos dos ${Object.keys(galileuPaid).length} aluno(s) vinculados vêm do Galileu. Os demais, registre aqui.`}
+                          {galileuState === 'error' && (
+                            <>Não deu para buscar os pagamentos no Galileu. <button type="button" className="font-bold underline" onClick={() => void syncGalileu()}>Tentar de novo</button></>
+                          )}
+                        </p>
+                      )}
+                    </div>
                     <div className="flex flex-col gap-2 sm:flex-row">
                       <div className="relative sm:w-64">
                         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -523,6 +560,7 @@ export default function PartnerPlansPage() {
                       {visible.map((row) => (
                         <StudentRow key={row.student.id} row={row} today={today}
                           plans={activePlans} planById={planById} showCredits={showCredits}
+                          galileuDate={galileuPaid[row.student.id] ?? null} onCreatePlan={() => openCreate()}
                           selected={selected.has(row.student.id)} busy={busyRows.has(row.student.id) || !!bulkBusy}
                           brandHex={org.brand_primary}
                           onToggle={() => toggleOne(row.student.id)}
@@ -554,6 +592,12 @@ export default function PartnerPlansPage() {
                 {bulkBusy ?? `${selected.size} selecionado${selected.size === 1 ? '' : 's'}`}
               </span>
               <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
+                {activePlans.length === 0 ? (
+                  <button type="button" onClick={() => openCreate()}
+                    className="inline-flex h-9 items-center rounded-full border border-slate-200 px-3.5 text-[12.5px] font-bold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-white/80">
+                    Crie um plano primeiro
+                  </button>
+                ) : (
                 <Select value="" disabled={!!bulkBusy} onValueChange={(planId) => {
                   const plan = planById.get(planId);
                   if (!plan) return;
@@ -563,6 +607,7 @@ export default function PartnerPlansPage() {
                   <SelectTrigger className="h-9 min-w-[150px] flex-1 sm:w-[200px] sm:flex-none"><SelectValue placeholder="Mudar de plano…" /></SelectTrigger>
                   <SelectContent>{activePlans.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
                 </Select>
+                )}
                 <button type="button" disabled={!!bulkBusy}
                   onClick={() => void runBulk('Registrando pagamentos…', async (r) => { if (r.plan) await saveAssignment(r.student.id, r.plan.id, today); else throw new Error('sem plano'); })}
                   className="inline-flex h-9 items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 text-[12.5px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50">
@@ -612,8 +657,10 @@ export default function PartnerPlansPage() {
 }
 
 function StudentRow({
-  row, today, plans, planById, showCredits, selected, busy, brandHex, onToggle, onPlan, onPayment, onPaidToday,
+  row, today, plans, planById, showCredits, selected, busy, brandHex, onToggle, onPlan, onPayment, onPaidToday, galileuDate, onCreatePlan,
 }: {
+  galileuDate: string | null;
+  onCreatePlan: () => void;
   row: Row;
   today: string;
   plans: CustomPlan[];
@@ -671,6 +718,12 @@ function StudentRow({
           <SelectContent>
             <SelectItem value="none">Sem plano</SelectItem>
             {options.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}{planById.get(p.id) && !isPlanActive(p.is_active) ? ' (inativo)' : ''}</SelectItem>)}
+            {options.length === 0 && (
+              <div className="px-2 py-2 text-[12px] text-slate-500">
+                Nenhum plano criado ainda.{' '}
+                <button type="button" className="font-bold underline" onClick={onCreatePlan}>Criar plano</button>
+              </div>
+            )}
           </SelectContent>
         </Select>
       </div>
@@ -681,6 +734,9 @@ function StudentRow({
           onChange={(e) => setDraftDate(e.target.value)} onBlur={commitDate}
           onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
           className="h-9 w-[150px] disabled:opacity-40" />
+        {galileuDate && galileuDate === paid && (
+          <span title="Data do último pagamento registrado no Galileu" className="rounded-full bg-sky-50 px-2 py-0.5 text-[10.5px] font-bold text-sky-700 dark:bg-sky-500/10 dark:text-sky-300">Galileu</span>
+        )}
       </div>
 
       <div className="col-start-2 flex items-center justify-between gap-2 lg:contents">
