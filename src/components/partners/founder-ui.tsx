@@ -168,9 +168,12 @@ export function KpiCard({
               }}
             >
               {iconNode ?? (
+                // Duotone (contorno + preenchimento na cor do card): combina com a chama
+                // colorida da Sequência, em vez de só um traço fino apagado.
                 <Icon
                   className="relative z-10 h-[18px] w-[18px]"
-                  style={{ color: iconColor }}
+                  strokeWidth={2.2}
+                  style={{ color: iconColor, fill: `color-mix(in srgb, ${accentColor} 38%, transparent)` }}
                 />
               )}
             </div>

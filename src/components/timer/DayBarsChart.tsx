@@ -48,13 +48,19 @@ export function DayBarsChart({ days, color, height = 128, showWeekday = true }: 
               onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}
               onFocus={() => setHover(i)} onBlur={() => setHover(null)}
               className="relative flex h-full flex-1 cursor-default flex-col items-center justify-end outline-none">
-              {on && d.date.length === 10 && (
-                <div className="absolute bottom-full z-20 mb-1.5 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1.5 text-center shadow-lg dark:bg-white"
-                  style={{ bottom: `${Math.max(4, (d.seconds / max) * 100)}%` }}>
+              {on && d.date.length === 10 && (() => {
+                // A dica fica dentro do gráfico: barra alta → abre para baixo, por cima da barra
+                // (antes saía pelo topo do card e era cortada); pontas → alinha pela borda.
+                const pct = Math.max(4, (d.seconds / max) * 100);
+                const x = i === 0 ? 'left-0' : i === days.length - 1 ? 'right-0' : 'left-1/2 -translate-x-1/2';
+                return (
+                <div className={`pointer-events-none absolute z-20 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1.5 text-center shadow-lg dark:bg-white ${x}`}
+                  style={pct > 55 ? { top: `calc(${100 - pct}% + 6px)` } : { bottom: `calc(${pct}% + 6px)` }}>
                   <p className="text-[10.5px] font-semibold capitalize text-white/70 dark:text-slate-500">{label(d)}</p>
                   <p className="text-[13px] font-black tabular-nums text-white dark:text-slate-900">{d.seconds ? formatDuration(d.seconds) : 'sem estudo'}</p>
                 </div>
-              )}
+                );
+              })()}
               <div className="w-full max-w-[34px] rounded-md transition-all duration-300"
                 style={{
                   height: `${Math.max(4, (d.seconds / max) * 100)}%`,
