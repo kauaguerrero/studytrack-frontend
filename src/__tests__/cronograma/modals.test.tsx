@@ -417,7 +417,7 @@ describe('RoutineModal', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: 'Salvar rotina' })).toBeEnabled();
   });
-  it('CT-R02 dia de revisão sem tempo ou sem sobrar conteúdo novo não salva', () => {
+  it('CT-R02 dia de revisão sem tempo não salva; marcar a semana toda como revisão pode', () => {
     open();
     fireEvent.click(screen.getByRole('button', { name: 'Sábado: dia normal' }));
     fireEvent.change(screen.getByLabelText('Tempo de sábado'), { target: { value: '0' } });
@@ -427,7 +427,9 @@ describe('RoutineModal', () => {
     for (const d of ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta']) {
       fireEvent.click(screen.getByRole('button', { name: `${d}: dia normal` }));
     }
-    expect(screen.getByRole('alert')).toHaveTextContent('conteúdo novo');
+    // Cenas: o aluno marca quantos dias de revisão quiser, até a semana toda.
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Salvar rotina' })).toBeEnabled();
   });
   it('CT-R03 desmarcar dia de revisão já salvo', () => {
     const h = open({ initial: { ...initial, capacity: { ...initial.capacity, 5: 90 }, reviewWeekdays: [5] } });

@@ -210,6 +210,8 @@ export interface Insights {
   weekly_minutes: number;
   /** Primeira mudança da semana por rotina com data, até a prova. */
   routine_change?: { from: string; weekly_minutes: number } | null;
+  /** Dias só de revisão que deixam conteúdo de fora até a prova (só vem quando é verdade). */
+  review_overload?: { code: string; review_days: number[]; left_out: number; left_out_without_review_days: number; message: string } | null;
   /** Minutos cumpridos/planejados nos últimos 7 dias e nos 7 anteriores (sem hoje). */
   done_minutes_7d?: number;
   planned_minutes_7d?: number;

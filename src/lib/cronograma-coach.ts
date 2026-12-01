@@ -63,8 +63,23 @@ export function coachMessages(d: Insights): CoachMessage[] {
     });
   }
 
+  // 1b) Dias só de revisão demais (o aluno marca quantos quiser): o backend só manda quando
+  // esses dias realmente deixam conteúdo de fora até a prova.
+  if (d.review_overload) {
+    const o = d.review_overload;
+    const n = o.review_days.length;
+    const extraOut = o.left_out - o.left_out_without_review_days;
+    out.push({
+      id: 'revisao-demais',
+      tone: 'warn',
+      title: `Revisões demais: ${n} ${n === 1 ? 'dia' : 'dias'} só de revisão`,
+      body: `Revisar é ótimo, mas do jeito que está ${o.left_out} ${o.left_out === 1 ? 'conteúdo fica' : 'conteúdos ficam'} para depois da prova, ${extraOut === o.left_out ? 'todos' : `${extraOut} deles`} por causa dos dias só de revisão. Isso pode atrasar o seu progresso: se der, deixe menos dias só de revisão.`,
+      action: { kind: 'routine', label: 'Ajustar meus dias de revisão' },
+    });
+  }
+
   // 2) Conteúdo que não cabe até a prova: quanto tempo a mais resolve.
-  if (d.left_out > 0 && extra > 0) {
+  if (d.left_out > 0 && extra > 0 && !d.review_overload) {
     const perWeekday = per10(extra / 5);
     const most = d.left_out_by_area[0]?.label;
     out.push({
