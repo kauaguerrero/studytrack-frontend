@@ -18,7 +18,7 @@ const EMPTY_TOTALS: Record<AreaId, number | null> = { linguagens: 45, humanas: 4
 const fmtDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
 function newBatch(): ResultBatch {
-  return { title: 'Evolucional', day1_date: today(), day2_date: null, is_enem_standard: true, totals: { ...EMPTY_TOTALS }, rows: [] };
+  return { title: '', day1_date: today(), day2_date: null, is_enem_standard: true, totals: { ...EMPTY_TOTALS }, rows: [] };
 }
 
 function rowPct(r: ResultRow, totals: ResultBatch['totals']): number | null {
@@ -196,7 +196,13 @@ function BatchEditor({ slug, classes, initial, onClose }: {
       <section className="partner-elevated-card grid gap-4 rounded-[20px] bg-white p-4 sm:p-5 md:grid-cols-4 dark:bg-slate-900">
         <div className="md:col-span-2">
           <label className={labelCls} htmlFor="xr-title">Nome da prova</label>
-          <input id="xr-title" className={inputCls} value={b.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} placeholder="Ex.: Evolucional 3 · Pré-Med" />
+          <input id="xr-title" className={inputCls} value={b.title} maxLength={120} list="xr-title-sugestoes" onChange={(e) => set({ title: e.target.value })} placeholder="Ex.: Evolucional 3 · Pré-Med" />
+          <datalist id="xr-title-sugestoes">
+            <option value="Evolucional" />
+            <option value="Simulado ENEM" />
+            <option value="Simulado SAS" />
+            <option value="Simulado Bernoulli" />
+          </datalist>
         </div>
         <div>
           <label className={labelCls} htmlFor="xr-d1">Data (1º dia)</label>

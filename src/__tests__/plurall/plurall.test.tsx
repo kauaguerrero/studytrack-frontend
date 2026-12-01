@@ -65,6 +65,8 @@ describe('resultados externos', () => {
     });
     render(<ExternalResultsManager />);
     fireEvent.click(await screen.findByRole('button', { name: /Lançar o primeiro/ }));
+    expect(screen.getByLabelText('Nome da prova')).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('Nome da prova'), { target: { value: 'Evolucional 3' } });
     fireEvent.change(screen.getByLabelText('Adicionar alunos da turma'), { target: { value: 'c1' } });
     const ana = await screen.findByLabelText('Linguagens de Ana');
     fireEvent.change(ana, { target: { value: '50' } });
@@ -75,7 +77,7 @@ describe('resultados externos', () => {
     fireEvent.click(screen.getByRole('button', { name: /Salvar lançamento/ }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('cenas', '/external-results', expect.objectContaining({ method: 'POST' })));
     const body = JSON.parse(fetchMock.mock.calls.find((c) => c[2]?.method === 'POST')![2].body);
-    expect(body.title).toBe('Evolucional');
+    expect(body.title).toBe('Evolucional 3');
     expect(body.rows[0]).toMatchObject({ student_id: 'u1', linguagens_correct: 30, essay_score: 820 });
     expect(body.rows[0].full_name).toBeUndefined();
   });
