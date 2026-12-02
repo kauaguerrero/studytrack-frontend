@@ -22,6 +22,12 @@ import {
 
 // Máximo de cards visíveis por dia antes da rolagem interna.
 const VISIBLE_CARDS = 3;
+/** Cards visíveis por dia antes da rolagem interna: cresce com a altura da janela (zoom baixo,
+ * monitor alto), para não sobrar tela vazia com "+10 itens" escondidos. */
+function visibleCards(): number {
+  if (typeof window === 'undefined') return VISIBLE_CARDS;
+  return Math.max(VISIBLE_CARDS, Math.min(8, Math.floor((window.innerHeight - 500) / 100)));
+}
 // Alvos onde o arraste/duplo clique é do próprio elemento (card, botão, link).
 const INTERACTIVE = 'button, a, input, textarea, select, [role="button"]';
 
@@ -309,23 +315,44 @@ function DayColumn({
   // (a coluna não estica a tela). A altura é medida porque os cards variam.
   const listRef = useRef<HTMLDivElement>(null);
   const [maxH, setMaxH] = useState<number | undefined>(undefined);
-  const cardCount = studies.length + reviews.length;
+  // Tudo que entra na lista do dia (aulas, revisão da semana, blocos, estudos e revisões):
+  // o corte em N itens e a contagem do aviso usam a mesma base em todas as colunas.
+  const cardCount = classes.length + (weekly ? 1 : 0) + blocks.length + studies.length + reviews.length;
   useLayoutEffect(() => {
     const el = listRef.current;
     if (!el) return;
     const measure = () => {
       const kids = Array.from(el.children) as HTMLElement[];
       // Usa a contagem real (não só o DOM): cards saindo na animação ainda estão no DOM.
-      if (focused || cardCount <= VISIBLE_CARDS || kids.length <= VISIBLE_CARDS) { setMaxH(undefined); return; }
-      const fourth = kids[VISIBLE_CARDS];
+      const n = visibleCards();
+      if (focused || cardCount <= n || kids.length <= n) { setMaxH(undefined); return; }
+      const fourth = kids[n];
       // Mostra uma "pontinha" do 4º card para indicar que há mais.
       setMaxH(fourth.offsetTop - el.offsetTop + 18);
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener('resize', measure); // zoom/altura da janela mudam quantos cards cabem
+    return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
   }, [cardCount, focused]);
+
+  // Quantos itens ainda estão abaixo da área visível da lista (aulas e blocos incluídos).
+  // Atualiza ao rolar a lista do dia; no fim dela, o aviso some.
+  const [hidden, setHidden] = useState(0);
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || !maxH) { setHidden(0); return; }
+    const count = () => {
+      // Sem layout (ex.: jsdom), conta pelo número de cards além dos visíveis.
+      if (!el.clientHeight) { setHidden(Math.max(0, el.children.length - visibleCards())); return; }
+      const bottom = el.getBoundingClientRect().top + el.clientHeight;
+      setHidden(Array.from(el.children).filter((k) => (k as HTMLElement).getBoundingClientRect().top + 12 > bottom).length);
+    };
+    count();
+    el.addEventListener('scroll', count, { passive: true });
+    return () => el.removeEventListener('scroll', count);
+  }, [maxH, cardCount]);
 
   return (
     <section
@@ -340,7 +367,7 @@ function DayColumn({
       className={focused ? [
         'relative flex min-h-[45vh] w-full flex-col rounded-[24px] bg-white p-5 shadow-2xl dark:bg-slate-900 sm:p-6',
       ].join(' ') : [
-        'relative flex min-h-[210px] w-[80%] shrink-0 snap-start flex-col rounded-[20px] bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.24),0_8px_24px_-12px_rgba(0,0,0,0.55)] transition-colors dark:bg-slate-900 sm:w-[44%] md:w-[31%] lg:w-auto lg:min-h-[340px] lg:shrink lg:rounded-none lg:p-2.5 lg:shadow-none',
+        '@container relative flex min-h-[210px] w-[80%] shrink-0 snap-start flex-col rounded-[20px] bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.24),0_8px_24px_-12px_rgba(0,0,0,0.55)] transition-colors dark:bg-slate-900 sm:w-[44%] md:w-[31%] lg:w-auto lg:min-h-[340px] lg:shrink lg:rounded-none lg:p-2.5 lg:shadow-none',
         isToday ? 'lg:bg-[color-mix(in_srgb,var(--brand-ink)_4%,transparent)]' : 'lg:bg-transparent lg:dark:bg-transparent',
         isOver ? 'bg-slate-50 dark:bg-white/5' : '',
         isPast ? 'opacity-60' : '',
@@ -353,7 +380,8 @@ function DayColumn({
         <div className="flex h-5 items-center justify-between gap-1">
           <p className={`min-w-0 truncate whitespace-nowrap text-[10.5px] font-bold tracking-[0.12em] ${isToday ? '' : 'text-slate-500 dark:text-white/50'}`}
             style={isToday ? { color: 'var(--brand-ink)' } : undefined}>
-            {WEEKDAY_SHORT[weekdayIndex(day.date)]}{isToday ? ' · HOJE' : ''}
+            {/* Coluna estreita (zoom 110–125%): hoje vira só "HOJE". */}
+            {isToday ? <><span className="@max-[135px]:hidden">{WEEKDAY_SHORT[weekdayIndex(day.date)]} · </span>HOJE</> : WEEKDAY_SHORT[weekdayIndex(day.date)]}
           </p>
           {day.blocked ? (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10.5px] font-bold text-slate-600 dark:bg-white/10 dark:text-white/60">
@@ -366,7 +394,7 @@ function DayColumn({
               style={{ background: `color-mix(in srgb, ${load.bar} 13%, transparent)` }}
               title={`${load.label}: ${day.minutes} de ${day.capacity} min planejados`}>
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: load.bar }} />
-              {day.minutes}/{day.capacity}min
+              {day.minutes}/{day.capacity}<span className="@max-[160px]:hidden">min</span>
             </span>
           ) : day.minutes > 0 ? (
             <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10.5px] font-bold tabular-nums text-slate-600 dark:bg-white/10 dark:text-white/60"
@@ -375,17 +403,17 @@ function DayColumn({
             </span>
           ) : null}
         </div>
-        <div className="flex items-center gap-1.5">
-          <p className={`font-display font-black leading-tight text-slate-900 dark:text-white ${focused ? 'text-[26px]' : 'text-[17px]'}`}>{formatDayMonth(day.date)}</p>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <p className={`shrink-0 font-display font-black leading-tight text-slate-900 dark:text-white ${focused ? 'text-[26px]' : 'text-[17px]'}`}>{formatDayMonth(day.date)}</p>
           {day.start_time && !day.blocked && day.capacity > 0 && (
-            <span className="text-[10.5px] font-semibold tabular-nums text-slate-400 dark:text-white/40" title="Horário em que você começa a estudar">
+            <span className="text-[10.5px] font-semibold tabular-nums text-slate-400 @max-[160px]:hidden dark:text-white/40" title="Horário em que você começa a estudar">
               {hhmm(day.start_time)}
             </span>
           )}
           {(day.review_only || day.review_date) && !day.blocked && (
-            <span className="inline-flex items-center gap-0.5 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300"
-              title="Dia de revisão: sem conteúdo novo, só revisões (as próximas são adiantadas para cá)">
-              <RotateCcw className="h-2.5 w-2.5" /> Revisão
+            <span className="inline-flex min-w-0 items-center gap-0.5 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300"
+              title="Dia de revisão: sem conteúdo novo, só revisões (as próximas são adiantadas para cá)" aria-label="Dia de revisão">
+              <RotateCcw className="h-2.5 w-2.5 shrink-0" /> <span className="@max-[160px]:hidden">Revisão</span>
             </span>
           )}
           {onFocus && (
@@ -425,7 +453,7 @@ function DayColumn({
           : `cronograma-day-scroll -mr-1 flex flex-col gap-1.5 pr-1 ${maxH ? 'overflow-y-auto overscroll-contain' : 'overflow-visible'} ${empty ? "flex-1" : ""}`}
         style={maxH ? { maxHeight: maxH } : undefined}
         tabIndex={maxH ? 0 : undefined}
-        aria-label={maxH ? `${cardCount} itens, role para ver todos` : undefined}>
+        aria-label={maxH ? `${cardCount} itens no dia; role esta lista para ver todos` : undefined}>
         {classes.map((c) => (
           <ClassCard key={c.key} occ={c} isPast={isPast} onOpen={onOpenClass && !readOnly ? () => onOpenClass(c) : undefined} />
         ))}
@@ -489,10 +517,22 @@ function DayColumn({
           </button>
         )}
       </div>
-      {maxH !== undefined && cardCount > VISIBLE_CARDS && (
-        <p className="mt-1 text-center text-[10.5px] font-semibold text-slate-400 dark:text-white/40">
-          +{cardCount - VISIBLE_CARDS} · role para ver
-        </p>
+      {/* Mais itens abaixo: degradê no pé da lista + botão que abre o dia inteiro (modo foco).
+          Antes era um texto fixo "+N · role para ver" que não mudava ao rolar e confundia com
+          a rolagem da página. */}
+      {maxH !== undefined && hidden > 0 && (
+        <div className="relative">
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-8 h-8 bg-gradient-to-t from-white to-transparent dark:from-slate-900" />
+          {onFocus ? (
+            <button type="button" onClick={onFocus} aria-label={`+${hidden} ${hidden === 1 ? 'item' : 'itens'}, ver o dia inteiro`}
+              className="mt-1 flex w-full items-center justify-center gap-1 rounded-lg py-1 text-[11px] font-bold transition hover:bg-[color-mix(in_srgb,var(--brand-ink)_8%,transparent)]"
+              style={{ color: 'var(--brand-ink)' }}>
+              +{hidden} <span className="@max-[180px]:hidden">{hidden === 1 ? 'item' : 'itens'}</span> · ver <span className="@max-[180px]:hidden">o dia inteiro</span><span className="@min-[180px]:hidden">tudo</span>
+            </button>
+          ) : (
+            <p className="mt-1 text-center text-[11px] font-semibold text-slate-500 dark:text-white/50">+{hidden} {hidden === 1 ? 'item' : 'itens'} abaixo</p>
+          )}
+        </div>
       )}
     </section>
   );
@@ -570,7 +610,7 @@ function ClassCard({ occ, isPast, onOpen }: { occ: ClassOccurrence; isPast: bool
   const body = (
     <>
       <span className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wide text-violet-700 dark:text-violet-300">
-        <GraduationCap className="h-3 w-3" /> Aula · {when}
+        <GraduationCap className="h-3 w-3 shrink-0" /> <span className="whitespace-nowrap"><span className="@max-[160px]:hidden">Aula · </span>{when}</span>
       </span>
       <span className="mt-0.5 block truncate text-[12px] font-semibold text-slate-800 dark:text-white/85">
         {occ.title || occ.subject}

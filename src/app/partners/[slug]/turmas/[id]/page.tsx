@@ -152,6 +152,9 @@ function SubjectSelect({ id, value, options, onChange }: { id: string; value: st
 }
 
 function ScheduleEditor({ slug, classId, hex }: { slug: string; classId: string; hex?: string }) {
+  const { org } = useOrg();
+  // Campo do Plurall só com o módulo "Atividades do Plurall" ligado (o link salvo continua guardado).
+  const plurallOn = org.permissions?.plurall_enabled === true;
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [exceptions, setExceptions] = useState<ScheduleException[]>([]);
   const [form, setForm] = useState<typeof EMPTY_SLOT | null>(null);
@@ -288,11 +291,13 @@ function ScheduleEditor({ slug, classId, hex }: { slug: string; classId: string;
                 <input id="slot-title" className={inputCls} value={form.title} maxLength={80} placeholder="Ex: Funções — prof. Ana"
                   onChange={(e) => setForm({ ...form, title: e.target.value })} />
               </div>
-              <div className="sm:col-span-2">
-                <label className={labelCls} htmlFor="slot-plurall">Link do Plurall (opcional)</label>
-                <input id="slot-plurall" className={inputCls} value={form.plurall_url} placeholder="https://…"
-                  onChange={(e) => setForm({ ...form, plurall_url: e.target.value })} />
-              </div>
+              {plurallOn && (
+                <div className="sm:col-span-2">
+                  <label className={labelCls} htmlFor="slot-plurall">Link do Plurall (opcional)</label>
+                  <input id="slot-plurall" className={inputCls} value={form.plurall_url} placeholder="https://…"
+                    onChange={(e) => setForm({ ...form, plurall_url: e.target.value })} />
+                </div>
+              )}
             </div>
             <div className="mt-3 flex justify-end gap-2">
               <button type="button" onClick={() => { setForm(null); setEditing(null); }}
