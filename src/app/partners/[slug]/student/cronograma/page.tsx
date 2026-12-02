@@ -627,7 +627,7 @@ function CronogramaInner() {
         onFixOrder={fixOrder}
         onStartReview={(t) => { setStartTarget(null); setReviewItemId(t.id); }}
         onLog={(t) => { setStartTarget(null); setLogTarget({ itemId: t.id, topic: t.topic, subject: t.q_subject || t.subject }); }}
-        plurallUrl={plurallFor(view, startTarget)}
+        plurallUrl={org.permissions?.plurall_enabled === true ? plurallFor(view, startTarget) : null}
         onStartTimer={org.permissions?.timer_enabled === true ? startTimer : undefined}
       />
       <AttendanceModal occ={classTarget} today={today} busy={actionBusy} onClose={() => setClassTarget(null)} onSave={saveAttendance} />
