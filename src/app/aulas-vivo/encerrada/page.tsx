@@ -1,31 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Radio } from 'lucide-react';
-import { BBB_MEETING_ENDED_MESSAGE } from '@/lib/liveClassExit';
 
 /**
- * Destino do `logoutURL` passado na criação da reunião (ver
- * `bbb_service.create_meeting`). O cliente BBB roda dentro de um `<iframe>`
- * da StudyTrack (`aulas-vivo`/`student/aulas-vivo`) — sem essa página, sair
- * da aula pelo controle nativo do BBB (não pelo botão "Sair" da StudyTrack)
- * deixava o iframe preso na tela de logout do próprio BBB.
- *
- * Essa página avisa a janela pai via `postMessage` pra ela voltar à lista de
- * aulas; se for aberta fora de um iframe (acesso direto), mostra um link
- * manual em vez de ficar tentando avisar ninguém.
+ * Destino do `logoutURL` GENÉRICO definido na criação da reunião (ver
+ * `bbb_service.create_meeting`) — um FALLBACK, não o caminho normal: cada
+ * `join` individual já sobrescreve isso com a rota exata de volta pro
+ * founder ou pro aluno, da org certa (ver `bbb_service.get_join_url` e
+ * `live_classes.py::join_live_class`). Essa página só é vista se, por algum
+ * motivo, esse `logoutURL` por-sessão não tiver sido aplicado.
  */
 export default function AulaEncerradaPage() {
-  const [isEmbedded, setIsEmbedded] = useState(true);
-
-  useEffect(() => {
-    const embedded = window.parent !== window.self;
-    setIsEmbedded(embedded);
-    if (embedded) {
-      window.parent.postMessage({ type: BBB_MEETING_ENDED_MESSAGE }, window.location.origin);
-    }
-  }, []);
-
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 px-6 text-center">
       <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/10">
@@ -35,10 +21,14 @@ export default function AulaEncerradaPage() {
         Aula encerrada
       </h1>
       <p className="mt-2 max-w-sm text-sm text-white/50">
-        {isEmbedded
-          ? 'Voltando para a StudyTrack...'
-          : 'Você pode fechar esta janela e voltar para a StudyTrack.'}
+        Você pode fechar esta aba e voltar para a StudyTrack.
       </p>
+      <Link
+        href="/"
+        className="mt-6 inline-flex items-center justify-center rounded-full bg-white/10 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-white/15"
+      >
+        Voltar para a StudyTrack
+      </Link>
     </div>
   );
 }

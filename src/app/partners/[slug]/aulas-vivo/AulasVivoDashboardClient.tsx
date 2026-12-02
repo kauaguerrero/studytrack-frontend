@@ -12,7 +12,7 @@ import { ModuleGuard } from '@/components/partners/ModuleGuard';
 import { ScheduleLiveClassDialog, type SchedulableLiveClass } from '@/components/partners/aulas-vivo/ScheduleLiveClassDialog';
 import { MarkQuizDialog } from '@/components/partners/aulas-vivo/MarkQuizDialog';
 import {
-  Radio, LogOut, Loader2, Users, Timer, Zap, ListChecks, GraduationCap,
+  Radio, Loader2, Users, Timer, Zap, ListChecks, GraduationCap,
   Lightbulb, X, Pencil, Copy, Plus,
 } from 'lucide-react';
 import { ParticipationTimelineChart, type ParticipationTimelinePoint } from './ParticipationTimelineChart';
@@ -116,7 +116,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
   const [editingClass, setEditingClass] = useState<SchedulableLiveClass | null>(null);
   const [markQuizOpen, setMarkQuizOpen] = useState(false);
 
-  const { activeJoinUrl, joiningId, joinMessage, joinError, setJoinError, handleJoin, handleLeave } = useLiveClassJoin(slug);
+  const { joiningId, joinMessage, joinError, setJoinError, blockedJoinUrl, handleJoin } = useLiveClassJoin(slug);
 
   const loadDashboard = useCallback(async () => {
     try {
@@ -171,8 +171,15 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
   const focusClass = dashboard?.focus_class ?? null;
   const isLive = focusClass?.status === 'live';
   const isScheduled = focusClass?.status === 'scheduled';
-  const secondsUntilStart = focusClass && isScheduled
-    ? Math.max(0, Math.round((new Date(focusClass.starts_at).getTime() - now) / 1000))
+  const startsAtMs = focusClass ? new Date(focusClass.starts_at).getTime() : null;
+  // O backend marca `status: 'live'` assim que o servidor termina de
+  // provisionar, o que pode ser até 30 min ANTES do horário marcado (lead
+  // time de provisionamento). O botão só deve liberar quando o horário
+  // marcado realmente chegou, mesmo que a sala já esteja pronta.
+  const hasReachedStart = startsAtMs != null && now >= startsAtMs;
+  const canJoin = isLive && hasReachedStart;
+  const secondsUntilStart = focusClass && (isScheduled || isLive) && !hasReachedStart && startsAtMs != null
+    ? Math.max(0, Math.round((startsAtMs - now) / 1000))
     : null;
 
   const kpiTiles = useMemo(() => {
@@ -238,33 +245,6 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
     }
   }
 
-  // ── Tela cheia de videochamada ────────────────────────────────────────────
-
-  if (activeJoinUrl) {
-    return (
-      <div className="fixed inset-0 z-50 flex flex-col bg-slate-950">
-        <div className="flex items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2 text-white/80">
-            <Radio className="h-4 w-4 text-emerald-400" />
-            <span className="text-sm font-bold">Aula ao vivo</span>
-          </div>
-          <BrandButton onClick={handleLeave} color="#ef4444">
-            <LogOut className="h-4 w-4" />
-            Sair
-          </BrandButton>
-        </div>
-        <div className="relative flex-1 px-2 pb-2">
-          <iframe
-            src={activeJoinUrl}
-            className="absolute inset-0 h-full w-full rounded-xl"
-            allow="camera; microphone; display-capture; autoplay; fullscreen"
-            allowFullScreen
-          />
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="grid h-full min-h-0 grid-rows-[auto_1fr] gap-3">
 
@@ -290,7 +270,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
               <div className="flex h-full flex-wrap items-center justify-between gap-4">
                 <div className="min-w-0 flex-1">
                   <div className="mb-1.5 flex items-center gap-2">
-                    {isLive ? (
+                    {canJoin ? (
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wide text-emerald-300">
                         <Radio className="h-3 w-3" /> Ao vivo
                       </span>
@@ -334,7 +314,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                   ) : (
                     <BrandButton
                       onClick={() => focusClass && handleJoin(focusClass)}
-                      disabled={!isLive || joiningId === focusClass?.id}
+                      disabled={!canJoin || joiningId === focusClass?.id}
                       color={HERO_ACCENT_COLOR}
                       className="w-full !justify-center"
                     >
@@ -342,7 +322,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                       Entrar na aula
                     </BrandButton>
                   )}
-                  {isScheduled && secondsUntilStart != null && (
+                  {secondsUntilStart != null && (
                     <p className="text-center text-[10.5px] font-semibold leading-tight text-white/55">
                       {formatCountdownWithSeconds(secondsUntilStart)}
                     </p>
@@ -379,6 +359,20 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
             <button type="button" onClick={() => setJoinError(null)} className="shrink-0">
               <X className="h-4 w-4" />
             </button>
+          </div>
+        )}
+
+        {blockedJoinUrl && (
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-400">
+            <span>Seu navegador bloqueou a abertura automática da aula.</span>
+            <a
+              href={blockedJoinUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 underline"
+            >
+              Abrir aula
+            </a>
           </div>
         )}
       </div>

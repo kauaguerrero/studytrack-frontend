@@ -12,7 +12,7 @@ import {
 import { ProgressRing } from '@/components/partners/ProgressRing';
 import { ModuleGuard } from '@/components/partners/ModuleGuard';
 import {
-  Radio, Loader2, LogOut, Calendar, Zap, TrendingUp, X,
+  Loader2, Calendar, Zap, TrendingUp, X,
 } from 'lucide-react';
 import { EngagementSeriesChart, type EngagementTrendPoint } from './EngagementSeriesChart';
 import { useLiveClassJoin } from '../../aulas-vivo/useLiveClassJoin';
@@ -85,7 +85,7 @@ function StudentAulasVivoContent() {
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => Date.now());
 
-  const { activeJoinUrl, joiningId, joinMessage, joinError, setJoinError, handleJoin, handleLeave } = useLiveClassJoin(slug);
+  const { joiningId, joinMessage, joinError, setJoinError, blockedJoinUrl, handleJoin } = useLiveClassJoin(slug);
 
   const loadDashboard = useCallback(async () => {
     try {
@@ -129,38 +129,21 @@ function StudentAulasVivoContent() {
 
   const brandPrimary = org.brand_primary || '#2563eb';
   const nextClass = dashboard?.next_class ?? null;
-  const countdown = nextClass && nextClass.status === 'scheduled' ? formatCountdown(nextClass.starts_at, now) : null;
   const isLive = nextClass?.status === 'live';
-  const isWaiting = Boolean(nextClass) && joiningId === nextClass?.id && !activeJoinUrl;
+  // O backend marca `status: 'live'` assim que o servidor termina de
+  // provisionar, o que pode ser até 30 min ANTES do horário marcado (lead
+  // time de provisionamento). O botão só deve liberar quando o horário
+  // marcado realmente chegou, mesmo que a sala já esteja pronta — por isso
+  // o countdown continua aparecendo (baseado em `starts_at`, não no
+  // `status`) até esse horário, mesmo com a sala já em 'live'.
+  const countdown = nextClass && (nextClass.status === 'scheduled' || isLive)
+    ? formatCountdown(nextClass.starts_at, now)
+    : null;
+  const canJoin = isLive && !countdown;
+  const isWaiting = Boolean(nextClass) && joiningId === nextClass?.id;
 
-  // ── Tela cheia de videochamada ────────────────────────────────────────────
-
-  if (activeJoinUrl) {
-    return (
-      <div className="fixed inset-0 z-50 flex flex-col bg-slate-950">
-        <div className="flex items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2 text-white/80">
-            <Radio className="h-4 w-4 text-emerald-400" />
-            <span className="text-sm font-bold">Aula ao vivo</span>
-          </div>
-          <BrandButton onClick={handleLeave} color="#ef4444">
-            <LogOut className="h-4 w-4" />
-            Sair
-          </BrandButton>
-        </div>
-        <div className="relative flex-1 px-2 pb-2">
-          <iframe
-            src={activeJoinUrl}
-            className="absolute inset-0 h-full w-full rounded-xl"
-            allow="camera; microphone; display-capture; autoplay; fullscreen"
-            allowFullScreen
-          />
-        </div>
-      </div>
-    );
-  }
-
-  // ── Aguardando a sala ficar pronta ───────────────────────────────────────
+  // ── Aguardando a sala ficar pronta (depois disso, a aula abre numa aba
+  // dedicada — ver useLiveClassJoin — e esta página volta ao normal) ──────
 
   if (isWaiting) {
     return (
@@ -226,7 +209,7 @@ function StudentAulasVivoContent() {
                 )}
                 <BrandButton
                   onClick={() => nextClass && handleJoin(nextClass)}
-                  disabled={!isLive}
+                  disabled={!canJoin}
                   color={HERO_ACCENT_COLOR}
                 >
                   Entrar na aula
@@ -242,6 +225,20 @@ function StudentAulasVivoContent() {
             <button type="button" onClick={() => setJoinError(null)} className="shrink-0">
               <X className="h-4 w-4" />
             </button>
+          </div>
+        )}
+
+        {blockedJoinUrl && (
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-400">
+            <span>Seu navegador bloqueou a abertura automática da aula.</span>
+            <a
+              href={blockedJoinUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 underline"
+            >
+              Abrir aula
+            </a>
           </div>
         )}
       </div>
