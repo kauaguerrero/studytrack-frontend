@@ -1,17 +1,20 @@
 'use client';
 
-// Biblioteca de material em PDF (fase 10). Aluno vê o da turma, agrupado por
-// matéria; gestor (manage) envia PDF, escolhe matéria/turmas, edita e arquiva.
+// Biblioteca de material em PDF (fase 10) + Listas de Exercícios (Caderno de
+// Questões). Aluno vê o da turma, agrupado por matéria; gestor (manage) envia
+// PDF, escolhe matéria/turmas, edita e arquiva, ou monta uma lista de
+// exercícios a partir do banco de questões.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { BookOpen, FileText, Highlighter, Loader2, MessageSquareText, Pencil, Plus, StickyNote, Trash2, Upload, X } from 'lucide-react';
+import { BookOpen, FileQuestion, FileText, Highlighter, Loader2, MessageSquareText, Pencil, Plus, StickyNote, Trash2, Upload, X } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { classesFetch, useOrgClasses } from '@/lib/org-classes';
 import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
 import { MAX_PDF_BYTES, formatBytes, materialsFetch, uploadMaterial, type Material } from '@/lib/materials';
 import { EmptyState, PageShell, pageCard } from '@/components/partners/PageShell';
+import { QuestionListsLibrary } from '@/components/materials/QuestionListsLibrary';
 
 const input = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
 
@@ -31,6 +34,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
   const slug = org.slug;
   const base = manage ? `/partners/${slug}/materiais` : `/partners/${slug}/student/materiais`;
   const { classes } = useOrgClasses(slug, { enabled: manage });
+  const [tab, setTab] = useState<'pdf' | 'listas'>('pdf');
   const [items, setItems] = useState<Material[] | null>(null);
   const [subjects, setSubjects] = useState<{ subject: string; display_name: string | null }[]>([]);
   const [filter, setFilter] = useState('');
@@ -100,9 +104,11 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
       kicker={manage ? 'Ensino' : 'Estudar'}
       icon={FileText}
       title="Material"
-      description={<>{manage ? 'PDFs por turma. O aluno lê e anota no próprio portal; as anotações são só dele.' : 'Abra o PDF para ler, grifar e comentar. Suas anotações ficam salvas só para você.'}</>}
+      description={<>{tab === 'pdf'
+        ? (manage ? 'PDFs por turma. O aluno lê e anota no próprio portal; as anotações são só dele.' : 'Abra o PDF para ler, grifar e comentar. Suas anotações ficam salvas só para você.')
+        : (manage ? 'Monte listas de exercícios a partir do banco de questões.' : 'Responda online ou baixe o PDF para imprimir.')}</>}
       actions={<>
-        {manage && (
+        {manage && tab === 'pdf' && (
           <button type="button" onClick={() => setDraft({ ...EMPTY })}
             className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-extrabold text-white shadow-sm transition-transform hover:scale-[1.02]" style={{ background: 'var(--brand-primary)' }}>
             <Plus className="h-4 w-4" /> Enviar PDF
@@ -110,6 +116,21 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
         )}
       </>}
     >
+
+      <div className="inline-flex rounded-2xl bg-slate-100 p-1 dark:bg-white/5" role="tablist" aria-label="Tipo de material">
+        <button type="button" role="tab" aria-selected={tab === 'pdf'} onClick={() => setTab('pdf')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === 'pdf' ? 'bg-white text-slate-900 shadow-sm dark:bg-white/10 dark:text-white' : 'text-slate-500 dark:text-white/50'}`}>
+          <FileText className="h-4 w-4" /> Materiais em PDF
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'listas'} onClick={() => setTab('listas')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === 'listas' ? 'bg-white text-slate-900 shadow-sm dark:bg-white/10 dark:text-white' : 'text-slate-500 dark:text-white/50'}`}>
+          <FileQuestion className="h-4 w-4" /> Listas de Exercícios
+        </button>
+      </div>
+
+      {tab === 'listas' ? (
+        <QuestionListsLibrary manage={manage} />
+      ) : (<>
 
       {usedSubjects.length > 1 && (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por matéria">
@@ -225,6 +246,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
         ))}
       </div>
       {draft && <button type="button" className="sr-only" onClick={() => setDraft(null)} aria-label="Fechar editor"><X /></button>}
+      </>)}
     </PageShell>
   );
 }

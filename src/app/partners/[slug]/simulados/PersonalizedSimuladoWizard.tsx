@@ -24,7 +24,8 @@ import { downloadBlobResponse } from '@/lib/download-blob';
 import { useOrgClasses, visibleClassIdsPayload } from '@/lib/org-classes';
 import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
 import type { SelectedQuestion } from '@/types/simulado-preview';
-import { toCustomQuestionSnapshot, deriveContextAndStatement } from '@/types/simulado-preview';
+import { toCustomQuestionSnapshot } from '@/types/simulado-preview';
+import { useQuestionPool } from '@/hooks/useQuestionPool';
 
 type Method = 'bank' | 'ai' | 'manual' | 'quotas';
 type Step = 'montagem' | 'detalhes' | 'revisao';
@@ -34,24 +35,6 @@ function formatDuration(secs: number): string {
   const m = Math.floor((secs % 3600) / 60);
   if (h > 0) return `${h}h ${m}min`;
   return `${m} min`;
-}
-
-interface PoolCandidate {
-  id: string;
-  subject: string;
-  discipline?: string | null;
-  difficulty?: string | null;
-  alternatives_intro?: string | null;
-  context?: string | null;
-  images?: unknown;
-  alternatives?: Array<{ letter: string; text: string; isCorrect?: boolean }>;
-  correct_alternative?: string | null;
-  testlet_group_id?: string | null;
-  metadata?: {
-    testlet_order?: number;
-    testlet_total?: number;
-    [key: string]: unknown;
-  } | null;
 }
 
 interface Props {
@@ -162,7 +145,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
   const printedMode = modality === 'printed';
   const [method, setMethod] = useState<Method>('bank');
   const [step, setStep] = useState<Step>('montagem');
-  const [pool, setPool] = useState<SelectedQuestion[]>([]);
+  const { pool, setPool, addToPool, addManyToPool, removeFromPool } = useQuestionPool();
   const [contest, setContest] = useState<{ bank: string; role: string } | null>(null);
   const [title, setTitle] = useState('');
   const [startsAt, setStartsAt] = useState('');
@@ -221,34 +204,6 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
     { key: 'revisao', label: 'Revisão' },
   ];
   const currentIndex = steps.findIndex((s) => s.key === step);
-
-  function addToPool(question: PoolCandidate) {
-    const { context, statement } = deriveContextAndStatement(question.context, question.alternatives_intro);
-    const normalized: SelectedQuestion = {
-      id: question.id,
-      subject: question.subject,
-      discipline: question.discipline,
-      difficulty: question.difficulty,
-      alternatives_intro: statement,
-      context,
-      images: question.images,
-      alternatives: question.alternatives,
-      correct_alternative: question.correct_alternative,
-      testletGroupId: question.testlet_group_id || undefined,
-      testletPosition: typeof question.metadata?.testlet_order === 'number' ? question.metadata.testlet_order + 1 : undefined,
-      testletTotal: typeof question.metadata?.testlet_total === 'number' ? question.metadata.testlet_total : undefined,
-      metadata: question.metadata,
-    };
-    setPool((prev) => (prev.some((item) => item.id === normalized.id) ? prev : [...prev, normalized]));
-  }
-
-  function addManyToPool(questions: PoolCandidate[]) {
-    questions.forEach(addToPool);
-  }
-
-  function removeFromPool(id: string) {
-    setPool((prev) => prev.filter((question) => question.id !== id));
-  }
 
   // Atalhos de teclado reais só fazem sentido na aba "Banco de Questões"
   // (navegação questão-a-questão) — ignora quando o foco está num campo de
