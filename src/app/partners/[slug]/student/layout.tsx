@@ -110,7 +110,9 @@ export default async function PartnerStudentLayout({ children, params }: Student
   // Matrícula inativa (Planos → cobrança): o aluno não usa o portal, só vê o recado do
   // financeiro. A API também recusa (enrollment_gate no backend).
   let enrollmentInactive = false;
-  if (role === 'student') {
+  // Sem o módulo Planos a gestão não tem como reativar: não bloqueia.
+  const planosOn = (org.permissions as Record<string, unknown> | null)?.planos_enabled !== false;
+  if (role === 'student' && planosOn) {
     const { data: billing } = await adminClient
       .from('organization_student_billing')
       .select('status')

@@ -332,7 +332,14 @@ export default function FounderDashboardClient({
     })();
     return () => { cancelled = true; };
   }, [slug]);
-  const showRevenue = !!revenue?.visible && revenue.enabled !== false && !!revenue.has_data;
+  // Sem o módulo Planos a renda não faz sentido: o card vira a taxa de acerto do período.
+  const planosOn = org.permissions?.planos_enabled !== false;
+  const showRevenue = planosOn && !!revenue?.visible && revenue.enabled !== false && !!revenue.has_data;
+  const accuracyTotals = (analyticsData?.subjects ?? []).reduce(
+    (acc, s) => ({ total: acc.total + (s.total || 0), correct: acc.correct + (s.correct || 0) }),
+    { total: 0, correct: 0 },
+  );
+  const accuracyPct = accuracyTotals.total > 0 ? Math.round((accuracyTotals.correct / accuracyTotals.total) * 100) : null;
 
   useEffect(() => {
     async function fetchMissing() {
@@ -622,7 +629,7 @@ export default function FounderDashboardClient({
           <div className="contents lg:flex lg:flex-col lg:gap-5">
 
             {/* KPIs */}
-            <RevealItem className={`order-1 grid grid-cols-2 gap-3 lg:order-none lg:gap-4 ${showRevenue ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
+            <RevealItem className={`order-1 grid grid-cols-2 gap-3 lg:order-none lg:gap-4 ${showRevenue || !planosOn ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
               <KpiCard
                 title={`Alunos ativos · ${metricLabel}`}
                 value={`${activeValue ?? '—'}/${students.length}`}
@@ -670,6 +677,20 @@ export default function FounderDashboardClient({
                   />
                 );
               })()}
+              {!planosOn && (
+                <KpiCard
+                  title={`Taxa de acerto · ${metricLabel}`}
+                  value={accuracyPct === null ? '—' : `${accuracyPct}%`}
+                  subtitle={accuracyTotals.total > 0
+                    ? `${accuracyTotals.correct.toLocaleString('pt-BR')} de ${accuracyTotals.total.toLocaleString('pt-BR')} questões certas`
+                    : 'Sem questões no período'}
+                  icon={Target}
+                  loading={analyticsLoading}
+                  accentColor="#10b981"
+                  accentHex="#10b981"
+                  delta={null}
+                />
+              )}
               <KpiCard
                 title={`Questões · ${metricLabel}`}
                 value={questionsValue ?? '—'}
