@@ -79,6 +79,8 @@ interface AdminQuestion {
   metadata?: any;
   is_verified?: boolean;
   status?: string;
+  is_frequent?: boolean;
+  is_high_relevance?: boolean;
 }
 
 type SortField = 'created_at' | 'exam_year' | 'external_id' | 'subject' | 'discipline' | 'difficulty' | 'status' | 'source';
@@ -863,6 +865,8 @@ export default function AdminQuestionApproval() {
         images: editForm.images,
         ai_reasoning: editForm.ai_reasoning,
         metadata: editForm.metadata,
+        is_frequent: Boolean(editForm.is_frequent),
+        is_high_relevance: Boolean(editForm.is_high_relevance),
       };
 
       const { error } = await supabase
@@ -1529,6 +1533,17 @@ export default function AdminQuestionApproval() {
                 <label className="text-xs font-bold uppercase text-slate-500">Ano</label>
                 <Input type="number" value={editForm.exam_year || ''} onChange={e => setEditForm({ ...editForm, exam_year: parseInt(e.target.value) || 0 })} className="mt-1 bg-white" />
               </div>
+            </div>
+
+            <div className="flex flex-wrap gap-4 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+              <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                <input type="checkbox" checked={Boolean(editForm.is_frequent)} onChange={e => setEditForm({ ...editForm, is_frequent: e.target.checked })} className="h-4 w-4 rounded" />
+                Cai com frequência na banca
+              </label>
+              <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                <input type="checkbox" checked={Boolean(editForm.is_high_relevance)} onChange={e => setEditForm({ ...editForm, is_high_relevance: e.target.checked })} className="h-4 w-4 rounded" />
+                Conteúdo de alta relevância
+              </label>
             </div>
 
             <div>

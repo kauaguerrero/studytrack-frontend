@@ -6,9 +6,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { FileText, Loader2, Pencil, Plus, StickyNote, Trash2, Upload, X } from 'lucide-react';
+import { FileQuestion, FileText, Loader2, Pencil, Plus, StickyNote, Trash2, Upload, X } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { MAX_PDF_BYTES, formatBytes, materialsFetch, uploadMaterial, type Material } from '@/lib/materials';
+import { QuestionListsLibrary } from '@/components/materials/QuestionListsLibrary';
 
 const input = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
 
@@ -26,6 +27,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
   const { org } = useOrg();
   const slug = org.slug;
   const base = manage ? `/partners/${slug}/materiais` : `/partners/${slug}/student/materiais`;
+  const [tab, setTab] = useState<'pdf' | 'listas'>('pdf');
   const [items, setItems] = useState<Material[] | null>(null);
   const [filter, setFilter] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -87,10 +89,12 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-black text-slate-900 dark:text-white"><FileText className="h-6 w-6" /> Material</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-white/55">
-            {manage ? 'PDFs por turma. O aluno lê e anota no próprio portal; as anotações são só dele.' : 'Abra o PDF para ler, grifar e comentar. Suas anotações ficam salvas só para você.'}
+            {tab === 'pdf'
+              ? (manage ? 'PDFs por turma. O aluno lê e anota no próprio portal; as anotações são só dele.' : 'Abra o PDF para ler, grifar e comentar. Suas anotações ficam salvas só para você.')
+              : (manage ? 'Monte listas de exercícios a partir do banco de questões.' : 'Responda online ou baixe o PDF para imprimir.')}
           </p>
         </div>
-        {manage && (
+        {manage && tab === 'pdf' && (
           <button type="button" onClick={() => setDraft({ ...EMPTY })}
             className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold text-white" style={{ background: 'var(--brand-primary)' }}>
             <Plus className="h-4 w-4" /> Enviar PDF
@@ -98,6 +102,22 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
         )}
       </div>
 
+      <div className="mt-4 inline-flex rounded-2xl bg-slate-100 p-1 dark:bg-white/5" role="tablist" aria-label="Tipo de material">
+        <button type="button" role="tab" aria-selected={tab === 'pdf'} onClick={() => setTab('pdf')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === 'pdf' ? 'bg-white text-slate-900 shadow-sm dark:bg-white/10 dark:text-white' : 'text-slate-500 dark:text-white/50'}`}>
+          <FileText className="h-4 w-4" /> Materiais em PDF
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'listas'} onClick={() => setTab('listas')}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === 'listas' ? 'bg-white text-slate-900 shadow-sm dark:bg-white/10 dark:text-white' : 'text-slate-500 dark:text-white/50'}`}>
+          <FileQuestion className="h-4 w-4" /> Listas de Exercícios
+        </button>
+      </div>
+
+      {tab === 'listas' ? (
+        <div className="mt-5">
+          <QuestionListsLibrary manage={manage} />
+        </div>
+      ) : (<>
       {usedSubjects.length > 1 && (
         <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por matéria">
           {['', ...usedSubjects.filter(Boolean)].map((s) => (
@@ -185,6 +205,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
         ))}
       </div>
       {draft && <button type="button" className="sr-only" onClick={() => setDraft(null)} aria-label="Fechar editor"><X /></button>}
+      </>)}
     </div>
   );
 }
