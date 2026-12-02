@@ -44,7 +44,10 @@ import { ReportBountyRewardPopup } from '@/components/partners/gamification/Repo
 import { AchievementInfoModal } from '@/components/partners/AchievementInfoModal';
 import { getAchievementIcon, getDifficultyStyle } from '@/lib/achievement-icons';
 import { usePopupQueue } from '@/components/partners/gamification/PopupQueueContext';
+import { StartStudyModal, type StartTarget } from '@/components/cronograma/StartStudyModal';
+import type { NextItem, NextResponse } from '@/lib/cronograma';
 import type { MonthlyCheckInResult } from '@/types/gamification';
+import { QuickTimerButton } from '@/components/timer/QuickTimerButton';
 
 // ─── Types & helpers ─────────────────────────────────────────────────────────
 
@@ -128,6 +131,21 @@ function adaptiveTextStyle(hex: string | undefined | null, cssVar: string) {
     ['--bta-light' as string]: readableBrandText(hex, cssVar),
     ['--bta-dark' as string]: readableBrandTextOnDark(hex, cssVar),
   };
+}
+
+/** KPIs do Início vindos de /analytics/dashboard-kpis (o que mostra evolução de verdade). */
+interface DashboardKpis {
+  accuracy_7d: number | null;
+  accuracy_prev_7d: number | null;
+  questions_7d: number;
+  questions_prev_7d: number;
+  active_days_7d: number;
+  weakest: { subject: string; accuracy: number; answers: number } | null;
+  last_simulado: { accuracy: number | null; delta: number | null; tri_score: number | null; total_questions: number } | null;
+}
+
+function signed(n: number, unit: string): string {
+  return `${n >= 0 ? '+' : '−'}${Math.abs(n)}${unit}`;
 }
 
 /** Badge de conquista/liderança pro canto superior direito dos KpiCards — só
@@ -304,6 +322,15 @@ export function DashboardClient({
   const [activityFeed, setActivityFeed] = useState<FeedItem[]>([]);
   const [feedLoading, setFeedLoading] = useState(true);
   const [lastActivity, setLastActivity] = useState<{ type: 'question' | 'simulado' | 'essay' | null; subject: string | null }>({ type: null, subject: null });
+  const [kpis, setKpis] = useState<DashboardKpis | null>(null);
+  // Cronograma Inteligente: quando o aluno tem plano, o CTA do hero vira
+  // "Continuar cronograma" e abre a decisão única (banco × simulado / revisão).
+  const [cronogramaNext, setCronogramaNext] = useState<NextItem | null>(null);
+  const [cronogramaDoneToday, setCronogramaDoneToday] = useState(false);
+  const [cronogramaTarget, setCronogramaTarget] = useState<StartTarget | null>(null);
+  const cronogramaEnabled = org.permissions?.cronograma_enabled === true;
+  // Módulo "Títulos e check-in mensal" (admin). Desligado: sem pop-up de check-in.
+  const titulosEnabled = org.permissions?.titulos_enabled !== false;
   const [feedInfoOpen, setFeedInfoOpen] = useState(false);
   const [activityModalOpen, setActivityModalOpen] = useState(false);
   const [achievementModalItem, setAchievementModalItem] = useState<FeedItem | null>(null);
@@ -363,11 +390,32 @@ export function DashboardClient({
         .catch(() => {})
         .finally(() => setFeedLoading(false));
 
+      if (cronogramaEnabled) {
+        fetch(`${api}/api/student/cronograma/next`, {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        })
+          .then((r) => r.ok ? r.json() : null)
+          .then((data: NextResponse | null) => {
+            const n = data?.next;
+            if (!n) return;
+            if ('done_today' in n && n.done_today) setCronogramaDoneToday(true);
+            else if ('id' in n && n.id) setCronogramaNext(n as NextItem);
+          })
+          .catch(() => {});
+      }
+
       fetch(`${api}/api/student/analytics/last-activity`, {
         headers: { Authorization: `Bearer ${session.access_token}` },
       })
         .then((r) => r.ok ? r.json() : null)
         .then((data) => { if (data) setLastActivity({ type: data.type ?? null, subject: data.subject ?? null }); })
+        .catch(() => {});
+
+      fetch(`${api}/api/student/analytics/dashboard-kpis`, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      })
+        .then((r) => r.ok ? r.json() : null)
+        .then((data: DashboardKpis | null) => { if (data) setKpis(data); })
         .catch(() => {});
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -689,6 +737,7 @@ export function DashboardClient({
 
     switch (popupState.type) {
       case 'onboarding':
+        if (!titulosEnabled) { dismissPopup(); break; }
         enqueuePopup({
           kind: 'onboarding',
           routeScope: 'dashboard',
@@ -772,11 +821,12 @@ export function DashboardClient({
     summary?.month_label,
     summary?.shield_count,
     summary?.rank_streak_popups_enabled,
+    titulosEnabled,
   ]);
 
   useEffect(() => {
     const forceCheckIn = searchParams.get('forceCheckIn') === '1';
-    if (!forceCheckIn) return;
+    if (!forceCheckIn || !titulosEnabled) return;
 
     enqueuePopup({
       kind: 'onboarding',
@@ -785,7 +835,7 @@ export function DashboardClient({
       organizationName: orgName,
       dedupeKey: 'dashboard-onboarding',
     });
-  }, [enqueuePopup, firstName, orgName, searchParams]);
+  }, [enqueuePopup, firstName, orgName, searchParams, titulosEnabled]);
 
   // Caminho sem escudo: aplica decay e enfileira StreakPointsLostPopup
   const handleStreakBrokenDismiss = useCallback(async (): Promise<void> => {
@@ -918,7 +968,13 @@ export function DashboardClient({
   const hasAccuracyLeaderBadge = (isTestAccount && devBadgeOverrides.accuracy) || Boolean(selfRankingEntry?.has_accuracy_leader_badge);
 
   // ── CTA de retomada (hero) ─────────────────────────────────────────────────
-  const resumeSubtitle = effectiveCurrentStreak > 0
+  // O parêntese final dos tópicos ("Elementos da Comunicação (Emissor, Receptor, …)") só
+  // alonga o CTA; o nome completo fica no title.
+  const resumeSubtitle = cronogramaNext
+    ? `${cronogramaNext.overdue ? 'Pendente' : 'Hoje'}: ${cronogramaNext.kind === 'review' ? 'revisão de ' : ''}${cronogramaNext.topic.replace(/\s*\([^)]*\)\s*$/, '') || cronogramaNext.topic}`
+    : cronogramaDoneToday
+      ? 'Cronograma de hoje concluído. Quer adiantar?'
+      : effectiveCurrentStreak > 0
     ? `Sequência de ${effectiveCurrentStreak} ${effectiveCurrentStreak === 1 ? 'dia' : 'dias'} — continue estudando hoje.`
     : questionsCount > 0
       ? `Você já respondeu ${questionsCount.toLocaleString('pt-BR')} questões. Vamos continuar?`
@@ -927,7 +983,7 @@ export function DashboardClient({
   return (
     <>
       {/* ── Container raiz — fundo adaptado ao tema ────────────────────────── */}
-      <div className="-mx-4 -mt-4 md:-mx-8 md:-mt-8 px-4 pt-4 md:px-8 md:pt-8 pb-8 min-h-screen bg-slate-50 dark:bg-[#080808] transition-colors duration-200">
+      <div className="-mx-4 -mt-4 md:-mx-8 md:-mt-8 px-4 pt-4 md:px-8 md:pt-8 pb-8 min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-200">
         <RevealGroup className="flex flex-col gap-4 lg:gap-5">
 
           {/* ── 1. Hero Banner ─────────────────────────────────────────────── */}
@@ -996,12 +1052,27 @@ export function DashboardClient({
 
               {/* CTA de retomada — botão "pressionável" estilo app gamificado: camada
                   de baixo mais escura simula profundidade 3D e "afunda" no clique/toque. */}
-              <div className="flex shrink-0 flex-col items-center gap-2 lg:gap-3">
-                <p className="text-center text-[11.5px] font-semibold leading-snug text-white/55">
+              {/* Largura limitada: o nome do conteúdo pode ser enorme e, com shrink-0, empurrava
+                  a coluna para fora do hero quando a sidebar expandia. */}
+              {/* O texto fica preso ao botão de retomada (coluna própria): o timer ao lado muda de
+                  largura ao rodar e, antes, empurrava o texto para a esquerda. */}
+              <div className="group/cta flex min-w-0 items-end justify-center gap-2.5 lg:max-w-[460px] lg:shrink-0">
+                {/* Timer em um toque, à esquerda da retomada (sem ir para outra página). */}
+                {org.permissions?.timer_enabled === true && <QuickTimerButton slug={slug} />}
+                <div className="flex min-w-0 flex-col items-center gap-2 lg:gap-3">
+                <p
+                  className="line-clamp-2 w-full max-w-[260px] text-center text-[11.5px] font-semibold leading-snug text-white/55"
+                  title={resumeSubtitle}
+                >
                   {resumeSubtitle}
                 </p>
                 <Link
-                  href={resumeHref}
+                  href={cronogramaDoneToday && !cronogramaNext ? `/partners/${slug}/student/cronograma` : resumeHref}
+                  onClick={(e) => {
+                    if (!cronogramaNext) return;
+                    e.preventDefault();
+                    setCronogramaTarget(cronogramaNext);
+                  }}
                   className="cta-glow-pulse group relative inline-block select-none rounded-2xl"
                   style={{ ['--cta-glow-color' as string]: 'color-mix(in srgb, var(--brand-accent) 55%, transparent)' }}
                 >
@@ -1012,7 +1083,7 @@ export function DashboardClient({
                   />
                   {/* face do botão — sobe em repouso, "afunda" ao pressionar */}
                   <span
-                    className="relative flex items-center justify-center gap-2 rounded-2xl px-7 py-3 text-[14.5px] font-black tracking-tight transition-transform duration-100 ease-out group-hover:-translate-y-0.5 group-active:translate-y-[4px] lg:py-3.5"
+                    className="relative flex items-center justify-center gap-2 whitespace-nowrap rounded-2xl px-6 py-3 text-[14.5px] sm:px-7 font-black tracking-tight transition-transform duration-100 ease-out group-hover:-translate-y-0.5 group-active:translate-y-[4px] lg:py-3.5"
                     style={{
                       background: 'var(--brand-accent)',
                       color: '#ffffff',
@@ -1020,9 +1091,12 @@ export function DashboardClient({
                     }}
                   >
                     <Play className="h-4 w-4" fill="currentColor" strokeWidth={0} />
-                    Continue de onde parou
+                    {/* com o timer rodando (pílula ao lado), no celular o rótulo encurta para caber na mesma linha */}
+                    <span className="max-sm:group-has-[[role=status]]/cta:hidden">{cronogramaNext || cronogramaDoneToday ? 'Continuar cronograma' : 'Continue de onde parou'}</span>
+                    <span className="hidden max-sm:group-has-[[role=status]]/cta:inline">Continuar</span>
                   </span>
                 </Link>
+                </div>
               </div>
               </div>
             </BrandHero>
@@ -1069,8 +1143,77 @@ export function DashboardClient({
             </RevealItem>
           )}
 
-          {/* ── KPIs pessoais ─────────────────────────────────────────────── */}
+          {/* ── KPIs de evolução: acerto, ritmo, ponto fraco e último simulado ── */}
           <RevealItem className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+            <KpiCard
+              title="Acerto na semana"
+              value={kpis?.accuracy_7d != null ? `${kpis.accuracy_7d}%` : '—'}
+              subtitle={kpis
+                ? kpis.accuracy_7d == null
+                  ? 'Responda questões para medir'
+                  : kpis.accuracy_prev_7d != null ? `${signed(kpis.accuracy_7d - kpis.accuracy_prev_7d, ' p.p.')} vs. semana passada` : 'Últimos 7 dias'
+                : undefined}
+              loading={kpis === null && !org.is_mock}
+              icon={Target}
+              href={`/partners/${slug}/student/desempenho`}
+              accentColor="#10b981"
+              accentHex="#10b981"
+            />
+            <KpiCard
+              title="Questões na semana"
+              value={kpis ? kpis.questions_7d : '—'}
+              subtitle={kpis
+                ? `${kpis.active_days_7d} de 7 dias estudando${kpis.questions_prev_7d ? ` · ${kpis.questions_prev_7d} na anterior` : ''}`
+                : `${questionsCount.toLocaleString('pt-BR')} no total`}
+              loading={kpis === null && !org.is_mock}
+              icon={BookOpen}
+              href={`/partners/${slug}/student/banco-de-questoes`}
+              accentColor={secondaryAccent.cssVar}
+              accentHex={secondaryAccent.hex ?? undefined}
+              topRightBadge={(hasQuestionsLeaderBadge || hasAccuracyLeaderBadge) ? (
+                <div className="flex flex-col items-end gap-1">
+                  {hasQuestionsLeaderBadge && (
+                    <KpiTopBadge icon={BookOpen} label="Mais questões" colorLight="#B45309" colorDark="#FBBF24" />
+                  )}
+                  {hasAccuracyLeaderBadge && (
+                    <KpiTopBadge icon={Target} label="Maior acerto" colorLight="#15803D" colorDark="#4ADE80" />
+                  )}
+                </div>
+              ) : undefined}
+            />
+            <KpiCard
+              title="Ponto fraco"
+              value={kpis?.weakest?.subject ?? (kpis ? 'Sem dados' : '—')}
+              subtitle={kpis?.weakest
+                ? `${kpis.weakest.accuracy}% de acerto em 30 dias · treinar agora`
+                : kpis ? 'Faça 10+ questões de uma matéria' : undefined}
+              loading={kpis === null && !org.is_mock}
+              icon={Flame}
+              href={kpis?.weakest
+                ? `/partners/${slug}/student/banco-de-questoes?subject=${encodeURIComponent(kpis.weakest.subject)}`
+                : `/partners/${slug}/student/meus-erros`}
+              accentColor="#ef4444"
+              accentHex="#ef4444"
+            />
+            <KpiCard
+              title="Último simulado"
+              value={kpis?.last_simulado?.accuracy != null ? `${kpis.last_simulado.accuracy}%` : '—'}
+              subtitle={kpis?.last_simulado
+                ? [
+                    kpis.last_simulado.tri_score ? `Nota TRI ${Math.round(kpis.last_simulado.tri_score)}` : `${kpis.last_simulado.total_questions} questões`,
+                    kpis.last_simulado.delta != null ? `${signed(kpis.last_simulado.delta, ' p.p.')} vs. o anterior` : null,
+                  ].filter(Boolean).join(' · ')
+                : simuladosCount > 0 ? `${simuladosCount} feitos` : 'Faça o primeiro simulado'}
+              loading={kpis === null && !org.is_mock}
+              icon={FileText}
+              href={`/partners/${slug}/student/simulado`}
+              accentColor="var(--brand-accent)"
+              accentHex={org.brand_accent}
+            />
+          </RevealItem>
+
+          {/* ── Hábito: sequência e nível (gamificação, em segundo plano) ── */}
+          <RevealItem className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:gap-4">
             <KpiCard
               title="Sequência"
               value={effectiveCurrentStreak}
@@ -1107,34 +1250,6 @@ export function DashboardClient({
                   }
                 />
               }
-            />
-            <KpiCard
-              title="Questões"
-              value={questionsCount}
-              subtitle="Respondidas por você"
-              icon={BookOpen}
-              href={`/partners/${slug}/student/banco-de-questoes`}
-              accentColor={secondaryAccent.cssVar}
-              accentHex={secondaryAccent.hex ?? undefined}
-              topRightBadge={(hasQuestionsLeaderBadge || hasAccuracyLeaderBadge) ? (
-                <div className="flex flex-col items-end gap-1">
-                  {hasQuestionsLeaderBadge && (
-                    <KpiTopBadge icon={BookOpen} label="Mais questões" colorLight="#B45309" colorDark="#FBBF24" />
-                  )}
-                  {hasAccuracyLeaderBadge && (
-                    <KpiTopBadge icon={Target} label="Maior acerto" colorLight="#15803D" colorDark="#4ADE80" />
-                  )}
-                </div>
-              ) : undefined}
-            />
-            <KpiCard
-              title="Simulados"
-              value={simuladosCount}
-              subtitle="Realizados por você"
-              icon={FileText}
-              href={`/partners/${slug}/student/simulado`}
-              accentColor="var(--brand-accent)"
-              accentHex={org.brand_accent}
             />
             <KpiCard
               title="Nível"
@@ -1380,7 +1495,7 @@ export function DashboardClient({
                         i
                       </button>
                       {feedInfoOpen && (
-                        <div className="absolute right-0 top-7 z-20 w-60 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1c1c1c] p-3 shadow-xl">
+                        <div className="absolute right-0 top-7 z-20 w-60 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 p-3 shadow-xl">
                           <p className="text-[11px] leading-relaxed text-slate-500 dark:text-white/45">
                             Faça questões, simulados ou entregue redações para aparecer aqui e acompanhe o que seus amigos estão fazendo.
                           </p>
@@ -1612,6 +1727,15 @@ export function DashboardClient({
       {activityModalOpen && (
         <ActivityHistoryModal onClose={() => setActivityModalOpen(false)} />
       )}
+
+      {/* Cronograma: decisão única a partir do CTA do hero. Concluir/pular e a
+          revisão (mini-quiz) acontecem dentro do próprio cronograma. */}
+      <StartStudyModal
+        slug={slug}
+        target={cronogramaTarget}
+        onClose={() => setCronogramaTarget(null)}
+        onStartReview={() => router.push(`/partners/${slug}/student/cronograma`)}
+      />
 
       {/* ── Info-card de conquista (clicada no feed) ───────────────────── */}
       {achievementModalItem && achievementModalItem.student_achievement_id && (

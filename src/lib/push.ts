@@ -86,11 +86,14 @@ export async function ensurePushSubscription(accessToken: string): Promise<boole
 /** Pede permissão (gesto do usuário) e assina. Retorna o estado final. */
 export async function requestAndSubscribe(
   accessToken: string,
-): Promise<'subscribed' | 'denied' | 'unsupported' | 'error'> {
+): Promise<'subscribed' | 'denied' | 'unsupported' | 'unconfigured' | 'error'> {
   if (!isPushSupported()) return 'unsupported';
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return 'denied';
-  return (await ensurePushSubscription(accessToken)) ? 'subscribed' : 'error';
+  if (await ensurePushSubscription(accessToken)) return 'subscribed';
+  // Servidor sem chave VAPID (ex.: backend local sem VAPID_* no .env): o navegador já deixou,
+  // mas não há como assinar. Ao configurar, a assinatura sai sozinha na próxima visita.
+  return (await fetchPublicKey()) ? 'error' : 'unconfigured';
 }
 
 /** Cancela a assinatura deste dispositivo (local + backend). */

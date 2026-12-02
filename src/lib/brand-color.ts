@@ -196,3 +196,26 @@ export function brandTextOutline(
     `${width}px ${width}px 0 ${color}`,
   ].join(', ');
 }
+
+/**
+ * Fundo da sidebar do portal: a cor mais escura entre as três da marca (o Cenas tem
+ * o azul-marinho #1f2d56 como primária). Se nenhuma for escura o bastante para texto
+ * branco, mistura a mais escura com um quase-preto azulado — a sidebar continua com a
+ * cara da escola sem perder a leitura. Devolve um valor CSS (hex ou color-mix).
+ */
+export function sidebarBrandBackground(colors: Array<string | null | undefined>): string {
+  const NEUTRAL = '#0f172a';
+  const scored = colors
+    .map((hex) => {
+      const rgb = hex ? hexToRgb(hex) : null;
+      return rgb ? { hex: hex as string, b: (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000 } : null;
+    })
+    .filter((x): x is { hex: string; b: number } => x !== null)
+    .sort((a, b) => a.b - b.b);
+  const darkest = scored[0];
+  if (!darkest) return NEUTRAL;
+  if (darkest.b <= 70) return darkest.hex;
+  // clara demais: mantém o matiz e escurece (quanto mais clara, menos da cor entra)
+  const share = darkest.b <= 140 ? 45 : 25;
+  return `color-mix(in srgb, ${darkest.hex} ${share}%, ${NEUTRAL})`;
+}

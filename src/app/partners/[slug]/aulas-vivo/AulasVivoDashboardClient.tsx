@@ -1,0 +1,513 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { createClient } from '@/lib/supabase/client';
+import { useOrg } from '@/contexts/OrgContext';
+import { PartnerLayout } from '@/components/partners/PartnerLayout';
+import {
+  ElevatedCard, SectionTitle, BrandButton, BrandHero, KpiCardCompact, HERO_ACCENT_COLOR,
+} from '@/components/partners/founder-ui';
+import { ModuleGuard } from '@/components/partners/ModuleGuard';
+import { ScheduleLiveClassDialog, type SchedulableLiveClass } from '@/components/partners/aulas-vivo/ScheduleLiveClassDialog';
+import { MarkQuizDialog } from '@/components/partners/aulas-vivo/MarkQuizDialog';
+import {
+  Radio, Loader2, Users, Timer, Zap, ListChecks, GraduationCap,
+  Lightbulb, X, Pencil, Copy, Plus,
+} from 'lucide-react';
+import { ParticipationTimelineChart, type ParticipationTimelinePoint } from './ParticipationTimelineChart';
+import { InteractionsBarChart, type InteractionBreakdownItem } from './InteractionsBarChart';
+import { useLiveClassJoin } from './useLiveClassJoin';
+
+// ── Tipos (espelham live_class_analytics_service.get_founder_dashboard) ───────
+
+interface FocusClass {
+  id: string;
+  title: string;
+  description: string | null;
+  starts_at: string;
+  duration_minutes: number;
+  status: 'scheduled' | 'provisioning' | 'live' | 'ended' | 'failed' | 'cancelled';
+  creator_name?: string | null;
+}
+
+interface ReferenceClass {
+  id: string;
+  title: string;
+  starts_at: string;
+}
+
+interface FounderKpis {
+  presence_count: number;
+  presence_pct: number | null;
+  avg_duration_minutes: number | null;
+  engagement_overall: number | null;
+  poll_response_rate: number | null;
+  quiz_avg_accuracy: number | null;
+}
+
+interface TopParticipant {
+  profile_id: string;
+  name: string;
+  presence_pct: number;
+  quiz_pct: number | null;
+  interactions: number;
+}
+
+interface FounderDashboard {
+  focus_class: FocusClass | null;
+  reference_class: ReferenceClass | null;
+  has_history: boolean;
+  kpis?: FounderKpis;
+  timeline?: ParticipationTimelinePoint[];
+  interactions_breakdown?: InteractionBreakdownItem[];
+  top_participants?: TopParticipant[];
+  insights?: string[];
+}
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+function formatDateTime(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+/** "faltam 2h 14min 08s..." quando é hoje/logo; "faltam 3d 4h..." quando é
+ * dias à frente — precisão decrescente, mesmo espírito do countdown da
+ * janela de envio de redação (useEssayWindowStatus: "2d 4h" / "3h 12min"),
+ * só que aqui com segundos no caso próximo (indicador visual, não precisa
+ * de sincronia fina com o relógio do servidor). */
+function formatCountdownWithSeconds(totalSeconds: number): string {
+  if (totalSeconds <= 0) return 'a aula já deveria ter começado';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  const parts = days > 0
+    ? `${days}d ${hours}h`
+    : hours > 0
+      ? `${hours}h ${pad(minutes)}min ${pad(seconds)}s`
+      : `${minutes}min ${pad(seconds)}s`;
+  return `faltam ${parts} para começar a aula agendada`;
+}
+
+async function getAuthHeader(): Promise<Record<string, string>> {
+  const supabase = createClient();
+  const { data: { session } } = await supabase.auth.getSession();
+  const token = session?.access_token ?? '';
+  return { Authorization: `Bearer ${token}` };
+}
+
+// ── Componente ────────────────────────────────────────────────────────────────
+
+function AulasVivoDashboardContent({ slug }: { slug: string }) {
+  const { org } = useOrg();
+  const api = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:5000';
+
+  const [dashboard, setDashboard] = useState<FounderDashboard | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
+  const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
+  const [editingClass, setEditingClass] = useState<SchedulableLiveClass | null>(null);
+  const [markQuizOpen, setMarkQuizOpen] = useState(false);
+
+  const { joiningId, joinMessage, joinError, setJoinError, blockedJoinUrl, handleJoin } = useLiveClassJoin(slug);
+
+  const loadDashboard = useCallback(async () => {
+    try {
+      const headers = await getAuthHeader();
+      const res = await fetch(`${api}/api/partners/${slug}/live-classes/dashboard`, { headers, cache: 'no-store' });
+      if (!res.ok) return;
+      const data: FounderDashboard = await res.json();
+      setDashboard(data);
+    } finally {
+      setLoading(false);
+    }
+  }, [api, slug]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      await loadDashboard();
+      if (cancelled) return;
+    })();
+    const interval = setInterval(loadDashboard, 30_000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [loadDashboard]);
+
+  // Sem isso, uma aba deixada em segundo plano só atualizaria no próximo
+  // tick do setInterval acima — e navegadores atrasam/pausam timers de abas
+  // em background, então podia demorar bem mais que 30s de verdade (ex:
+  // founder volta pra essa aba depois de mexer em outra). Mesmo padrão de
+  // useEssayWindowStatus.ts.
+  useEffect(() => {
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') void loadDashboard();
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [loadDashboard]);
+
+  // Tick a cada 1s — só pra alimentar o countdown "faltam Xh Ymin Zs" do hero.
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const brandPrimary = org.brand_primary || '#2563eb';
+  const focusClass = dashboard?.focus_class ?? null;
+  const isLive = focusClass?.status === 'live';
+  const isScheduled = focusClass?.status === 'scheduled';
+  const startsAtMs = focusClass ? new Date(focusClass.starts_at).getTime() : null;
+  // O backend marca `status: 'live'` assim que o servidor termina de
+  // provisionar, o que pode ser até 30 min ANTES do horário marcado (lead
+  // time de provisionamento). O botão só deve liberar quando o horário
+  // marcado realmente chegou, mesmo que a sala já esteja pronta.
+  const hasReachedStart = startsAtMs != null && now >= startsAtMs;
+  const canJoin = isLive && hasReachedStart;
+  const secondsUntilStart = focusClass && (isScheduled || isLive) && !hasReachedStart && startsAtMs != null
+    ? Math.max(0, Math.round((startsAtMs - now) / 1000))
+    : null;
+
+  const kpiTiles = useMemo(() => {
+    const kpis = dashboard?.kpis;
+    const hasHistory = dashboard?.has_history ?? false;
+    const tiles: { key: string; title: string; value: string; subtitle?: string; icon: React.ElementType }[] = [
+      {
+        key: 'presence', title: 'Presentes', icon: Users,
+        value: kpis
+          ? (kpis.presence_pct != null ? `${kpis.presence_count} (${kpis.presence_pct}%)` : String(kpis.presence_count))
+          : '—',
+      },
+      {
+        key: 'duration', title: 'Permanência média', icon: Timer,
+        value: kpis?.avg_duration_minutes != null ? `${kpis.avg_duration_minutes} min` : '—',
+      },
+      {
+        key: 'engagement', title: 'Engajamento geral', icon: Zap,
+        value: kpis?.engagement_overall != null ? `${kpis.engagement_overall}%` : '—',
+      },
+      {
+        key: 'poll_rate', title: 'Resposta às enquetes', icon: ListChecks,
+        value: kpis?.poll_response_rate != null ? `${kpis.poll_response_rate}%` : '—',
+      },
+    ];
+    // A tile de quiz some só no caso intermediário (a aula já aconteceu,
+    // mas o founder ainda não marcou gabarito de nenhuma enquete — ver
+    // MarkQuizDialog). Sem histórico nenhum ainda, mostra como "—" igual
+    // às outras, pra ensinar que essa métrica existe.
+    if (!hasHistory || kpis?.quiz_avg_accuracy != null) {
+      tiles.push({
+        key: 'quiz', title: 'Acerto médio nos quizzes', icon: GraduationCap,
+        value: kpis?.quiz_avg_accuracy != null ? `${kpis.quiz_avg_accuracy}%` : '—',
+      });
+    }
+    return tiles;
+  }, [dashboard]);
+
+  function openCreateDialog() {
+    setEditingClass(null);
+    setScheduleDialogOpen(true);
+  }
+
+  function openEditDialog() {
+    if (!focusClass) return;
+    setEditingClass({
+      id: focusClass.id,
+      title: focusClass.title,
+      description: focusClass.description,
+      starts_at: focusClass.starts_at,
+      duration_minutes: focusClass.duration_minutes,
+    });
+    setScheduleDialogOpen(true);
+  }
+
+  async function handleCopyLink() {
+    const url = `${window.location.origin}/partners/${slug}/student/aulas-vivo`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success('Link copiado! Mande pra turma no WhatsApp ou onde preferir.');
+    } catch {
+      toast.error('Não foi possível copiar o link.');
+    }
+  }
+
+  return (
+    <div className="grid h-full min-h-0 grid-rows-[auto_1fr] gap-3">
+
+      {/* ── Hero da aula em foco + botão "Agendar aula" ao lado ──────────── */}
+      <div className="flex flex-col gap-2.5">
+        <div className="flex items-stretch gap-3">
+          <BrandHero padding="compact" smokeColorHex={org.brand_primary} className="min-w-0 flex-1">
+            {!loading && !focusClass ? (
+              <div className="flex h-full items-center">
+                <div className="min-w-0">
+                  <div className="mb-1.5 flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wide text-white/70">
+                      Aula ao vivo
+                    </span>
+                  </div>
+                  <h1 className="font-display text-lg font-black text-white lg:text-xl">Nenhuma aula agendada</h1>
+                  <p className="mt-1 text-[12.5px] text-white/60">
+                    Clique em &ldquo;Agendar aula&rdquo; pra ver aqui o countdown, o botão de entrada e as métricas da turma.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex h-full flex-wrap items-center justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1.5 flex items-center gap-2">
+                    {canJoin ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wide text-emerald-300">
+                        <Radio className="h-3 w-3" /> Ao vivo
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wide text-white/70">
+                        Aula ao vivo
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <h1 className="font-display truncate text-lg font-black text-white lg:text-xl">
+                      {focusClass?.title ?? (loading ? ' ' : '')}
+                    </h1>
+                    {isScheduled && (
+                      <button
+                        type="button"
+                        onClick={openEditDialog}
+                        className="shrink-0 text-white/45 transition hover:text-white/85"
+                        aria-label="Editar aula"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-1 truncate text-[12.5px] text-white/60">
+                    {focusClass?.creator_name ? `Prof. ${focusClass.creator_name} · ` : ''}
+                    {focusClass && formatDateTime(focusClass.starts_at)} · {focusClass?.duration_minutes} min
+                  </p>
+                </div>
+
+                <div className="flex w-[190px] shrink-0 flex-col gap-2">
+                  {focusClass?.status === 'ended' ? (
+                    <BrandButton
+                      onClick={() => setMarkQuizOpen(true)}
+                      color={HERO_ACCENT_COLOR}
+                      className="w-full !justify-center"
+                    >
+                      <ListChecks className="h-4 w-4" />
+                      Marcar gabarito
+                    </BrandButton>
+                  ) : (
+                    <BrandButton
+                      onClick={() => focusClass && handleJoin(focusClass)}
+                      disabled={!canJoin || joiningId === focusClass?.id}
+                      color={HERO_ACCENT_COLOR}
+                      className="w-full !justify-center"
+                    >
+                      {joiningId === focusClass?.id && <Loader2 className="h-4 w-4 animate-spin" />}
+                      Entrar na aula
+                    </BrandButton>
+                  )}
+                  {secondsUntilStart != null && (
+                    <p className="text-center text-[10.5px] font-semibold leading-tight text-white/55">
+                      {formatCountdownWithSeconds(secondsUntilStart)}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[12px] font-bold text-white/80 transition hover:bg-white/15"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Copiar link
+                  </button>
+                </div>
+              </div>
+            )}
+            {joinMessage && joiningId === focusClass?.id && (
+              <p className="mt-2 text-[12px] font-semibold text-amber-200">{joinMessage}</p>
+            )}
+          </BrandHero>
+
+          <button
+            type="button"
+            onClick={openCreateDialog}
+            className="flex aspect-square h-auto shrink-0 flex-col items-center justify-center gap-1 rounded-[22px] text-[11.5px] font-bold text-slate-500 ring-1 ring-slate-200 transition hover:bg-slate-50 dark:text-white/60 dark:ring-white/10 dark:hover:bg-white/5"
+          >
+            <Plus className="h-5 w-5" />
+            Agendar aula
+          </button>
+        </div>
+
+        {joinError && (
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-600 dark:bg-red-500/10 dark:text-red-400">
+            <span>{joinError}</span>
+            <button type="button" onClick={() => setJoinError(null)} className="shrink-0">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {blockedJoinUrl && (
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-400">
+            <span>Seu navegador bloqueou a abertura automática da aula.</span>
+            <a
+              href={blockedJoinUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 underline"
+            >
+              Abrir aula
+            </a>
+          </div>
+        )}
+      </div>
+
+      {/* ── Corpo (única linha flexível do grid externo) — sempre com a MESMA
+          estrutura, mesmo sem dado nenhum ainda: cada seção mostra seu
+          próprio estado vazio, nunca colapsa a página inteira num card só,
+          pra o founder sempre ver o que esperar daqui. ────────────────── */}
+      <div className="grid min-h-0 grid-rows-[auto_1fr_1fr] gap-3">
+        {/* ── KPIs (+ aviso de dado ainda não real, quando aplicável) ──────── */}
+        <div className="space-y-1.5">
+          {!dashboard?.has_history && (
+            <p className="flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-white/35">
+              <Lightbulb className="h-3.5 w-3.5 shrink-0" />
+              {focusClass
+                ? <>As métricas abaixo aparecem depois que &ldquo;{focusClass.title}&rdquo; acontecer pela primeira vez e for encerrada.</>
+                : 'Agende uma aula pra ver as métricas reais aqui.'}
+            </p>
+          )}
+          <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${kpiTiles.length}, minmax(0, 1fr))` }}>
+            {kpiTiles.map((tile) => (
+              <KpiCardCompact
+                key={tile.key}
+                title={tile.title}
+                value={tile.value}
+                icon={tile.icon}
+                accentColor="var(--brand-primary)"
+                accentHex={org.brand_primary}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* ── Gráficos ───────────────────────────────────────────────────── */}
+        <div className="grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-2">
+          <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
+            <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
+              <SectionTitle kicker="Ao longo da aula" title="Participação ao longo da aula" hex={org.brand_primary} />
+              <div className="min-h-0 flex-1">
+                <ParticipationTimelineChart data={dashboard?.timeline ?? []} brandPrimary={brandPrimary} />
+              </div>
+            </div>
+          </ElevatedCard>
+          <ElevatedCard accentColor="var(--brand-secondary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
+            <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
+              <SectionTitle kicker="Por recurso" title="Interações por recurso" hex={org.brand_primary} />
+              <div className="min-h-0 flex-1">
+                <InteractionsBarChart data={dashboard?.interactions_breakdown ?? []} />
+              </div>
+            </div>
+          </ElevatedCard>
+        </div>
+
+        {/* ── Top participantes + insights ─────────────────────────────────── */}
+        <div className="grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-2">
+          <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
+            <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
+              <SectionTitle kicker="Ranking" title="Alunos mais participativos" hex={org.brand_primary} />
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {!dashboard?.top_participants?.length ? (
+                  <p className="py-4 text-center text-[12.5px] text-slate-400 dark:text-white/30">Sem participantes registrados.</p>
+                ) : (
+                  <table className="w-full text-left text-[12.5px]">
+                    <thead>
+                      <tr className="text-slate-400 dark:text-white/35">
+                        <th className="pb-1.5 font-bold">Aluno</th>
+                        <th className="pb-1.5 font-bold">Presença</th>
+                        <th className="pb-1.5 font-bold">Quizzes</th>
+                        <th className="pb-1.5 font-bold">Interações</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dashboard.top_participants.map((p) => (
+                        <tr key={p.profile_id} className="border-t border-slate-100 dark:border-white/5">
+                          <td className="py-1.5 font-semibold text-slate-700 dark:text-white/75">{p.name}</td>
+                          <td className="py-1.5 text-slate-500 dark:text-white/50">{p.presence_pct}%</td>
+                          <td className="py-1.5 text-slate-500 dark:text-white/50">{p.quiz_pct != null ? `${p.quiz_pct}%` : '—'}</td>
+                          <td className="py-1.5 text-slate-500 dark:text-white/50">{p.interactions}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+          </ElevatedCard>
+          <ElevatedCard accentColor="var(--brand-secondary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
+            <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
+              <SectionTitle kicker="Automático" title="Principais insights" hex={org.brand_primary} />
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {!dashboard?.insights?.length ? (
+                  <p className="py-4 text-center text-[12.5px] text-slate-400 dark:text-white/30">Nada de relevante detectado nessa aula.</p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {dashboard.insights.map((insight, i) => (
+                      <li key={i} className="flex items-start gap-2 text-[12.5px] text-slate-600 dark:text-white/65">
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: 'var(--brand-primary)' }} />
+                        {insight}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </ElevatedCard>
+        </div>
+      </div>
+
+      <ScheduleLiveClassDialog
+        open={scheduleDialogOpen}
+        onOpenChange={setScheduleDialogOpen}
+        slug={slug}
+        editingClass={editingClass}
+        onSaved={loadDashboard}
+      />
+      {focusClass?.status === 'ended' && (
+        <MarkQuizDialog
+          open={markQuizOpen}
+          onOpenChange={setMarkQuizOpen}
+          slug={slug}
+          liveClassId={focusClass.id}
+          liveClassTitle={focusClass.title}
+          onSaved={loadDashboard}
+        />
+      )}
+    </div>
+  );
+}
+
+export default function AulasVivoDashboardClient({ slug }: { slug: string }) {
+  return (
+    <PartnerLayout>
+      <ModuleGuard permKey="live_classes_enabled" defaultEnabled={false}>
+        <AulasVivoDashboardContent slug={slug} />
+      </ModuleGuard>
+    </PartnerLayout>
+  );
+}

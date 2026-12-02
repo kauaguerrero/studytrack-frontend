@@ -16,6 +16,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getPartnerOrgBySlug } from '@/lib/partner-org';
 import { OrgProvider } from '@/contexts/OrgContext';
+import { sidebarBrandBackground } from '@/lib/brand-color';
 import { normalizeOrgTypewriterTagline, type OrgTypewriterTagline } from '@/lib/org-typewriter-tagline';
 import { normalizeOrgApprovedPhotos, type OrgApprovedPhoto } from '@/lib/org-approved-photos';
 import { pingDemoOrgAccess } from '@/lib/demo-org-access';
@@ -48,6 +49,9 @@ export interface OrgBranding {
   essay_window_start_time: string | null;
   essay_window_end_day: string | null;
   essay_window_end_time: string | null;
+  whatsapp_support?: string | null;
+  whatsapp_finance?: string | null;
+  finance_pix_code?: string | null;
 }
 
 interface PartnersLayoutProps {
@@ -102,7 +106,7 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
     avatar_url: string | null;
     theme_preference: string | null;
     must_change_password: boolean | null;
-    associate_permissions: { can_correct?: boolean; can_import?: boolean; can_view_students?: boolean; active?: boolean } | null;
+    associate_permissions: { can_correct?: boolean; can_import?: boolean; can_view_students?: boolean; can_manage_content?: boolean; active?: boolean } | null;
   };
   const profileRes = await adminClient
     .from('profiles')
@@ -166,6 +170,7 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
     const canCorrect = rawPerms.can_correct !== false;  // default true (legado)
     const canImport = rawPerms.can_import === true;     // default false
     const canViewStudents = rawPerms.can_view_students === true; // default false
+    const canManageContent = rawPerms.can_manage_content === true; // default false
     const associateHome = !canCorrect && canImport
       ? `/partners/${slug}/redacoes/minhas-importacoes`
       : canCorrect
@@ -178,7 +183,8 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
       /^\/partners\/[^/]+\/redacoes(\/.*)?$/.test(pathname) ||
       pathname === `/partners/${slug}/suporte` ||
       pathname === `/partners/${slug}/perfil` ||
-      (canViewStudents && /^\/partners\/[^/]+\/alunos(\/[0-9a-f-]{36})?$/.test(pathname));
+      (canViewStudents && /^\/partners\/[^/]+\/alunos(\/[0-9a-f-]{36})?$/.test(pathname)) ||
+      (canManageContent && /^\/partners\/[^/]+\/(simulados|turmas)(\/.*)?$/.test(pathname));
 
     // Fora das rotas permitidas → home do associate
     if (!isAllowedBaseRoute) {
@@ -228,6 +234,9 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
     essay_window_start_time: org.essay_window_start_time ?? null,
     essay_window_end_day:    org.essay_window_end_day ?? null,
     essay_window_end_time:   org.essay_window_end_time ?? null,
+    whatsapp_support:        org.whatsapp_support ?? null,
+    whatsapp_finance:        org.whatsapp_finance ?? null,
+    finance_pix_code:        org.finance_pix_code ?? null,
   };
   const safePrimary = sanitizeCssHexColor(branding.brand_primary, '#6366f1');
   const safeSecondary = sanitizeCssHexColor(branding.brand_secondary, '#8b5cf6');
@@ -259,6 +268,7 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
               can_correct: (profile.associate_permissions?.can_correct) !== false,
               can_import: profile.associate_permissions?.can_import === true,
               can_view_students: profile.associate_permissions?.can_view_students === true,
+              can_manage_content: profile.associate_permissions?.can_manage_content === true,
             }
           : undefined,
       }}
@@ -278,6 +288,7 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
           --brand-primary: ${safePrimary};
           --brand-secondary: ${safeSecondary};
           --brand-accent: ${safeAccent};
+          --brand-sidebar: ${sidebarBrandBackground([safePrimary, safeSecondary, safeAccent])};
         }
       `}</style>
       <div className="partner-founder-scope" data-partner-slug={slug}>

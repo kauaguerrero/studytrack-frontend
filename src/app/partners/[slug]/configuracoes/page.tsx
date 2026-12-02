@@ -1,5 +1,6 @@
 'use client';
 
+import { extFromMime } from '@/lib/image-ext'
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -16,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { BRAZIL_TIMEZONES, DEFAULT_BRAZIL_TIMEZONE } from '@/lib/brazil-timezones';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { RevenueViewersCard } from '@/components/partners/RevenueViewersCard';
 import { onBrandText } from '@/lib/brand-color';
 import {
   applyPartnerStaffTheme,
@@ -182,13 +184,14 @@ export default function ConfiguracoesPage() {
   const [approvedPhotos, setApprovedPhotos] = useState<OrgApprovedPhoto[]>(() => normalizeOrgApprovedPhotos(org.approved_student_photos));
   const [approvedPhotoUploading, setApprovedPhotoUploading] = useState(false);
   const [contactEmail, setContactEmail] = useState('');
+  const [waSupport, setWaSupport] = useState(org.whatsapp_support ?? '');
+  const [waFinance, setWaFinance] = useState(org.whatsapp_finance ?? '');
+  const [pixCode, setPixCode] = useState(org.finance_pix_code ?? '');
   const [themeMode, setThemeMode] = useState<'light' | 'dark'>(
     userProfile.themePreference === 'dark' ? 'dark' : 'light',
   );
   const [themeSaving, setThemeSaving] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [savingConcursos, setSavingConcursos] = useState(false);
-  const [concursosEnabled, setConcursosEnabled] = useState(Boolean(org.permissions?.concursos_enabled));
   const [orgTimezone, setOrgTimezone] = useState(org.timezone ?? DEFAULT_BRAZIL_TIMEZONE);
   const [windowEnabled, setWindowEnabled] = useState(org.essay_window_enabled ?? false);
   const [windowStartDay, setWindowStartDay] = useState(org.essay_window_start_day ?? 'wednesday');
@@ -412,9 +415,7 @@ export default function ConfiguracoesPage() {
       if (!session?.user?.id || !session.access_token) throw new Error('Sessão inválida.');
 
       const blob = await getCroppedAvatarBlob();
-      const ext = avatarCropFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-      const safeExt = ['png', 'svg', 'jpg', 'jpeg', 'webp'].includes(ext) ? ext : 'jpg';
-      const path = `${session.user.id}_${Date.now()}.${safeExt}`;
+      const path = `${session.user.id}_${Date.now()}.${extFromMime(blob.type)}`;
 
       const oldPath = avatarUrl ? getAvatarPathFromPublicUrl(avatarUrl) : null;
       if (oldPath) {
@@ -423,7 +424,7 @@ export default function ConfiguracoesPage() {
 
       const { error: uploadError } = await supabase.storage
         .from('avatars')
-        .upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
+        .upload(path, blob, { upsert: true, contentType: blob.type || 'image/jpeg' });
       if (uploadError) throw uploadError;
 
       const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(path);
@@ -508,6 +509,10 @@ export default function ConfiguracoesPage() {
       // Remove cache-buster antes de salvar
       if (logoUrl) payload.logo_url = logoUrl.split('?t=')[0];
       if (contactEmail) payload.contact_email = contactEmail;
+      // WhatsApp (fase 9): vazio apaga; o backend normaliza para só dígitos com DDI.
+      payload.whatsapp_support = waSupport.trim();
+      payload.whatsapp_finance = waFinance.trim();
+      payload.finance_pix_code = pixCode.trim();
 
       const res = await fetch(`${api}/api/partners/${org.slug}/settings`, {
         method: 'PATCH',
@@ -809,22 +814,7 @@ export default function ConfiguracoesPage() {
 
         <div className="flex flex-col gap-5">
 
-        <RevealItem>
-          <ElevatedCard accentColor="var(--brand-primary)">
-            <div className="flex flex-wrap items-center justify-between gap-4 p-5">
-              <div><h2 className="font-bold text-slate-900 dark:text-white">Concursos públicos</h2><p className="text-sm text-slate-500">Disponibilize questões e simulados de concurso para sua turma.</p></div>
-              <div className="flex items-center gap-3"><Switch aria-label="Habilitar concursos" checked={concursosEnabled} disabled={savingConcursos} onCheckedChange={setConcursosEnabled} /><button type="button" disabled={savingConcursos || concursosEnabled === Boolean(org.permissions?.concursos_enabled)} onClick={async () => {
-                setSavingConcursos(true);
-                try {
-                  const { data: { session } } = await createClient().auth.getSession();
-                  const res = await fetch(`/api/partners/${encodeURIComponent(org.slug)}/settings/concursos`, { method: 'PATCH', headers: { Authorization: `Bearer ${session?.access_token ?? ''}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ concursos_enabled: concursosEnabled }) });
-                  if (!res.ok) throw new Error();
-                  window.location.reload();
-                } catch { toast.error('Não foi possível salvar a configuração de concursos.'); setSavingConcursos(false); }
-              }} className="rounded-xl border px-4 py-2 text-sm font-bold disabled:opacity-50">{savingConcursos ? 'Salvando...' : 'Salvar'}</button></div>
-            </div>
-          </ElevatedCard>
-        </RevealItem>
+        <RevenueViewersCard slug={org.slug} />
 
         {/* Identidade Visual */}
         <RevealItem>
@@ -1209,6 +1199,22 @@ export default function ConfiguracoesPage() {
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
               />
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="whatsapp_support" className="text-xs">WhatsApp de suporte</Label>
+                <Input id="whatsapp_support" inputMode="tel" placeholder="(34) 99999-8888" value={waSupport} onChange={(e) => setWaSupport(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="whatsapp_finance" className="text-xs">WhatsApp do financeiro</Label>
+                <Input id="whatsapp_finance" inputMode="tel" placeholder="(34) 3333-4444" value={waFinance} onChange={(e) => setWaFinance(e.target.value)} />
+              </div>
+              <p className="text-[11px] text-slate-500 sm:col-span-2">Aparecem no menu do aluno como atalhos de WhatsApp. Deixe vazio para esconder.</p>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="finance_pix_code" className="text-xs">Pix do financeiro</Label>
+                <Input id="finance_pix_code" maxLength={600} placeholder="Chave Pix ou código copia e cola" value={pixCode} onChange={(e) => setPixCode(e.target.value)} />
+                <p className="text-[11px] text-slate-500">Aparece, junto do WhatsApp do financeiro, para o aluno com matrícula inativa (que não acessa o portal).</p>
+              </div>
             </div>
           </div>
         </ElevatedCard>

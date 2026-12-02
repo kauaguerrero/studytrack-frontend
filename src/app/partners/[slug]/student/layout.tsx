@@ -13,10 +13,12 @@ import { ReportNotificationProvider } from '@/contexts/ReportNotificationContext
 import { StudentThemeProvider } from '@/contexts/StudentThemeContext';
 import { StudentThemeShell } from '@/components/partners/StudentThemeShell';
 import { UsageHeartbeat } from '@/components/students/UsageHeartbeat';
+import { InactiveEnrollment } from '@/components/students/InactiveEnrollment';
 import { getStudentThemeStorageKey, type StudentTheme } from '@/lib/student-theme';
 import { normalizeOrgTypewriterTagline, type OrgTypewriterTagline } from '@/lib/org-typewriter-tagline';
 import { normalizeOrgApprovedPhotos, type OrgApprovedPhoto } from '@/lib/org-approved-photos';
 import { pingDemoOrgAccess } from '@/lib/demo-org-access';
+import { readableBrandText, readableBrandTextOnDark, sidebarBrandBackground } from '@/lib/brand-color';
 
 const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 function sanitizeCssHexColor(value: string | null | undefined, fallback: string): string {
@@ -40,6 +42,8 @@ export interface OrgBranding {
   typewriter_tagline?: OrgTypewriterTagline | null;
   approved_student_photos?: OrgApprovedPhoto[] | null;
   is_mock?: boolean;
+  whatsapp_support?: string | null;
+  whatsapp_finance?: string | null;
 }
 
 interface StudentLayoutProps {
@@ -80,10 +84,13 @@ export default async function PartnerStudentLayout({ children, params }: Student
     typewriter_tagline: unknown;
     approved_student_photos: unknown;
     is_mock: boolean | null;
+    whatsapp_support: string | null;
+    whatsapp_finance: string | null;
+    finance_pix_code: string | null;
   };
   const orgRes = await adminClient
     .from('organizations')
-    .select('id, name, logo_url, brand_primary, brand_secondary, brand_accent, permissions, typewriter_tagline, approved_student_photos, is_mock')
+    .select('id, name, logo_url, brand_primary, brand_secondary, brand_accent, permissions, typewriter_tagline, approved_student_photos, is_mock, whatsapp_support, whatsapp_finance, finance_pix_code')
     .eq('slug', slug)
     .single();
   const org = orgRes.data as OrgRow | null;
@@ -98,6 +105,19 @@ export default async function PartnerStudentLayout({ children, params }: Student
   }
   if (!['student', 'founder', 'admin'].includes(role)) {
     redirect(`/partners/${slug}/login?next=/partners/${slug}/student/dashboard`);
+  }
+
+  // Matrícula inativa (Planos → cobrança): o aluno não usa o portal, só vê o recado do
+  // financeiro. A API também recusa (enrollment_gate no backend).
+  let enrollmentInactive = false;
+  if (role === 'student') {
+    const { data: billing } = await adminClient
+      .from('organization_student_billing')
+      .select('status')
+      .eq('org_id', org.id)
+      .eq('student_id', user.id)
+      .maybeSingle();
+    enrollmentInactive = (billing as { status?: string } | null)?.status === 'inactive';
   }
 
   // Rastreia acesso real de aluno a org demo (credenciais liberadas a um
@@ -132,6 +152,8 @@ export default async function PartnerStudentLayout({ children, params }: Student
     typewriter_tagline: normalizeOrgTypewriterTagline(org.typewriter_tagline),
     approved_student_photos: normalizeOrgApprovedPhotos(org.approved_student_photos),
     is_mock:          org.is_mock ?? false,
+    whatsapp_support: org.whatsapp_support ?? null,
+    whatsapp_finance: org.whatsapp_finance ?? null,
   };
   // Escapa < > & para evitar quebra prematura da tag <script> caso o slug
   // contenha sequências como "</script>" (JSON.stringify não escapa "/" por padrão).
@@ -162,6 +184,12 @@ export default async function PartnerStudentLayout({ children, params }: Student
           --brand-primary: ${brandPrimary};
           --brand-secondary: ${brandSecondary};
           --brand-accent: ${brandAccent};
+          --brand-ink: ${readableBrandText(brandPrimary, 'var(--brand-primary)')};
+          --brand-sidebar: ${sidebarBrandBackground([brandPrimary, brandSecondary, brandAccent])};
+        }
+        /* Cor da marca legível como texto/ícone/destaque: no escuro, uma versão clara do mesmo tom. */
+        .dark {
+          --brand-ink: ${readableBrandTextOnDark(brandPrimary, 'var(--brand-primary)')};
         }
       `}</style>
 
@@ -177,6 +205,9 @@ export default async function PartnerStudentLayout({ children, params }: Student
           __html: `(function(){try{var el=document.currentScript&&document.currentScript.parentElement;var theme=${safeThemeJson};var key=${safeStorageKeyJson};var resolved=theme==='dark'?'dark':theme==='light'?'light':(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');if(el){if(resolved==='dark'){el.classList.add('dark');}else{el.classList.remove('dark');}el.style.colorScheme=resolved;}localStorage.setItem(key,theme);}catch(e){}})()`,
         }}
       />
+      {enrollmentInactive ? (
+        <InactiveEnrollment pixCode={org.finance_pix_code ?? null} />
+      ) : (
       <EssayNotificationProvider slug={slug}>
         <AnnouncementNotificationProvider>
           <ReportNotificationProvider>
@@ -189,6 +220,7 @@ export default async function PartnerStudentLayout({ children, params }: Student
           </ReportNotificationProvider>
         </AnnouncementNotificationProvider>
       </EssayNotificationProvider>
+      )}
       </div>
     </OrgProvider>
   );

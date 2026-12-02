@@ -14,6 +14,7 @@ import {
   Timer, ArrowRight, ArrowLeft, ArrowUp, CheckCircle2, Play, RotateCcw,
   Trophy, BookOpen, History, Brain, ChevronDown, ChevronLeft, TrendingUp,
   Medal, BarChart3, Plus, Clock, Zap, Flag, Target, ClipboardList,
+  Loader2, Sparkles,
 } from 'lucide-react'
 import { toBrtDateKeyFromIso } from '@/lib/brt-date'
 import { formatDayBR, totalResult, type ExternalSimulado } from '@/lib/external-simulados'
@@ -46,6 +47,7 @@ import { RevealGroup, RevealItem, ElevatedCard, SectionTitle, KpiCard } from '@/
 import { NovoSimuladoWizard } from '@/components/partners/simulado/NovoSimuladoWizard'
 import { type ApiComposition, type Composicao, composicaoToApiCompositions } from '@/lib/simuladoComposicao'
 import { VESTIBULAR_BANK_OPTIONS as BANK_OPTIONS } from '@/lib/simuladoBanks'
+import { deepLinkComposicao, parseSimuladoDeepLink } from '@/lib/cronograma'
 import { MOCK_SIMULADO_RANKING_STUDENT, MOCK_SCHEDULED_SIMULADOS_STUDENT } from '../../../../../../studytrack-tutorial-mock'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -337,6 +339,12 @@ function inferSessionBank(config?: SessionConfig): BankLabel {
 
 function getConfigLabel(session: SimuladoSession): string {
   const c = session.config || {}
+  // Simulado por gabarito (folha marcada no portal): o nome que a escola deu.
+  if ((c as { question_type?: string }).question_type === 'gabarito') {
+    const title = (c as { title?: string }).title || 'Simulado por gabarito'
+    const n = session.total_questions || c.qty || 0
+    return n ? `${title} · ${n}q` : title
+  }
   if (c.format && c.format !== 'custom') {
     const bankLabel = inferSessionBank(c)
     const formatList = bankLabel === 'UFU'
@@ -502,6 +510,15 @@ const START_STAGES = [
 
 // ── Component ──────────────────────────────────────────────────────────────────
 
+/** Tempo restante ao retomar: limite da sessão (ou 3 min por questão) menos o que já
+ * passou desde o início. Sem limite e já estourado, sobra 5 min para não enviar sozinho. */
+function resumeTimeLeft(limitSecs: unknown, nQuestions: number, startedAtMs: number): number {
+  const limit = Number(limitSecs) > 0 ? Number(limitSecs) : 0
+  const budget = limit || nQuestions * 3 * 60
+  const left = budget - Math.floor((Date.now() - startedAtMs) / 1000)
+  return limit ? Math.max(0, left) : Math.max(5 * 60, left)
+}
+
 export default function SimuladoPage() {
   const router = useRouter()
   const { slug } = useParams<{ slug: string }>()
@@ -511,6 +528,10 @@ export default function SimuladoPage() {
   const brandTextColor = getContrastTextColor(org.brand_primary)
 
   const [step, setStep] = useState<'setup' | 'instructions' | 'quiz' | 'result'>('setup')
+  // Atalho de outra tela (?resume=, ex.: lista mágica): abre direto na prova, sem mostrar a
+  // tela de Simulados enquanto carrega; no fim, o resultado oferece voltar para a origem.
+  const [openingLink, setOpeningLink] = useState(false)
+  const [sessionOrigin, setSessionOrigin] = useState<string | null>(null)
   // Instruções padrão do vestibular/banca (mesmo texto da capa do PDF, ver
   // pdf_service.build_exam_instruction_items) + instrução extra do founder —
   // só vem preenchido no /start de uma sessão NOVA (não em retomada), ver
@@ -533,6 +554,10 @@ export default function SimuladoPage() {
   const [dashboardType, setDashboardType] = useState<'vestibular' | 'concurso'>('vestibular')
   const contestRequestRef = useRef<{ bank: string; role: string; compositions: ApiComposition[]; includeAnswered: boolean; difficulty: string } | null>(null)
   const startingRef = useRef(false)
+  // Simulado aberto pelo card do Cronograma (ENEM): sem a opção de concurso, e o card é
+  // concluído ao finalizar.
+  const [fromCronograma, setFromCronograma] = useState(false)
+  const planItemRef = useRef<string | null>(null)
 
   // Config
   const [mode, setMode] = useState<'custom' | 'preset'>('custom')
@@ -603,7 +628,7 @@ export default function SimuladoPage() {
     starts_at: string;
     ends_at: string | null;
     already_completed: boolean;
-    modality?: 'online' | 'printed' | 'hybrid';
+    modality?: 'online' | 'printed' | 'hybrid' | 'gabarito';
     location_name?: string | null;
     location_address?: string | null;
     has_printed_submission?: boolean;
@@ -697,6 +722,34 @@ export default function SimuladoPage() {
     init()
   }, [])
 
+  // Deep-link do Cronograma Inteligente (?cronograma=1&subject=X&topic=Y&qty=N):
+  // abre a configuração já com a composição da matéria do dia — o aluno só confirma.
+  useEffect(() => {
+    const link = parseSimuladoDeepLink(window.location.search)
+    if (!link) return
+    setMode('custom')
+    setSimuladoFormat('vestibular')
+    setComposicao(deepLinkComposicao(link))
+    setIncludeAnswered(false)
+    setFromCronograma(true)
+    planItemRef.current = link.planItem
+    setWizardStep('revisao')
+    setShowConfigModal(true)
+    router.replace(`/partners/${slug}/student/simulado`)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Lista mágica (e outros atalhos): ?resume=<session_id> abre a sessão já criada.
+  useEffect(() => {
+    const sid = new URLSearchParams(window.location.search).get('resume')
+    if (!sid || !/^[0-9a-f-]{36}$/i.test(sid)) return
+    resumeAttemptedRef.current = true
+    setOpeningLink(true)
+    router.replace(`/partners/${slug}/student/simulado`)
+    void resumeSessionById(sid, { quiet: true }).finally(() => setOpeningLink(false))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   useEffect(() => {
     const t = setInterval(() => setNowTs(Date.now()), 30000)
     return () => clearInterval(t)
@@ -787,12 +840,12 @@ export default function SimuladoPage() {
         if (scheduledEndsAtRef.current) {
           restoredTimeLeft = Math.max(0, Math.floor((scheduledEndsAtRef.current.getTime() - Date.now()) / 1000))
         }
-        if (restoredTimeLeft <= 0) {
-          restoredTimeLeft = restoredQuestions.length * 3 * 60
-        }
-
         const startedAtMs = sessionData?.started_at ? new Date(sessionData.started_at).getTime() : Date.now()
         startTimeRef.current = Number.isNaN(startedAtMs) ? Date.now() : startedAtMs
+        if (restoredTimeLeft <= 0) {
+          // Rascunho sem tempo: conta a partir do início real da sessão (não recomeça do zero).
+          restoredTimeLeft = resumeTimeLeft(sessionData?.config?.time_limit_secs, restoredQuestions.length, startTimeRef.current)
+        }
         lastAutosavedRef.current = JSON.stringify(restoredAnswers)
         setSessionId(draft.sessionId)
         setIsScheduledSession(Boolean(sessionData?.config?.scheduled_simulado_id))
@@ -1223,6 +1276,7 @@ export default function SimuladoPage() {
         if (languages.length > 0) body.language = languages.includes(presetLanguage) ? presetLanguage : languages[0]
       }
       if (scheduledId) body.scheduled_simulado_id = scheduledId
+      else if (planItemRef.current && !contest) body.plan_item_id = planItemRef.current
       if (language) body.language = language
       if (scheduledId) {
         if (!language) delete body.language
@@ -1278,6 +1332,8 @@ export default function SimuladoPage() {
         return
       }
       if (!res.ok) { toast.error('Erro ao iniciar simulado', { description: data.error || 'Tente novamente em instantes.' }); return }
+      planItemRef.current = null
+      setFromCronograma(false)
       setShowConfigModal(false)
       setActiveSessionConflict(null)
       setSessionId(data.session_id)
@@ -1339,7 +1395,7 @@ export default function SimuladoPage() {
     }
   }
 
-  const resumeSessionById = async (sid: string) => {
+  const resumeSessionById = async (sid: string, opts: { quiet?: boolean } = {}) => {
     const token = await getFreshAccessToken()
     if (!token) { toast.error('Sessão expirada', { description: 'Faça login novamente para continuar.' }); return }
     setLoading(true)
@@ -1364,11 +1420,13 @@ export default function SimuladoPage() {
       startTimeRef.current = Number.isNaN(startedAtMs) ? Date.now() : startedAtMs
       lastAutosavedRef.current = JSON.stringify(restoredAnswers)
       const sessionHasTimeLimit = Boolean(sessionData?.config?.time_limit_secs)
-      const initialTime = sessionHasTimeLimit
-        ? Math.max(0, Number(sessionData.config.time_limit_secs) - Math.floor((Date.now() - startTimeRef.current) / 1000))
-        : restoredQuestions.length * 3 * 60
+      // Retomar (lista mágica, simulado livre) continua o relógio de onde estava, pelo
+      // started_at do servidor — antes, sem limite de tempo, voltava ao total.
+      const initialTime = resumeTimeLeft(sessionHasTimeLimit ? sessionData.config.time_limit_secs : null,
+        restoredQuestions.length, startTimeRef.current)
 
       setSessionId(sid)
+      setSessionOrigin(typeof sessionData?.config?.origin === 'string' ? sessionData.config.origin : null)
       setIsScheduledSession(Boolean(sessionData?.config?.scheduled_simulado_id))
       setQuestions(restoredQuestions)
       setUserAnswers(restoredAnswers)
@@ -1381,7 +1439,7 @@ export default function SimuladoPage() {
       setShowConfigModal(false)
       setActiveSessionConflict(null)
       setStep('quiz')
-      toast.info('Sessão retomada', {
+      if (!opts.quiet) toast.info('Sessão retomada', {
         description: 'Você voltou para o simulado que estava em andamento em outro momento ou dispositivo.',
       })
     } catch {
@@ -1410,6 +1468,7 @@ export default function SimuladoPage() {
           try { window.localStorage.removeItem(getDraftStorageKey(sessionId)) } catch {}
           try { window.localStorage.removeItem(getActiveSessionStorageKey()) } catch {}
           setFinishResult({ ...data, session_id: sessionId })
+          if (data.plan_item_completed) toast.success('Conteúdo concluído no cronograma')
           console.log('finish response:', data)
           if (data.gamification?.shield_awarded) {
             sessionStorage.setItem('shield_earned_pending', '1')
@@ -1482,7 +1541,7 @@ export default function SimuladoPage() {
   const resetSimulado = (openModal = false) => {
     setStep('setup'); setQuestions([]); setCurrentIdx(0); setUserAnswers({}); setTimeLeft(0)
     setHasTimeLimit(false); setQuestionElapsed(0); scheduledEndsAtRef.current = null
-    setSessionId(null); setIsScheduledSession(false); setFinishResult(null); setDashVersion(v => v + 1)
+    setSessionId(null); setSessionOrigin(null); setIsScheduledSession(false); setFinishResult(null); setDashVersion(v => v + 1)
     lastAutosavedRef.current = ''
     try {
       if (currentUserId) window.localStorage.removeItem(getActiveSessionStorageKey())
@@ -1748,6 +1807,12 @@ export default function SimuladoPage() {
   return (
     <ModuleGuard permKey="simulados_enabled">
     <>
+      {openingLink && step !== 'quiz' && (
+        <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-slate-50 text-slate-600 dark:bg-slate-950 dark:text-white/70">
+          <Loader2 className="h-6 w-6 animate-spin" style={{ color: 'var(--brand-ink, var(--brand-primary))' }} />
+          <p className="text-sm font-semibold">Abrindo suas questões…</p>
+        </div>
+      )}
       <ReportDialog
         open={reportDialogOpen}
         onOpenChange={setReportDialogOpen}
@@ -1811,10 +1876,10 @@ export default function SimuladoPage() {
         <NovoSimuladoWizard
           slug={slug}
           apiUrl={apiUrl}
-          concursosEnabled={!!org.permissions?.concursos_enabled}
+          concursosEnabled={!!org.permissions?.concursos_enabled && !fromCronograma}
           brandTextColor={brandTextColor}
           accessToken={accessToken}
-          onClose={() => setShowConfigModal(false)}
+          onClose={() => { setShowConfigModal(false); planItemRef.current = null; setFromCronograma(false) }}
           wizardStep={wizardStep}
           setWizardStep={setWizardStep}
           simuladoFormat={simuladoFormat}
@@ -1859,7 +1924,7 @@ export default function SimuladoPage() {
 
       {/* ══════════════════════════ SETUP ════════════════════════════════════ */}
       {step === 'setup' && !showConfigModal && (
-        <div className="relative min-h-screen -m-4 md:-m-8 px-4 py-5 md:px-8 md:py-8 bg-slate-50 dark:bg-[#080808]">
+        <div className="relative min-h-screen -m-4 md:-m-8 px-4 py-5 md:px-8 md:py-8 bg-slate-50 dark:bg-slate-950">
           {loading && (
             <div className="fixed inset-0 z-[70] bg-black/35 backdrop-blur-[1px] flex items-center justify-center px-4">
               <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-2xl">
@@ -1880,7 +1945,7 @@ export default function SimuladoPage() {
                   {START_STAGES.map((stage, idx) => (
                     <div key={stage} className="flex items-center justify-between text-xs">
                       <span className={`${idx <= startStage ? 'text-slate-700 dark:text-slate-200 font-semibold' : 'text-slate-400 dark:text-slate-500'}`}>{stage}</span>
-                      <span className={`${idx < startStage ? 'text-emerald-600 dark:text-emerald-400' : idx === startStage ? 'text-[var(--brand-primary)]' : 'text-slate-300 dark:text-slate-600'}`}>
+                      <span className={`${idx < startStage ? 'text-emerald-600 dark:text-emerald-400' : idx === startStage ? 'text-[var(--brand-ink,var(--brand-primary))]' : 'text-slate-300 dark:text-slate-600'}`}>
                         {idx < startStage ? 'Concluído' : idx === startStage ? 'Em andamento' : 'Pendente'}
                       </span>
                     </div>
@@ -2103,7 +2168,7 @@ export default function SimuladoPage() {
                                 setPendingUfgLanguageStart(null)
                                 if (pending) startSimulado(pending.simId, pending.discardActive, lang)
                               }}
-                              className="min-h-11 rounded-xl border-2 border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:border-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/5 hover:text-[var(--brand-primary)] disabled:opacity-50 disabled:cursor-not-allowed dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+                              className="min-h-11 rounded-xl border-2 border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:border-[var(--brand-ink,var(--brand-primary))] hover:bg-[var(--brand-primary)]/5 hover:text-[var(--brand-ink,var(--brand-primary))] disabled:opacity-50 disabled:cursor-not-allowed dark:border-slate-700 dark:text-slate-300 cursor-pointer"
                             >
                               {lang}
                             </button>
@@ -2124,6 +2189,7 @@ export default function SimuladoPage() {
                 {scheduledSimulados.map((sim) => {
                   const isPrinted = sim.modality === 'printed'
                   const isHybrid  = sim.modality === 'hybrid'
+                  const isAnswerKey = sim.modality === 'gabarito'
                   const isPast    = sim.ends_at ? new Date(sim.ends_at).getTime() <= nowTs : false
                   const hasPrintedSub = Boolean(sim.has_printed_submission)
 
@@ -2144,6 +2210,9 @@ export default function SimuladoPage() {
                         ? 'border-indigo-300/60 dark:border-indigo-500/30 bg-indigo-50/20 dark:bg-indigo-500/5'
                         : 'border-violet-300/60 dark:border-violet-500/30 bg-violet-50/30 dark:bg-violet-500/5'
                     }
+                  } else if (isAnswerKey) {
+                    badge = <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">Cartão-resposta</span>
+                    borderCls = 'border-sky-300/60 dark:border-sky-500/30 bg-sky-50/20 dark:bg-sky-500/5'
                   } else {
                     badge = <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${sim.status === 'scheduled' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'}`}>{sim.status === 'scheduled' ? 'Agendado' : 'Ativo'}</span>
                     borderCls = sim.status === 'scheduled'
@@ -2198,6 +2267,17 @@ export default function SimuladoPage() {
                       // Estado 2: passado, sem submission, sem online → aguardando correção (badge já cuida)
                       cta = null
                     }
+                  } else if (isAnswerKey) {
+                    // Prova feita fora do app: o aluno só marca as letras no cartão-resposta.
+                    cta = (
+                      <Link
+                        href={`/partners/${slug}/student/simulado/gabarito/${sim.id}`}
+                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition hover:brightness-110 sm:w-auto sm:shrink-0"
+                        style={{ backgroundColor: 'var(--brand-primary)', color: brandTextColor }}
+                      >
+                        {sim.already_completed ? 'Ver resultado' : sim.status === 'scheduled' ? 'Ver cartão-resposta' : 'Marcar respostas'}
+                      </Link>
+                    )
                   } else {
                     // online puro — comportamento original
                     cta = (
@@ -2307,7 +2387,7 @@ export default function SimuladoPage() {
                 <ElevatedCard>
                   <div className="p-8 text-center sm:p-10">
                     <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-5" style={{ background: 'color-mix(in srgb, var(--brand-primary) 12%, transparent)' }}>
-                      <Trophy size={32} style={{ color: 'var(--brand-primary)' }} />
+                      <Trophy size={32} style={{ color: 'var(--brand-ink, var(--brand-primary))' }} />
                     </div>
                     <h2 className="font-display text-xl font-black text-slate-900 dark:text-white mb-2">Bem-vindo aos Simulados!</h2>
                     <p className="text-slate-500 dark:text-white/40 max-w-md mx-auto mb-6 text-sm leading-relaxed">
@@ -2542,7 +2622,7 @@ export default function SimuladoPage() {
                           </div>
                           <Link href={`/partners/${slug}/student/simulado/historico?aba=externos`}
                             className="shrink-0 flex items-center gap-1.5 text-xs font-bold px-4 py-3 sm:px-3 sm:py-2 rounded-lg transition-colors min-h-[44px] sm:min-h-0 justify-center hover:opacity-80"
-                            style={{ color: 'var(--brand-primary)', background: 'color-mix(in srgb, var(--brand-primary) 10%, transparent)' }}>
+                            style={{ color: 'var(--brand-ink, var(--brand-primary))', background: 'color-mix(in srgb, var(--brand-primary) 10%, transparent)' }}>
                             <ClipboardList size={13} /> Ver
                           </Link>
                         </div>
@@ -2565,9 +2645,11 @@ export default function SimuladoPage() {
                             <span className={`text-sm font-black shrink-0 ${scoreColor(pct)}`}>{pct}%</span>
                           </div>
                         </div>
-                        <Link href={`/partners/${slug}/student/simulado/${session.id}/revisao`}
+                        <Link href={(session.config as { question_type?: string } | undefined)?.question_type === 'gabarito' && (session as { scheduled_simulado_id?: string | null }).scheduled_simulado_id
+                            ? `/partners/${slug}/student/simulado/gabarito/${(session as { scheduled_simulado_id?: string | null }).scheduled_simulado_id}`
+                            : `/partners/${slug}/student/simulado/${session.id}/revisao`}
                           className="shrink-0 flex items-center gap-1.5 text-xs font-bold px-4 py-3 sm:px-3 sm:py-2 rounded-lg transition-colors min-h-[44px] sm:min-h-0 justify-center hover:opacity-80"
-                          style={{ color: 'var(--brand-primary)', background: 'color-mix(in srgb, var(--brand-primary) 10%, transparent)' }}>
+                          style={{ color: 'var(--brand-ink, var(--brand-primary))', background: 'color-mix(in srgb, var(--brand-primary) 10%, transparent)' }}>
                           <Brain size={13} /> Revisar
                         </Link>
                       </div>
@@ -2643,7 +2725,7 @@ export default function SimuladoPage() {
             <ElevatedCard accentColor="var(--brand-primary)" className="mx-auto max-w-xl p-5 md:p-7">
               <div className="flex items-start gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800">
-                  <ClipboardList className="h-5 w-5" style={{ color: 'var(--brand-primary)' }} />
+                  <ClipboardList className="h-5 w-5" style={{ color: 'var(--brand-ink, var(--brand-primary))' }} />
                 </div>
                 <div className="min-w-0 pt-0.5">
                   <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">Antes de começar</p>
@@ -2656,7 +2738,7 @@ export default function SimuladoPage() {
                   <li key={idx} className="flex gap-3">
                     <span
                       className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-bold"
-                      style={{ color: 'var(--brand-primary)' }}
+                      style={{ color: 'var(--brand-ink, var(--brand-primary))' }}
                     >
                       {idx + 1}
                     </span>
@@ -2676,7 +2758,7 @@ export default function SimuladoPage() {
 
               {preQuizInstructions.extra && (
                 <div className="mt-5 flex gap-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-4 py-3">
-                  <Flag className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--brand-primary)' }} />
+                  <Flag className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--brand-ink, var(--brand-primary))' }} />
                   <p className="text-sm font-semibold leading-relaxed text-slate-900 dark:text-white">
                     {preQuizInstructions.extra}
                   </p>
@@ -2831,10 +2913,10 @@ export default function SimuladoPage() {
                     key={question.id}
                     ref={(node) => { testletQuestionRefs.current[question.id] = node }}
                     data-question-id={question.id}
-                    className={`rounded-2xl border p-5 scroll-mt-24 ${isCurrentGroupTestlet ? 'border-slate-200 bg-slate-50/70' : 'border-transparent bg-transparent p-0'}`}
+                    className={`rounded-2xl border p-5 scroll-mt-24 ${isCurrentGroupTestlet ? 'border-slate-200 bg-slate-50/70 dark:bg-white/5 dark:border-white/10' : 'border-transparent bg-transparent p-0'}`}
                   >
                     {isCurrentGroupTestlet && groupIndex > 0 && (
-                      <div className="mb-4 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-500 flex items-center gap-1.5">
+                      <div className="mb-4 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-500 flex items-center gap-1.5 dark:bg-white/5 dark:border-white/10">
                         <ArrowUp size={12} />
                         Referente ao texto-base acima
                       </div>
@@ -2896,7 +2978,7 @@ export default function SimuladoPage() {
                                 <QuestionRichText
                                   text={alt.text}
                                   className={`text-sm leading-snug [&>p:first-child]:mt-0 [&>p:last-child]:mb-0 ${isSelected ? 'font-medium' : 'text-slate-700 dark:text-slate-200'}`}
-                                  style={isSelected ? { color: 'var(--brand-primary)' } : undefined}
+                                  style={isSelected ? { color: 'var(--brand-ink, var(--brand-primary))' } : undefined}
                                 />
                               ) : alternativeImages.length === 0 ? (
                                 <span className="text-sm italic text-slate-400 dark:text-slate-500">
@@ -3068,7 +3150,7 @@ export default function SimuladoPage() {
                   </div>
                   {hasWeighted && (
                     <div className="text-center">
-                      <div className="text-2xl font-black text-[var(--brand-primary)]">
+                      <div className="text-2xl font-black text-[var(--brand-ink,var(--brand-primary))]">
                         {weightedNote}{isUegPointsMode ? `/${weightedResult?.weighted_max_points ?? 130}` : ''}
                       </div>
                       <div className="text-xs text-slate-400 dark:text-slate-500 font-semibold mt-1">
@@ -3100,7 +3182,7 @@ export default function SimuladoPage() {
                   )}
                   {typeof finishResult?.points_earned === 'number' && typeof finishResult?.total_points === 'number' && (
                     <div className="text-center">
-                      <div className="text-2xl font-black text-[var(--brand-primary)]">
+                      <div className="text-2xl font-black text-[var(--brand-ink,var(--brand-primary))]">
                         {finishResult.points_earned}/{finishResult.total_points}
                       </div>
                       <div className="text-xs text-slate-400 dark:text-slate-500 font-semibold mt-1">Pontos</div>
@@ -3110,6 +3192,13 @@ export default function SimuladoPage() {
 
                 {/* Action buttons */}
                 <div className="flex flex-col sm:flex-row sm:flex-wrap sm:justify-center gap-3 w-full">
+                  {sessionOrigin === 'lista_magica' && (
+                    <button onClick={() => router.push(`/partners/${slug}/student/lista-magica`)}
+                      className="w-full sm:w-auto px-5 py-3 rounded-xl font-bold flex gap-2 items-center justify-center transition-colors cursor-pointer min-h-[44px] hover:opacity-90"
+                      style={{ background: 'var(--brand-primary)', color: brandTextColor }}>
+                      <Sparkles size={18} /> Voltar para a lista mágica
+                    </button>
+                  )}
                   <button onClick={() => resetSimulado(false)} className="w-full sm:w-auto border border-slate-200 dark:border-slate-700 px-5 py-3 rounded-xl font-bold flex gap-2 items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-100 transition-colors cursor-pointer min-h-[44px]">
                     <ChevronLeft size={18} /> Dashboard
                   </button>

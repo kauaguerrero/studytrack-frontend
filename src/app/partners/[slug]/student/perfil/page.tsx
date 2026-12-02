@@ -1,5 +1,7 @@
 'use client'
 
+import { StudentCpfCard } from '@/components/integrations/StudentCpfCard'
+import { extFromMime } from '@/lib/image-ext'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { useStudentTheme } from '@/contexts/StudentThemeContext'
@@ -339,6 +341,9 @@ export default function PerfilPage() {
   const [deleteAccountModalOpen, setDeleteAccountModalOpen] = useState(false)
   const [deleteAccountReason, setDeleteAccountReason] = useState('')
   const [deleteAccountEmailConfirm, setDeleteAccountEmailConfirm] = useState('')
+  const [deleteAccountPassword, setDeleteAccountPassword] = useState('')
+  // Contas só-Google não têm senha: nelas a confirmação é só o e-mail.
+  const [deleteNeedsPassword, setDeleteNeedsPassword] = useState(false)
   const [deletingAccount, setDeletingAccount] = useState(false)
   const [exportingData, setExportingData] = useState(false)
 
@@ -695,9 +700,7 @@ export default function PerfilPage() {
     setAvatarUploading(true)
     try {
       const blob = await getCroppedAvatarBlob()
-      const ext = avatarCropFile.name.split('.').pop()?.toLowerCase() || 'jpg'
-      const safeExt = ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext) ? ext : 'jpg'
-      const path = `${user.id}_${Date.now()}.${safeExt}`
+      const path = `${user.id}_${Date.now()}.${extFromMime(blob.type)}`
 
       if (profile?.avatar_url) {
         const oldPath = getAvatarPathFromPublicUrl(profile.avatar_url)
@@ -706,7 +709,7 @@ export default function PerfilPage() {
 
       const { error: uploadError } = await supabase.storage
         .from(AVATAR_BUCKET)
-        .upload(path, blob, { upsert: true, contentType: 'image/jpeg' })
+        .upload(path, blob, { upsert: true, contentType: blob.type || 'image/jpeg' })
 
       if (uploadError) throw uploadError
 
@@ -772,6 +775,8 @@ export default function PerfilPage() {
           toast.error('Permissão negada pelo navegador. Habilite nas configurações do site.')
         } else if (result === 'unsupported') {
           toast.error('Este navegador não suporta notificações push.')
+        } else if (result === 'unconfigured') {
+          toast.error('As notificações ainda não estão configuradas neste servidor. Sua permissão ficou salva: elas ativam sozinhas quando estiverem.')
         } else {
           toast.error('Não foi possível ativar as notificações agora.')
         }
@@ -891,6 +896,19 @@ export default function PerfilPage() {
     }
   }
 
+  useEffect(() => {
+    if (!deleteAccountModalOpen) { setDeleteAccountPassword(''); return }
+    let cancelled = false
+    supabase.auth.getUser().then(({ data }) => {
+      if (cancelled) return
+      const meta = data.user?.app_metadata as { providers?: string[]; provider?: string } | undefined
+      const providers = meta?.providers ?? (meta?.provider ? [meta.provider] : [])
+      const identities = (data.user?.identities ?? []).map((i) => i.provider)
+      setDeleteNeedsPassword([...providers, ...identities].includes('email'))
+    })
+    return () => { cancelled = true }
+  }, [deleteAccountModalOpen, supabase])
+
   const handleDeleteAccount = async () => {
     if (!deleteAccountReason) { toast.error('Selecione o motivo da saída.'); return }
     if (deleteAccountEmailConfirm !== user?.email) {
@@ -905,7 +923,11 @@ export default function PerfilPage() {
       const res = await fetch(`${apiUrl}/api/account/delete-account`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ reason: deleteAccountReason }),
+        body: JSON.stringify({
+          reason: deleteAccountReason,
+          confirm_email: deleteAccountEmailConfirm,
+          ...(deleteNeedsPassword ? { password: deleteAccountPassword } : {}),
+        }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data?.error ?? 'Falha ao desativar conta.')
@@ -970,9 +992,9 @@ export default function PerfilPage() {
   )
 
   // Estilos reutilizáveis com a cor brand
-  const brandPrimaryText = readableBrandText(org.brand_primary, BRAND_PRIMARY)
+  const brandPrimaryText = `var(--brand-ink, ${readableBrandText(org.brand_primary, BRAND_PRIMARY)})`
   const brandPrimaryOn = onBrandText(org.brand_primary)
-  const focusRingStyle = 'focus-visible:border-[var(--brand-primary)] focus-visible:ring-[var(--brand-primary)]'
+  const focusRingStyle = 'focus-visible:border-[var(--brand-ink,var(--brand-primary))] focus-visible:ring-[var(--brand-primary)]'
   const sectionCardClassName = 'partner-elevated-card partner-elevated-card-hover overflow-hidden rounded-[20px] border-0 bg-white shadow-none dark:bg-slate-900'
 
   return (
@@ -1190,6 +1212,7 @@ export default function PerfilPage() {
                       </BrandButton>
                     </CardFooter>
                   </Card>
+                  {org.permissions?.integracoes_enabled === true && org.permissions?.financeiro_enabled === true && <StudentCpfCard />}
                   </>
                 )
               )}
@@ -1706,7 +1729,7 @@ export default function PerfilPage() {
                           variant="outline"
                           onClick={handleTogglePush}
                           disabled={pushBusy || !pushSupported}
-                          className="w-full rounded-xl border-slate-200 font-semibold text-slate-700 dark:border-slate-600 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 sm:w-[140px]"
+                          className="w-full rounded-xl border-slate-200 font-semibold text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 sm:w-[140px]"
                         >
                           {pushBusy && <Loader2 size={16} className="mr-2 animate-spin" />}
                           {!pushSupported ? 'Não suportado' : pushEnabled ? 'Desativar' : 'Ativar'}
@@ -1727,7 +1750,7 @@ export default function PerfilPage() {
                           variant="outline"
                           onClick={handleToggleRankStreakPopups}
                           disabled={popupPrefSaving}
-                          className="w-full rounded-xl border-slate-200 font-semibold text-slate-700 dark:border-slate-600 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 sm:w-[140px]"
+                          className="w-full rounded-xl border-slate-200 font-semibold text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 sm:w-[140px]"
                         >
                           {popupPrefSaving && <Loader2 size={16} className="mr-2 animate-spin" />}
                           {(profile?.rank_streak_popups_enabled ?? true) ? 'Desativar' : 'Ativar'}
@@ -1902,6 +1925,22 @@ export default function PerfilPage() {
                 className="bg-white dark:bg-slate-800 dark:border-red-900 dark:text-slate-100 rounded-xl border-red-200"
                 placeholder="Digite seu e-mail"
               />
+              {deleteNeedsPassword && (
+                <>
+                  <Label htmlFor="deletePasswordConfirm" className="text-slate-800 dark:text-slate-200 font-bold block pt-2">
+                    Sua senha
+                  </Label>
+                  <Input
+                    id="deletePasswordConfirm"
+                    type="password"
+                    autoComplete="current-password"
+                    value={deleteAccountPassword}
+                    onChange={(e) => setDeleteAccountPassword(e.target.value)}
+                    className="bg-white dark:bg-slate-800 dark:border-red-900 dark:text-slate-100 rounded-xl border-red-200"
+                    placeholder="Digite sua senha"
+                  />
+                </>
+              )}
             </div>
           </div>
           <DialogFooter className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/80 p-5 dark:border-slate-800 dark:bg-slate-900/50 sm:flex-row sm:justify-end sm:p-6">
@@ -1911,7 +1950,7 @@ export default function PerfilPage() {
             <Button
               variant="destructive" 
               onClick={handleDeleteAccount}
-              disabled={deletingAccount || !deleteAccountReason || deleteAccountEmailConfirm !== user?.email}
+              disabled={deletingAccount || !deleteAccountReason || deleteAccountEmailConfirm !== user?.email || (deleteNeedsPassword && !deleteAccountPassword)}
               className="w-full rounded-xl bg-red-600 px-6 font-bold shadow-md hover:bg-red-700 sm:w-auto"
             >
               {deletingAccount && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

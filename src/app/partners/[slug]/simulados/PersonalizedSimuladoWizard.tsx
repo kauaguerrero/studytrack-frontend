@@ -21,6 +21,8 @@ import { ManualQuestionForm } from '@/components/assessments/ManualQuestionForm'
 import { ContestQuotaBuilder } from './ContestQuotaBuilder';
 import SimuladoPreviewModal from '@/components/partners/simulados/SimuladoPreviewModal';
 import { downloadBlobResponse } from '@/lib/download-blob';
+import { useOrgClasses, visibleClassIdsPayload } from '@/lib/org-classes';
+import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
 import type { SelectedQuestion } from '@/types/simulado-preview';
 import { toCustomQuestionSnapshot } from '@/types/simulado-preview';
 import { useQuestionPool } from '@/hooks/useQuestionPool';
@@ -158,6 +160,10 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
   const missingMandatorySchedule = !printedMode && (!endsAt || !durationSecs);
   const [locationName, setLocationName] = useState('');
   const [locationAddress, setLocationAddress] = useState('');
+  const [visibleClassIds, setVisibleClassIds] = useState<string[]>([]);
+  // Nivelamento (fase 5b): só online/híbrido — o impresso não passa pelo envio do app.
+  const [isLeveling, setIsLeveling] = useState(false);
+  const { classes: orgClasses } = useOrgClasses(slug);
   const [instructions, setInstructions] = useState('');
   const [creating, setCreating] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
@@ -333,6 +339,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           modality,
           location_name: hasLocation ? (locationName.trim() || null) : null,
           location_address: hasLocation ? (locationAddress.trim() || null) : null,
+          ...(visibleClassIds.length ? { visible_class_ids: visibleClassIdsPayload(visibleClassIds) } : {}),
           config: {
             format: 'custom',
             bank: contest?.bank || 'CUSTOM',
@@ -340,6 +347,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
             role: contest?.role || undefined,
             time_limit_secs: durationSecs || undefined,
             allow_retry: false,
+            purpose: isLeveling ? 'nivelamento' : undefined,
             instructions: instructions.trim() ? instructions.trim() : undefined,
             custom_questions: pool.map((question) => ({
               id: question.id,
@@ -600,6 +608,19 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                   </p>
                 )}
 
+                {!printedMode && (
+                  <ClassVisibilityPicker classes={orgClasses} value={visibleClassIds} onChange={setVisibleClassIds} />
+                )}
+
+                {!printedMode && (
+                  <label className="flex items-start gap-2 rounded-xl border border-slate-200 p-3 text-xs text-slate-700 dark:border-white/10 dark:text-white/80">
+                    <input type="checkbox" className="mt-0.5" checked={isLeveling} onChange={(e) => setIsLeveling(e.target.checked)} />
+                    <span><span className="font-semibold">É um nivelamento</span>
+                      <span className="block text-[11px] text-slate-500 dark:text-white/50">Cada aluno recebe uma faixa por matéria (Básico, Intermediário…) e você vê a matriz da turma.</span>
+                    </span>
+                  </label>
+                )}
+
                 {standardInstructionItems.length > 0 && (
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 dark:border-white/10 dark:bg-white/5">
                     <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">Instruções padrão desta banca (somente leitura)</p>
@@ -708,7 +729,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
               type="button"
               onClick={() => void handleDownloadPdfPreview()}
               disabled={downloadingPreviewPdf}
-              className="text-xs font-bold uppercase px-3 py-2 rounded-lg cursor-pointer min-h-[44px] transition-colors text-slate-500 hover:bg-slate-100 flex items-center gap-1.5"
+              className="text-xs font-bold uppercase px-3 py-2 rounded-lg cursor-pointer min-h-[44px] transition-colors text-slate-500 hover:bg-slate-100 flex items-center gap-1.5 dark:hover:bg-white/10"
             >
               <FileText className="w-3.5 h-3.5" />
               {downloadingPreviewPdf ? 'Gerando PDF...' : 'Baixar PDF'}

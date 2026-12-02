@@ -61,7 +61,7 @@ export function EvolutionChart({ data, brandPrimary }: EvolutionChartProps) {
     color: s.key === 'questions' ? brandPrimary : s.color,
   }));
 
-  const titleColor = readableBrandText(brandPrimary, 'var(--brand-primary)');
+  const titleColor = `var(--brand-ink, ${readableBrandText(brandPrimary, 'var(--brand-primary)')})`;
 
   return (
     <ElevatedCard accentColor={brandPrimary} className="bg-white dark:bg-slate-900">
@@ -134,7 +134,7 @@ export function EvolutionChart({ data, brandPrimary }: EvolutionChartProps) {
 
         <div className="mt-4 h-[300px] w-full">
           {filtered.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" debounce={150}>
               <AreaChart
                 data={filtered}
                 margin={{ top: 10, right: 10, left: 0, bottom: 0 }}

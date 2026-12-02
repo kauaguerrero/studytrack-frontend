@@ -27,6 +27,11 @@ export interface OrgBranding {
   essay_window_start_time?: string | null;
   essay_window_end_day?: string | null;
   essay_window_end_time?: string | null;
+  /** WhatsApp da escola (só dígitos, com DDI) — fase 9. */
+  whatsapp_support?: string | null;
+  whatsapp_finance?: string | null;
+  /** Pix do financeiro (chave ou copia e cola), mostrado ao aluno com matrícula inativa. */
+  finance_pix_code?: string | null;
 }
 
 interface UserProfile {
@@ -36,7 +41,7 @@ interface UserProfile {
   isTestAccount?: boolean;
   themePreference?: 'light' | 'dark' | 'system' | null;
   mustChangePassword?: boolean;
-  associatePermissions?: { can_correct: boolean; can_import: boolean; can_view_students: boolean };
+  associatePermissions?: { can_correct: boolean; can_import: boolean; can_view_students: boolean; can_manage_content?: boolean };
   username?: string | null;
   birthDate?: string | null;
   /** Usado pelo nudge "Complete seu perfil" da sidebar do aluno (foto + bio). */

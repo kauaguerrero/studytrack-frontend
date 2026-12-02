@@ -217,7 +217,7 @@ export function MonthEndScreen({
             </div>
           )}
 
-          <div className="relative z-10 overflow-y-auto p-5 sm:p-7">
+          <div className="relative z-10 overflow-y-auto overflow-x-hidden p-5 sm:p-7">
             {/* Header */}
             <div className="mb-5 text-center">
               <motion.div
@@ -227,7 +227,7 @@ export function MonthEndScreen({
                 animate={shouldReduce ? {} : { scale: 1 }}
                 transition={{ type: 'spring', stiffness: 400, damping: 20, delay: 0.1 }}
               >
-                <Trophy className="h-7 w-7" style={{ color: 'var(--brand-primary)' }} />
+                <Trophy className="h-7 w-7" style={{ color: 'var(--brand-ink, var(--brand-primary))' }} />
               </motion.div>
 
               <motion.h2
