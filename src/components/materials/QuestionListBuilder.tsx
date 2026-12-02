@@ -7,9 +7,10 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { ArrowLeft, ChevronDown, ChevronUp, Download, Loader2, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, Download, Layers, Loader2, Search, Trash2 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { QuestionBankExplorer } from '@/components/assessments/QuestionBankExplorer';
+import { QuestionListQuotaBuilder } from '@/components/materials/QuestionListQuotaBuilder';
 import { useQuestionPool } from '@/hooks/useQuestionPool';
 import {
   createQuestionList, updateQuestionList, getQuestionList, downloadQuestionListPdf,
@@ -40,6 +41,7 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
   const router = useRouter();
   const isNew = listId === 'novo';
   const { pool, addToPool, addManyToPool, removeFromPool, reorderPool } = useQuestionPool();
+  const [mode, setMode] = useState<'manual' | 'quota'>('manual');
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('');
   const [discipline, setDiscipline] = useState('');
@@ -157,7 +159,23 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_340px]">
-        <QuestionBankExplorer slug={slug} selectedIds={pool.map((q) => q.id)} onSelectQuestion={addToPool} showRelevanceFilters />
+        <div>
+          <div className="mb-3 inline-flex rounded-2xl bg-slate-100 p-1 dark:bg-white/5" role="tablist" aria-label="Como montar a lista">
+            <button type="button" role="tab" aria-selected={mode === 'manual'} onClick={() => setMode('manual')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${mode === 'manual' ? 'bg-white text-slate-900 shadow-sm dark:bg-white/10 dark:text-white' : 'text-slate-500 dark:text-white/50'}`}>
+              <Search className="h-4 w-4" /> Escolher manualmente
+            </button>
+            <button type="button" role="tab" aria-selected={mode === 'quota'} onClick={() => setMode('quota')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${mode === 'quota' ? 'bg-white text-slate-900 shadow-sm dark:bg-white/10 dark:text-white' : 'text-slate-500 dark:text-white/50'}`}>
+              <Layers className="h-4 w-4" /> Composição automática por quantidade
+            </button>
+          </div>
+          {mode === 'manual' ? (
+            <QuestionBankExplorer slug={slug} selectedIds={pool.map((q) => q.id)} onSelectQuestion={addToPool} showRelevanceFilters />
+          ) : (
+            <QuestionListQuotaBuilder slug={slug} onGenerated={addManyToPool} onExit={() => setMode('manual')} />
+          )}
+        </div>
 
         <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start">
           <div className="rounded-3xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/5">
