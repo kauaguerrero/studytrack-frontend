@@ -1538,7 +1538,7 @@ export default function AdminQuestionApproval() {
             <div className="flex flex-wrap gap-4 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
               <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
                 <input type="checkbox" checked={Boolean(editForm.is_frequent)} onChange={e => setEditForm({ ...editForm, is_frequent: e.target.checked })} className="h-4 w-4 rounded" />
-                Cai com frequência na banca
+                Aparece frequentemente na banca
               </label>
               <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
                 <input type="checkbox" checked={Boolean(editForm.is_high_relevance)} onChange={e => setEditForm({ ...editForm, is_high_relevance: e.target.checked })} className="h-4 w-4 rounded" />

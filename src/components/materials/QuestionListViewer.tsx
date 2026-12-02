@@ -78,7 +78,7 @@ export function QuestionListViewer({ listId }: { listId: string }) {
           <div key={q.id} className="rounded-3xl border border-slate-200 bg-white p-1 dark:border-white/10 dark:bg-white/5">
             {(q.is_frequent || q.is_high_relevance) && (
               <div className="flex flex-wrap gap-2 px-4 pt-4">
-                {q.is_frequent && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"><Flame className="h-3 w-3" /> Cai com frequência</span>}
+                {q.is_frequent && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"><Flame className="h-3 w-3" /> Aparece frequentemente</span>}
                 {q.is_high_relevance && <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300"><Star className="h-3 w-3" /> Conteúdo relevante</span>}
               </div>
             )}

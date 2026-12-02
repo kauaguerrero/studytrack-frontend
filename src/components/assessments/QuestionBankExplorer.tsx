@@ -32,7 +32,7 @@ interface Props {
   // anterior do wizard de simulado) — some o seletor "Modalidade" e nunca
   // deixa o founder trocar entre vestibular/concurso dentro do explorador.
   lockedQuestionType?: 'vestibular' | 'concurso';
-  // Chips "Cai com frequência"/"Conteúdo relevante" (marcação manual do
+  // Chips "Aparece frequentemente"/"Conteúdo relevante" (marcação manual do
   // curador) — só fazem sentido pro builder do Caderno de Questões; o
   // wizard de simulado não passa isso, então os chips somem lá.
   showRelevanceFilters?: boolean;
@@ -285,7 +285,7 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" aria-pressed={isFrequent} onClick={() => setIsFrequent((v) => !v)}
               className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold ${isFrequent ? 'border-amber-300 bg-amber-50 text-amber-700' : 'border-slate-300 bg-white text-slate-600'}`}>
-              <Flame className="h-3.5 w-3.5" /> Cai com frequência
+              <Flame className="h-3.5 w-3.5" /> Aparece frequentemente
             </button>
             <button type="button" aria-pressed={isHighRelevance} onClick={() => setIsHighRelevance((v) => !v)}
               className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold ${isHighRelevance ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-300 bg-white text-slate-600'}`}>
@@ -361,7 +361,7 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
                 <span className="rounded-full bg-slate-900 px-2.5 py-1 text-white">{current.subject}</span>
                 {current.discipline && <span className="rounded-full bg-slate-100 px-2.5 py-1">{current.discipline}</span>}
                 {current.difficulty && <span className="rounded-full bg-slate-100 px-2.5 py-1">{current.difficulty}</span>}
-                {current.is_frequent && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-amber-700"><Flame className="h-3 w-3" /> Cai com frequência</span>}
+                {current.is_frequent && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-amber-700"><Flame className="h-3 w-3" /> Aparece frequentemente</span>}
                 {current.is_high_relevance && <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-indigo-700"><Star className="h-3 w-3" /> Conteúdo relevante</span>}
               </div>
               <span className="text-xs font-semibold text-slate-400">Questão {index + 1} de {count}</span>
