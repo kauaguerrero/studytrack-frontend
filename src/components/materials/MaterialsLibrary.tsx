@@ -8,8 +8,6 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { FileText, Loader2, Pencil, Plus, StickyNote, Trash2, Upload, X } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
-import { classesFetch, useOrgClasses } from '@/lib/org-classes';
-import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
 import { MAX_PDF_BYTES, formatBytes, materialsFetch, uploadMaterial, type Material } from '@/lib/materials';
 
 const input = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
@@ -20,18 +18,15 @@ interface Draft {
   subject: string;
   discipline: string;
   description: string;
-  visible_class_ids: string[];
   file: File | null;
 }
-const EMPTY: Draft = { title: '', subject: '', discipline: '', description: '', visible_class_ids: [], file: null };
+const EMPTY: Draft = { title: '', subject: '', discipline: '', description: '', file: null };
 
 export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
   const { org } = useOrg();
   const slug = org.slug;
   const base = manage ? `/partners/${slug}/materiais` : `/partners/${slug}/student/materiais`;
-  const { classes } = useOrgClasses(slug, { enabled: manage });
   const [items, setItems] = useState<Material[] | null>(null);
-  const [subjects, setSubjects] = useState<{ subject: string; display_name: string | null }[]>([]);
   const [filter, setFilter] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,12 +38,8 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao carregar.'); setItems([]); }
   }, [slug]);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => {
-    classesFetch<{ subjects: { subject: string; display_name: string | null }[] }>(slug, '/subjects')
-      .then((r) => setSubjects(r.subjects ?? [])).catch(() => setSubjects([]));
-  }, [slug]);
 
-  const label = (s: string | null) => (s ? subjects.find((x) => x.subject === s)?.display_name || s : 'Geral');
+  const label = (s: string | null) => s || 'Geral';
   const groups = useMemo(() => {
     const m = new Map<string, Material[]>();
     for (const it of items ?? []) {
@@ -57,10 +48,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
       m.set(k, [...(m.get(k) ?? []), it]);
     }
     return [...m.entries()].sort(([a], [b]) => (a ? label(a) : '~').localeCompare(b ? label(b) : '~', 'pt-BR'));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, filter, subjects]);
-  const className = (ids: string[] | null) =>
-    !ids ? 'Todas as turmas' : ids.map((id) => classes.find((c) => c.id === id)?.name ?? 'Turma').join(', ');
+  }, [items, filter]);
 
   function pick(f: File | undefined) {
     if (!f || !draft) return;
@@ -73,8 +61,8 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
     if (!draft) return;
     setBusy(true);
     const fields = {
-      title: draft.title.trim(), subject: draft.subject || null, discipline: draft.discipline.trim() || null,
-      description: draft.description.trim() || null, visible_class_ids: draft.visible_class_ids.length ? draft.visible_class_ids : null,
+      title: draft.title.trim(), subject: draft.subject.trim() || null, discipline: draft.discipline.trim() || null,
+      description: draft.description.trim() || null,
     };
     try {
       if (draft.id) await materialsFetch(slug, `/materials/${draft.id}`, { method: 'PATCH', body: JSON.stringify(fields) });
@@ -135,16 +123,13 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
           <input aria-label="Título" className={input} placeholder="Título" maxLength={160} value={draft.title}
             onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <select aria-label="Matéria" className={input} value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })}>
-              <option value="">Geral (sem matéria)</option>
-              {subjects.map((s) => <option key={s.subject} value={s.subject}>{s.display_name || s.subject}</option>)}
-            </select>
+            <input aria-label="Matéria" className={input} placeholder="Matéria (opcional)" maxLength={60} value={draft.subject}
+              onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
             <input aria-label="Disciplina" className={input} placeholder="Disciplina (opcional)" maxLength={80} value={draft.discipline}
               onChange={(e) => setDraft({ ...draft, discipline: e.target.value })} />
           </div>
           <textarea aria-label="Descrição" className={`${input} min-h-[70px]`} placeholder="Descrição (opcional)" maxLength={2000} value={draft.description}
             onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
-          <ClassVisibilityPicker classes={classes} value={draft.visible_class_ids} onChange={(ids) => setDraft({ ...draft, visible_class_ids: ids })} />
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setDraft(null)} className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-500">Cancelar</button>
             <button type="button" disabled={busy || !draft.title.trim() || (!draft.id && !draft.file)} onClick={() => void save()}
@@ -173,7 +158,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">{m.title}</span>
                       <span className="block truncate text-xs text-slate-500 dark:text-white/55">
-                        {[m.discipline, formatBytes(m.file_size), manage ? className(m.visible_class_ids) : null].filter(Boolean).join(' · ')}
+                        {[m.discipline, formatBytes(m.file_size)].filter(Boolean).join(' · ')}
                       </span>
                     </span>
                   </Link>
@@ -185,7 +170,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
                     <span className="flex shrink-0 gap-1">
                       <button type="button" aria-label="Editar" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
                         onClick={() => setDraft({ id: m.id, title: m.title, subject: m.subject ?? '', discipline: m.discipline ?? '',
-                          description: m.description ?? '', visible_class_ids: m.visible_class_ids ?? [], file: null })}>
+                          description: m.description ?? '', file: null })}>
                         <Pencil className="h-4 w-4" />
                       </button>
                       <button type="button" aria-label="Arquivar" onClick={() => void archive(m)} className="rounded-full p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600">

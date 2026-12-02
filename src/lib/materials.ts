@@ -5,9 +5,9 @@
 
 import { createClient } from '@/lib/supabase/client';
 import { getApiBaseUrl } from '@/lib/api-base';
-import { classesFetch } from '@/lib/org-classes';
+import { partnerFetch } from '@/lib/partner-api';
 
-export const materialsFetch = classesFetch;
+export const materialsFetch = partnerFetch;
 export const MAX_PDF_BYTES = 50 * 1024 * 1024;
 
 export interface Material {
@@ -16,7 +16,6 @@ export interface Material {
   description: string | null;
   subject: string | null;
   discipline: string | null;
-  visible_class_ids: string[] | null;
   file_name: string | null;
   file_size: number;
   page_count: number | null;
@@ -34,7 +33,7 @@ export interface PageAnnotation { strokes: Stroke[]; notes: Note[] }
 export const EMPTY_PAGE: PageAnnotation = { strokes: [], notes: [] };
 
 export async function uploadMaterial(slug: string, file: File, fields: {
-  title: string; subject?: string | null; discipline?: string | null; description?: string | null; visible_class_ids: string[] | null;
+  title: string; subject?: string | null; discipline?: string | null; description?: string | null;
 }): Promise<Material> {
   const fd = new FormData();
   fd.append('file', file);
@@ -42,7 +41,6 @@ export async function uploadMaterial(slug: string, file: File, fields: {
   if (fields.subject) fd.append('subject', fields.subject);
   if (fields.discipline) fd.append('discipline', fields.discipline);
   if (fields.description) fd.append('description', fields.description);
-  fd.append('visible_class_ids', JSON.stringify(fields.visible_class_ids));
   const { data: { session } } = await createClient().auth.getSession();
   const res = await fetch(`${getApiBaseUrl()}/api/partners/${slug}/materials`, {
     method: 'POST', body: fd, headers: { Authorization: `Bearer ${session?.access_token ?? ''}` },
