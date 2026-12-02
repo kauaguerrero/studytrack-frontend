@@ -814,7 +814,7 @@ export default function ConfiguracoesPage() {
 
         <div className="flex flex-col gap-5">
 
-        <RevenueViewersCard slug={org.slug} />
+        {org.permissions?.planos_enabled !== false && <RevenueViewersCard slug={org.slug} />}
 
         {/* Identidade Visual */}
         <RevealItem>
