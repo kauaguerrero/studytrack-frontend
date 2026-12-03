@@ -26,10 +26,11 @@ import {
 import {
   Plus, ChevronDown, Trophy, Users, BarChart2, BarChart3,
   CalendarDays, Pencil, Trash2, Play, Timer, BookOpen, X, SlidersHorizontal,
-  Shuffle, ListChecks, Monitor, Printer, FileText, Download,
+  Shuffle, ListChecks, Monitor, Printer, FileText, Download, IdCard,
   MapPin, Camera, Eye, RefreshCw, GraduationCap, Shield, ClipboardCheck, Layers,
 } from 'lucide-react';
 import SimuladoPreviewModal from '@/components/partners/simulados/SimuladoPreviewModal';
+import { NamedAnswerSheetsModal } from '@/components/partners/simulados/NamedAnswerSheetsModal';
 import { downloadBlobResponse } from '@/lib/download-blob';
 import { useOrgClasses } from '@/lib/org-classes';
 import { AudiencePicker, AudienceBadges } from '@/components/partners/AudiencePicker';
@@ -279,6 +280,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
   const [typeSelectorStep, setTypeSelectorStep] = useState<1 | 2 | 3>(1);
   const [printedExamId, setPrintedExamId] = useState<string | null>(null);
   const [downloadingPrint, setDownloadingPrint] = useState<string | null>(null);
+  const [namedSheetsExam, setNamedSheetsExam] = useState<{ id: string; title: string } | null>(null);
   const [noQuestionsError, setNoQuestionsError] = useState(false);
   const [distributionShortfall, setDistributionShortfall] = useState<{
     expected: number;
@@ -1761,6 +1763,15 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                         >
                           {downloadingPrint === exam.id ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <FileText className="h-4 w-4" />}
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setNamedSheetsExam({ id: exam.id, title: exam.title })}
+                          className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50 dark:hover:bg-slate-800"
+                          title="Cartões-resposta com nome (ex.: prova de bolsistas)"
+                          aria-label="Cartões-resposta com nome"
+                        >
+                          <IdCard className="h-4 w-4" />
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -1882,7 +1893,12 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                               <button type="button" onClick={() => void downloadPrintedBundle(printedExams.find((exam) => exam.scheduled_simulado_id === sim.id)?.id)} disabled={!printedExams.some((exam) => exam.scheduled_simulado_id === sim.id) || downloadingPrint !== null} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50 dark:hover:bg-slate-800" title="Baixar provas (prova + gabarito em branco + gabarito oficial, .zip)" aria-label="Baixar provas em PDF (zip)">
                                 {downloadingPrint === printedExams.find((exam) => exam.scheduled_simulado_id === sim.id)?.id ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <FileText className="h-4 w-4" />}
                               </button>
-                            ) : (
+                            ) : null}
+                            {sim.modality === 'printed' ? (printedExams.some((exam) => exam.scheduled_simulado_id === sim.id) && (
+                              <button type="button" onClick={() => { const exam = printedExams.find((e) => e.scheduled_simulado_id === sim.id); if (exam) setNamedSheetsExam({ id: exam.id, title: sim.title }); }} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50 dark:hover:bg-slate-800" title="Cartões-resposta com nome (ex.: prova de bolsistas)" aria-label="Cartões-resposta com nome">
+                                <IdCard className="h-4 w-4" />
+                              </button>
+                            )) : (
                               <button
                                 type="button"
                                 onClick={() => void handlePrintScheduledSimulado(sim)}
@@ -2668,6 +2684,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
           </div>
         </div>
       )}
+
+      <NamedAnswerSheetsModal slug={slug} exam={namedSheetsExam} fetchWithAuth={fetchWithAuth} onClose={() => setNamedSheetsExam(null)} />
 
       {showAleatorioPreview && previewQuestions && (
         <SimuladoPreviewModal
