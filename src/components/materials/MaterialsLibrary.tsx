@@ -12,7 +12,8 @@ import { toast } from 'sonner';
 import { BookOpen, FileQuestion, FileText, Highlighter, Loader2, MessageSquareText, Pencil, Plus, StickyNote, Trash2, Upload, X } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { classesFetch as productionclassesFetch, useOrgClasses } from '@/lib/org-classes';
-import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
+import { AudiencePicker, AudienceBadges } from '@/components/partners/AudiencePicker';
+import { audienceFromRow, audiencePayload, EMPTY_AUDIENCE, type Audience } from '@/lib/audience';
 import { MAX_PDF_BYTES, formatBytes, materialsFetch as productionmaterialsFetch, uploadMaterial, type Material } from '@/lib/materials';
 import { EmptyState, PageShell, pageCard } from '@/components/partners/PageShell';
 import { QuestionListsLibrary } from '@/components/materials/QuestionListsLibrary';
@@ -25,10 +26,10 @@ interface Draft {
   subject: string;
   discipline: string;
   description: string;
-  visible_class_ids: string[];
+  audience: Audience;
   file: File | null;
 }
-const EMPTY: Draft = { title: '', subject: '', discipline: '', description: '', visible_class_ids: [], file: null };
+const EMPTY: Draft = { title: '', subject: '', discipline: '', description: '', audience: EMPTY_AUDIENCE, file: null };
 
 export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
   const materialsFetch = useClassesApi(productionmaterialsFetch);
@@ -82,7 +83,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
     setBusy(true);
     const fields = {
       title: draft.title.trim(), subject: draft.subject || null, discipline: draft.discipline.trim() || null,
-      description: draft.description.trim() || null, visible_class_ids: draft.visible_class_ids.length ? draft.visible_class_ids : null,
+      description: draft.description.trim() || null, ...audiencePayload(draft.audience),
     };
     try {
       if (draft.id) await materialsFetch(slug, `/materials/${draft.id}`, { method: 'PATCH', body: JSON.stringify(fields) });
@@ -170,7 +171,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
           </div>
           <textarea aria-label="Descrição" className={`${input} min-h-[70px]`} placeholder="Descrição (opcional)" maxLength={2000} value={draft.description}
             onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
-          <ClassVisibilityPicker classes={classes} value={draft.visible_class_ids} onChange={(ids) => setDraft({ ...draft, visible_class_ids: ids })} />
+          <AudiencePicker slug={slug} classes={classes} value={draft.audience} onChange={(audience) => setDraft({ ...draft, audience })} />
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setDraft(null)} className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-500">Cancelar</button>
             <button type="button" disabled={busy || !draft.title.trim() || (!draft.id && !draft.file)} onClick={() => void save()}
@@ -225,6 +226,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
                       <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-white/55">
                         {[m.discipline, formatBytes(m.file_size), manage ? className(m.visible_class_ids) : null].filter(Boolean).join(' · ')}
                       </span>
+                      {manage && <AudienceBadges row={m} />}
                       {!!m.annotated_pages && (
                         <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
                           title="Páginas com anotação suas"><StickyNote className="h-3 w-3" /> {m.annotated_pages} {m.annotated_pages === 1 ? 'página anotada' : 'páginas anotadas'}</span>
@@ -235,7 +237,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
                     <span className="flex shrink-0 flex-col justify-center gap-1 pr-3">
                       <button type="button" aria-label="Editar" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
                         onClick={() => setDraft({ id: m.id, title: m.title, subject: m.subject ?? '', discipline: m.discipline ?? '',
-                          description: m.description ?? '', visible_class_ids: m.visible_class_ids ?? [], file: null })}>
+                          description: m.description ?? '', audience: audienceFromRow(m), file: null })}>
                         <Pencil className="h-4 w-4" />
                       </button>
                       <button type="button" aria-label="Arquivar" onClick={() => void archive(m)} className="rounded-full p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600">

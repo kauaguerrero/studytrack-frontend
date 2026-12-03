@@ -31,13 +31,17 @@ import {
 } from 'lucide-react';
 import SimuladoPreviewModal from '@/components/partners/simulados/SimuladoPreviewModal';
 import { downloadBlobResponse } from '@/lib/download-blob';
-import { useOrgClasses, visibleClassIdsPayload } from '@/lib/org-classes';
-import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
+import { useOrgClasses } from '@/lib/org-classes';
+import { AudiencePicker, AudienceBadges } from '@/components/partners/AudiencePicker';
+import { PdfLayoutPicker, type PdfLayout } from '@/components/partners/PdfLayoutPicker';
+import { audienceFromRow, audiencePayload, EMPTY_AUDIENCE, type Audience } from '@/lib/audience';
 import { toCustomQuestionSnapshot, toSelectedQuestion } from '@/types/simulado-preview';
 import type { RawPreviewQuestion, SelectedQuestion } from '@/types/simulado-preview';
 
 // ── Tipos ──────────────────────────────────────────────────────────────────
 interface SimuladoConfig {
+  /** 'lista' = PDF em lista simples; ausente/null = padrão da banca (ENEM etc.). */
+  pdf_layout?: 'lista' | null;
   format: string;
   bank: string;
   question_type?: 'vestibular' | 'concurso' | null;
@@ -76,6 +80,9 @@ interface ScheduledSimulado {
   location_name?: string | null;
   location_address?: string | null;
   visible_class_ids?: string[] | null;
+  visible_user_ids?: string[] | null;
+  hidden_from_students?: boolean | null;
+  release_at?: string | null;
   metrics: {
     total_sessions: number;
     completed_sessions: number;
@@ -239,7 +246,9 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
   const [modality, setModality] = useState<'online' | 'hybrid' | 'printed'>('online');
   const [locationName, setLocationName] = useState('');
   // Turmas que veem o simulado ([] = todas). Só aparece se a org tem turma.
-  const [visibleClassIds, setVisibleClassIds] = useState<string[]>([]);
+  // + quem vê (oculto, data de liberação, só alguns alunos) e formato do PDF.
+  const [audience, setAudience] = useState<Audience>(EMPTY_AUDIENCE);
+  const [pdfLayout, setPdfLayout] = useState<PdfLayout>('enem');
   const { classes: orgClasses } = useOrgClasses(slug, { enabled: !org.is_mock });
   const [locationAddress, setLocationAddress] = useState('');
   // Vestibular/Concurso é decidido na Etapa 1 (antes até da modalidade) e,
@@ -419,7 +428,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
     setModality('online');
     setLocationName('');
     setLocationAddress('');
-    setVisibleClassIds([]);
+    setAudience(EMPTY_AUDIENCE);
+    setPdfLayout('enem');
   }
 
   async function handleSaveImpresso() {
@@ -449,6 +459,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
           ends_at: form.ends_at ? new Date(form.ends_at).toISOString() : undefined,
           location_name: locationName.trim() || null,
           location_address: locationAddress.trim() || null,
+          ...audiencePayload(audience),
         }),
       });
       const json = await res.json();
@@ -551,6 +562,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
   // exatamente a mesma config que a criação usaria.
   function buildConfigFromForm(overrides?: { overrideSubject?: string; overrideDifficulty?: string }): SimuladoConfig {
     return {
+      pdf_layout: pdfLayout === 'lista' ? 'lista' : null,
       format: form.format,
       bank: form.bank,
       question_type: simuladoFormat === 'concurso' ? 'concurso' : null,
@@ -743,11 +755,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
         ...(form.same_for_all_students && previewQuestions
           ? { custom_question_ids: previewQuestions.map((q) => q.id) }
           : {}),
-        // Só manda o campo quando há turma em jogo: antes da migration de
-        // turmas o backend não tem a coluna.
-        ...(orgClasses.length || visibleClassIds.length || editingSim?.visible_class_ids?.length
-          ? { visible_class_ids: visibleClassIdsPayload(visibleClassIds) }
-          : {}),
+        ...audiencePayload(audience),
       };
 
       const url = editingId
@@ -839,7 +847,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
     setModality(sim.modality === 'gabarito' ? 'online' : (sim.modality ?? 'online'));
     setLocationName(sim.location_name ?? '');
     setLocationAddress(sim.location_address ?? '');
-    setVisibleClassIds(sim.visible_class_ids ?? []);
+    setAudience(audienceFromRow(sim));
+    setPdfLayout(sim.config.pdf_layout === 'lista' ? 'lista' : 'enem');
     // `simuladoFormat` idem — este form não tem UI pra trocar banca/cargo de
     // concurso, mas precisa saber que é concurso pra não zerar question_type/
     // role em buildConfigFromForm quando o founder só ajusta outro campo e salva.
@@ -1260,7 +1269,10 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 )}
               </AnimatePresence>
 
-              <ClassVisibilityPicker classes={orgClasses} value={visibleClassIds} onChange={setVisibleClassIds} />
+              <AudiencePicker slug={slug} classes={orgClasses} value={audience} onChange={setAudience} />
+              {modality !== 'online' && (
+                <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa e caderno no padrão da banca escolhida." />
+              )}
 
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {/* Matéria — só para custom */}
@@ -1673,8 +1685,10 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
               locationAddress={locationAddress}
               setLocationAddress={setLocationAddress}
               classes={orgClasses}
-              visibleClassIds={visibleClassIds}
-              setVisibleClassIds={setVisibleClassIds}
+              audience={audience}
+              setAudience={setAudience}
+              pdfLayout={pdfLayout}
+              setPdfLayout={setPdfLayout}
               simuladoFormat={simuladoFormat}
               brandTextColor={onBrand}
               onClose={() => { setShowAleatorioWizard(false); setForm(EMPTY_FORM); setPreviewQuestions(null); }}
@@ -1773,9 +1787,13 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                           {sim.config.purpose === 'nivelamento' && (
                             <span className="rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-bold text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">Nivelamento</span>
                           )}
+                          {sim.config.pdf_layout === 'lista' && (
+                            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300">Lista simples</span>
+                          )}
                           <h2 className="text-base font-bold text-slate-900 dark:text-white">
                             {sim.title}
                           </h2>
+                          <AudienceBadges row={sim} className="mt-0" />
                         </div>
                         <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                           <span className="flex items-center gap-1">

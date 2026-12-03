@@ -9,7 +9,9 @@ import { DurationTimerField } from '@/components/partners/simulado/DurationTimer
 import { useFounderConcursoFacets } from '@/hooks/useFounderConcursoFacets';
 import { CUSTOM_SUBJECTS } from '@/lib/simuladoSubjects';
 import type { OrgClass } from '@/lib/org-classes';
-import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
+import { AudiencePicker } from '@/components/partners/AudiencePicker';
+import { PdfLayoutPicker, type PdfLayout } from '@/components/partners/PdfLayoutPicker';
+import type { Audience } from '@/lib/audience';
 import {
   BANK_LABELS, DIFFICULTY_LABELS, FORMATS_BY_BANK, resolveQty, isQtyLocked,
   buildDistributionHintLines, WEIGHT_KEYS_BY_BANK, UEG_GROUP_PRESETS, UEG_GROUP_COURSES,
@@ -42,8 +44,11 @@ interface Props {
   locationAddress: string;
   setLocationAddress: (v: string) => void;
   classes: OrgClass[];
-  visibleClassIds: string[];
-  setVisibleClassIds: (ids: string[]) => void;
+  // Quem vê (turmas/alunos/oculto/data) e formato do PDF impresso.
+  audience: Audience;
+  setAudience: (a: Audience) => void;
+  pdfLayout: PdfLayout;
+  setPdfLayout: (v: PdfLayout) => void;
   // Vestibular/Concurso também já foi decidido antes deste wizard (Etapa 1
   // do seletor, anterior até à modalidade) — só muda o que a etapa "Banca"
   // pergunta e de onde vem o catálogo de matérias.
@@ -58,7 +63,7 @@ interface Props {
 
 export function NovoSimuladoAleatorioWizard({
   slug, form, setForm, modality, locationName, setLocationName, locationAddress, setLocationAddress,
-  classes, visibleClassIds, setVisibleClassIds,
+  classes, audience, setAudience, pdfLayout, setPdfLayout,
   simuladoFormat, brandTextColor, onClose, onReviewAndCreate,
 }: Props) {
   const [wizardStep, setWizardStep] = useState<StepKey>('titulo');
@@ -571,8 +576,12 @@ export function NovoSimuladoAleatorioWizard({
                     <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Detalhes (opcional)</p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">Instruções pra turma e, se o formato for Personalizado, a matéria.</p>
                   </div>
-                  <ClassVisibilityPicker classes={classes} value={visibleClassIds} onChange={setVisibleClassIds} />
-                  {form.bank === 'ENEM' && (
+                  <AudiencePicker slug={slug} classes={classes} value={audience} onChange={setAudience} />
+                  {modality !== 'online' && (
+                    <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout}
+                      enemHint="Capa e caderno no padrão da banca escolhida." />
+                  )}
+                  {form.bank === 'ENEM' && pdfLayout === 'enem' && (
                     <div>
                       <label className={labelCls}>Título do cabeçalho no PDF (opcional)</label>
                       <input
