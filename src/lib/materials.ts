@@ -17,6 +17,10 @@ export interface Material {
   subject: string | null;
   discipline: string | null;
   visible_class_ids: string[] | null;
+  /** Quem vê (03/12/2026): ver lib/audience.ts. Só a gestão recebe. */
+  visible_user_ids?: string[] | null;
+  hidden_from_students?: boolean | null;
+  release_at?: string | null;
   file_name: string | null;
   file_size: number;
   page_count: number | null;
@@ -35,6 +39,7 @@ export const EMPTY_PAGE: PageAnnotation = { strokes: [], notes: [] };
 
 export async function uploadMaterial(slug: string, file: File, fields: {
   title: string; subject?: string | null; discipline?: string | null; description?: string | null; visible_class_ids: string[] | null;
+  visible_user_ids?: string[] | null; hidden_from_students?: boolean; release_at?: string | null;
 }): Promise<Material> {
   const fd = new FormData();
   fd.append('file', file);
@@ -43,6 +48,9 @@ export async function uploadMaterial(slug: string, file: File, fields: {
   if (fields.discipline) fd.append('discipline', fields.discipline);
   if (fields.description) fd.append('description', fields.description);
   fd.append('visible_class_ids', JSON.stringify(fields.visible_class_ids));
+  if (fields.visible_user_ids !== undefined) fd.append('visible_user_ids', JSON.stringify(fields.visible_user_ids));
+  if (fields.hidden_from_students !== undefined) fd.append('hidden_from_students', fields.hidden_from_students ? '1' : '0');
+  if (fields.release_at !== undefined) fd.append('release_at', fields.release_at ?? '');
   const { data: { session } } = await createClient().auth.getSession();
   const res = await fetch(`${getApiBaseUrl()}/api/partners/${slug}/materials`, {
     method: 'POST', body: fd, headers: { Authorization: `Bearer ${session?.access_token ?? ''}` },

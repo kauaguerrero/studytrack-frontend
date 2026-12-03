@@ -9,6 +9,7 @@ import { BookOpen, FileText, Flame, Trophy, ArrowRight, ArrowUp, ArrowDown, Grad
 import { toast } from 'sonner';
 import { ActivityHistoryModal } from '@/components/partners/ActivityHistoryModal';
 import { AnnouncementBell } from '@/components/announcements/AnnouncementBell';
+import { DashboardAnnouncements } from '@/components/announcements/DashboardAnnouncements';
 import { Typewriter } from '@/components/ui/typewriter';
 import { SmokeBackground } from '@/components/ui/spooky-smoke-animation';
 import { createClient } from '@/lib/supabase/client';
@@ -1099,6 +1100,11 @@ export function DashboardClient({
               </div>
               </div>
             </BrandHero>
+          </RevealItem>
+
+          {/* ── Avisos da escola (some quando não há aviso) ───────────────── */}
+          <RevealItem>
+            <DashboardAnnouncements />
           </RevealItem>
 
           {/* ── Checklist de primeiros passos ─────────────────────────────── */}

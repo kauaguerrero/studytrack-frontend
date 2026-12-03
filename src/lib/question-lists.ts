@@ -19,6 +19,11 @@ export interface QuestionList {
   question_ids: string[];
   question_count: number;
   is_published: boolean;
+  /** Quem vê (03/12/2026): ver lib/audience.ts. visible_user_ids só para a gestão. */
+  visible_class_ids?: string[] | null;
+  visible_user_ids?: string[] | null;
+  release_at?: string | null;
+  pdf_layout?: 'enem' | 'lista';
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -67,6 +72,10 @@ export interface QuestionListFields {
   discipline?: string | null;
   question_ids?: string[];
   is_published?: boolean;
+  visible_class_ids?: string[] | null;
+  visible_user_ids?: string[] | null;
+  release_at?: string | null;
+  pdf_layout?: 'enem' | 'lista';
 }
 
 export function createQuestionList(slug: string, fields: QuestionListFields) {

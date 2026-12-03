@@ -21,8 +21,10 @@ import { ManualQuestionForm } from '@/components/assessments/ManualQuestionForm'
 import { ContestQuotaBuilder } from './ContestQuotaBuilder';
 import SimuladoPreviewModal from '@/components/partners/simulados/SimuladoPreviewModal';
 import { downloadBlobResponse } from '@/lib/download-blob';
-import { useOrgClasses, visibleClassIdsPayload } from '@/lib/org-classes';
-import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
+import { useOrgClasses } from '@/lib/org-classes';
+import { AudiencePicker } from '@/components/partners/AudiencePicker';
+import { PdfLayoutPicker, type PdfLayout } from '@/components/partners/PdfLayoutPicker';
+import { audiencePayload, EMPTY_AUDIENCE, type Audience } from '@/lib/audience';
 import type { SelectedQuestion } from '@/types/simulado-preview';
 import { toCustomQuestionSnapshot } from '@/types/simulado-preview';
 import { useQuestionPool } from '@/hooks/useQuestionPool';
@@ -160,7 +162,9 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
   const missingMandatorySchedule = !printedMode && (!endsAt || !durationSecs);
   const [locationName, setLocationName] = useState('');
   const [locationAddress, setLocationAddress] = useState('');
-  const [visibleClassIds, setVisibleClassIds] = useState<string[]>([]);
+  // Quem vê (turmas/alunos/oculto/data) e formato do PDF impresso.
+  const [audience, setAudience] = useState<Audience>(EMPTY_AUDIENCE);
+  const [pdfLayout, setPdfLayout] = useState<PdfLayout>('enem');
   // Nivelamento (fase 5b): só online/híbrido — o impresso não passa pelo envio do app.
   const [isLeveling, setIsLeveling] = useState(false);
   const { classes: orgClasses } = useOrgClasses(slug);
@@ -241,6 +245,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           bank: contest?.bank || 'CUSTOM',
           format: 'custom',
           time_limit_secs: durationSecs || null,
+          pdf_layout: pdfLayout,
         }),
       });
       if (!res.ok) {
@@ -295,7 +300,9 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
             ends_at: endsAt ? new Date(endsAt).toISOString() : undefined,
             location_name: locationName.trim() || null,
             location_address: locationAddress.trim() || null,
+            ...audiencePayload(audience),
             config: {
+              pdf_layout: pdfLayout === 'lista' ? 'lista' : null,
               format: 'custom',
               bank: contest?.bank || 'CUSTOM',
               question_type: contest ? 'concurso' : 'vestibular',
@@ -339,8 +346,9 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           modality,
           location_name: hasLocation ? (locationName.trim() || null) : null,
           location_address: hasLocation ? (locationAddress.trim() || null) : null,
-          ...(visibleClassIds.length ? { visible_class_ids: visibleClassIdsPayload(visibleClassIds) } : {}),
+          ...audiencePayload(audience),
           config: {
+            pdf_layout: pdfLayout === 'lista' ? 'lista' : undefined,
             format: 'custom',
             bank: contest?.bank || 'CUSTOM',
             question_type: contest ? 'concurso' : undefined,
@@ -608,8 +616,9 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                   </p>
                 )}
 
-                {!printedMode && (
-                  <ClassVisibilityPicker classes={orgClasses} value={visibleClassIds} onChange={setVisibleClassIds} />
+                <AudiencePicker slug={slug} classes={orgClasses} value={audience} onChange={setAudience} />
+                {modality !== 'online' && (
+                  <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa e caderno no padrão da banca escolhida." />
                 )}
 
                 {!printedMode && (

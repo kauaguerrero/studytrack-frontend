@@ -12,9 +12,10 @@ import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import { ModuleGuard } from '@/components/partners/ModuleGuard';
 import { BrandButton, ElevatedCard, RevealGroup, RevealItem, SectionTitle } from '@/components/partners/founder-ui';
-import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
+import { AudiencePicker } from '@/components/partners/AudiencePicker';
+import { audiencePayload, EMPTY_AUDIENCE, type Audience } from '@/lib/audience';
 import { AnswerKeyEditor } from '@/components/partners/AnswerKeyEditor';
-import { useOrgClasses, visibleClassIdsPayload } from '@/lib/org-classes';
+import { useOrgClasses } from '@/lib/org-classes';
 import { answerKeyFetch, draftProblem, emptyItems, toPayload, type KeyItemDraft } from '@/lib/answer-key';
 
 const inputCls =
@@ -44,7 +45,7 @@ function NovoInner() {
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [reveal, setReveal] = useState<'after_submit' | 'after_end'>('after_submit');
-  const [visible, setVisible] = useState<string[]>([]);
+  const [audience, setAudience] = useState<Audience>(EMPTY_AUDIENCE);
   const [leveling, setLeveling] = useState(false);
   const [items, setItems] = useState<KeyItemDraft[]>(() => emptyItems(45));
   const [saving, setSaving] = useState(false);
@@ -61,7 +62,7 @@ function NovoInner() {
           title: title.trim(), starts_at: toIso(startsAt), ends_at: toIso(endsAt), reveal,
           ...(leveling ? { purpose: 'nivelamento' } : {}),
           items: toPayload(items),
-          ...(classes.length ? { visible_class_ids: visibleClassIdsPayload(visible) } : {}),
+          ...audiencePayload(audience),
         }),
       });
       toast.success('Simulado criado. Os alunos já veem o cartão-resposta no horário de início.');
@@ -112,7 +113,7 @@ function NovoInner() {
                 ))}
               </div>
             </div>
-            {classes.length > 0 && <ClassVisibilityPicker classes={classes} value={visible} onChange={setVisible} />}
+            <AudiencePicker slug={slug} classes={classes} value={audience} onChange={setAudience} />
             <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
               <input type="checkbox" className="mt-1" checked={leveling} onChange={(e) => setLeveling(e.target.checked)} />
               <span>

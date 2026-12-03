@@ -17,6 +17,7 @@ import {
   RefreshCw, Eye, EyeOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { SingleStudentForm } from '@/components/partners/SingleStudentForm';
 
 interface ImportResult {
   imported: number;
@@ -212,12 +213,22 @@ export default function ConvidarAlunosPage() {
             </p>
             <h1 className="font-display text-[28px] font-black text-white lg:text-[34px]">Adicionar Alunos</h1>
             <p className="mt-1 max-w-xl text-[13px] text-white/60">
-              Importe via CSV ou compartilhe o link de convite em um fluxo mais leve e centralizado.
+              Cadastre um aluno de cada vez, importe uma planilha ou compartilhe o link de convite.
             </p>
           </BrandHero>
         </RevealItem>
 
         <div className="flex flex-col gap-5">
+
+        {/* Um aluno só */}
+        <RevealItem>
+        <ElevatedCard accentColor="var(--brand-primary)" className="edificar-major-surface">
+          <div className="p-5">
+            <SectionTitle kicker="Individual" title="Cadastrar um aluno" hex={org.brand_primary} />
+            <SingleStudentForm slug={org.slug} brandHex={org.brand_primary} />
+          </div>
+        </ElevatedCard>
+        </RevealItem>
 
         {/* Link de convite */}
         <RevealItem>
