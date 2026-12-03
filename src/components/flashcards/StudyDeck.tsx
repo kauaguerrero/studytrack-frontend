@@ -4,12 +4,14 @@
 // escolhe Errei/Difícil/Bom/Fácil (vai para o srs.py). O que errou volta uma
 // vez no fim da sessão só para fixar — sem nova nota.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { CheckCircle2, Loader2, RotateCcw } from 'lucide-react';
-import { GRADES, fcFetch, type Card, type Grade, type StudySession } from '@/lib/flashcards';
+import { GRADES, fcFetch as productionfcFetch, type Card, type Grade, type StudySession } from '@/lib/flashcards';
 
 export function StudyDeck({ slug, deckId, onExit }: { slug: string; deckId: string; onExit: () => void }) {
+  const fcFetch = useClassesApi(productionfcFetch);
   const [session, setSession] = useState<StudySession | null>(null);
   const [queue, setQueue] = useState<(Card & { practice?: boolean })[]>([]);
   const [shown, setShown] = useState(false);
@@ -20,7 +22,7 @@ export function StudyDeck({ slug, deckId, onExit }: { slug: string; deckId: stri
     fcFetch<StudySession>(slug, `/flashcards/decks/${deckId}/session`)
       .then((s) => { setSession(s); setQueue(s.cards); })
       .catch((e) => { toast.error(e instanceof Error ? e.message : 'Erro ao carregar.'); onExit(); });
-  }, [slug, deckId, onExit]);
+  }, [slug, deckId, onExit, fcFetch]);
 
   if (!session) return <div className="flex items-center gap-2 p-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div>;
   const card = queue[0];

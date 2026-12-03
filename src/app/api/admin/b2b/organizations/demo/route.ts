@@ -1,3 +1,4 @@
+import { DEMO_PERMISSIONS } from '@/lib/demo/config';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/app/api/admin/_utils';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -84,17 +85,7 @@ export async function POST(request: NextRequest) {
       brand_secondary,
       brand_accent,
       logo_url,
-      permissions: {
-        ranking_enabled: true,
-        redacoes_enabled: true,
-        video_lessons_enabled: true,
-        simulados_enabled: true,
-        planos_enabled: true,
-        banco_questoes_enabled: true,
-        desempenho_enabled: true,
-        titulos_enabled: true,
-        suporte_enabled: true,
-      },
+      permissions: DEMO_PERMISSIONS,
       demo_stats: demoStats,
     })
     .select()

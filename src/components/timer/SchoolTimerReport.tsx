@@ -2,16 +2,18 @@
 
 // Coordenação: tempo de estudo (timer + registrado à mão no cronograma) por aluno e por matéria, com filtro de turma.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Timer as TimerIcon } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { useOrgClasses } from '@/lib/org-classes';
-import { formatDuration, formatSplit, timerFetch, type OrgTimerReport } from '@/lib/timer';
+import { formatDuration, formatSplit, timerFetch as productiontimerFetch, type OrgTimerReport } from '@/lib/timer';
 import { PageShell } from '@/components/partners/PageShell';
 
 const sel = 'rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-white/10 dark:bg-white/5 dark:text-white';
 
 export function SchoolTimerReport() {
+  const timerFetch = useClassesApi(productiontimerFetch);
   const { org } = useOrg();
   const slug = org.slug;
   const { classes } = useOrgClasses(slug);
@@ -27,7 +29,7 @@ export function SchoolTimerReport() {
       const qs = `?days=${days}${classId ? `&class_id=${classId}` : ''}`;
       setReport(await timerFetch<OrgTimerReport>(slug, `/timer-report${qs}`));
     } catch (e) { setError(e instanceof Error ? e.message : 'Erro ao carregar.'); }
-  }, [slug, days, classId]);
+  }, [slug, days, classId, timerFetch]);
   useEffect(() => { void load(); }, [load]);
 
   return (

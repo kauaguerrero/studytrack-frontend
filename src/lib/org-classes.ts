@@ -3,6 +3,7 @@
 // Turmas da org (plano Cenas, fase 2) — cliente das rotas Flask
 // /api/partners/<slug>/classes e /subjects.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { getApiBaseUrl } from '@/lib/api-base';
@@ -55,6 +56,7 @@ export async function classesFetch<T = unknown>(slug: string, path: string, init
 
 /** Turmas ativas (gestor recebe todas com contagem; aluno, só a própria). */
 export function useOrgClasses(slug: string, { includeArchived = false, enabled = true } = {}) {
+  const democlassesFetch = useClassesApi(classesFetch);
   const [classes, setClasses] = useState<OrgClass[]>([]);
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export function useOrgClasses(slug: string, { includeArchived = false, enabled =
     setError(null);
     try {
       const qs = includeArchived ? '?include_archived=1' : '';
-      const data = await classesFetch<{ classes: OrgClass[] }>(slug, `/classes${qs}`);
+      const data = await democlassesFetch<{ classes: OrgClass[] }>(slug, `/classes${qs}`);
       setClasses(data.classes ?? []);
     } catch (e) {
       // Antes da migration de turmas a rota pode falhar: trata como "sem turmas".
@@ -74,7 +76,7 @@ export function useOrgClasses(slug: string, { includeArchived = false, enabled =
     } finally {
       setLoading(false);
     }
-  }, [slug, includeArchived, enabled]);
+  }, [slug, includeArchived, enabled, democlassesFetch]);
 
   useEffect(() => {
     void reload();

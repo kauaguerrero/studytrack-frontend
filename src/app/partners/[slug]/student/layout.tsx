@@ -172,7 +172,7 @@ export default async function PartnerStudentLayout({ children, params }: Student
     <OrgProvider
       org={branding}
       userProfile={{
-        fullName:  profile.full_name  ?? 'Aluno',
+        fullName:  org.is_mock ? 'Ana Beatriz Costa' : profile.full_name ?? 'Aluno',
         avatarUrl: profile.avatar_url ?? null,
         role,
         isTestAccount: profile.plan_tier === 'b2b_test',

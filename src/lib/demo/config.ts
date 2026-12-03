@@ -1,0 +1,22 @@
+/** Product modules exercised by the marketing portal; no external credentials. */
+export const DEMO_PERMISSIONS = {
+  ranking_enabled: true,
+  redacoes_enabled: true,
+  video_lessons_enabled: true,
+  live_classes_enabled: true,
+  simulados_enabled: true,
+  planos_enabled: true,
+  banco_questoes_enabled: true,
+  desempenho_enabled: true,
+  titulos_enabled: true,
+  suporte_enabled: true,
+  materiais_enabled: true,
+  flashcards_enabled: true,
+  timer_enabled: true,
+  calendario_enabled: true,
+  links_enabled: true,
+  integracoes_enabled: true,
+  cronograma_enabled: true,
+  lista_magica_enabled: true,
+  financeiro_enabled: true,
+};

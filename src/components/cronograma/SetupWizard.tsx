@@ -2,11 +2,12 @@
 
 // Primeiro acesso: 3 passos, sem IA. O plano é gerado na hora pelo backend.
 
+import { useCronogramaApi } from '@/lib/demo/hooks';
 import { useState } from 'react';
 import { Loader2, CalendarDays, Clock, Gauge, ArrowRight, ArrowLeft, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { ElevatedCard } from '@/components/partners/founder-ui';
-import { AREA_STYLE, WEEKDAY_LONG, cronogramaFetch, formatDayMonth, parseISODate, type Area, type ClassSummary, type LevelingSummary } from '@/lib/cronograma';
+import { AREA_STYLE, WEEKDAY_LONG, formatDayMonth, parseISODate, type Area, type ClassSummary, type LevelingSummary } from '@/lib/cronograma';
 
 const AREAS: Exclude<Area, 'geral'>[] = ['matematica', 'natureza', 'humanas', 'linguagens'];
 const MAX_DAY_MINUTES = 840; // 14h por dia (mesmo teto do backend)
@@ -25,6 +26,7 @@ export function SetupWizard({
   leveling?: LevelingSummary | null;
   onCreated: () => void;
 }) {
+  const cronogramaFetch = useCronogramaApi();
   const levelingRows = leveling ? Object.entries(leveling.subjects).sort(([a], [b]) => a.localeCompare(b, 'pt-BR')) : [];
   const classExam = klass?.exam_date ?? null;
   const [step, setStep] = useState(0);

@@ -3,12 +3,13 @@
 // Página do leitor: pede a URL assinada (15 min) ao Flask e abre o PDF com a
 // camada de anotação. O pdf.js só carrega no cliente.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
-import { materialsFetch, type Material } from '@/lib/materials';
+import { materialsFetch as productionmaterialsFetch, type Material } from '@/lib/materials';
 
 const PdfAnnotator = dynamic(() => import('@/components/materials/PdfAnnotator'), {
   ssr: false,
@@ -16,6 +17,7 @@ const PdfAnnotator = dynamic(() => import('@/components/materials/PdfAnnotator')
 });
 
 export function MaterialViewer({ materialId, manage = false }: { materialId: string; manage?: boolean }) {
+  const materialsFetch = useClassesApi(productionmaterialsFetch);
   const { org } = useOrg();
   const back = manage ? `/partners/${org.slug}/materiais` : `/partners/${org.slug}/student/materiais`;
   const [state, setState] = useState<{ material: Material; url: string } | { error: string } | null>(null);
@@ -26,7 +28,7 @@ export function MaterialViewer({ materialId, manage = false }: { materialId: str
       .then((r) => { if (alive) setState({ material: r.material, url: r.url }); })
       .catch((e) => { if (alive) setState({ error: e instanceof Error ? e.message : 'Material não encontrado.' }); });
     return () => { alive = false; };
-  }, [org.slug, materialId]);
+  }, [org.slug, materialId, materialsFetch]);
 
   return (
     <div className="mx-auto w-full max-w-5xl px-3 py-4 sm:px-4 sm:py-6">

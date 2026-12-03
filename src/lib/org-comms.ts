@@ -4,6 +4,7 @@
 // Tudo passa pelo Flask (/api/partners/<slug>/...); as tabelas não são lidas
 // direto do Supabase.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useEffect, useState } from 'react';
 import { classesFetch } from '@/lib/org-classes';
 
@@ -104,14 +105,15 @@ export function whatsappHref(digits: string | null | undefined, text?: string): 
 
 /** Links do menu do aluno (uma leitura por montagem do layout). */
 export function useMyLinks(slug: string, enabled: boolean) {
+  const democommsFetch = useClassesApi(commsFetch);
   const [links, setLinks] = useState<MenuLink[]>([]);
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
-    commsFetch<{ links: MenuLink[] }>(slug, '/my-links')
+    democommsFetch<{ links: MenuLink[] }>(slug, '/my-links')
       .then((r) => { if (alive) setLinks(r.links ?? []); })
       .catch(() => { /* módulo desligado/rede: só não mostra */ });
     return () => { alive = false; };
-  }, [slug, enabled]);
+  }, [slug, enabled, democommsFetch]);
   return links;
 }

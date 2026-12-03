@@ -226,7 +226,7 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
     permissions:     org.permissions ?? {},
     typewriter_tagline: normalizeOrgTypewriterTagline(org.typewriter_tagline),
     approved_student_photos: normalizeOrgApprovedPhotos(org.approved_student_photos),
-    hasAssociates:   (associateCount ?? 0) > 0,
+    hasAssociates:   org.is_mock || (associateCount ?? 0) > 0,
     is_mock:         org.is_mock ?? false,
     timezone:        org.timezone ?? 'America/Sao_Paulo',
     essay_window_enabled:    org.essay_window_enabled ?? false,

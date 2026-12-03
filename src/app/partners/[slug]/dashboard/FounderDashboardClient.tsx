@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase/client';
 import { useOrg } from '@/contexts/OrgContext';
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import { Badge } from '@/components/ui/badge';
 import { Typewriter } from '@/components/ui/typewriter';
@@ -301,6 +302,7 @@ export default function FounderDashboardClient({
   initialEssaysCounts,
 }: FounderDashboardClientProps) {
   const { org, userProfile } = useOrg();
+  const fetch = useOrgFetch();
   const isVideoToolEnabled = org.permissions?.video_lessons_enabled === true;
 
   const [stats, setStats] = useState<OrgStats | null>(initialStats);
@@ -331,7 +333,7 @@ export default function FounderDashboardClient({
       }
     })();
     return () => { cancelled = true; };
-  }, [slug]);
+  }, [slug, fetch]);
   // Sem o módulo Planos a renda não faz sentido: o card vira a taxa de acerto do período.
   const planosOn = org.permissions?.planos_enabled !== false;
   const showRevenue = planosOn && !!revenue?.visible && revenue.enabled !== false && !!revenue.has_data;

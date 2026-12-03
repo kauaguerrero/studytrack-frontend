@@ -1,4 +1,5 @@
 'use client';
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 
 import { useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence, useReducedMotion, useAnimation } from 'framer-motion';
@@ -145,7 +146,7 @@ interface DashboardKpis {
 }
 
 function signed(n: number, unit: string): string {
-  return `${n >= 0 ? '+' : '−'}${Math.abs(n)}${unit}`;
+  return `${n >= 0 ? '+' : '−'}${Math.abs(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}${unit}`;
 }
 
 /** Badge de conquista/liderança pro canto superior direito dos KpiCards — só
@@ -307,6 +308,7 @@ export function DashboardClient({
   questionsCount,
   simuladosCount,
 }: Props) {
+  const fetch = useOrgFetch();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { org, userProfile } = useOrg();
@@ -365,6 +367,20 @@ export function DashboardClient({
       setSessionUserId(session.user?.id ?? null);
       const api = (process.env.NEXT_PUBLIC_API_URL || 'https://studytrack-backend.fly.dev').replace(/\/$/, '');
 
+      if (cronogramaEnabled) {
+        fetch(`${api}/api/student/cronograma/next`, {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        })
+          .then((r) => r.ok ? r.json() : null)
+          .then((data: NextResponse | null) => {
+            const n = data?.next;
+            if (!n) return;
+            if ('done_today' in n && n.done_today) setCronogramaDoneToday(true);
+            else if ('id' in n && n.id) setCronogramaNext(n as NextItem);
+          })
+          .catch(() => {});
+      }
+
       if (org.is_mock) {
         fetch(`${api}/api/partners/${slug}/demo-stats`, {
           headers: { Authorization: `Bearer ${session.access_token}` },
@@ -372,6 +388,7 @@ export function DashboardClient({
           .then((r) => r.ok ? r.json() : null)
           .then((data) => {
             const studentView = data?.student_view;
+            if (studentView?.dashboard_kpis) setKpis(studentView.dashboard_kpis);
             if (Array.isArray(studentView?.activity_feed)) setActivityFeed(studentView.activity_feed);
             if (studentView?.last_activity) {
               setLastActivity({ type: studentView.last_activity.type ?? null, subject: studentView.last_activity.subject ?? null });
@@ -389,21 +406,6 @@ export function DashboardClient({
         .then((data) => { if (Array.isArray(data)) setActivityFeed(data); })
         .catch(() => {})
         .finally(() => setFeedLoading(false));
-
-      if (cronogramaEnabled) {
-        fetch(`${api}/api/student/cronograma/next`, {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        })
-          .then((r) => r.ok ? r.json() : null)
-          .then((data: NextResponse | null) => {
-            const n = data?.next;
-            if (!n) return;
-            if ('done_today' in n && n.done_today) setCronogramaDoneToday(true);
-            else if ('id' in n && n.id) setCronogramaNext(n as NextItem);
-          })
-          .catch(() => {});
-      }
-
       fetch(`${api}/api/student/analytics/last-activity`, {
         headers: { Authorization: `Bearer ${session.access_token}` },
       })
@@ -418,8 +420,7 @@ export function DashboardClient({
         .then((data: DashboardKpis | null) => { if (data) setKpis(data); })
         .catch(() => {});
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [org.is_mock, slug]);
+  }, [org.is_mock, slug, fetch, cronogramaEnabled]);
 
   const resumeHref = lastActivity.type === 'simulado'
     ? `/partners/${slug}/student/simulado`
@@ -495,7 +496,7 @@ export function DashboardClient({
     });
     // refreshSummary é estável (vem do hook); busca única por montagem.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [org.is_mock, slug]);
+  }, [org.is_mock, slug, fetch]);
 
   // ── Bug bounty: reivindica pontos de reports confirmados desde a última visita ──
   // Cobre os dois cenários da feature: (1) aluno estava fora quando o admin
@@ -529,7 +530,7 @@ export function DashboardClient({
     });
     // enqueuePopup/refreshSummary são estáveis; busca única por montagem.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [org.is_mock, slug]);
+  }, [org.is_mock, slug, fetch]);
 
   // ── Checklist de primeiros passos ───────────────────────────────────────────
   const [onboardingChecklist, setOnboardingChecklist] = useState<OnboardingChecklistStatus | null>(null);
@@ -577,9 +578,7 @@ export function DashboardClient({
         })
         .catch(() => {});
     });
-    // refreshSummary é estável (vem do hook); busca única por montagem.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug]);
+  }, [org.is_mock, slug, fetch, refreshSummary]);
 
   const dismissOnboardingChecklist = useCallback(() => {
     setOnboardingChecklistDismissed(true);

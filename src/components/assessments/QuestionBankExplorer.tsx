@@ -1,5 +1,6 @@
 'use client';
 
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { reportError } from '@/lib/reportError';
@@ -53,6 +54,7 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
   { onSelectQuestion, selectedIds, slug, lockedQuestionType, showRelevanceFilters },
   ref,
 ) {
+  const fetch = useOrgFetch();
   const { org } = useOrg();
   const concursosEnabled = Boolean(org.permissions?.concursos_enabled);
   const [questionType, setQuestionType] = useState<string>(lockedQuestionType ?? 'vestibular');
@@ -156,7 +158,7 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
       }
     })();
     return () => { cancelled = true; };
-  }, [slug, questionType]);
+  }, [slug, questionType, fetch]);
 
   async function handleGenerateVariation(question: QuestionItem) {
     setVaryingId(question.id);

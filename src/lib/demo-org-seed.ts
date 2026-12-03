@@ -355,6 +355,15 @@ export function buildDemoStatsSeed(preset: DemoSeedPreset = {}) {
   const protagonist = students[0];
 
   const student_view = {
+    dashboard_kpis: {
+      accuracy_7d: 77.6,
+      accuracy_prev_7d: 71.8,
+      questions_7d: protagonist.questions_week,
+      questions_prev_7d: 243,
+      active_days_7d: 6,
+      weakest: { subject: 'Física', accuracy: 62.5, answers: 32 },
+      last_simulado: { accuracy: 82.2, delta: 6.7, tri_score: 673.4, total_questions: 45 },
+    },
     activity_feed: activity_feed.slice(0, 12),
     last_activity: { type: 'question', subject: topSubject, timestamp: daysAgoDateTime(0, 10) },
     daily_mission: {
@@ -372,18 +381,18 @@ export function buildDemoStatsSeed(preset: DemoSeedPreset = {}) {
       steps: [
         { id: 'profile', title: 'Completar perfil', done: true, rewarded: true, just_rewarded: false, bonus_points: 20 },
         { id: 'first_question', title: 'Responder a primeira questão', done: true, rewarded: true, just_rewarded: false, bonus_points: 20 },
-        { id: 'first_simulado', title: 'Fazer o primeiro simulado', done: false, rewarded: false, just_rewarded: false, bonus_points: 30 },
+        { id: 'first_simulado', title: 'Fazer o primeiro simulado', done: true, rewarded: true, just_rewarded: false, bonus_points: 30 },
       ],
-      all_done: false,
+      all_done: true,
       newly_rewarded_titles: [],
     },
     achievements: {
       achievements: [
         { id: 'streak_7', category: 'streak', title: 'Sequência de 7 dias', description: 'Estude por 7 dias seguidos.', icon: 'flame', target: 7, progress: 7, unlocked: true },
-        { id: 'questions_500', category: 'questions', title: '500 questões', description: 'Responda 500 questões.', icon: 'target', target: 500, progress: 317, unlocked: false },
-        { id: 'essays_5', category: 'essays', title: '5 redações corrigidas', description: 'Envie 5 redações.', icon: 'pen-line', target: 5, progress: 3, unlocked: false },
+        { id: 'questions_500', category: 'questions', title: '500 questões', description: 'Responda 500 questões.', icon: 'target', target: 500, progress: 500, unlocked: true },
+        { id: 'essays_5', category: 'essays', title: '5 redações corrigidas', description: 'Envie 5 redações.', icon: 'pen-line', target: 5, progress: 5, unlocked: true },
       ],
-      unlocked_count: 1,
+      unlocked_count: 3,
       total_count: 3,
     },
     dashboard_summary: {

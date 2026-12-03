@@ -4,13 +4,14 @@
 // checa se o site aceita abrir dentro do portal (iframe); se não aceitar, o
 // aluno abre em nova aba.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { CheckCircle2, ExternalLink, Link2, Loader2, Plus, RefreshCw, Trash2, XCircle, HelpCircle, LayoutDashboard, BookOpen } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { useOrgClasses } from '@/lib/org-classes';
 import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
-import { commsFetch, type MenuLink } from '@/lib/org-comms';
+import { commsFetch as productioncommsFetch, type MenuLink } from '@/lib/org-comms';
 import { PageShell, pageCard } from '@/components/partners/PageShell';
 
 const input = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
@@ -31,6 +32,7 @@ export function EmbedBadge({ link }: { link: Pick<MenuLink, 'embeddable' | 'embe
 }
 
 export function SchoolLinks() {
+  const commsFetch = useClassesApi(productioncommsFetch);
   const { org } = useOrg();
   const slug = org.slug;
   const { classes } = useOrgClasses(slug);
@@ -43,7 +45,7 @@ export function SchoolLinks() {
   const load = useCallback(async () => {
     try { setLinks((await commsFetch<{ links: MenuLink[] }>(slug, '/menu-links')).links); }
     catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao carregar.'); setLinks([]); }
-  }, [slug]);
+  }, [slug, commsFetch]);
   useEffect(() => { void load(); }, [load]);
 
   async function run(key: string, fn: () => Promise<unknown>, ok?: string) {
@@ -164,12 +166,13 @@ function StudentMenuPreview({ orgName, links, draft }: { orgName?: string; links
 
 /** Aluno: abre o link dentro do portal (iframe) quando o site deixa; sempre com "abrir em nova aba". */
 export function StudentLinkViewer({ linkId }: { linkId: string }) {
+  const commsFetch = useClassesApi(productioncommsFetch);
   const { org } = useOrg();
   const [links, setLinks] = useState<MenuLink[] | null>(null);
   const [frameFailed, setFrameFailed] = useState(false);
   useEffect(() => {
     commsFetch<{ links: MenuLink[] }>(org.slug, '/my-links').then((r) => setLinks(r.links)).catch(() => setLinks([]));
-  }, [org.slug]);
+  }, [org.slug, commsFetch]);
 
   if (links === null) return <div className="p-6 text-sm text-slate-500"><Loader2 className="inline h-4 w-4 animate-spin" /> Carregando…</div>;
   const link = links.find((l) => l.id === linkId);

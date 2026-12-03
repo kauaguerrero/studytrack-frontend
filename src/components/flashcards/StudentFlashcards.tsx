@@ -3,13 +3,14 @@
 // Flashcards do aluno: baralhos da escola (pela turma) e os próprios, com o que
 // há para hoje; estudar; criar/editar baralho próprio.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Layers, Loader2, Pencil, Play, Plus, Sparkles } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { CardsEditor } from '@/components/flashcards/CardsEditor';
 import { StudyDeck } from '@/components/flashcards/StudyDeck';
-import { REVIEW_LABELS, cleanDrafts, draftsProblem, fcFetch, type Card, type CardDraft, type StudentDeck } from '@/lib/flashcards';
+import { REVIEW_LABELS, cleanDrafts, draftsProblem, fcFetch as productionfcFetch, type Card, type CardDraft, type StudentDeck } from '@/lib/flashcards';
 import { EmptyState, HeroStat, StudentPage, pageCard, primaryBtn } from '@/components/partners/PageShell';
 
 const SOURCE_LABEL = { school: 'Da escola', class: 'Da turma', mine: 'Meu baralho' } as const;
@@ -18,6 +19,7 @@ const inputCls =
   'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
 
 export function StudentFlashcards() {
+  const fcFetch = useClassesApi(productionfcFetch);
   const { org } = useOrg();
   const slug = org.slug;
   const [decks, setDecks] = useState<StudentDeck[] | null>(null);
@@ -27,7 +29,7 @@ export function StudentFlashcards() {
   const load = useCallback(async () => {
     try { setDecks((await fcFetch<{ decks: StudentDeck[] }>(slug, '/flashcards')).decks); }
     catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao carregar.'); setDecks([]); }
-  }, [slug]);
+  }, [slug, fcFetch]);
   useEffect(() => { void load(); }, [load]);
   const exitStudy = useCallback(() => { setStudying(null); void load(); }, [load]);
 
@@ -170,6 +172,7 @@ function FlashcardPreview() {
 }
 
 function OwnDeckEditor({ slug, deckId, onDone }: { slug: string; deckId: string | null; onDone: () => void }) {
+  const fcFetch = useClassesApi(productionfcFetch);
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('');
   const [existing, setExisting] = useState<Card[]>([]);
@@ -181,7 +184,7 @@ function OwnDeckEditor({ slug, deckId, onDone }: { slug: string; deckId: string 
     fcFetch<{ deck: { title: string; subject: string | null }; cards: Card[] }>(slug, `/flashcards/decks/${deckId}/cards`)
       .then((r) => { setTitle(r.deck.title); setSubject(r.deck.subject ?? ''); setExisting(r.cards); setDrafts([]); })
       .catch((e) => toast.error(e instanceof Error ? e.message : 'Erro ao carregar.'));
-  }, [slug, deckId]);
+  }, [slug, deckId, fcFetch]);
 
   const save = async () => {
     const cards = cleanDrafts(drafts);

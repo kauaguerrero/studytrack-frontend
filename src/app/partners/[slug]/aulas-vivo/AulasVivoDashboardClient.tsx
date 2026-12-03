@@ -1,5 +1,6 @@
 'use client';
 
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
@@ -106,6 +107,7 @@ async function getAuthHeader(): Promise<Record<string, string>> {
 // ── Componente ────────────────────────────────────────────────────────────────
 
 function AulasVivoDashboardContent({ slug }: { slug: string }) {
+  const fetch = useOrgFetch();
   const { org } = useOrg();
   const api = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:5000';
 
@@ -128,7 +130,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
     } finally {
       setLoading(false);
     }
-  }, [api, slug]);
+  }, [api, slug, fetch]);
 
   useEffect(() => {
     let cancelled = false;

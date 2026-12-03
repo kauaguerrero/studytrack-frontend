@@ -6,6 +6,7 @@
  * Apenas o layout/UI foi elevado: brand colors, mobile-first, Framer Motion, Dark Mode.
  */
 
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { bankQuestionTypes, type BankQuestionType, type ExamTrack } from '@/lib/exam-tracks';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -136,6 +137,7 @@ function getContrastTextColor(hex: string): string {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function BancoDeQuestoes() {
+  const fetch = useOrgFetch();
   const { enqueuePopup } = usePopupQueue();
   const { org } = useOrg();
   const searchParams = useSearchParams();
@@ -281,7 +283,7 @@ export default function BancoDeQuestoes() {
       }
     };
     init();
-  }, []);
+  }, [fetch, org.permissions?.concursos_enabled]);
 
   // ── Session points: resetar ao montar (nova sessão) ─────────────────────────
   useEffect(() => {
@@ -310,7 +312,7 @@ export default function BancoDeQuestoes() {
 
     loadQuestionMeta();
     return () => controller.abort();
-  }, [questionType]);
+  }, [fetch, questionType]);
 
   // Um tópico/disciplina de uma linha bruta, com o mesmo fallback usado em
   // todo o resto do arquivo (discipline > metadata.ai_topic).
@@ -431,7 +433,7 @@ export default function BancoDeQuestoes() {
         setLoading(false);
       }
     })();
-  }, [deepKey, isDeepLink, userId, startIdx]);
+  }, [deepKey, isDeepLink, userId, startIdx, fetch]);
 
   // ── Filter reset ─────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -546,7 +548,7 @@ export default function BancoDeQuestoes() {
       }
     },
 
-    [userId, activeTab, filterSubjects, filterBanks, filterTopics, filterYears, filterDifficulties, questionType, filterRole, filterInstitution, filterArea, filterRegion]
+    [userId, questionType, filterRole, filterInstitution, filterArea, filterRegion, filterSubjects, filterBanks, filterTopics, filterYears, filterDifficulties, activeTab, fetch]
 
   );
 

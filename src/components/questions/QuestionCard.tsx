@@ -1,3 +1,4 @@
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import React, { useState } from 'react';
 import { BrainCircuit } from 'lucide-react';
 import { reportError } from '@/lib/reportError';
@@ -45,6 +46,7 @@ interface QuestionCardProps {
 }
 
 export function QuestionCard({ question, userId, onQuotaReached, onAnswer, onReportError, testletInfo, suppressContext = false }: QuestionCardProps) {
+  const fetch = useOrgFetch();
   const [selected, setSelected] = useState<string | null>(null);
   const [showAnswer, setShowAnswer] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);

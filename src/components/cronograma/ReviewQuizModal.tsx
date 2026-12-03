@@ -9,13 +9,14 @@
 // alternativa certa e a marcada destacadas. Tudo com o que já está na tela:
 // nenhuma chamada nova ao backend.
 
+import { useCronogramaApi } from '@/lib/demo/hooks';
 import { useEffect, useState } from 'react';
 import { Loader2, CheckCircle2, XCircle, CalendarClock, ChevronRight, Eye } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { QuestionRichText } from '@/components/questions/QuestionRichText';
 import {
-  cronogramaFetch, formatDayMonth, type QuizQuestion, type QuizResponse, type ReviewResult,
+   formatDayMonth, type QuizQuestion, type QuizResponse, type ReviewResult,
 } from '@/lib/cronograma';
 import { useStudentThemeRoot } from '@/hooks/useStudentThemeRoot';
 
@@ -52,6 +53,7 @@ export function ReviewQuizModal({
   onClose: () => void;
   onDone: (r: ReviewResult) => void;
 }) {
+  const cronogramaFetch = useCronogramaApi();
   const themeRoot = useStudentThemeRoot();
   const [quiz, setQuiz] = useState<QuizResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -74,7 +76,7 @@ export function ReviewQuizModal({
       .finally(() => { if (!stale) setLoading(false); });
     return () => { stale = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [itemId]);
+  }, [itemId, cronogramaFetch]);
 
   const submit = async (payload: { answers?: Record<string, string>; self_grade?: string }) => {
     if (!itemId) return;

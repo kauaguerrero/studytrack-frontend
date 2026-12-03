@@ -1,5 +1,6 @@
 'use client';
 
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -37,6 +38,7 @@ async function getAuthHeader(): Promise<Record<string, string>> {
 }
 
 function HistoricoContent() {
+  const fetch = useOrgFetch();
   const { slug } = useParams<{ slug: string }>();
   const { org } = useOrg();
   const api = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:5000';
@@ -62,7 +64,7 @@ function HistoricoContent() {
     return () => {
       cancelled = true;
     };
-  }, [api, slug]);
+  }, [api, slug, fetch]);
 
   return (
     <RevealGroup className="mx-auto max-w-3xl space-y-4 px-4 py-5 md:px-6 md:py-8 md:space-y-5">

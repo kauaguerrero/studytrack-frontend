@@ -3,12 +3,13 @@
 // Tela do timer do aluno: começar (matéria + disciplina), pausar/retomar,
 // encerrar (vai para o diário) e o tempo por matéria/dia.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Pause, Play, Square, Timer as TimerIcon, Trash2 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { CUSTOM_SUBJECTS } from '@/lib/simuladoSubjects';
-import { formatClock, formatDuration, timerFetch, useStudyTimer, type TimerReport } from '@/lib/timer';
+import { formatClock, formatDuration, timerFetch as productiontimerFetch, useStudyTimer, type TimerReport } from '@/lib/timer';
 import { HeroStat, StudentPage, pageCard, primaryBtn } from '@/components/partners/PageShell';
 import { DayBarsChart } from './DayBarsChart';
 import { SubjectPicker } from './SubjectPicker';
@@ -21,6 +22,7 @@ const inputCls =
   'w-full rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
 
 export function StudyTimerPage() {
+  const timerFetch = useClassesApi(productiontimerFetch);
   const { org } = useOrg();
   const slug = org.slug;
   const t = useStudyTimer(slug);
@@ -33,7 +35,7 @@ export function StudyTimerPage() {
 
   const loadReport = useCallback(async () => {
     try { setReport(await timerFetch<TimerReport>(slug, `/timer/report?days=${days}`)); } catch { setReport(null); }
-  }, [slug, days]);
+  }, [slug, days, timerFetch]);
   useEffect(() => { void loadReport(); }, [loadReport]);
 
   const run = async (fn: () => Promise<{ logged_minutes?: number }>, ok?: (r: { logged_minutes?: number }) => string) => {

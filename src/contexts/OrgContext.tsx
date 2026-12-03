@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, ReactNode } from 'react';
+import { DemoApiProvider } from '@/components/demo/DemoApiProvider';
 import type { OrgTypewriterTagline } from '@/lib/org-typewriter-tagline';
 import type { OrgApprovedPhoto } from '@/lib/org-approved-photos';
 
@@ -66,7 +67,7 @@ export function OrgProvider({
 }) {
   return (
     <OrgContext.Provider value={{ org, userProfile }}>
-      {children}
+      <DemoApiProvider org={org}>{children}</DemoApiProvider>
     </OrgContext.Provider>
   );
 }

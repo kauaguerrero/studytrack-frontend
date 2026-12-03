@@ -4,6 +4,7 @@
 // descrição/publicação) + banco de questões (QuestionBankExplorer
 // reaproveitado) à esquerda, pool selecionado (useQuestionPool) à direita.
 
+import { useQuestionListsApi } from '@/lib/demo/question-lists';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -12,10 +13,7 @@ import { useOrg } from '@/contexts/OrgContext';
 import { QuestionBankExplorer } from '@/components/assessments/QuestionBankExplorer';
 import { QuestionListQuotaBuilder } from '@/components/materials/QuestionListQuotaBuilder';
 import { useQuestionPool } from '@/hooks/useQuestionPool';
-import {
-  createQuestionList, updateQuestionList, getQuestionList, downloadQuestionListPdf,
-  type QuestionListQuestion,
-} from '@/lib/question-lists';
+import type { QuestionListQuestion } from '@/lib/question-lists';
 
 const input = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
 
@@ -36,6 +34,7 @@ function toRawPreview(q: QuestionListQuestion) {
 }
 
 export function QuestionListBuilder({ listId }: { listId: string }) {
+  const { createQuestionList, updateQuestionList, getQuestionList, downloadQuestionListPdf } = useQuestionListsApi();
   const { org } = useOrg();
   const slug = org.slug;
   const router = useRouter();
@@ -69,7 +68,7 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
     })();
-  }, [isNew, listId, slug]);
+  }, [isNew, listId, slug, getQuestionList]);
 
   function move(index: number, dir: -1 | 1) {
     const target = index + dir;

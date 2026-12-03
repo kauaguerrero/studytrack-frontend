@@ -3,6 +3,7 @@
 // Coordenação: baralhos da escola (criar, importar planilha, segmentar por turma,
 // editar e arquivar cartões).
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Brain, Download, FileSpreadsheet, Layers, Loader2, Pencil, Plus, Repeat, Users } from 'lucide-react';
@@ -11,7 +12,7 @@ import { useOrg } from '@/contexts/OrgContext';
 import { useOrgClasses } from '@/lib/org-classes';
 import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
 import { CardsEditor } from '@/components/flashcards/CardsEditor';
-import { cleanDrafts, draftsProblem, fcFetch, type Card, type CardDraft, type Deck } from '@/lib/flashcards';
+import { cleanDrafts, draftsProblem, fcFetch as productionfcFetch, type Card, type CardDraft, type Deck } from '@/lib/flashcards';
 import { EmptyState, PageShell, pageCard } from '@/components/partners/PageShell';
 import { FLASHCARDS_TEMPLATE, downloadCsvTemplate } from '@/lib/csv-template';
 
@@ -19,6 +20,7 @@ const inputCls =
   'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
 
 export function SchoolFlashcards() {
+  const fcFetch = useClassesApi(productionfcFetch);
   const { org } = useOrg();
   const slug = org.slug;
   const { classes } = useOrgClasses(slug);
@@ -34,7 +36,7 @@ export function SchoolFlashcards() {
       setPending(r.pending_reviews ?? 0);
     }
     catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao carregar.'); setDecks([]); }
-  }, [slug]);
+  }, [slug, fcFetch]);
   useEffect(() => { void load(); }, [load]);
 
   if (editing) {
@@ -126,6 +128,7 @@ export function SchoolFlashcards() {
 function DeckEditor({ slug, deck, classes, onDone }: {
   slug: string; deck: Deck | null; classes: ReturnType<typeof useOrgClasses>['classes']; onDone: () => void;
 }) {
+  const fcFetch = useClassesApi(productionfcFetch);
   const [title, setTitle] = useState(deck?.title ?? '');
   const [subject, setSubject] = useState(deck?.subject ?? '');
   const [visible, setVisible] = useState<string[]>(deck?.visible_class_ids ?? []);
@@ -140,7 +143,7 @@ function DeckEditor({ slug, deck, classes, onDone }: {
     fcFetch<{ cards: Card[] }>(slug, `/flashcard-decks/${deck.id}/cards`)
       .then((r) => setExisting(r.cards))
       .catch((e) => toast.error(e instanceof Error ? e.message : 'Erro ao carregar.'));
-  }, [slug, deck]);
+  }, [slug, deck, fcFetch]);
 
   const save = async () => {
     const cards = cleanDrafts(drafts);
