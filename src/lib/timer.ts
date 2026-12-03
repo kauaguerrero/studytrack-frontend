@@ -4,6 +4,7 @@
 // O widget flutuante e a tela do timer usam o mesmo hook; quem muda o timer
 // avisa os outros pelo evento `studytimer:changed`.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { classesFetch } from '@/lib/org-classes';
 
@@ -81,6 +82,7 @@ export function broadcastTimer() {
 
 /** Timer aberto do aluno, com relógio local entre as leituras do servidor. */
 export function useStudyTimer(slug: string, enabled = true) {
+  const demotimerFetch = useClassesApi(timerFetch);
   const [timer, setTimer] = useState<StudyTimer | null>(null);
   const [todaySeconds, setTodaySeconds] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -90,7 +92,7 @@ export function useStudyTimer(slug: string, enabled = true) {
   const refresh = useCallback(async () => {
     if (!enabled) return;
     try {
-      const r = await timerFetch<{ timer: StudyTimer | null; today_seconds: number }>(slug, '/timer');
+      const r = await demotimerFetch<{ timer: StudyTimer | null; today_seconds: number }>(slug, '/timer');
       fetchedAt.current = Date.now();
       setTimer(r.timer);
       setTodaySeconds(r.today_seconds ?? 0);
@@ -99,7 +101,7 @@ export function useStudyTimer(slug: string, enabled = true) {
     } finally {
       setLoaded(true);
     }
-  }, [slug, enabled]);
+  }, [slug, enabled, demotimerFetch]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -128,7 +130,7 @@ export function useStudyTimer(slug: string, enabled = true) {
     : 0;
 
   const act = useCallback(async (path: string, body?: object) => {
-    const r = await timerFetch<{ timer: StudyTimer | null; logged_minutes?: number }>(slug, `/timer${path}`, {
+    const r = await demotimerFetch<{ timer: StudyTimer | null; logged_minutes?: number }>(slug, `/timer${path}`, {
       method: 'POST', body: JSON.stringify(body ?? {}),
     });
     fetchedAt.current = Date.now();
@@ -137,7 +139,7 @@ export function useStudyTimer(slug: string, enabled = true) {
     setTimer(open);
     broadcastTimer();
     return r;
-  }, [slug]);
+  }, [slug, demotimerFetch]);
 
   return {
     timer, seconds, todaySeconds, loaded, refresh,

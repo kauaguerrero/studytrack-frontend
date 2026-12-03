@@ -4,10 +4,11 @@
 // anteriores, barras por dia, hoje e a matéria em que o aluno mais estudou.
 // Uma única leitura de 14 dias, só com o módulo do timer ligado.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Timer as TimerIcon } from 'lucide-react';
-import { formatDuration, formatSplit, timerFetch, type TimerReport } from '@/lib/timer';
+import { formatDuration, formatSplit, timerFetch as productiontimerFetch, type TimerReport } from '@/lib/timer';
 import { DayBarsChart } from './DayBarsChart';
 
 
@@ -24,6 +25,7 @@ export function splitWeeks(report: TimerReport) {
 }
 
 export function StudyTimeKpi({ slug, accent }: { slug: string; accent: string }) {
+  const timerFetch = useClassesApi(productiontimerFetch);
   const [report, setReport] = useState<TimerReport | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -33,7 +35,7 @@ export function StudyTimeKpi({ slug, accent }: { slug: string; accent: string })
       .then((r) => { if (alive) setReport(r); })
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
-  }, [slug]);
+  }, [slug, timerFetch]);
 
   if (failed) return null;
 

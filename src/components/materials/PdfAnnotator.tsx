@@ -9,6 +9,7 @@
 // - Salva sozinho: 1,2s depois da última mudança da página e ao trocar de
 //   página/sair. Cada página é uma linha no backend.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { toast } from 'sonner';
@@ -16,7 +17,7 @@ import {
   ChevronLeft, ChevronRight, Eraser, Hand, Highlighter, Loader2, MessageSquarePlus, Minus, PenLine, Plus, RotateCcw, Trash2,
 } from 'lucide-react';
 import { AnnotationLayer, type Tool } from '@/components/materials/AnnotationLayer';
-import { EMPTY_PAGE, materialsFetch, type PageAnnotation } from '@/lib/materials';
+import { EMPTY_PAGE, materialsFetch as productionmaterialsFetch, type PageAnnotation } from '@/lib/materials';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
 
@@ -25,6 +26,7 @@ const HL_COLORS = ['#facc15', '#4ade80', '#f472b6', '#38bdf8'];
 const PDF_OPTIONS = { disableRange: true, disableStream: true, isEvalSupported: false };
 
 export default function PdfAnnotator({ slug, materialId, url, title }: { slug: string; materialId: string; url: string; title: string }) {
+  const materialsFetch = useClassesApi(productionmaterialsFetch);
   const wrap = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState(0);
   const [page, setPage] = useState(1);
@@ -49,7 +51,7 @@ export default function PdfAnnotator({ slug, materialId, url, title }: { slug: s
       .then((r) => { if (alive) { setNotes(r.pages ?? {}); setLoaded(true); } })
       .catch((e) => { if (alive) { toast.error(e instanceof Error ? e.message : 'Erro ao carregar anotações.'); setLoaded(true); } });
     return () => { alive = false; };
-  }, [slug, materialId]);
+  }, [slug, materialId, materialsFetch]);
 
   useEffect(() => {
     const el = wrap.current;
@@ -57,7 +59,7 @@ export default function PdfAnnotator({ slug, materialId, url, title }: { slug: s
     const ro = new ResizeObserver(([e]) => setBoxWidth(Math.max(280, Math.floor(e.contentRect.width))));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [materialsFetch]);
 
   const flush = useCallback(async () => {
     if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
@@ -75,14 +77,14 @@ export default function PdfAnnotator({ slug, materialId, url, title }: { slug: s
       setSaving('error');
       toast.error(e instanceof Error ? e.message : 'Não foi possível salvar a anotação.');
     }
-  }, [slug, materialId]);
+  }, [slug, materialId, materialsFetch]);
 
-  useEffect(() => () => { void flush(); }, [flush]);
+  useEffect(() => () => { void flush(); }, [flush, materialsFetch]);
   useEffect(() => {
     const onHide = () => { if (document.visibilityState === 'hidden') void flush(); };
     document.addEventListener('visibilitychange', onHide);
     return () => document.removeEventListener('visibilitychange', onHide);
-  }, [flush]);
+  }, [flush, materialsFetch]);
 
   const key = String(page);
   const current = notes[key] ?? EMPTY_PAGE;

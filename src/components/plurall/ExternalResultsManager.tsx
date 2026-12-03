@@ -4,13 +4,15 @@
 // plataforma (ex.: Evolucional do Pré-Med) para a turma inteira, numa tabela. O aluno vê na
 // evolução dele (simulados externos), sem poder editar.
 
+import { useClassesApi } from '@/lib/demo/hooks';
+import { useExternalResultsApi } from '@/lib/demo/external-results';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { ArrowLeft, CalendarDays, Check, FileSpreadsheet, Loader2, Plus, Trash2, Users } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { FounderPage } from '@/components/partners/PageShell';
-import { classesFetch, useOrgClasses } from '@/lib/org-classes';
-import { AREAS, type AreaId, type BatchSummary, type ResultBatch, type ResultRow, resultsApi } from '@/lib/plurall-results';
+import { classesFetch as productionclassesFetch, useOrgClasses } from '@/lib/org-classes';
+import { AREAS, type AreaId, type BatchSummary, type ResultBatch, type ResultRow } from '@/lib/plurall-results';
 import { cn } from '@/lib/utils';
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
@@ -31,6 +33,7 @@ function rowPct(r: ResultRow, totals: ResultBatch['totals']): number | null {
 }
 
 export function ExternalResultsManager() {
+  const resultsApi = useExternalResultsApi();
   const { org } = useOrg();
   const slug = org.slug;
   const { classes } = useOrgClasses(slug);
@@ -121,6 +124,8 @@ function NumberCell({ value, onChange, max, label }: { value: number | null; onC
 function BatchEditor({ slug, classes, initial, onClose }: {
   slug: string; classes: { id: string; name: string }[]; initial: ResultBatch; onClose: () => void;
 }) {
+  const resultsApi = useExternalResultsApi();
+  const classesFetch = useClassesApi(productionclassesFetch);
   const [b, setB] = useState<ResultBatch>(initial);
   const [classId, setClassId] = useState('');
   const [loadingClass, setLoadingClass] = useState(false);

@@ -1,5 +1,6 @@
 'use client';
 
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
@@ -69,6 +70,7 @@ async function getAuthHeader(): Promise<Record<string, string>> {
 }
 
 export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass, onSaved }: ScheduleLiveClassDialogProps) {
+  const fetch = useOrgFetch();
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [cancelling, setCancelling] = useState(false);

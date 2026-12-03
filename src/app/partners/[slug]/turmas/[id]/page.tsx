@@ -4,6 +4,7 @@
 // A grade aparece em roxo no cronograma dos alunos; as faltas são marcadas
 // por eles ("vou faltar" / "faltei") e lidas aqui pela coordenação.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -12,7 +13,7 @@ import { AlertTriangle, CalendarX, ChevronLeft, Loader2, Plus, Trash2 } from 'lu
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import { BrandButton, ElevatedCard, RevealGroup, RevealItem, SectionTitle, Segmented } from '@/components/partners/founder-ui';
-import { classesFetch, type OrgClass } from '@/lib/org-classes';
+import { classesFetch as productionclassesFetch, type OrgClass } from '@/lib/org-classes';
 
 const WEEKDAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 const inputCls =
@@ -88,6 +89,7 @@ export default function TurmaPage() {
 }
 
 function TurmaInner() {
+  const classesFetch = useClassesApi(productionclassesFetch);
   const { org } = useOrg();
   const slug = org.slug;
   const { id } = useParams<{ id: string }>();
@@ -101,7 +103,7 @@ function TurmaInner() {
     classesFetch<{ classes: OrgClass[] }>(slug, '/classes')
       .then((d) => setKlass(d.classes.find((c) => c.id === id) ?? null))
       .catch(() => setKlass(null));
-  }, [slug, id]);
+  }, [slug, id, classesFetch]);
 
   return (
     <div className="min-h-full -mx-4 -mt-4 px-4 pt-4 pb-10 md:-mx-8 md:-mt-8 md:px-8 md:pt-8">
@@ -152,6 +154,7 @@ function SubjectSelect({ id, value, options, onChange }: { id: string; value: st
 }
 
 function ScheduleEditor({ slug, classId, hex }: { slug: string; classId: string; hex?: string }) {
+  const classesFetch = useClassesApi(productionclassesFetch);
   const { org } = useOrg();
   // Campo do Plurall só com o módulo "Atividades do Plurall" ligado (o link salvo continua guardado).
   const plurallOn = org.permissions?.plurall_enabled === true;
@@ -175,7 +178,7 @@ function ScheduleEditor({ slug, classId, hex }: { slug: string; classId: string;
         setSubjects([...ENEM_SUBJECTS, ...extra]);
       })
       .catch(() => undefined);
-  }, [slug]);
+  }, [slug, classesFetch]);
 
   const load = useCallback(async () => {
     try {
@@ -186,7 +189,7 @@ function ScheduleEditor({ slug, classId, hex }: { slug: string; classId: string;
       toast.error(e instanceof Error ? e.message : 'Erro ao carregar a grade.');
       setSlots([]);
     }
-  }, [slug, classId]);
+  }, [slug, classId, classesFetch]);
   useEffect(() => { void load(); }, [load]);
 
   const byDay = useMemo(() => {
@@ -424,6 +427,7 @@ function ScheduleEditor({ slug, classId, hex }: { slug: string; classId: string;
 // ─── Faltas ──────────────────────────────────────────────────────────────────
 
 function AttendanceView({ slug, classId }: { slug: string; classId: string }) {
+  const classesFetch = useClassesApi(productionclassesFetch);
   // Abre no mesmo período da regra de alerta (padrão 14 dias): antes abria em 30 e o
   // texto do alerta falava em 14 (bateria Cenas).
   const [days, setDays] = useState(14);
@@ -437,7 +441,7 @@ function AttendanceView({ slug, classId }: { slug: string; classId: string }) {
     classesFetch<AttendanceReport>(slug, `/classes/${classId}/attendance?from=${from}&to=${to}`)
       .then(setReport)
       .catch((e) => toast.error(e instanceof Error ? e.message : 'Erro ao carregar faltas.'));
-  }, [slug, classId, days]);
+  }, [slug, classId, days, classesFetch]);
 
   if (!report) return <div className="flex items-center gap-2 py-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Carregando faltas…</div>;
   const alerts = report.students.filter((s) => s.alert).length;

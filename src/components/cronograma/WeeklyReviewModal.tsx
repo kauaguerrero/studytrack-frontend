@@ -4,12 +4,13 @@
 // 1. Top 3 erros (temas mais quentes de "Meus erros") → praticar no banco.
 // 2. Revisar o último simulado.  3. Rever a redação corrigida.  4. Outro tema à escolha.
 
+import { useCronogramaApi } from '@/lib/demo/hooks';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BookOpen, ClipboardCheck, Flame, Loader2, PenLine } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { createClient } from '@/lib/supabase/client';
-import { cronogramaFetch, formatDayMonth } from '@/lib/cronograma';
+import {  formatDayMonth } from '@/lib/cronograma';
 import { useStudentThemeRoot } from '@/hooks/useStudentThemeRoot';
 
 interface HotTopic { subject: string; discipline: string; correct: number; answers: number }
@@ -19,6 +20,7 @@ const option = 'group flex items-center gap-3 rounded-xl border border-slate-200
 type Choice = 'top_errors' | 'simulado' | 'redacao' | 'outro';
 
 export function WeeklyReviewModal({ slug, date, onClose }: { slug: string; date: string | null; onClose: () => void }) {
+  const cronogramaFetch = useCronogramaApi();
   const themeRoot = useStudentThemeRoot();
   const [topics, setTopics] = useState<HotTopic[] | null>(null);
 

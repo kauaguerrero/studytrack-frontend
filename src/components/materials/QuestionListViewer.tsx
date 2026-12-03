@@ -5,6 +5,7 @@
 // frequência/relevância acima de cada uma; "Baixar PDF" gera o mesmo
 // documento que o gestor vê.
 
+import { useQuestionListsApi } from '@/lib/demo/question-lists';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -12,9 +13,10 @@ import { ArrowLeft, Download, Flame, Loader2, Star } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { createClient } from '@/lib/supabase/client';
 import { QuestionCard } from '@/components/questions/QuestionCard';
-import { getQuestionList, downloadQuestionListPdf, type QuestionList, type QuestionListQuestion } from '@/lib/question-lists';
+import {   type QuestionList, type QuestionListQuestion } from '@/lib/question-lists';
 
 export function QuestionListViewer({ listId }: { listId: string }) {
+  const { getQuestionList, downloadQuestionListPdf } = useQuestionListsApi();
   const { org } = useOrg();
   const slug = org.slug;
   const router = useRouter();
@@ -39,7 +41,7 @@ export function QuestionListViewer({ listId }: { listId: string }) {
         setLoading(false);
       }
     })();
-  }, [slug, listId]);
+  }, [slug, listId, getQuestionList]);
 
   async function handleDownload() {
     if (!list) return;

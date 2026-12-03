@@ -3,18 +3,20 @@
 // Aluno: "Financeiro" — parcelas do Galileu (só leitura): vencidas, em aberto e
 // pagas, com o link do boleto/fatura e o WhatsApp do financeiro da escola.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, MessageCircle, Wallet } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { whatsappHref } from '@/lib/org-comms';
 import {
-  formatBRL, formatDateBR, groupInstallments, integrationsFetch, type Installment, type MyFinance,
+  formatBRL, formatDateBR, groupInstallments, integrationsFetch as productionintegrationsFetch, type Installment, type MyFinance,
 } from '@/lib/integrations';
 import { PageShell } from '@/components/partners/PageShell';
 
 const card = 'rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/5';
 
 export function StudentFinance() {
+  const integrationsFetch = useClassesApi(productionintegrationsFetch);
   const { org } = useOrg();
   const [data, setData] = useState<MyFinance | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +25,7 @@ export function StudentFinance() {
     setError(null);
     try { setData(await integrationsFetch<MyFinance>(org.slug, '/my-finance')); }
     catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível carregar o financeiro.'); }
-  }, [org.slug]);
+  }, [org.slug, integrationsFetch]);
   useEffect(() => { void load(); }, [load]);
 
   const wa = whatsappHref(data?.whatsapp_finance ?? org.whatsapp_finance ?? null);

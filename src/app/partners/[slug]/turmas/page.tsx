@@ -4,6 +4,7 @@
 // matricular alunos. Turma é arquivada, nunca apagada; cada aluno tem no
 // máximo uma turma ativa.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import Link from 'next/link';
@@ -13,7 +14,7 @@ import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import { RevealGroup, RevealItem, ElevatedCard, SectionTitle, BrandButton } from '@/components/partners/founder-ui';
 import {
   CLASS_GOAL_LABELS,
-  classesFetch,
+  classesFetch as productionclassesFetch,
   useOrgClasses,
   type ClassGoal,
   type OrgClass,
@@ -35,10 +36,10 @@ function formatDate(iso: string | null) {
   return `${d}/${m}/${y}`;
 }
 
-async function loadAllStudents(slug: string): Promise<StudentRow[]> {
+async function loadAllStudents(slug: string, fetcher: typeof productionclassesFetch): Promise<StudentRow[]> {
   const out: StudentRow[] = [];
   for (let page = 1; page <= 30; page += 1) {
-    const data = await classesFetch<{ students: StudentRow[]; total: number }>(
+    const data = await fetcher<{ students: StudentRow[]; total: number }>(
       slug, `/students?page=${page}&limit=100&sort=full_name&order=asc`);
     out.push(...(data.students ?? []));
     if (out.length >= (data.total ?? 0) || !(data.students ?? []).length) break;
@@ -104,6 +105,7 @@ function ClassForm({
 }
 
 export default function TurmasPage() {
+  const classesFetch = useClassesApi(productionclassesFetch);
   const { org } = useOrg();
   const slug = org.slug;
   const [showArchived, setShowArchived] = useState(false);
@@ -127,7 +129,7 @@ export default function TurmasPage() {
     setStudentsLoading(true);
     try {
       const [list, asg] = await Promise.all([
-        loadAllStudents(slug),
+        loadAllStudents(slug, classesFetch),
         classesFetch<{ assignments: Record<string, string> }>(slug, '/classes/assignments'),
       ]);
       setStudents(list);
@@ -137,7 +139,7 @@ export default function TurmasPage() {
     } finally {
       setStudentsLoading(false);
     }
-  }, [slug]);
+  }, [slug, classesFetch]);
 
   useEffect(() => { void loadStudents(); }, [loadStudents]);
 

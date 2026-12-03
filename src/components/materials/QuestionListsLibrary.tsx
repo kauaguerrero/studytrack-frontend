@@ -4,14 +4,16 @@
 // Gestor monta listas a partir do banco de questões; aluno vê as publicadas,
 // responde online e pode baixar o PDF.
 
+import { useQuestionListsApi } from '@/lib/demo/question-lists';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Download, FileQuestion, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
-import { listQuestionLists, archiveQuestionList, downloadQuestionListPdf, type QuestionList } from '@/lib/question-lists';
+import type { QuestionList } from '@/lib/question-lists';
 
 export function QuestionListsLibrary({ manage = false }: { manage?: boolean }) {
+  const { listQuestionLists, archiveQuestionList, downloadQuestionListPdf } = useQuestionListsApi();
   const { org } = useOrg();
   const slug = org.slug;
   const base = manage ? `/partners/${slug}/materiais/caderno` : `/partners/${slug}/student/materiais/caderno`;
@@ -24,7 +26,7 @@ export function QuestionListsLibrary({ manage = false }: { manage?: boolean }) {
       const r = await listQuestionLists(slug);
       setItems(r.question_lists);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao carregar.'); setItems([]); }
-  }, [slug]);
+  }, [slug, listQuestionLists]);
   useEffect(() => { void load(); }, [load]);
 
   const label = (s: string | null) => s || 'Geral';

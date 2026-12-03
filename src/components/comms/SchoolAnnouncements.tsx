@@ -3,6 +3,7 @@
 // Gestor: avisos da escola por turma (fase 9). Criar/editar (texto, imagem,
 // link, importante = pop-up "Entendi", expiração), arquivar e ver quem leu.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { AlertTriangle, Bell, CalendarDays, CheckCheck, ExternalLink, Eye, ImagePlus, Loader2, Megaphone, Pencil, Plus, Trash2, Users, X } from 'lucide-react';
@@ -10,7 +11,7 @@ import { useOrg } from '@/contexts/OrgContext';
 import { createClient } from '@/lib/supabase/client';
 import { useOrgClasses } from '@/lib/org-classes';
 import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
-import { commsFetch, toLocalInput, type AnnouncementReads, type SchoolAnnouncement } from '@/lib/org-comms';
+import { commsFetch as productioncommsFetch, toLocalInput, type AnnouncementReads, type SchoolAnnouncement } from '@/lib/org-comms';
 import { CalendarFields, EMPTY_CALENDAR, calendarFrom, recurrencePayload, type CalendarValue } from '@/components/comms/CalendarFields';
 import { EmptyState, PageShell, pageCard } from '@/components/partners/PageShell';
 
@@ -51,6 +52,7 @@ function fmt(iso: string | null) {
 }
 
 export function SchoolAnnouncements() {
+  const commsFetch = useClassesApi(productioncommsFetch);
   const { org } = useOrg();
   const slug = org.slug;
   const { classes } = useOrgClasses(slug);
@@ -65,7 +67,7 @@ export function SchoolAnnouncements() {
       const r = await commsFetch<{ announcements: SchoolAnnouncement[] }>(slug, '/announcements');
       setItems(r.announcements);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao carregar.'); setItems([]); }
-  }, [slug]);
+  }, [slug, commsFetch]);
   useEffect(() => { void load(); }, [load]);
 
   const className = (ids: string[] | null) =>

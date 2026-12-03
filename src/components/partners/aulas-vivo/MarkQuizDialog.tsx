@@ -1,5 +1,6 @@
 'use client';
 
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
@@ -41,6 +42,7 @@ async function getAuthHeader(): Promise<Record<string, string>> {
 }
 
 export function MarkQuizDialog({ open, onOpenChange, slug, liveClassId, liveClassTitle, onSaved }: MarkQuizDialogProps) {
+  const fetch = useOrgFetch();
   const [polls, setPolls] = useState<LiveClassPoll[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,7 +78,7 @@ export function MarkQuizDialog({ open, onOpenChange, slug, liveClassId, liveClas
     } finally {
       setLoading(false);
     }
-  }, [api, slug, liveClassId]);
+  }, [api, slug, liveClassId, fetch]);
 
   useEffect(() => {
     if (open) {

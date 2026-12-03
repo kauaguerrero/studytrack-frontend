@@ -6,11 +6,12 @@
 // (o gestor confirma ou descarta) ou manual. O CPF pode vir do gestor (aqui ou na
 // planilha) ou do aluno (perfil), e aí só vale depois da aprovação.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, CheckCircle2, ChevronDown, KeyRound, Link2, Loader2, Plug, Search, Sparkles, Trash2, Unlink, Users, X, XCircle } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import {
-  formatCpfInput, integrationsFetch, isValidCpf, MATCHED_BY_LABEL,
+  formatCpfInput, integrationsFetch as productionintegrationsFetch, isValidCpf, MATCHED_BY_LABEL,
   type GalileuStatus, type GalileuStudent, type LinkOverview, type LinkRow,
 } from '@/lib/integrations';
 import { PageShell } from '@/components/partners/PageShell';
@@ -34,6 +35,7 @@ function recount(o: LinkOverview, students: LinkRow[]): LinkOverview {
 }
 
 export function GalileuSettings() {
+  const integrationsFetch = useClassesApi(productionintegrationsFetch);
   const { org } = useOrg();
   const slug = org.slug;
   const base = '/integrations/galileu';
@@ -67,7 +69,7 @@ export function GalileuSettings() {
   const loadStatus = useCallback(async () => {
     try { setSt(await integrationsFetch<GalileuStatus>(slug, base)); }
     catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Erro ao carregar.' }); }
-  }, [slug]);
+  }, [slug, integrationsFetch]);
   // Atualiza sem apagar a lista da tela (o usuário continua trabalhando enquanto recarrega).
   const loadLinks = useCallback(async () => {
     setLinksError(null);
@@ -75,7 +77,7 @@ export function GalileuSettings() {
     try { setLinks(await integrationsFetch<LinkOverview>(slug, `${base}/links`)); }
     catch (e) { setLinksError(e instanceof Error ? e.message : 'Erro ao carregar os alunos.'); }
     finally { setRefreshing(false); }
-  }, [slug]);
+  }, [slug, integrationsFetch]);
   // Status e lista em paralelo (antes a lista só começava depois do status).
   useEffect(() => { void loadStatus(); void loadLinks(); }, [loadStatus, loadLinks]);
 
@@ -342,6 +344,7 @@ export function GalileuSettings() {
 }
 
 function CpfDialog({ slug, row, onClose, onSaved }: { slug: string; row: LinkRow; onClose: () => void; onSaved: (text: string) => void }) {
+  const integrationsFetch = useClassesApi(productionintegrationsFetch);
   const [cpf, setCpf] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -388,6 +391,7 @@ function CpfDialog({ slug, row, onClose, onSaved }: { slug: string; row: LinkRow
 }
 
 function LinkDialog({ slug, row, onClose, onLinked }: { slug: string; row: LinkRow; onClose: () => void; onLinked: () => void }) {
+  const integrationsFetch = useClassesApi(productionintegrationsFetch);
   const [q, setQ] = useState(row.name ?? '');
   const [results, setResults] = useState<GalileuStudent[] | null>(null);
   const [error, setError] = useState<string | null>(null);

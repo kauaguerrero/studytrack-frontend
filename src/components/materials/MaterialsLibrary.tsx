@@ -5,14 +5,15 @@
 // PDF, escolhe matéria/turmas, edita e arquiva, ou monta uma lista de
 // exercícios a partir do banco de questões.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { BookOpen, FileQuestion, FileText, Highlighter, Loader2, MessageSquareText, Pencil, Plus, StickyNote, Trash2, Upload, X } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
-import { classesFetch, useOrgClasses } from '@/lib/org-classes';
+import { classesFetch as productionclassesFetch, useOrgClasses } from '@/lib/org-classes';
 import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
-import { MAX_PDF_BYTES, formatBytes, materialsFetch, uploadMaterial, type Material } from '@/lib/materials';
+import { MAX_PDF_BYTES, formatBytes, materialsFetch as productionmaterialsFetch, uploadMaterial, type Material } from '@/lib/materials';
 import { EmptyState, PageShell, pageCard } from '@/components/partners/PageShell';
 import { QuestionListsLibrary } from '@/components/materials/QuestionListsLibrary';
 
@@ -30,6 +31,8 @@ interface Draft {
 const EMPTY: Draft = { title: '', subject: '', discipline: '', description: '', visible_class_ids: [], file: null };
 
 export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
+  const materialsFetch = useClassesApi(productionmaterialsFetch);
+  const classesFetch = useClassesApi(productionclassesFetch);
   const { org } = useOrg();
   const slug = org.slug;
   const base = manage ? `/partners/${slug}/materiais` : `/partners/${slug}/student/materiais`;
@@ -46,12 +49,12 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
       const r = await materialsFetch<{ materials: Material[] }>(slug, '/materials');
       setItems(r.materials);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao carregar.'); setItems([]); }
-  }, [slug]);
-  useEffect(() => { void load(); }, [load]);
+  }, [slug, materialsFetch]);
+  useEffect(() => { void load(); }, [load, materialsFetch]);
   useEffect(() => {
     classesFetch<{ subjects: { subject: string; display_name: string | null }[] }>(slug, '/subjects')
       .then((r) => setSubjects(r.subjects ?? [])).catch(() => setSubjects([]));
-  }, [slug]);
+  }, [slug, materialsFetch, classesFetch]);
 
   const label = (s: string | null) => (s ? subjects.find((x) => x.subject === s)?.display_name || s : 'Geral');
   const groups = useMemo(() => {
@@ -63,7 +66,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
     }
     return [...m.entries()].sort(([a], [b]) => (a ? label(a) : '~').localeCompare(b ? label(b) : '~', 'pt-BR'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, filter, subjects]);
+  }, [items, filter, subjects, materialsFetch]);
   const className = (ids: string[] | null) =>
     !ids ? 'Todas as turmas' : ids.map((id) => classes.find((c) => c.id === id)?.name ?? 'Turma').join(', ');
 
@@ -83,6 +86,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
     };
     try {
       if (draft.id) await materialsFetch(slug, `/materials/${draft.id}`, { method: 'PATCH', body: JSON.stringify(fields) });
+      else if (draft.file && org.is_mock) await materialsFetch(slug, '/materials', { method: 'POST', body: JSON.stringify({ ...fields, file_name: draft.file.name, file_size: draft.file.size }) });
       else if (draft.file) await uploadMaterial(slug, draft.file, fields);
       toast.success(draft.id ? 'Material atualizado.' : 'Material publicado.');
       setDraft(null);

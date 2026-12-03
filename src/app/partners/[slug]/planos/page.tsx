@@ -1,5 +1,6 @@
 'use client';
 
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
@@ -109,6 +110,7 @@ function initials(name: string) {
 }
 
 export default function PartnerPlansPage() {
+  const fetch = useOrgFetch();
   const { org } = useOrg();
   const searchParams = useSearchParams();
   const api = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
@@ -156,7 +158,7 @@ export default function PartnerPlansPage() {
     const data = await res.json().catch(() => null);
     if (!res.ok) throw new Error(data?.error || 'Não foi possível concluir.');
     return data;
-  }, [api, org.slug, token]);
+  }, [api, org.slug, token, fetch]);
 
   const loadData = useCallback(async () => {
     setLoading(true);

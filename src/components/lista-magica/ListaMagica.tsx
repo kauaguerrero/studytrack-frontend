@@ -4,6 +4,7 @@
 // errou ultimamente (e, sem erro recente, dos de nível mais baixo). Resolve no
 // mesmo motor do simulado; acertar esfria o tema.
 
+import { useMagicListApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -11,9 +12,10 @@ import { toast } from 'sonner';
 import { ArrowRight, Flame, Loader2, Play, Sparkles, TrendingUp, Wand2 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { EmptyState, HeroStat, StudentPage, primaryBtn } from '@/components/partners/PageShell';
-import { MagicListFetchError, REASON_LABEL, magicListFetch, weekLabel, type MagicList } from '@/lib/lista-magica';
+import { MagicListFetchError, REASON_LABEL, weekLabel, type MagicList } from '@/lib/lista-magica';
 
 export function ListaMagica() {
+  const magicListFetch = useMagicListApi();
   const { org } = useOrg();
   const slug = org.slug;
   const router = useRouter();
@@ -31,8 +33,8 @@ export function ListaMagica() {
       setFailed(true);
       toast.error(e instanceof Error ? e.message : 'Erro ao carregar.');
     }
-  }, []);
-  useEffect(() => { void load(); }, [load]);
+  }, [magicListFetch]);
+  useEffect(() => { void load(); }, [load, magicListFetch]);
 
   const go = (sessionId: string) => router.push(`/partners/${slug}/student/simulado?resume=${sessionId}`);
 

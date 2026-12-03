@@ -7,6 +7,7 @@
  * Abrir o painel NÃO marca nada como lido: abrir um aviso marca aquele aviso, e o
  * botão "Marcar tudo como lido" marca todos de uma vez (POST /read-all).
  */
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -158,6 +159,7 @@ function AnnouncementRow({ a, defaultOpen, onOpen }: { a: FeedAnnouncement; defa
 }
 
 export function AnnouncementFeedModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const fetch = useOrgFetch();
   const [items, setItems] = useState<FeedAnnouncement[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>('all');
@@ -184,7 +186,7 @@ export function AnnouncementFeedModal({ isOpen, onClose }: { isOpen: boolean; on
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fetch]);
 
   // onClose vem como função nova a cada render do sino; guardada em ref para o efeito
   // abaixo rodar só ao abrir. Antes ele dependia dela: marcar um aviso como lido atualizava
@@ -212,7 +214,7 @@ export function AnnouncementFeedModal({ isOpen, onClose }: { isOpen: boolean; on
       if (h) await fetch(`${apiBase()}/api/student/announcements/${a.id}/read`, { method: 'POST', headers: h });
     } catch { /* tenta de novo na próxima abertura */ }
     void refresh();
-  }, [refresh]);
+  }, [refresh, fetch]);
 
   const markAll = useCallback(async () => {
     setMarking(true);
@@ -224,7 +226,7 @@ export function AnnouncementFeedModal({ isOpen, onClose }: { isOpen: boolean; on
       setMarking(false);
       void refresh();
     }
-  }, [refresh]);
+  }, [refresh, fetch]);
 
   const unreadCount = items.filter((a) => !a.is_read).length;
   const shown = tab === 'unread' ? items.filter((a) => !a.is_read) : items;

@@ -1,5 +1,6 @@
 'use client';
 
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -77,6 +78,7 @@ async function getAuthHeader(): Promise<Record<string, string>> {
 // ── Página ────────────────────────────────────────────────────────────────────
 
 function StudentAulasVivoContent() {
+  const fetch = useOrgFetch();
   const { slug } = useParams<{ slug: string }>();
   const { org } = useOrg();
   const api = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:5000';
@@ -97,7 +99,7 @@ function StudentAulasVivoContent() {
     } finally {
       setLoading(false);
     }
-  }, [api, slug]);
+  }, [api, slug, fetch]);
 
   useEffect(() => {
     setLoading(true);

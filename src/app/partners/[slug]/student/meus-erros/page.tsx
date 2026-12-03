@@ -9,6 +9,7 @@
  * não foram acertadas, com atalho para refazer no banco de questões.
  */
 
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpDown, Check, ChevronDown, Flame, RotateCcw, Snowflake, Thermometer, X } from 'lucide-react';
@@ -181,6 +182,7 @@ export default function MeusErrosPage() {
 }
 
 function MeusErros() {
+  const fetch = useOrgFetch();
   const { org } = useOrg();
   const [topics, setTopics] = useState<ErrorTopic[] | null>(null);
   const [error, setError] = useState(false);
@@ -208,7 +210,7 @@ function MeusErros() {
       }
     })();
     return () => controller.abort();
-  }, []);
+  }, [fetch]);
 
   const bank = `/partners/${org.slug}/student/banco-de-questoes`;
   // Refazer em sequência no banco; o banco mostra "voltar para Meus erros".

@@ -7,6 +7,7 @@
 // (addManyToPool) em vez de substituir — dá pra rodar a composição mais de
 // uma vez (ex.: uma leva por matéria) e ir empilhando.
 
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -26,6 +27,7 @@ export function QuestionListQuotaBuilder({ slug, onGenerated, onExit }: {
   onGenerated: (questions: RawPreviewQuestion[]) => void;
   onExit: () => void;
 }) {
+  const fetch = useOrgFetch();
   const [step, setStep] = useState<'quantidade' | 'composicao'>('quantidade');
   const [bank, setBank] = useState('');
   const [qty, setQty] = useState(30);

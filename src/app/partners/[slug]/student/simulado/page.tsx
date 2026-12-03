@@ -6,6 +6,7 @@
  * UI elevado: brand colors, animações Framer Motion, resultado celebrativo, suporte a Dark Mode.
  */
 
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -520,6 +521,7 @@ function resumeTimeLeft(limitSecs: unknown, nQuestions: number, startedAtMs: num
 }
 
 export default function SimuladoPage() {
+  const fetch = useOrgFetch();
   const router = useRouter()
   const { slug } = useParams<{ slug: string }>()
   const shouldReduce = useReducedMotion()
@@ -868,7 +870,7 @@ export default function SimuladoPage() {
     }
 
     void resumeSession()
-  }, [accessToken, currentUserId, apiUrl, step])
+  }, [accessToken, currentUserId, apiUrl, step, fetch])
 
   // ── Dashboard fetch ──
   useEffect(() => {
@@ -912,7 +914,7 @@ export default function SimuladoPage() {
       }
     }
     fetchDashboard()
-  }, [accessToken, apiUrl, dashVersion, pageBankFilter, slug, org.is_mock])
+  }, [accessToken, apiUrl, dashVersion, pageBankFilter, slug, org.is_mock, fetch])
 
   // ── Timer ──
   useEffect(() => {
@@ -1700,7 +1702,7 @@ export default function SimuladoPage() {
 
     fetchAvailability()
     return () => controller.abort()
-  }, [accessToken, showConfigModal, mode, composicao.length, bank, year, difficulty])
+  }, [accessToken, showConfigModal, mode, composicao.length, bank, year, difficulty, fetch])
 
   // Nunca deixa a quantidade escolhida passar do que está disponível nem do limite
   // de 180 questões por simulado.
@@ -1754,7 +1756,7 @@ export default function SimuladoPage() {
     }, 800)
 
     return () => window.clearTimeout(timeoutId)
-  }, [step, sessionId, accessToken, userAnswers, apiUrl, slug, currentUserId])
+  }, [step, sessionId, accessToken, userAnswers, apiUrl, slug, currentUserId, fetch])
 
   useEffect(() => {
     if (step !== 'quiz' || !sessionId || !currentUserId) return
@@ -1801,7 +1803,7 @@ export default function SimuladoPage() {
       window.removeEventListener('pagehide', flushProgress)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [step, sessionId, accessToken, userAnswers, apiUrl])
+  }, [step, sessionId, accessToken, userAnswers, apiUrl, fetch])
 
   // ─────────────────────────────────────────────────────────────────────────────
   return (

@@ -1,5 +1,6 @@
 'use client';
 
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { ImportantAnnouncement } from '@/components/comms/ImportantAnnouncementPopup';
@@ -25,6 +26,7 @@ const AnnouncementNotificationContext = createContext<AnnouncementNotificationCo
 });
 
 export function AnnouncementNotificationProvider({ children }: { children: ReactNode }) {
+  const fetch = useOrgFetch();
   const [unreadCount, setUnreadCount] = useState(0);
   const [importantPending, setImportantPending] = useState<ImportantAnnouncement[]>([]);
 
@@ -55,7 +57,7 @@ export function AnnouncementNotificationProvider({ children }: { children: React
     } catch {
       setUnreadCount(0);
     }
-  }, []);
+  }, [fetch]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -73,7 +75,7 @@ export function AnnouncementNotificationProvider({ children }: { children: React
     });
     if (!res.ok) throw new Error('Não foi possível confirmar o aviso.');
     setImportantPending((list) => list.filter((a) => a.id !== id));
-  }, []);
+  }, [fetch]);
 
   const value = useMemo(
     () => ({ hasUnread: unreadCount > 0, unreadCount, refresh, clearUnread, importantPending, acknowledge }),

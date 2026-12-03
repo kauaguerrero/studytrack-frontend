@@ -1,4 +1,5 @@
 'use client'
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useRouter, useParams } from 'next/navigation'
@@ -121,6 +122,7 @@ function buildReviewQuestionGroups(entries: VisibleEntry[]): QuestionGroup[] {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function RevisaoPage() {
+    const fetch = useOrgFetch();
     const router = useRouter()
     const params = useParams()
     const sessionId = params.session_id as string
@@ -219,7 +221,7 @@ export default function RevisaoPage() {
         } finally {
             setLoading(false)
         }
-    }, [accessToken, sessionId])
+    }, [accessToken, fetch, sessionId])
 
     useEffect(() => {
         fetchReview()

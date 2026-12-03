@@ -5,6 +5,7 @@
 // Aluno vê o que a turma dele vê; gestor (manage) vê tudo e cria/edita/exclui
 // eventos (um dia da série ou a série inteira) e tira dias dos avisos da escola.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -14,7 +15,7 @@ import { useOrgClasses } from '@/lib/org-classes';
 import { PageShell, pageCard } from '@/components/partners/PageShell';
 import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
 import { CalendarFields, EMPTY_CALENDAR, calendarFrom, recurrencePayload, type CalendarValue } from '@/components/comms/CalendarFields';
-import { EVENT_KINDS, EVENT_KIND_COLOR, EVENT_KIND_LABEL, commsFetch, type CalendarItem, type EventKind } from '@/lib/org-comms';
+import { EVENT_KINDS, EVENT_KIND_COLOR, EVENT_KIND_LABEL, commsFetch as productioncommsFetch, type CalendarItem, type EventKind } from '@/lib/org-comms';
 
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const WD = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -47,6 +48,7 @@ interface Draft {
 const isRecurring = (it: CalendarItem) => !!it.recurrence_freq && it.recurrence_freq !== 'none';
 
 export function SchoolCalendar({ manage = false }: { manage?: boolean }) {
+  const commsFetch = useClassesApi(productioncommsFetch);
   const { org } = useOrg();
   const slug = org.slug;
   const { classes } = useOrgClasses(slug, { enabled: manage });
@@ -79,7 +81,7 @@ export function SchoolCalendar({ manage = false }: { manage?: boolean }) {
       const r = await commsFetch<{ items: CalendarItem[] }>(slug, `/calendar?from=${iso(grid[0])}&to=${iso(grid[41])}`);
       setItems(r.items);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao carregar.'); setItems([]); }
-  }, [slug, grid]);
+  }, [slug, grid, commsFetch]);
   useEffect(() => { void load(); }, [load]);
 
   const byDay = useMemo(() => {

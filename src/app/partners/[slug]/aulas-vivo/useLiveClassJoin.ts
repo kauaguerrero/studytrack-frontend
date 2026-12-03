@@ -1,5 +1,6 @@
 'use client';
 
+import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 
@@ -50,6 +51,7 @@ async function getAuthHeader(): Promise<Record<string, string>> {
 }
 
 export function useLiveClassJoin(slug: string) {
+  const fetch = useOrgFetch();
   const api = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:5000';
 
   const [joiningId, setJoiningId] = useState<string | null>(null);
@@ -134,7 +136,7 @@ export function useLiveClassJoin(slug: string) {
       setJoinError('Não foi possível conectar à sala. Tente novamente.');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, slug]);
+  }, [api, slug, fetch]);
 
   const handleJoin = useCallback((liveClass: JoinableLiveClass) => {
     clearPoll();

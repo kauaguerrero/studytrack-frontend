@@ -5,6 +5,7 @@
 // chat com o agente + chips | painel de insights.
 // Regras de agenda/SRS vivem no backend; esta página só exibe e envia ações.
 
+import { useClassesApi, useCronogramaApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Loader2, CalendarDays, Clock, ListChecks, NotebookPen, RefreshCcw, Route, Target } from 'lucide-react';
@@ -29,9 +30,9 @@ import { RoutineModal, type RoutineValue } from '@/components/cronograma/Routine
 import { AttendanceModal, type AttendancePayload } from '@/components/cronograma/AttendanceModal';
 import { StudyLogModal, type StudyLogPayload, type StudyLogTarget } from '@/components/cronograma/StudyLogModal';
 import { WeeklyReviewModal } from '@/components/cronograma/WeeklyReviewModal';
-import { broadcastTimer, timerFetch } from '@/lib/timer';
+import { broadcastTimer, timerFetch as productiontimerFetch } from '@/lib/timer';
 import {
-  CronogramaApiError, MONTHS, addDays, cronogramaFetch, formatDayMonth, formatMinutes, parseISODate, toISODate, weekStart,
+  CronogramaApiError, MONTHS, addDays, formatDayMonth, formatMinutes, parseISODate, toISODate, weekStart,
   type ClassOccurrence, type CronogramaStatus, type CronogramaView, type Insights, type PlanItem, type Proposal,
   withCompleteDiff,
 } from '@/lib/cronograma';
@@ -52,6 +53,8 @@ export default function CronogramaPage() {
 }
 
 function CronogramaInner() {
+  const timerFetch = useClassesApi(productiontimerFetch);
+  const cronogramaFetch = useCronogramaApi();
   const { slug } = useParams<{ slug: string }>();
   const { org } = useOrg();
 
@@ -97,7 +100,7 @@ function CronogramaInner() {
     } catch (e) {
       toast.error((e as Error).message);
     }
-  }, []);
+  }, [cronogramaFetch]);
 
   useEffect(() => { loadStatus(); }, [loadStatus]);
 
@@ -133,12 +136,12 @@ function CronogramaInner() {
     } finally {
       if (seq === viewSeq.current) setLoadingView(false);
     }
-  }, [range]);
+  }, [range, cronogramaFetch]);
 
   const loadInsights = useCallback(async () => {
     try { setInsights(await cronogramaFetch<Insights>('/insights')); } catch { /* painel é secundário */ }
     finally { setInsightsTried(true); }
-  }, []);
+  }, [cronogramaFetch]);
 
   // Primeira carga: descobre "hoje" pelo backend (fuso de Brasília) e ancora na semana atual.
   useEffect(() => {
@@ -152,7 +155,7 @@ function CronogramaInner() {
     cronogramaFetch<CronogramaView>('/?days=1')
       .then((v) => { serverToday.current = v.today; setAnchor(weekStart(v.today)); })
       .catch((e) => { toast.error((e as Error).message); setViewFailed(true); });
-  }, [status, anchor]);
+  }, [status, anchor, cronogramaFetch]);
 
   useEffect(() => { loadView(); }, [loadView]);
 

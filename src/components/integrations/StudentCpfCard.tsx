@@ -3,12 +3,14 @@
 // Aluno informa o CPF para a escola ligar o cadastro dele ao financeiro (Galileu).
 // O CPF só passa a valer depois que o gestor aprova; a tela só mostra o CPF mascarado.
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useEffect, useState } from 'react';
 import { Clock, Loader2, ShieldCheck } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
-import { formatCpfInput, integrationsFetch, isValidCpf, type MyCpf } from '@/lib/integrations';
+import { formatCpfInput, integrationsFetch as productionintegrationsFetch, isValidCpf, type MyCpf } from '@/lib/integrations';
 
 export function StudentCpfCard() {
+  const integrationsFetch = useClassesApi(productionintegrationsFetch);
   const { org } = useOrg();
   const [data, setData] = useState<MyCpf | null>(null);
   const [cpf, setCpf] = useState('');
@@ -21,7 +23,7 @@ export function StudentCpfCard() {
       .then((r) => { if (alive) setData(r); })
       .catch((e) => { if (alive) setMsg({ ok: false, text: e instanceof Error ? e.message : 'Erro ao carregar o CPF.' }); });
     return () => { alive = false; };
-  }, [org.slug]);
+  }, [org.slug, integrationsFetch]);
 
   const send = async () => {
     setBusy(true); setMsg(null);

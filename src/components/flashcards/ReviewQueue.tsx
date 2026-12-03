@@ -4,10 +4,11 @@
 // inclusão em turma nova (aluno mudou de turma: a antiga segue vendo o que já
 // foi aprovado). Aprovado, a turma do aluno passa a ver (só o que foi aprovado).
 
+import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Check, Loader2, Users, X } from 'lucide-react';
-import { fcFetch, type ReviewGroup } from '@/lib/flashcards';
+import { fcFetch as productionfcFetch, type ReviewGroup } from '@/lib/flashcards';
 
 type Target = { card_ids?: string[]; title_deck_ids?: string[]; share_ids?: string[] };
 
@@ -16,6 +17,7 @@ export function pendingTotal(groups: ReviewGroup[]): number {
 }
 
 export function ReviewQueue({ slug, onChange }: { slug: string; onChange?: (pending: number) => void }) {
+  const fcFetch = useClassesApi(productionfcFetch);
   const [groups, setGroups] = useState<ReviewGroup[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState<{ key: string; target: Target } | null>(null);
@@ -27,7 +29,7 @@ export function ReviewQueue({ slug, onChange }: { slug: string; onChange?: (pend
       setGroups(r.groups);
       onChange?.(pendingTotal(r.groups));
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao carregar.'); setGroups([]); }
-  }, [slug, onChange]);
+  }, [slug, onChange, fcFetch]);
   useEffect(() => { void load(); }, [load]);
 
   const decide = async (target: Target, action: 'approve' | 'reject', why?: string) => {

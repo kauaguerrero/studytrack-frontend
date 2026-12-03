@@ -6,6 +6,7 @@
 // meta, abre o resumo (acertos e tempo médio) e o aluno decide quando voltar.
 // Quem conta e conclui é o backend (GET /items/<id>/progress).
 
+import { useCronogramaApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -13,7 +14,7 @@ import { CalendarCheck2, CheckCircle2, PartyPopper } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useStudentThemeRoot } from '@/hooks/useStudentThemeRoot';
 import {
-  clearStudySession, cronogramaFetch, formatAnswerTime, studySessionStart, type StudyProgress,
+  clearStudySession, formatAnswerTime, studySessionStart, type StudyProgress,
 } from '@/lib/cronograma';
 
 const RING_SIZE = 52;
@@ -55,6 +56,7 @@ export function StudyProgressBar({ slug, itemId, answerTick }: {
   /** Incrementa a cada questão respondida (dispara a recontagem). */
   answerTick: number;
 }) {
+  const cronogramaFetch = useCronogramaApi();
   const themeRoot = useStudentThemeRoot();
   const [since] = useState(() => studySessionStart(itemId));
   const [progress, setProgress] = useState<StudyProgress | null>(null);
@@ -83,7 +85,7 @@ export function StudyProgressBar({ slug, itemId, answerTick }: {
     } catch {
       if (my === seq.current) setFailed(true);
     }
-  }, [itemId, since]);
+  }, [itemId, since, cronogramaFetch]);
 
   // Carga inicial e recontagem a cada resposta (pequeno atraso: a resposta acabou de ser gravada).
   useEffect(() => {
