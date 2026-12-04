@@ -5,6 +5,7 @@
 // o gabarito é editável inteiro; depois, corrige/anula questão por questão e
 // todas as notas são recalculadas.
 
+import { formatScheduleBR } from '@/lib/schedule-date';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -21,7 +22,6 @@ import {
 } from '@/lib/answer-key';
 
 const STATUS: Record<string, string> = { scheduled: 'Agendado', active: 'Aberto para envio', ended: 'Encerrado' };
-const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
 export default function GabaritoDetailPage() {
   return (
@@ -59,7 +59,7 @@ function DetailInner() {
             <div>
               <h1 className="text-xl font-bold text-slate-900 dark:text-white sm:text-2xl">{sim.title}</h1>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                {STATUS[sim.status]} · {data.items.length} questões · início {fmt(sim.starts_at)}{sim.ends_at ? ` · fim ${fmt(sim.ends_at)}` : ''}
+                {STATUS[sim.status]} · {data.items.length} questões · início {formatScheduleBR(sim.starts_at, 'start')}{sim.ends_at ? ` · fim ${formatScheduleBR(sim.ends_at, 'end')}` : ''}
                 {' · '}{data.students.length} {data.students.length === 1 ? 'envio' : 'envios'}{avg !== null ? ` · média ${avg}%` : ''}
               </p>
             </div>

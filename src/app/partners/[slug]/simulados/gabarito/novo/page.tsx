@@ -3,6 +3,7 @@
 // Novo simulado por gabarito: a prova é aplicada fora da plataforma; aqui só
 // o gabarito (letra, matéria, disciplina). O aluno marca A–E no app.
 
+import { DateTimeField } from '@/components/partners/simulado/DateTimeField';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -92,14 +93,10 @@ function NovoInner() {
               <input id="sim-title" className={inputCls} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="Ex: Simulado ENEM — 1º dia" />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className={labelCls} htmlFor="sim-start">Alunos podem enviar a partir de</label>
-                <input id="sim-start" type="datetime-local" className={inputCls} value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
-              </div>
-              <div>
-                <label className={labelCls} htmlFor="sim-end">Até (opcional)</label>
-                <input id="sim-end" type="datetime-local" className={inputCls} value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
-              </div>
+              <DateTimeField label="Alunos podem enviar a partir de" allowDayOnly="start" value={startsAt} onChange={setStartsAt}
+                labelClassName={labelCls} inputClassName={inputCls} />
+              <DateTimeField label="Até" hint="(opcional)" allowDayOnly="end" value={endsAt} minDateTime={startsAt} onChange={setEndsAt}
+                labelClassName={labelCls} inputClassName={inputCls} />
             </div>
             <div>
               <span className={labelCls}>Quando o aluno vê o gabarito</span>

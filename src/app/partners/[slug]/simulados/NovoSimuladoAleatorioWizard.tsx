@@ -689,6 +689,7 @@ export function NovoSimuladoAleatorioWizard({
                   <div className="grid gap-3 md:grid-cols-2">
                     <DateTimeField
                       label="Início"
+                      allowDayOnly="start"
                       hint={modality === 'printed' ? '(opcional)' : undefined}
                       value={form.starts_at}
                       onChange={(v) => setForm((f) => ({ ...f, starts_at: v }))}
@@ -698,6 +699,7 @@ export function NovoSimuladoAleatorioWizard({
                     />
                     <DateTimeField
                       label="Fim"
+                      allowDayOnly="end"
                       hint={modality === 'printed' ? '(opcional)' : undefined}
                       value={form.ends_at}
                       minDateTime={form.starts_at}

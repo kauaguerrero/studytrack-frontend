@@ -581,6 +581,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                   <div className="grid gap-4 md:grid-cols-2">
                     <DateTimeField
                       label="Data de início"
+                      allowDayOnly="start"
                       value={startsAt}
                       onChange={setStartsAt}
                       labelClassName="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40"
@@ -588,6 +589,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                     />
                     <DateTimeField
                       label="Data de fim"
+                      allowDayOnly="end"
                       value={endsAt}
                       minDateTime={startsAt}
                       onChange={setEndsAt}

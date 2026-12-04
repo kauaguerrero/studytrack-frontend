@@ -4,6 +4,7 @@
 // (papel, PDF) e marca aqui A–E. Envio único; nota na hora. O gabarito aparece
 // depois do envio (ou só no fim do prazo, se a escola escolheu assim).
 
+import { formatScheduleBR } from '@/lib/schedule-date';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -90,7 +91,7 @@ function Sheet() {
       </Link>
       <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{sim.title}</h1>
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-        {sim.qty} questões · {sim.status === 'scheduled' ? `abre em ${fmt(sim.starts_at)}` : sim.ends_at ? `envio até ${fmt(sim.ends_at)}` : 'cartão-resposta'}
+        {sim.qty} questões · {sim.status === 'scheduled' ? `abre em ${formatScheduleBR(sim.starts_at, 'start')}` : sim.ends_at ? `envio até ${formatScheduleBR(sim.ends_at, 'end')}` : 'cartão-resposta'}
       </p>
 
       {submitted && (
@@ -121,7 +122,7 @@ function Sheet() {
 
       {sim.status === 'scheduled' ? (
         <p className="mt-6 rounded-xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">
-          O cartão-resposta abre em {fmt(sim.starts_at)}.
+          O cartão-resposta abre em {formatScheduleBR(sim.starts_at, 'start')}.
         </p>
       ) : (
         <ol className="mt-5 grid gap-1.5 sm:grid-cols-2">

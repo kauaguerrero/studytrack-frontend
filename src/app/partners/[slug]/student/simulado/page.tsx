@@ -46,6 +46,7 @@ import { toast } from 'sonner'
 import { ModuleGuard } from '@/components/partners/ModuleGuard'
 import { RevealGroup, RevealItem, ElevatedCard, SectionTitle, KpiCard } from '@/components/partners/founder-ui'
 import { NovoSimuladoWizard } from '@/components/partners/simulado/NovoSimuladoWizard'
+import { formatScheduleBR } from '@/lib/schedule-date'
 import { DateTile, DeltaChip, RecordsPodium, ScoreRing, type Tone } from '@/components/partners/simulado/SimuladoPanels'
 import { type ApiComposition, type Composicao, composicaoToApiCompositions } from '@/lib/simuladoComposicao'
 import { VESTIBULAR_BANK_OPTIONS as BANK_OPTIONS } from '@/lib/simuladoBanks'
@@ -2352,7 +2353,7 @@ export default function SimuladoPage() {
                           {Boolean(sim.config.time_limit_secs) && (
                             <span>⏱ {Math.round(Number(sim.config.time_limit_secs) / 60)} min</span>
                           )}
-                          {sim.ends_at && <span>Término: {formatDateTimeBR(sim.ends_at)}</span>}
+                          {sim.ends_at && <span>Término: {formatScheduleBR(sim.ends_at, 'end')}</span>}
                           {(isPrinted || isHybrid) && sim.location_name && (
                             <span className="inline-flex items-center gap-1 font-semibold text-violet-600 dark:text-violet-300">
                               📍 {sim.location_name}
