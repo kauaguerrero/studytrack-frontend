@@ -19,7 +19,7 @@ const TONE_CLASSES: Record<Tone, string> = {
 };
 
 /** Bloco de calendário: dia grande, mês e hora. */
-export function DateTile({ iso, tone }: { iso: string; tone: Tone }) {
+export function DateTile({ iso, tone, dayOnly = false }: { iso: string; tone: Tone; dayOnly?: boolean }) {
   const d = new Date(iso);
   const day = d.toLocaleDateString('pt-BR', { day: '2-digit', timeZone: TZ });
   const month = d.toLocaleDateString('pt-BR', { month: 'short', timeZone: TZ }).replace('.', '');
@@ -28,8 +28,8 @@ export function DateTile({ iso, tone }: { iso: string; tone: Tone }) {
     <div className={`flex w-16 shrink-0 flex-col items-center justify-center rounded-2xl py-2 ring-1 ring-inset ${TONE_CLASSES[tone]}`}>
       <span className="text-[10px] font-black uppercase tracking-wider">{month}</span>
       <span className="font-display text-[22px] font-black leading-none tabular-nums">{day}</span>
-      {/* 00:00 = só o dia marcado, sem horário definido */}
-      {time !== '00:00' && <span className="mt-0.5 text-[10px] font-semibold tabular-nums opacity-80">{time}</span>}
+      {/* agendado "sem horário": só o dia */}
+      {!dayOnly && <span className="mt-0.5 text-[10px] font-semibold tabular-nums opacity-80">{time}</span>}
     </div>
   );
 }

@@ -690,6 +690,8 @@ export function NovoSimuladoAleatorioWizard({
                     <DateTimeField
                       label="Início"
                       allowDayOnly="start"
+                      dayOnly={form.starts_day_only}
+                      onDayOnlyChange={(v) => setForm((f) => ({ ...f, starts_day_only: v }))}
                       hint={modality === 'printed' ? '(opcional)' : undefined}
                       value={form.starts_at}
                       onChange={(v) => setForm((f) => ({ ...f, starts_at: v }))}
@@ -700,6 +702,8 @@ export function NovoSimuladoAleatorioWizard({
                     <DateTimeField
                       label="Fim"
                       allowDayOnly="end"
+                      dayOnly={form.ends_day_only}
+                      onDayOnlyChange={(v) => setForm((f) => ({ ...f, ends_day_only: v }))}
                       hint={modality === 'printed' ? '(opcional)' : undefined}
                       value={form.ends_at}
                       minDateTime={form.starts_at}

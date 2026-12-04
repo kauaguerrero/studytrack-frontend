@@ -44,6 +44,8 @@ function NovoInner() {
   const { classes } = useOrgClasses(slug, { enabled: !org.is_mock });
   const [title, setTitle] = useState('');
   const [startsAt, setStartsAt] = useState('');
+  const [startsDayOnly, setStartsDayOnly] = useState(false);
+  const [endsDayOnly, setEndsDayOnly] = useState(false);
   const [endsAt, setEndsAt] = useState('');
   const [reveal, setReveal] = useState<'after_submit' | 'after_end'>('after_submit');
   const [audience, setAudience] = useState<Audience>(EMPTY_AUDIENCE);
@@ -61,6 +63,7 @@ function NovoInner() {
         method: 'POST',
         body: JSON.stringify({
           title: title.trim(), starts_at: toIso(startsAt), ends_at: toIso(endsAt), reveal,
+          starts_day_only: startsDayOnly, ends_day_only: Boolean(endsAt) && endsDayOnly,
           ...(leveling ? { purpose: 'nivelamento' } : {}),
           items: toPayload(items),
           ...audiencePayload(audience),
@@ -93,9 +96,9 @@ function NovoInner() {
               <input id="sim-title" className={inputCls} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="Ex: Simulado ENEM — 1º dia" />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <DateTimeField label="Alunos podem enviar a partir de" allowDayOnly="start" value={startsAt} onChange={setStartsAt}
+              <DateTimeField label="Alunos podem enviar a partir de" allowDayOnly="start" dayOnly={startsDayOnly} onDayOnlyChange={setStartsDayOnly} value={startsAt} onChange={setStartsAt}
                 labelClassName={labelCls} inputClassName={inputCls} />
-              <DateTimeField label="Até" hint="(opcional)" allowDayOnly="end" value={endsAt} minDateTime={startsAt} onChange={setEndsAt}
+              <DateTimeField label="Até" hint="(opcional)" allowDayOnly="end" dayOnly={endsDayOnly} onDayOnlyChange={setEndsDayOnly} value={endsAt} minDateTime={startsAt} onChange={setEndsAt}
                 labelClassName={labelCls} inputClassName={inputCls} />
             </div>
             <div>

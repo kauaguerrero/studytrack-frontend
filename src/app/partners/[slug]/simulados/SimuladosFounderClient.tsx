@@ -14,7 +14,7 @@ import { QuestionRichText } from '@/components/questions/QuestionRichText';
 import PersonalizedSimuladoWizard from '@/app/partners/[slug]/simulados/PersonalizedSimuladoWizard';
 import NovoSimuladoAleatorioWizard from '@/app/partners/[slug]/simulados/NovoSimuladoAleatorioWizard';
 import { DateTimeField } from '@/components/partners/simulado/DateTimeField';
-import { formatScheduleBR } from '@/lib/schedule-date';
+import { dayOnlyFlags, formatScheduleBR, isoToBrtInput } from '@/lib/schedule-date';
 import { DurationTimerField } from '@/components/partners/simulado/DurationTimerField';
 import { CUSTOM_SUBJECTS } from '@/lib/simuladoSubjects';
 import { createClient } from '@/lib/supabase/client';
@@ -67,6 +67,8 @@ interface SimuladoConfig {
   exclude_foreign_language?: boolean;
   total_points?: number | null;
   passing_score_pct?: number | null;
+  starts_day_only?: boolean | null;
+  ends_day_only?: boolean | null;
 }
 
 interface ScheduledSimulado {
@@ -589,6 +591,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
       exclude_foreign_language: form.exclude_foreign_language,
       total_points: form.total_points ?? null,
       passing_score_pct: form.passing_score_pct ?? null,
+      starts_day_only: form.starts_day_only || null,
+      ends_day_only: form.ends_day_only || null,
     };
   }
 
@@ -865,8 +869,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
       difficulty: sim.config.difficulty,
       qty: sim.config.qty,
         time_limit_secs: sim.config.time_limit_secs ?? null,
-        starts_at: sim.starts_at.slice(0, 16),
-        ends_at: sim.ends_at ? sim.ends_at.slice(0, 16) : '',
+        starts_at: isoToBrtInput(sim.starts_at),
+        ends_at: isoToBrtInput(sim.ends_at),
         weights: sim.config.weights ?? {},
         allow_retry: sim.config.allow_retry ?? true,
         is_leveling: sim.config.purpose === 'nivelamento',
@@ -878,6 +882,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
         exclude_foreign_language: sim.config.exclude_foreign_language ?? false,
         total_points: sim.config.total_points ?? null,
         passing_score_pct: sim.config.passing_score_pct ?? null,
+        starts_day_only: sim.config.starts_day_only === true,
+        ends_day_only: sim.config.ends_day_only === true,
       });
       setShowForm(true);
   }
@@ -1315,6 +1321,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 <DateTimeField
                   label="Início"
                   allowDayOnly="start"
+                  dayOnly={form.starts_day_only}
+                  onDayOnlyChange={(v) => setForm((f) => ({ ...f, starts_day_only: v }))}
                   value={form.starts_at}
                   onChange={(v) => setForm((f) => ({ ...f, starts_at: v }))}
                   labelClassName={labelCls}
@@ -1325,6 +1333,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 <DateTimeField
                   label="Fim"
                   allowDayOnly="end"
+                  dayOnly={form.ends_day_only}
+                  onDayOnlyChange={(v) => setForm((f) => ({ ...f, ends_day_only: v }))}
                   hint={modality === 'printed' ? '(opcional)' : undefined}
                   value={form.ends_at}
                   minDateTime={form.starts_at}
@@ -1829,10 +1839,10 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                         <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400">
                           <span className="flex items-center gap-1">
                             <CalendarDays className="h-3.5 w-3.5" />
-                            Início: {formatScheduleBR(sim.starts_at, 'start', '2-digit')}
+                            Início: {formatScheduleBR(sim.starts_at, dayOnlyFlags(sim.config).start, '2-digit')}
                           </span>
                           {sim.ends_at && (
-                            <span>Fim: {formatScheduleBR(sim.ends_at, 'end', '2-digit')}</span>
+                            <span>Fim: {formatScheduleBR(sim.ends_at, dayOnlyFlags(sim.config).end, '2-digit')}</span>
                           )}
                         </div>
                       </div>
@@ -2599,8 +2609,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 <p><span className="font-semibold">Formato:</span> {formatLabel(form.bank, form.format)}</p>
                 <p><span className="font-semibold">Questões:</span> {form.qty}</p>
                 <p><span className="font-semibold">Dificuldade:</span> {DIFFICULTY_LABELS[form.difficulty] ?? form.difficulty}</p>
-                <p><span className="font-semibold">Início:</span> {form.starts_at ? formatScheduleBR(form.starts_at, 'start', '2-digit') : '—'}</p>
-                <p><span className="font-semibold">Fim:</span> {form.ends_at ? formatScheduleBR(form.ends_at, 'end', '2-digit') : '—'}</p>
+                <p><span className="font-semibold">Início:</span> {form.starts_at ? formatScheduleBR(form.starts_at, form.starts_day_only, '2-digit') : '—'}</p>
+                <p><span className="font-semibold">Fim:</span> {form.ends_at ? formatScheduleBR(form.ends_at, form.ends_day_only, '2-digit') : '—'}</p>
                 <p><span className="font-semibold">Refazer:</span> {form.allow_retry ? 'Permitido' : 'Desativado'}</p>
                 <p><span className="font-semibold">Distribuição:</span> {form.same_for_all_students ? 'Mesmo simulado para todos' : 'Simulado individual por aluno'}</p>
                 {form.bank === 'UEG' && (

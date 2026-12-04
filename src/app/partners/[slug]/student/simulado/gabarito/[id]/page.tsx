@@ -91,7 +91,7 @@ function Sheet() {
       </Link>
       <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{sim.title}</h1>
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-        {sim.qty} questões · {sim.status === 'scheduled' ? `abre em ${formatScheduleBR(sim.starts_at, 'start')}` : sim.ends_at ? `envio até ${formatScheduleBR(sim.ends_at, 'end')}` : 'cartão-resposta'}
+        {sim.qty} questões · {sim.status === 'scheduled' ? `abre em ${formatScheduleBR(sim.starts_at, sim.starts_day_only === true)}` : sim.ends_at ? `envio até ${formatScheduleBR(sim.ends_at, sim.ends_day_only === true)}` : 'cartão-resposta'}
       </p>
 
       {submitted && (
@@ -122,7 +122,7 @@ function Sheet() {
 
       {sim.status === 'scheduled' ? (
         <p className="mt-6 rounded-xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">
-          O cartão-resposta abre em {formatScheduleBR(sim.starts_at, 'start')}.
+          O cartão-resposta abre em {formatScheduleBR(sim.starts_at, sim.starts_day_only === true)}.
         </p>
       ) : (
         <ol className="mt-5 grid gap-1.5 sm:grid-cols-2">

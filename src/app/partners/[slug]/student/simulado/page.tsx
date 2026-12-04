@@ -46,7 +46,7 @@ import { toast } from 'sonner'
 import { ModuleGuard } from '@/components/partners/ModuleGuard'
 import { RevealGroup, RevealItem, ElevatedCard, SectionTitle, KpiCard } from '@/components/partners/founder-ui'
 import { NovoSimuladoWizard } from '@/components/partners/simulado/NovoSimuladoWizard'
-import { formatScheduleBR } from '@/lib/schedule-date'
+import { dayOnlyFlags, formatScheduleBR } from '@/lib/schedule-date'
 import { DateTile, DeltaChip, RecordsPodium, ScoreRing, type Tone } from '@/components/partners/simulado/SimuladoPanels'
 import { type ApiComposition, type Composicao, composicaoToApiCompositions } from '@/lib/simuladoComposicao'
 import { VESTIBULAR_BANK_OPTIONS as BANK_OPTIONS } from '@/lib/simuladoBanks'
@@ -2342,7 +2342,7 @@ export default function SimuladoPage() {
                   <li key={sim.id} className="py-4 first:pt-1 last:pb-1">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                       <div className="flex min-w-0 flex-1 items-start gap-4">
-                      <DateTile iso={sim.starts_at} tone={tone} />
+                      <DateTile iso={sim.starts_at} tone={tone} dayOnly={dayOnlyFlags(sim.config).start} />
                       <div className="min-w-0 flex-1">
                         <h3 className="min-w-0 break-words text-[15px] font-bold leading-snug text-slate-900 dark:text-white">{sim.title}</h3>
                         <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -2353,7 +2353,7 @@ export default function SimuladoPage() {
                           {Boolean(sim.config.time_limit_secs) && (
                             <span>⏱ {Math.round(Number(sim.config.time_limit_secs) / 60)} min</span>
                           )}
-                          {sim.ends_at && <span>Término: {formatScheduleBR(sim.ends_at, 'end')}</span>}
+                          {sim.ends_at && <span>Término: {formatScheduleBR(sim.ends_at, dayOnlyFlags(sim.config).end)}</span>}
                           {(isPrinted || isHybrid) && sim.location_name && (
                             <span className="inline-flex items-center gap-1 font-semibold text-violet-600 dark:text-violet-300">
                               📍 {sim.location_name}
