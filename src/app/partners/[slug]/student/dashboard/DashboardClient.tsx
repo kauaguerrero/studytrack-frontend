@@ -142,7 +142,8 @@ interface DashboardKpis {
   questions_7d: number;
   questions_prev_7d: number;
   active_days_7d: number;
-  weakest: { subject: string; accuracy: number; answers: number } | null;
+  weakest: { subject: string; accuracy: number; answers: number; errors_pending?: number } | null;
+  errors_pending?: number;
   last_simulado: { accuracy: number | null; delta: number | null; tri_score: number | null; total_questions: number } | null;
 }
 
@@ -915,6 +916,15 @@ export function DashboardClient({
     setLevelUp(null);
   }, [levelUp, levelSeenKey]);
   const [avisosVisible, setAvisosVisible] = useState(false);
+  const hasMission = !!(dailyMission?.available && dailyMission.mission);
+  // "Começar agora" leva para a primeira ação que falta.
+  const missionNextHref = (() => {
+    const next = (dailyMission?.actions ?? []).find((a) => !a.done)?.type;
+    if (next === 'reviews') return `/partners/${slug}/student/cronograma`;
+    if (next === 'errors') return `/partners/${slug}/student/meus-erros`;
+    if (next === 'simulado') return `/partners/${slug}/student/simulado`;
+    return `/partners/${slug}/student/banco-de-questoes`;
+  })();
   const monthLabel = summary?.month_label ?? '';
   const shieldCount = summary?.shield_count ?? 0;
   const hasShield = shieldCount > 0;
@@ -1167,11 +1177,12 @@ export function DashboardClient({
               title="Ponto fraco"
               value={kpis?.weakest?.subject ?? (kpis ? 'Sem dados' : '—')}
               subtitle={kpis?.weakest
-                ? `${kpis.weakest.accuracy}% de acerto em 30 dias · treinar agora`
+                ? `${kpis.weakest.accuracy}% de acerto em 30 dias${kpis.weakest.errors_pending ? ` · ${kpis.weakest.errors_pending} ${kpis.weakest.errors_pending === 1 ? 'erro' : 'erros'} para refazer` : ' · treinar agora'}`
+                : kpis?.errors_pending ? `${kpis.errors_pending} ${kpis.errors_pending === 1 ? 'erro' : 'erros'} para refazer em Meus erros`
                 : kpis ? 'Faça 10+ questões de uma matéria' : undefined}
               loading={kpis === null && !org.is_mock}
               icon={Flame}
-              href={kpis?.weakest
+              href={kpis?.weakest && !kpis.weakest.errors_pending
                 ? `/partners/${slug}/student/banco-de-questoes?subject=${encodeURIComponent(kpis.weakest.subject)}`
                 : `/partners/${slug}/student/meus-erros`}
               accentColor="#ef4444"
@@ -1219,9 +1230,11 @@ export function DashboardClient({
             </RevealItem>
           )}
 
-          {/* ── Hábito (sequência) + avisos da escola ─────────────────────── */}
+          {/* ── Sequência + missão do dia (esquerda) e avisos da escola (direita).
+               Sem avisos, Sequência e missão dividem a linha (1/3 + 2/3). ── */}
           <RevealItem className="grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4">
-            <div className={avisosVisible ? '' : 'lg:col-span-3'}>
+            <div className={avisosVisible ? 'flex flex-col gap-3 lg:gap-4' : 'contents'}>
+            <div className={!avisosVisible && !hasMission ? 'lg:col-span-3' : ''}>
             <KpiCard
               title="Sequência"
               value={effectiveCurrentStreak}
@@ -1259,6 +1272,62 @@ export function DashboardClient({
                 />
               }
             />
+            </div>
+            {hasMission && dailyMission?.mission && (
+              <div className={avisosVisible ? 'flex-1' : 'lg:col-span-2'}>
+              <ElevatedCard accentColor="#f59e0b" className="h-full">
+                <div className="p-5">
+                  <SectionTitle
+                    kicker="Missão do dia"
+                    title={dailyMission.mission.title}
+                    hex="#f59e0b"
+                    colorVar="#f59e0b"
+                    action={
+                      dailyMission.completed ? (
+                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Concluída · +{dailyMission.mission.bonus_points} pts
+                        </span>
+                      ) : (
+                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
+                          <Swords className="h-3.5 w-3.5" />
+                          +{dailyMission.mission.bonus_points} pts
+                        </span>
+                      )
+                    }
+                  />
+                  <p className="mb-3 text-[13px] text-slate-500 dark:text-white/40">
+                    {dailyMission.mission.description}
+                  </p>
+                  <ul className="space-y-2">
+                    {(dailyMission.actions ?? []).map((action) => (
+                      <li key={action.type} className="flex items-center gap-2.5">
+                        {action.done ? (
+                          <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-emerald-500" />
+                        ) : (
+                          <Circle className="h-4.5 w-4.5 shrink-0 text-slate-300 dark:text-white/20" />
+                        )}
+                        <span className={`text-[13px] font-medium ${action.done ? 'text-slate-400 line-through dark:text-white/30' : 'text-slate-700 dark:text-white/70'}`}>
+                          {action.qty} {action.label}
+                        </span>
+                        <span className="ml-auto text-[12px] font-bold tabular-nums text-slate-400 dark:text-white/30">
+                          {action.progress}/{action.qty}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {!dailyMission.completed && (
+                    <Link
+                      href={missionNextHref}
+                      className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] font-bold text-amber-600 hover:underline dark:text-amber-400"
+                    >
+                      Começar agora <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  )}
+                </div>
+              </ElevatedCard>
+              </div>
+            )}
             </div>
             <div className={avisosVisible ? 'lg:col-span-2' : 'hidden'}>
               <DashboardAnnouncements onVisibleChange={setAvisosVisible} />
@@ -1383,63 +1452,6 @@ export function DashboardClient({
             </ElevatedCard>
             </Link>
           </RevealItem>
-
-          {/* ── 2.5 Missão do dia — checklist (de propósito NÃO é mais uma barra) ── */}
-          {dailyMission?.available && dailyMission.mission && (
-            <RevealItem>
-              <ElevatedCard accentColor="#f59e0b">
-                <div className="p-5">
-                  <SectionTitle
-                    kicker="Missão do dia"
-                    title={dailyMission.mission.title}
-                    hex="#f59e0b"
-                    colorVar="#f59e0b"
-                    action={
-                      dailyMission.completed ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          Concluída · +{dailyMission.mission.bonus_points} pts
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
-                          <Swords className="h-3.5 w-3.5" />
-                          +{dailyMission.mission.bonus_points} pts
-                        </span>
-                      )
-                    }
-                  />
-                  <p className="mb-3 text-[13px] text-slate-500 dark:text-white/40">
-                    {dailyMission.mission.description}
-                  </p>
-                  <ul className="space-y-2">
-                    {(dailyMission.actions ?? []).map((action) => (
-                      <li key={action.type} className="flex items-center gap-2.5">
-                        {action.done ? (
-                          <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-emerald-500" />
-                        ) : (
-                          <Circle className="h-4.5 w-4.5 shrink-0 text-slate-300 dark:text-white/20" />
-                        )}
-                        <span className={`text-[13px] font-medium ${action.done ? 'text-slate-400 line-through dark:text-white/30' : 'text-slate-700 dark:text-white/70'}`}>
-                          {action.qty} {action.label}
-                        </span>
-                        <span className="ml-auto text-[12px] font-bold tabular-nums text-slate-400 dark:text-white/30">
-                          {action.progress}/{action.qty}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  {!dailyMission.completed && (
-                    <Link
-                      href={`/partners/${slug}/student/banco-de-questoes`}
-                      className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] font-bold text-amber-600 hover:underline dark:text-amber-400"
-                    >
-                      Começar agora <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  )}
-                </div>
-              </ElevatedCard>
-            </RevealItem>
-          )}
 
           {/* ── 3. Feed de atividades ────────────────────────────────────────── */}
           <RevealItem>
