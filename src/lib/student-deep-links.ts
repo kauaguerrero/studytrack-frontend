@@ -24,7 +24,6 @@ const STATIC: Deep[] = [
   { parent: 'perfil', label: 'Conquistas', path: 'perfil?tab=achievements', icon: Trophy, keywords: 'medalhas insignias' },
   { parent: 'perfil', label: 'Meu plano', path: 'perfil?tab=plan', icon: WalletCards, keywords: 'plano beneficios creditos redacoes restantes' },
   { parent: 'perfil', label: 'Jornada acadêmica', path: 'perfil?tab=journey', icon: GraduationCap, keywords: 'curso alvo faculdade instituicao vestibular concurso fase' },
-  { parent: 'perfil', label: 'Rotina de estudos', path: 'perfil?tab=routine', icon: Clock, keywords: 'ritmo periodo dias por semana horas por dia meta pontos' },
   { parent: 'perfil', label: 'Acesso e segurança', path: 'perfil?tab=security', icon: Shield, keywords: 'senha trocar senha email login sessoes ativas sair dos aparelhos' },
   { parent: 'perfil', label: 'Preferências', path: 'perfil?tab=preferences', icon: Settings, keywords: 'tema escuro claro aparencia notificacoes exportar dados lgpd' },
   // Simulados

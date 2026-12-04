@@ -617,7 +617,9 @@ export function DashboardClient({
           // ":v2" força um reset silencioso único (uma vez, em todo navegador)
           // pra quem foi bombardeado por conquistas retroativas antes desta
           // correção — depois disso a chave nunca mais precisa mudar.
-          const seenKey = `st:achievements-seen:v2:${slug}:${userId}`;
+          // ":v3" (03/12/2026): a leva de +35 conquistas desbloqueia várias de uma
+          // vez pra quem já cumpria — o reset evita uma fila de popups retroativos.
+          const seenKey = `st:achievements-seen:v3:${slug}:${userId}`;
           let seenIds: string[] = [];
           try {
             seenIds = JSON.parse(window.localStorage.getItem(seenKey) ?? '[]');
