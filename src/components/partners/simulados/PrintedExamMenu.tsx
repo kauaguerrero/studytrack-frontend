@@ -2,9 +2,11 @@
 
 // Um botão só para a prova impressa (04/12/2026): abre um menu com "Baixar
 // provas (.zip)" e "Cartões-resposta com nome". O menu é `fixed` (calculado a
-// partir do botão) para não ser cortado pelo overflow dos cards.
+// partir do botão) e vai num portal no <body>: dentro do card, um ancestral
+// com transform faria o `fixed` se posicionar relativo a ele (menu longe do botão).
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, FileText, IdCard } from 'lucide-react';
 
 interface Props {
@@ -69,7 +71,7 @@ export function PrintedExamMenu({ onDownload, onNamedSheets, downloading = false
           : <FileText className="h-4 w-4" />}
         <ChevronDown className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && pos && (
+      {open && pos && createPortal(
         <div
           ref={menuRef}
           role="menu"
@@ -90,7 +92,8 @@ export function PrintedExamMenu({ onDownload, onNamedSheets, downloading = false
               <span className="block text-xs text-slate-500 dark:text-white/50">Cadastre os candidatos e baixe um cartão por pessoa</span>
             </span>
           </button>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
