@@ -284,6 +284,11 @@ export default function PerfilPage() {
   useEffect(() => {
     if (cameFromCompletionNudge) setActiveTab('personal')
   }, [cameFromCompletionNudge])
+  // Idem para ?tab= vindo da busca do menu (ex.: "senha" → Acesso e segurança).
+  const tabFromQuery = searchParams.get('tab')
+  useEffect(() => {
+    if (isValidTab(tabFromQuery)) setActiveTab(tabFromQuery)
+  }, [tabFromQuery])
 
   // Affordance da navegação de abas no mobile (rolagem horizontal): a setinha
   // some sozinha assim que o aluno rolar uma vez — depois disso o degradê nas

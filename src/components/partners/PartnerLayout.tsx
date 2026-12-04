@@ -4,6 +4,7 @@
 import { Fragment, ReactNode, useEffect, useState, useRef } from 'react';
 import { motion, useReducedMotion, useAnimation } from 'framer-motion';
 import Link from 'next/link';
+import { studentDeepLinks } from '@/lib/student-deep-links';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -479,15 +480,15 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     ...(perm('ranking_enabled') ? [{ section: 'Minha evolução', href: `/partners/${org.slug}/student/ranking`, icon: Trophy, label: 'Ranking', shortLabel: 'Ranking' }] : []),
     ...(perm('titulos_enabled') ? [{ section: 'Minha evolução', href: `/partners/${org.slug}/student/titulos`, icon: BadgeCheck, label: 'Títulos', shortLabel: 'Título' }] : []),
     // Minha escola (sem título, separada por uma linha) — os sites que a escola
-    // indica ficam juntos em "Links da escola" (uma página). Perfil abre pelo
-    // avatar no rodapé da barra; segue na busca do menu.
+    // indica ficam juntos em "Links da escola" (uma página).
     ...(schoolLinks.length > 0 ? [{ section: 'Minha escola', quietSection: true, href: `/partners/${org.slug}/student/links`, icon: Link2, label: 'Links da escola', shortLabel: 'Links' }] : []),
     ...(perm('integracoes_enabled', false) && perm('financeiro_enabled', false)
       ? [{ section: 'Minha escola', quietSection: true, href: `/partners/${org.slug}/student/financeiro`, icon: Wallet, label: 'Financeiro', shortLabel: 'Financeiro' }]
       : whatsappHref(org.whatsapp_finance) ? [{ section: 'Minha escola', quietSection: true, href: whatsappHref(org.whatsapp_finance)!, icon: Wallet, label: 'Financeiro', shortLabel: 'Financeiro', external: true }] : []),
     ...(whatsappHref(org.whatsapp_support) ? [{ section: 'Minha escola', quietSection: true, href: whatsappHref(org.whatsapp_support)!, icon: MessageCircle, label: 'WhatsApp da escola', shortLabel: 'WhatsApp', external: true }] : []),
     ...(perm('suporte_enabled') ? [{ section: 'Minha escola', quietSection: true, href: `/partners/${org.slug}/student/suporte`, icon: LifeBuoy, label: 'Suporte', shortLabel: 'Suporte' }] : []),
-    { section: 'Minha escola', quietSection: true, href: `/partners/${org.slug}/student/perfil`, icon: User, label: 'Perfil', shortLabel: 'Perfil', hideInSidebar: true },
+    // Perfil: último, sozinho, separado por uma linha
+    { section: 'Conta', quietSection: true, href: `/partners/${org.slug}/student/perfil`, icon: User, label: 'Perfil', shortLabel: 'Perfil' },
   ];
 
   const associatePerms = userProfile.associatePermissions ?? { can_correct: true, can_import: false, can_view_students: false };
@@ -523,6 +524,8 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
   // avatar no rodapé); a busca do menu continua com todos.
   const sidebarItems = navItems.filter((item) => !item.hideInSidebar);
   const studentProfileHref = variant === 'student' ? `/partners/${org.slug}/student/perfil` : null;
+  // Busca: itens do menu + (aluno) abas, subpáginas e matérias de dentro das páginas.
+  const searchItems = variant === 'student' ? [...navItems, ...studentDeepLinks(org.slug, navItems)] : navItems;
   const founderBottomHrefs = new Set([
     `/partners/${org.slug}/dashboard`,
     `/partners/${org.slug}/ranking`,
@@ -966,7 +969,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
         </Sheet>
       )}
 
-      <NavSearchDialog items={navItems} open={searchOpen} onOpenChange={setSearchOpen} />
+      <NavSearchDialog items={searchItems} open={searchOpen} onOpenChange={setSearchOpen} />
 
       {showPasswordModal && (
         <ForcePasswordChangeModal onSuccess={() => setPasswordModalDismissed(true)} />

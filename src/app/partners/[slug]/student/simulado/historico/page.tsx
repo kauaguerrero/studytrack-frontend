@@ -104,6 +104,11 @@ export default function SimuladoHistoricoPage() {
         const aba = searchParams.get('aba')
         return aba === 'externos' || aba === 'plataforma' ? aba : 'todos'
     })
+    // ?aba= vindo da busca do menu com a página já aberta
+    const abaFromQuery = searchParams.get('aba')
+    useEffect(() => {
+        if (abaFromQuery === 'externos' || abaFromQuery === 'plataforma') setTab(abaFromQuery)
+    }, [abaFromQuery])
     const [sessions, setSessions] = useState<SimuladoSession[]>([])
     const [page, setPage] = useState(1)
     const [totalPages, setTotalPages] = useState(1)
