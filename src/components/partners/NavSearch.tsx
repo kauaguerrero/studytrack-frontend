@@ -12,6 +12,10 @@ export interface SearchableNavItem {
   label: string;
   section?: string;
   external?: boolean;
+  /** Sinônimos extras deste item (além dos da rota). */
+  keywords?: string;
+  /** Atalho de dentro de uma página (aba, subpágina, filtro): só aparece buscando. */
+  deep?: boolean;
 }
 
 /** Palavras que as pessoas usam para procurar cada módulo (pelo fim da rota). */
@@ -60,14 +64,18 @@ function keywordsFor(href: string): string {
 /** Ordena: começa com o termo no nome > contém no nome > seção/sinônimo. Puro (testado). */
 export function searchNav<T extends SearchableNavItem>(items: T[], query: string): T[] {
   const q = fold(query);
-  if (!q) return items;
+  if (!q) return items.some((i) => i.deep) ? items.filter((i) => !i.deep) : items;
   const words = q.split(/\s+/);
   const scored: { item: T; score: number }[] = [];
   for (const item of items) {
     const label = fold(item.label);
-    const hay = `${label} ${fold(item.section ?? '')} ${keywordsFor(item.href)}`;
+    // atalho de dentro da página usa só os próprios sinônimos (senão "senha"
+    // traria todas as abas do Perfil, que herdam os sinônimos da página)
+    const routeWords = item.deep ? '' : keywordsFor(item.href);
+    const hay = `${label} ${fold(item.section ?? '')} ${routeWords} ${fold(item.keywords ?? '')}`;
     if (!words.every((w) => hay.includes(w))) continue;
-    const score = label.startsWith(q) ? 0 : label.includes(q) ? 1 : 2;
+    // itens do menu na frente dos atalhos de dentro das páginas, no mesmo nível
+    const score = (label.startsWith(q) ? 0 : label.includes(q) ? 1 : 2) * 2 + (item.deep ? 1 : 0);
     scored.push({ item, score });
   }
   return scored.sort((a, b) => a.score - b.score).map((s) => s.item);
@@ -157,7 +165,7 @@ export function NavSearchDialog({ items, open, onOpenChange }: {
         className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-900">
         <div className="flex items-center gap-2 border-b border-slate-100 px-4 dark:border-white/10">
           <Search className="h-4 w-4 shrink-0 text-slate-400" />
-          <input ref={inputRef} value={query} placeholder="Buscar módulo… (ex.: pagamento, avisos, simulado)"
+          <input ref={inputRef} value={query} placeholder={items.some((i) => i.deep) ? 'Buscar página, aba ou matéria… (ex.: senha, física, histórico)' : 'Buscar módulo… (ex.: pagamento, avisos, simulado)'}
             aria-label="Buscar módulo" role="combobox" aria-expanded aria-controls="nav-search-results"
             aria-activedescendant={results[active] ? `nav-search-${active}` : undefined}
             onChange={(e) => { setQuery(e.target.value); setActive(0); }}
@@ -188,7 +196,7 @@ export function NavSearchDialog({ items, open, onOpenChange }: {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-slate-900 dark:text-white">{item.label}</span>
-                    {item.section && <span className="block truncate text-xs text-slate-500 dark:text-white/45">{item.section}</span>}
+                    {item.section && <span className="block truncate text-xs text-slate-500 dark:text-white/45">{item.deep ? `Dentro de ${item.section}` : item.section}</span>}
                   </span>
                   {item.external ? <ArrowUpRight className="h-4 w-4 text-slate-400" />
                     : i === active && <CornerDownLeft className="h-4 w-4 text-slate-400" />}

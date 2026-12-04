@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Activity, User } from 'lucide-react';
+import { X, Activity, User, BookOpen, FileCheck, PenLine, Trophy, Users } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { getAchievementIcon, getDifficultyStyle } from '@/lib/achievement-icons';
 import { AchievementInfoModal } from './AchievementInfoModal';
@@ -71,6 +71,17 @@ function groupByDate(items: FeedItem[]): { label: string; items: FeedItem[] }[] 
   return groups;
 }
 
+// Filtro por tipo (03/12/2026). Parabéns recebidos contam como conquista.
+type FeedFilter = 'all' | 'question' | 'simulado' | 'essay' | 'achievement';
+const FILTERS: { key: FeedFilter; label: string; icon: typeof Activity }[] = [
+  { key: 'all', label: 'Tudo', icon: Activity },
+  { key: 'question', label: 'Questões', icon: BookOpen },
+  { key: 'simulado', label: 'Simulados', icon: FileCheck },
+  { key: 'essay', label: 'Redações', icon: PenLine },
+  { key: 'achievement', label: 'Conquistas', icon: Trophy },
+];
+const filterOf = (item: FeedItem): FeedFilter => (item.type === 'congrats_received' ? 'achievement' : item.type);
+
 function timeStr(ts?: string | null): string {
   if (!ts) return '';
   return new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -113,12 +124,12 @@ function renderActivityRow(item: FeedItem, i: number, onOpenAchievement: (item: 
     <div
       key={i}
       onClick={() => { if (isAchievement) onOpenAchievement(item); }}
-      className={`relative flex items-center h-[46px] rounded-[18px] border border-slate-200 dark:border-white/[0.12] bg-slate-50 dark:bg-white/[0.05] overflow-hidden ${isAchievement ? 'cursor-pointer transition-transform active:scale-[0.98]' : ''} ${achievementGlow}`}
+      className={`relative flex items-center h-[46px] sm:h-14 rounded-[18px] border border-slate-200 dark:border-white/[0.12] bg-slate-50 dark:bg-white/[0.05] overflow-hidden ${isAchievement ? 'cursor-pointer transition-transform active:scale-[0.98]' : ''} ${achievementGlow}`}
     >
-      <div className="absolute left-[13px] h-[22px] w-[22px] rounded-full overflow-hidden shrink-0 ring-1 ring-white/10">
+      <div className="absolute left-[13px] h-[22px] w-[22px] sm:left-4 sm:h-8 sm:w-8 rounded-full overflow-hidden shrink-0 ring-1 ring-white/10">
         {isAchievement && AchievementIcon ? (
           <div className={`w-full h-full flex items-center justify-center ${achievementStyle?.iconBg} ${achievementStyle?.iconText}`}>
-            <AchievementIcon className="h-3 w-3" />
+            <AchievementIcon className="h-3 w-3 sm:h-4 sm:w-4" />
           </div>
         ) : rowAvatar ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -132,17 +143,17 @@ function renderActivityRow(item: FeedItem, i: number, onOpenAchievement: (item: 
           </div>
         )}
       </div>
-      <div className="absolute left-[43px] right-16 top-1/2 -translate-y-1/2 flex items-baseline gap-1 leading-none">
-        <span className="text-[11px] text-slate-700 dark:text-white/85 whitespace-nowrap">
+      <div className="absolute left-[43px] sm:left-[60px] right-16 sm:right-20 top-1/2 -translate-y-1/2 flex items-baseline gap-1 leading-none">
+        <span className="text-[11px] sm:text-[13px] text-slate-700 dark:text-white/85 whitespace-nowrap">
           {rowName} {verb}
         </span>
         {actionLabel && (
-          <span className="text-[12px] font-bold tracking-[-0.35px] truncate" style={{ color: 'var(--brand-ink, var(--brand-primary))' }}>
+          <span className="text-[12px] sm:text-[14px] font-bold tracking-[-0.35px] truncate" style={{ color: 'var(--brand-ink, var(--brand-primary))' }}>
             {actionLabel}
           </span>
         )}
       </div>
-      <p className="absolute bottom-[7px] right-[12px] text-[6.8px] font-bold text-slate-400 dark:text-white/50 leading-none">
+      <p className="absolute bottom-[7px] right-[12px] text-[6.8px] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:right-4 sm:text-[11px] sm:font-semibold font-bold text-slate-400 dark:text-white/50 leading-none">
         {timeStr(item.timestamp)}
       </p>
     </div>
@@ -187,7 +198,20 @@ export function ActivityHistoryModal({ onClose }: Props) {
     return () => document.removeEventListener('keydown', handleKey);
   }, [onClose]);
 
-  const groups = groupByDate(feed);
+  const [filter, setFilter] = useState<FeedFilter>('all');
+  const stats = useMemo(() => {
+    const c = { question: 0, simulado: 0, essay: 0, achievement: 0 };
+    for (const it of feed) {
+      const f = filterOf(it);
+      if (f === 'question') c.question += it.question_count ?? 1;
+      else if (f !== 'all') c[f] += 1;
+    }
+    const peers = new Set(feed.filter((it) => it.type !== 'congrats_received' && it.student_id).map((it) => it.student_id));
+    return { ...c, peers: peers.size };
+  }, [feed]);
+  const filtered = filter === 'all' ? feed : feed.filter((it) => filterOf(it) === filter);
+  const groups = groupByDate(filtered);
+  const countFor = (k: FeedFilter) => (k === 'all' ? feed.length : feed.filter((it) => filterOf(it) === k).length);
 
   return (
     <AnimatePresence>
@@ -210,8 +234,8 @@ export function ActivityHistoryModal({ onClose }: Props) {
         onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}
       >
         <motion.div
-          className="w-full max-w-sm overflow-hidden rounded-2xl shadow-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/[0.08]"
-          style={{ maxHeight: 'min(92dvh, 680px)' }}
+          className="flex w-full max-w-sm sm:max-w-4xl flex-col overflow-hidden rounded-2xl shadow-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/[0.08]"
+          style={{ maxHeight: 'min(92dvh, 760px)' }}
           initial={{ y: 24, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 24, opacity: 0 }}
@@ -227,7 +251,7 @@ export function ActivityHistoryModal({ onClose }: Props) {
               >
                 <Activity className="h-2.5 w-2.5" style={{ color: 'var(--brand-ink, var(--brand-primary))' }} />
               </div>
-              <h3 className="text-sm font-extrabold text-slate-800 dark:text-white">
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-800 dark:text-white">
                 Atividades de {monthLabel}
               </h3>
             </div>
@@ -240,14 +264,64 @@ export function ActivityHistoryModal({ onClose }: Props) {
             </button>
           </div>
 
+          <div className="flex min-h-0 flex-1">
+          {/* Lateral (desktop): resumo do mês + filtro */}
+          <aside className="hidden w-64 shrink-0 flex-col gap-5 border-r border-slate-200 p-5 dark:border-white/[0.08] sm:flex">
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                ['Questões', stats.question],
+                ['Simulados', stats.simulado],
+                ['Redações', stats.essay],
+                ['Conquistas', stats.achievement],
+              ] as const).map(([label, n]) => (
+                <div key={label} className="rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/[0.04]">
+                  <p className="text-lg font-black tabular-nums text-slate-900 dark:text-white">{loading ? '–' : n.toLocaleString('pt-BR')}</p>
+                  <p className="text-[11px] font-semibold text-slate-500 dark:text-white/45">{label}</p>
+                </div>
+              ))}
+            </div>
+            {!loading && stats.peers > 0 && (
+              <p className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-white/50">
+                <Users className="h-4 w-4" /> {stats.peers} {stats.peers === 1 ? 'colega ativo' : 'colegas ativos'} no mês
+              </p>
+            )}
+            <nav className="flex flex-col gap-1" aria-label="Filtrar atividades">
+              {FILTERS.map(({ key, label, icon: Icon }) => (
+                <button key={key} type="button" onClick={() => setFilter(key)} aria-pressed={filter === key}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold transition-colors ${
+                    filter === key
+                      ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                      : 'text-slate-600 hover:bg-slate-100 dark:text-white/70 dark:hover:bg-white/[0.06]'
+                  }`}>
+                  <Icon className="h-4 w-4" />
+                  <span className="flex-1">{label}</span>
+                  <span className="text-xs tabular-nums opacity-60">{loading ? '' : countFor(key)}</span>
+                </button>
+              ))}
+            </nav>
+          </aside>
+
           {/* Body */}
-          <div className="overflow-y-auto px-4 py-3 space-y-4" style={{ maxHeight: 'min(72dvh, 560px)' }}>
+          <div className="min-w-0 flex-1 overflow-y-auto px-4 py-3 sm:px-6 sm:py-5 space-y-4" style={{ maxHeight: 'min(72dvh, 600px)' }}>
+            {/* Filtro (celular) */}
+            <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:hidden">
+              {FILTERS.map(({ key, label }) => (
+                <button key={key} type="button" onClick={() => setFilter(key)} aria-pressed={filter === key}
+                  className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold ${
+                    filter === key ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 text-slate-600 dark:bg-white/[0.06] dark:text-white/70'
+                  }`}>
+                  {label}
+                </button>
+              ))}
+            </div>
             {loading ? (
               <div className="flex flex-col gap-2 py-2">
                 {[...Array(6)].map((_, i) => (
                   <div key={i} className="h-[46px] rounded-[18px] bg-slate-100 dark:bg-white/5 animate-pulse" />
                 ))}
               </div>
+            ) : filtered.length === 0 && feed.length > 0 ? (
+              <p className="py-10 text-center text-[12px] sm:text-sm text-slate-400 dark:text-white/40">Nada desse tipo neste mês.</p>
             ) : feed.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-10 gap-2">
                 <Activity className="h-8 w-8 text-slate-300 dark:text-white/20" />
@@ -258,7 +332,7 @@ export function ActivityHistoryModal({ onClose }: Props) {
             ) : (
               groups.map((group) => (
                 <div key={group.label} className="flex flex-col gap-2">
-                  <p className="text-[9.5px] font-bold uppercase tracking-[1.4px] text-slate-400 dark:text-white/30 capitalize">
+                  <p className="text-[9.5px] sm:text-[11px] font-bold uppercase tracking-[1.4px] text-slate-400 dark:text-white/30 capitalize">
                     {group.label}
                   </p>
                   {group.items.map((item, i) => renderActivityRow(item, i, setAchievementModalItem))}
@@ -267,10 +341,12 @@ export function ActivityHistoryModal({ onClose }: Props) {
             )}
           </div>
 
+          </div>
+
           {/* Footer */}
           <div className="border-t border-slate-200 dark:border-white/[0.08] px-4 py-3">
             <p className="text-center text-[10.5px] text-slate-400 dark:text-white/30">
-              Mostrando todas as atividades de {monthLabel}
+              {filter === 'all' ? 'Mostrando todas as atividades' : `Mostrando só ${FILTERS.find((f) => f.key === filter)?.label.toLowerCase()}`} de {monthLabel}
             </p>
           </div>
         </motion.div>

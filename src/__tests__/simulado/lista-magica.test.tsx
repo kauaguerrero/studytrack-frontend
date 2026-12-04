@@ -35,7 +35,10 @@ describe('Lista mágica', () => {
       .mockResolvedValueOnce({ session_id: '11111111-1111-1111-1111-111111111111' });
     render(<ListaMagica />);
     expect(await screen.findByText('Funções')).toBeInTheDocument();
-    expect(screen.getByText(/semana de 23\/11/)).toBeInTheDocument();
+    expect(screen.getByText(/Lista mágica · semana de 23\/11/)).toBeInTheDocument();
+    // regra semanal explícita: semana de segunda a domingo e data da próxima lista
+    expect(screen.getByText(/Esta é a lista da semana de 23\/11 a 29\/11/)).toBeInTheDocument();
+    expect(screen.getByText('seg., 30/11')).toBeInTheDocument();
     expect(screen.getByText(/você errou recentemente/)).toBeInTheDocument();
     expect(screen.getByText(/seu nível ainda está baixo/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Começar a lista' }));

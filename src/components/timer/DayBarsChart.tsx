@@ -12,11 +12,13 @@ export function dailyAverage(days: { seconds: number }[]): number {
   return days.length ? days.reduce((s, d) => s + d.seconds, 0) / days.length : 0;
 }
 
-export function DayBarsChart({ days, color, height = 128, showWeekday = true }: {
+export function DayBarsChart({ days, color, height = 128, showWeekday = true, wide = false }: {
   days: { date: string; seconds: number }[];
   color: string;
   height?: number;
   showWeekday?: boolean;
+  /** Poucos dias (7) num card largo: barra ocupa ~3/4 do espaço do dia, sem os vãos grandes. */
+  wide?: boolean;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const valid = days.filter((d) => d.date.length === 10);
@@ -61,7 +63,7 @@ export function DayBarsChart({ days, color, height = 128, showWeekday = true }: 
                 </div>
                 );
               })()}
-              <div className="w-full max-w-[34px] rounded-md transition-all duration-300"
+              <div className={`rounded-md transition-all duration-300 ${wide ? 'w-[78%] max-w-[88px] rounded-lg' : 'w-full max-w-[34px]'}`}
                 style={{
                   height: `${Math.max(4, (d.seconds / max) * 100)}%`,
                   background: d.seconds ? `linear-gradient(180deg, ${color}, color-mix(in srgb, ${color} 60%, white))` : 'rgba(148,163,184,0.22)',

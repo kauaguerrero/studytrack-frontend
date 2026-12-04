@@ -37,7 +37,6 @@ import {
   AlertTriangle,
   GraduationCap,
   Camera,
-  Clock,
   Laptop,
   Download,
   Trash2,
@@ -46,14 +45,13 @@ import {
   WalletCards,
   Bell,
   Trophy,
-  Lock,
   ChevronRight,
   Circle,
   Eye,
   Sparkles,
 } from 'lucide-react'
 import { isPushSupported, hasActiveSubscription, requestAndSubscribe, disablePush } from '@/lib/push'
-import { getAchievementIcon, getDifficultyStyle, formatChancePct } from '@/lib/achievement-icons'
+import { AchievementsShowcase } from '@/components/partners/AchievementsShowcase'
 import { getAccountLevel } from '@/components/partners/gamification/titleSystem'
 
 /** Modelo 1:1 com a tabela profiles e resposta GET /api/account/profile */
@@ -123,9 +121,11 @@ interface StudentCurrentPlan {
   profile_plan_tier: string | null
 }
 
-type TabKey = 'personal' | 'achievements' | 'plan' | 'journey' | 'routine' | 'security' | 'preferences'
+// 'routine' (Rotina de estudos) saiu em 03/12/2026: só pré-preenchia o assistente do
+// cronograma, que já pergunta dias e horas. ?tab=routine antigo cai em Identidade.
+type TabKey = 'personal' | 'achievements' | 'plan' | 'journey' | 'security' | 'preferences'
 
-const VALID_TABS: readonly TabKey[] = ['personal', 'achievements', 'plan', 'journey', 'routine', 'security', 'preferences']
+const VALID_TABS: readonly TabKey[] = ['personal', 'achievements', 'plan', 'journey', 'security', 'preferences']
 
 function isValidTab(value: string | null): value is TabKey {
   return value !== null && (VALID_TABS as readonly string[]).includes(value)
@@ -284,6 +284,11 @@ export default function PerfilPage() {
   useEffect(() => {
     if (cameFromCompletionNudge) setActiveTab('personal')
   }, [cameFromCompletionNudge])
+  // Idem para ?tab= vindo da busca do menu (ex.: "senha" → Acesso e segurança).
+  const tabFromQuery = searchParams.get('tab')
+  useEffect(() => {
+    if (isValidTab(tabFromQuery)) setActiveTab(tabFromQuery)
+  }, [tabFromQuery])
 
   // Affordance da navegação de abas no mobile (rolagem horizontal): a setinha
   // some sozinha assim que o aluno rolar uma vez — depois disso o degradê nas
@@ -311,19 +316,10 @@ export default function PerfilPage() {
   const [focusArea, setFocusArea] = useState('')
   const [savingJourney, setSavingJourney] = useState(false)
 
-  // States - Rotina
-  const [studyPace, setStudyPace] = useState('')
-  const [studyPeriod, setStudyPeriod] = useState('')
-  const [daysPerWeek, setDaysPerWeek] = useState<number>(5)
-  const [hoursPerDay, setHoursPerDay] = useState<number>(2)
-  // Meta Pessoal de pontos do mês — null = sem meta. Exibida como barra própria
-  // no dashboard; nunca entra no cálculo de tier/ranking.
-  const [personalGoal, setPersonalGoal] = useState<number | null>(null)
   // Web push deste dispositivo (assinatura local + backend)
   const [pushEnabled, setPushEnabled] = useState(false)
   const [pushBusy, setPushBusy] = useState(false)
   const [pushSupported, setPushSupported] = useState(false)
-  const [savingRoutine, setSavingRoutine] = useState(false)
 
   // States - Segurança
   const [currentPassword, setCurrentPassword] = useState('')
@@ -424,11 +420,6 @@ export default function PerfilPage() {
     setTargetUniversity(p.target_university ?? '')
     setSchoolYear(p.school_year ?? '')
     setFocusArea(p.focus_area ?? 'enem_geral')
-    setStudyPace(p.study_pace ?? 'moderate')
-    setStudyPeriod(p.study_period ?? '')
-    setDaysPerWeek(typeof p.days_per_week === 'number' ? Math.min(7, Math.max(1, p.days_per_week)) : 5)
-    setHoursPerDay(typeof p.hours_per_day === 'number' ? Math.min(12, Math.max(1, p.hours_per_day)) : 2)
-    setPersonalGoal(typeof p.personal_monthly_goal === 'number' && p.personal_monthly_goal > 0 ? p.personal_monthly_goal : null)
   }, [profileResponse])
 
   // Sincroniza o tema do contexto com o valor salvo no banco — só quando ESSE
@@ -793,16 +784,6 @@ export default function PerfilPage() {
     setPopupPrefSaving,
   )
 
-  const handleSaveRoutine = () => {
-    handleUpdateProfile({
-      study_pace: studyPace || 'moderate',
-      study_period: studyPeriod || null,
-      days_per_week: daysPerWeek,
-      hours_per_day: hoursPerDay,
-      personal_monthly_goal: personalGoal,
-    }, setSavingRoutine)
-  }
-
   const handleSaveTheme = async (val: string) => {
     const next = val as 'light' | 'dark' | 'system'
     const previous = studentTheme
@@ -947,7 +928,6 @@ export default function PerfilPage() {
     { id: 'achievements' as const, label: 'Conquistas',          icon: Trophy        },
     { id: 'plan' as const,         label: 'Meu Plano',           icon: WalletCards   },
     { id: 'journey' as const,      label: 'Jornada Acadêmica',   icon: GraduationCap },
-    { id: 'routine' as const,      label: 'Rotina de Estudos',   icon: Clock         },
     { id: 'security' as const,     label: 'Acesso e Segurança',  icon: Shield        },
     { id: 'preferences' as const,  label: 'Preferências',        icon: Settings      },
   ]
@@ -1281,71 +1261,7 @@ export default function PerfilPage() {
                         ))}
                       </div>
                     ) : (
-                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        {achievements.map((a) => {
-                          const Icon = getAchievementIcon(a.icon)
-                          const pct = Math.min(100, Math.round((a.progress / a.target) * 100))
-                          // A cor da raridade só aparece desbloqueada — é a recompensa
-                          // visual do desbloqueio, não um spoiler de quão rara ela é.
-                          const style = a.unlocked ? getDifficultyStyle(a.difficulty) : null
-                          return (
-                            <div
-                              key={a.id}
-                              className={`relative overflow-hidden rounded-xl border p-4 transition-all ${
-                                style
-                                  ? `${style.cardBorder} ${style.cardBg} ${style.glow ?? ''}`
-                                  : a.hidden
-                                    ? 'border-dashed border-slate-300 bg-slate-50/50 dark:border-slate-700 dark:bg-white/[0.02]'
-                                    : 'border-slate-100 bg-slate-50 dark:border-slate-800 dark:bg-white/[0.03]'
-                              }`}
-                            >
-                              <div className="flex items-start gap-3">
-                                <div
-                                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                                    style
-                                      ? `${style.iconBg} ${style.iconText}`
-                                      : 'bg-slate-200/70 text-slate-400 dark:bg-white/10 dark:text-slate-500'
-                                  }`}
-                                >
-                                  {a.unlocked ? <Icon className="h-5 w-5" /> : <Lock className="h-4 w-4" />}
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                  <p className={`text-sm font-bold ${
-                                    a.unlocked
-                                      ? 'text-slate-900 dark:text-slate-50'
-                                      : a.hidden
-                                        ? 'tracking-[0.3em] text-slate-400 dark:text-slate-500'
-                                        : 'text-slate-500 dark:text-slate-400'
-                                  }`}>
-                                    {a.title}
-                                  </p>
-                                  <p className="mt-0.5 text-xs leading-snug text-slate-500 dark:text-slate-400">
-                                    {a.hidden ? 'Shhhhhh' : a.description}
-                                  </p>
-                                  {a.difficulty_label && formatChancePct(a.chance_pct) && (
-                                    <p className={`mt-1.5 text-[11px] font-bold ${style ? style.chanceText : 'text-slate-400 dark:text-slate-500'}`}>
-                                      {a.difficulty_label} · {formatChancePct(a.chance_pct)} de chance
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-                              {!a.unlocked && !a.hidden && (
-                                <div className="mt-3">
-                                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
-                                    <div
-                                      className="h-full rounded-full bg-slate-400 dark:bg-slate-500"
-                                      style={{ width: `${pct}%` }}
-                                    />
-                                  </div>
-                                  <p className="mt-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
-                                    {a.progress.toLocaleString('pt-BR')} / {a.target.toLocaleString('pt-BR')}
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          )
-                        })}
-                      </div>
+                      <AchievementsShowcase achievements={achievements} />
                     )}
                   </CardContent>
                 </Card>
@@ -1499,100 +1415,6 @@ export default function PerfilPage() {
                 </Card>
               )}
 
-              {/* ── TAB: ROTINA DE ESTUDOS ──────────────────────────────── */}
-              {activeTab === 'routine' && (
-                <Card className={sectionCardClassName}>
-                  <CardHeader className="border-b border-slate-100 dark:border-slate-800 px-5 pb-5 pt-6 sm:px-8 sm:pb-6 sm:pt-8">
-                    <CardTitle className="text-xl font-bold tracking-tight dark:text-slate-50">Rotina de Estudos</CardTitle>
-                    <CardDescription className="text-sm mt-1 dark:text-slate-400">
-                      Alinhe ritmo, dias e horas ao seu planejamento e complete seu perfil.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-8 px-5 pt-6 sm:px-8 sm:pt-8">
-                    <div className="space-y-2">
-                      <Label className="text-slate-700 dark:text-slate-200 font-bold">Ritmo de Estudo</Label>
-                      <Select value={studyPace || 'moderate'} onValueChange={setStudyPace}>
-                        <SelectTrigger className={`rounded-xl bg-slate-50/50 dark:bg-slate-800/50 dark:border-slate-700 dark:text-slate-100 ${focusRingStyle}`}>
-                          <SelectValue placeholder="Selecione o ritmo" />
-                        </SelectTrigger>
-                        <SelectContent className="rounded-xl">
-                          <SelectItem value="slow">🐢 Leve — poucas tarefas por dia</SelectItem>
-                          <SelectItem value="moderate">⚡ Médio — ritmo equilibrado</SelectItem>
-                          <SelectItem value="intense">🔥 Intenso — máximo aproveitamento</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="grid gap-6 sm:grid-cols-2">
-                      <div className="space-y-2">
-                        <Label className="text-slate-700 dark:text-slate-200 font-bold">Período preferido</Label>
-                        <Select value={studyPeriod || ''} onValueChange={setStudyPeriod}>
-                          <SelectTrigger className={`rounded-xl bg-slate-50/50 dark:bg-slate-800/50 dark:border-slate-700 dark:text-slate-100 ${focusRingStyle}`}>
-                            <SelectValue placeholder="Quando prefere estudar?" />
-                          </SelectTrigger>
-                          <SelectContent className="rounded-xl">
-                            <SelectItem value="morning">🌅 Manhã</SelectItem>
-                            <SelectItem value="afternoon">☀️ Tarde</SelectItem>
-                            <SelectItem value="evening">🌙 Noite</SelectItem>
-                            <SelectItem value="flexible">🔄 Flexível</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-slate-700 dark:text-slate-200 font-bold">Dias por semana</Label>
-                        <Select value={String(daysPerWeek)} onValueChange={(v) => setDaysPerWeek(parseInt(v, 10))}>
-                          <SelectTrigger className={`rounded-xl bg-slate-50/50 dark:bg-slate-800/50 dark:border-slate-700 dark:text-slate-100 ${focusRingStyle}`}>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent className="rounded-xl">
-                            {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                              <SelectItem key={n} value={String(n)}>{n} {n === 1 ? 'dia' : 'dias'}/semana</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <Label className="text-slate-700 dark:text-slate-200 font-bold">Horas por dia</Label>
-                      <Select value={String(hoursPerDay)} onValueChange={(v) => setHoursPerDay(parseInt(v, 10))}>
-                        <SelectTrigger className={`w-full rounded-xl bg-slate-50/50 sm:max-w-xs ${focusRingStyle}`}>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent className="rounded-xl">
-                          {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
-                            <SelectItem key={n} value={String(n)}>{n} h/dia</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label className="text-slate-700 dark:text-slate-200 font-bold">Meta Pessoal de pontos (mês)</Label>
-                      <Select
-                        value={personalGoal === null ? 'none' : String(personalGoal)}
-                        onValueChange={(v) => setPersonalGoal(v === 'none' ? null : parseInt(v, 10))}
-                      >
-                        <SelectTrigger className={`w-full rounded-xl bg-slate-50/50 dark:bg-slate-800/50 dark:border-slate-700 dark:text-slate-100 sm:max-w-xs ${focusRingStyle}`}>
-                          <SelectValue placeholder="Sem meta definida" />
-                        </SelectTrigger>
-                        <SelectContent className="rounded-xl">
-                          <SelectItem value="none">Sem meta</SelectItem>
-                          {[250, 500, 750, 1000, 1500, 2000].map((n) => (
-                            <SelectItem key={n} value={String(n)}>🎯 {n.toLocaleString('pt-BR')} pts/mês</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <p className="text-xs text-slate-400 dark:text-slate-500">
-                        Aparece como barra &quot;Meta Pessoal&quot; no seu dashboard. Não afeta ranking nem níveis.
-                      </p>
-                    </div>
-                  </CardContent>
-                  <CardFooter className="bg-slate-50/60 dark:bg-white/[0.03] px-5 py-4 sm:px-8 sm:py-5 flex justify-end">
-                    <BrandButton onClick={handleSaveRoutine} disabled={savingRoutine} color={BRAND_PRIMARY} hex={org.brand_primary} className="w-full px-8 sm:w-auto">
-                      {savingRoutine ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                      Salvar Rotina
-                    </BrandButton>
-                  </CardFooter>
-                </Card>
-              )}
 
               {/* ── TAB: ACESSO & SEGURANÇA ─────────────────────────────── */}
               {activeTab === 'security' && (

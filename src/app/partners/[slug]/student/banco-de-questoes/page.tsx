@@ -160,6 +160,11 @@ export default function BancoDeQuestoes() {
     const subject = searchParams.get('subject');
     return subject ? [subject] : [];
   });
+  // ?subject= vindo da busca do menu com a página já aberta (ex.: "física")
+  const subjectFromQuery = searchParams.get('subject');
+  useEffect(() => {
+    if (subjectFromQuery) setFilterSubjects([subjectFromQuery]);
+  }, [subjectFromQuery]);
 
   // Deep-link de report: quando ?question_id=UUID vem da página de reports do aluno,
   // exibe apenas essa questão específica (ignora filtros e paginação).

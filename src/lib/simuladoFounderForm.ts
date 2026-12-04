@@ -274,6 +274,9 @@ export const EMPTY_FORM = {
   // aluno (ver _compute_points_and_pass no backend).
   total_points: null as number | null,
   passing_score_pct: null as number | null,
+  // "Sem horário, só o dia" (config.starts_day_only / ends_day_only)
+  starts_day_only: false,
+  ends_day_only: false,
 };
 
 export type FounderSimuladoFormState = typeof EMPTY_FORM;

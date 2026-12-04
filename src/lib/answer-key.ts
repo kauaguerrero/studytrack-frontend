@@ -63,7 +63,7 @@ export interface AnswerKeySimulado {
   starts_at: string;
   ends_at: string | null;
   status: 'scheduled' | 'active' | 'ended';
-  config: { qty?: number; reveal?: 'after_submit' | 'after_end'; bank?: string; purpose?: 'nivelamento' };
+  config: { qty?: number; reveal?: 'after_submit' | 'after_end'; bank?: string; purpose?: 'nivelamento'; starts_day_only?: boolean; ends_day_only?: boolean };
 }
 
 export interface ResultsResponse {
@@ -92,7 +92,7 @@ export interface Graded {
 }
 
 export interface SheetResponse {
-  simulado: { id: string; title: string; starts_at: string; ends_at: string | null; status: AnswerKeySimulado['status']; qty: number; reveal: 'after_submit' | 'after_end' };
+  simulado: { id: string; title: string; starts_at: string; ends_at: string | null; status: AnswerKeySimulado['status']; qty: number; reveal: 'after_submit' | 'after_end'; starts_day_only?: boolean; ends_day_only?: boolean };
   items: { number: number; subject: string; discipline: string | null; annulled: boolean }[];
   submission: { session_id: string; answers: Record<string, Option>; completed_at: string; score: number; total: number } | null;
   result: Graded | null;

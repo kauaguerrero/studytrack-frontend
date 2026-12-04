@@ -5,13 +5,14 @@
 
 import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, MessageCircle, Wallet } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ExternalLink, Link2Off, Loader2, MessageCircle, School, Wallet } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { whatsappHref } from '@/lib/org-comms';
 import {
   formatBRL, formatDateBR, groupInstallments, integrationsFetch as productionintegrationsFetch, type Installment, type MyFinance,
 } from '@/lib/integrations';
-import { PageShell } from '@/components/partners/PageShell';
+import { PageShell, pageCard } from '@/components/partners/PageShell';
+import { StudentCpfCard } from '@/components/integrations/StudentCpfCard';
 
 const card = 'rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/5';
 
@@ -39,11 +40,11 @@ export function StudentFinance() {
   return (
     <PageShell
       variant={'student'}
-      kicker="Escola"
+      kicker="Minha escola"
       icon={Wallet}
       title="Financeiro"
       description="Suas parcelas, direto do sistema da escola."
-      actions={<>
+      actions={data && !data.linked ? undefined : <>
         {waButton}
       </>}
     >
@@ -53,13 +54,61 @@ export function StudentFinance() {
       ) : !data ? (
         <div className="mt-6 flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div>
       ) : !data.linked ? (
-        <p className={`${card} mt-6 text-sm text-slate-600 dark:text-white/70`}>
-          Seu cadastro ainda não foi ligado ao financeiro da escola. Fale com o financeiro para resolver.
-        </p>
+        <NotLinked financeHref={wa} schoolHref={whatsappHref(org.whatsapp_support ?? null)} />
       ) : (
         <FinanceBody data={data} />
       )}
     </PageShell>
+  );
+}
+
+// Cadastro ainda sem vínculo com o Galileu: explica o que falta e dá os
+// caminhos — mandar o CPF (a escola aprova e liga) ou falar com a escola.
+function NotLinked({ financeHref, schoolHref }: { financeHref: string | null; schoolHref: string | null }) {
+  return (
+    <div className={`${pageCard} mx-auto mt-2 max-w-2xl px-5 py-8 text-center sm:px-10 sm:py-10`}>
+      <div className="pointer-events-none absolute left-1/2 top-0 h-48 w-72 -translate-x-1/2 -translate-y-1/3 rounded-full blur-3xl"
+        style={{ background: 'color-mix(in srgb, var(--brand-primary) 14%, transparent)' }} />
+      <div className="relative">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[22px]"
+          style={{ background: 'color-mix(in srgb, var(--brand-primary) 12%, transparent)', color: 'var(--brand-ink, var(--brand-primary))' }}>
+          <Link2Off className="h-8 w-8" />
+        </div>
+        <h2 className="font-display mt-5 text-[24px] font-black leading-tight text-slate-900 dark:text-white">
+          Falta ligar o seu financeiro
+        </h2>
+        <p className="mx-auto mt-2 max-w-md text-[14.5px] leading-relaxed text-slate-600 dark:text-slate-400">
+          Seu cadastro ainda não foi ligado ao financeiro da escola. Quando estiver ligado, suas parcelas e boletos aparecem aqui.
+        </p>
+
+        {!financeHref && !schoolHref && (
+          <p className="mx-auto mt-5 inline-flex items-center gap-2 rounded-full bg-slate-100 px-4 py-2 text-[13px] font-semibold text-slate-600 dark:bg-white/5 dark:text-white/60">
+            <School className="h-4 w-4" /> Se precisar de ajuda, procure o financeiro na secretaria da escola.
+          </p>
+        )}
+        {(financeHref || schoolHref) && (
+          <div className="mt-7 flex flex-col items-stretch justify-center gap-3 sm:flex-row">
+            {financeHref && (
+              <a href={financeHref} target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-6 py-3.5 text-[15px] font-bold text-white shadow-lg shadow-emerald-600/25 transition-transform hover:scale-[1.02] hover:bg-emerald-700 active:scale-[0.98]">
+                <MessageCircle className="h-5 w-5" /> Falar com o financeiro
+              </a>
+            )}
+            {schoolHref && (
+              <a href={schoolHref} target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-[15px] font-bold text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                style={{ background: 'var(--brand-primary)' }}>
+                <School className="h-5 w-5" /> Falar com a escola
+              </a>
+            )}
+          </div>
+        )}
+
+        <div className="mt-8 rounded-2xl border border-slate-200 bg-slate-50/70 p-5 dark:border-white/10 dark:bg-white/[0.03]">
+          <StudentCpfCard bare />
+        </div>
+      </div>
+    </div>
   );
 }
 

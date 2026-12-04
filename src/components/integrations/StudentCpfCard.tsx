@@ -9,7 +9,7 @@ import { Clock, Loader2, ShieldCheck } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { formatCpfInput, integrationsFetch as productionintegrationsFetch, isValidCpf, type MyCpf } from '@/lib/integrations';
 
-export function StudentCpfCard() {
+export function StudentCpfCard({ bare = false }: { bare?: boolean } = {}) {
   const integrationsFetch = useClassesApi(productionintegrationsFetch);
   const { org } = useOrg();
   const [data, setData] = useState<MyCpf | null>(null);
@@ -37,7 +37,7 @@ export function StudentCpfCard() {
   };
 
   return (
-    <section aria-label="CPF para o financeiro" className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5 sm:p-6">
+    <section aria-label="CPF para o financeiro" className={bare ? 'text-left' : 'mt-5 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5 sm:p-6'}>
       <h3 className="text-base font-black text-slate-900 dark:text-white">CPF para o financeiro</h3>
       <p className="mt-1 text-sm text-slate-500 dark:text-white/55">
         A escola usa o CPF para ligar a sua conta às suas parcelas. Ele só vale depois que a escola aprova.

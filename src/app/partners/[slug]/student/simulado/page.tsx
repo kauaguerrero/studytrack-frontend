@@ -46,6 +46,8 @@ import { toast } from 'sonner'
 import { ModuleGuard } from '@/components/partners/ModuleGuard'
 import { RevealGroup, RevealItem, ElevatedCard, SectionTitle, KpiCard } from '@/components/partners/founder-ui'
 import { NovoSimuladoWizard } from '@/components/partners/simulado/NovoSimuladoWizard'
+import { dayOnlyFlags, formatScheduleBR } from '@/lib/schedule-date'
+import { DateTile, DeltaChip, RecordsPodium, ScoreRing, type Tone } from '@/components/partners/simulado/SimuladoPanels'
 import { type ApiComposition, type Composicao, composicaoToApiCompositions } from '@/lib/simuladoComposicao'
 import { VESTIBULAR_BANK_OPTIONS as BANK_OPTIONS } from '@/lib/simuladoBanks'
 import { deepLinkComposicao, parseSimuladoDeepLink } from '@/lib/cronograma'
@@ -638,6 +640,17 @@ export default function SimuladoPage() {
     metrics: { total_sessions: number; unique_students: number; avg_score_pct: number | null };
   }[]>([])
   const [nowTs, setNowTs] = useState<number>(Date.now())
+  const [showAllClassSims, setShowAllClassSims] = useState(false)
+  // Simulados da turma: por padrão só os de perto — os que terminaram há no
+  // máximo 2 semanas e os que começam em até 2 semanas (os abertos sempre).
+  const CLASS_SIM_WINDOW_MS = 14 * 24 * 60 * 60 * 1000
+  const isNearClassSim = (sim: { starts_at: string; ends_at: string | null; status: string }) => {
+    const start = new Date(sim.starts_at).getTime()
+    const end = sim.ends_at ? new Date(sim.ends_at).getTime() : start
+    if (start <= nowTs && (end > nowTs || (!sim.ends_at && sim.status === 'active'))) return true
+    if (end <= nowTs) return nowTs - end <= CLASS_SIM_WINDOW_MS
+    return start - nowTs <= CLASS_SIM_WINDOW_MS
+  }
   const [hybridConfirmSimId, setHybridConfirmSimId] = useState<string | null>(null)
   // Simulados UFG/UEG completo|linguagens têm um bloco de língua estrangeira —
   // o aluno escolhe antes de iniciar, igual escolheria no cartão-resposta da
@@ -1115,7 +1128,19 @@ export default function SimuladoPage() {
     })),
   ]
     .sort((a, b) => b.dateKey.localeCompare(a.dateKey))
-    .slice(0, 5)
+    .slice(0, 6)
+  // % de cada entrada e diferença para a anterior (a mais antiga seguinte na lista).
+  const recentPcts = recentEntries.map((entry) => {
+    if (entry.kind === 'external') {
+      const r = totalResult(entry.ext)
+      return r ? Math.round(r.pct) : null
+    }
+    return getSessionScopedStats(entry.session, pageBankFilter)?.percentage ?? entry.session.percentage ?? 0
+  })
+  const recentDelta = (i: number) => {
+    const cur = recentPcts[i], prev = recentPcts[i + 1]
+    return cur != null && prev != null ? cur - prev : null
+  }
   const rankingPos = rankingData?.user_position ?? null
   const nextTarget = (() => {
     const inc = bestPct < 50 ? 10 : bestPct <= 80 ? 5 : 3
@@ -2079,10 +2104,19 @@ export default function SimuladoPage() {
 
             {/* Simulados da Turma */}
             {scheduledSimulados.length > 0 && (
-              <RevealItem className="space-y-3">
-                <p className="text-xs font-bold uppercase tracking-widest text-slate-400 dark:text-white/40">
-                  Simulados da Turma
-                </p>
+              <RevealItem>
+              <ElevatedCard accentColor="var(--brand-primary)">
+              <div className="p-5 sm:p-6">
+                <SectionTitle
+                  kicker="Turma"
+                  title="Simulados da turma"
+                  hex={org.brand_primary}
+                  action={
+                    <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500 dark:bg-white/5 dark:text-white/50">
+                      {scheduledSimulados.length} {scheduledSimulados.length === 1 ? 'simulado' : 'simulados'}
+                    </span>
+                  }
+                />
                 {/* Modal de confirmação hybrid */}
                 <AnimatePresence>
                   {hybridConfirmSimId && (
@@ -2188,7 +2222,15 @@ export default function SimuladoPage() {
                   )}
                 </AnimatePresence>
 
-                {scheduledSimulados.map((sim) => {
+                <ul className="divide-y divide-slate-100 dark:divide-white/5">
+                {[...scheduledSimulados]
+                  // abertos primeiro, depois os próximos por data, e os encerrados por último
+                  .sort((a, b) => {
+                    const rank = (x: typeof a) => (x.ends_at && new Date(x.ends_at).getTime() <= nowTs ? 2 : x.status === 'active' ? 0 : 1)
+                    return rank(a) - rank(b) || a.starts_at.localeCompare(b.starts_at)
+                  })
+                  .filter((sim) => showAllClassSims || isNearClassSim(sim))
+                  .map((sim) => {
                   const isPrinted = sim.modality === 'printed'
                   const isHybrid  = sim.modality === 'hybrid'
                   const isAnswerKey = sim.modality === 'gabarito'
@@ -2197,29 +2239,25 @@ export default function SimuladoPage() {
 
                   // ── badges ─────────────────────────────────────────────────
                   let badge: React.ReactNode = null
-                  let borderCls = 'border-emerald-300/60 dark:border-emerald-500/30 bg-white dark:bg-slate-900'
+                  let tone: Tone = 'emerald'
 
                   if (isPrinted || isHybrid) {
                     if (hasPrintedSub) {
                       badge = <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">Corrigido pelo Professor</span>
-                      borderCls = 'border-emerald-300/60 dark:border-emerald-500/30 bg-white dark:bg-slate-900'
+                      tone = 'emerald'
                     } else if (isPast) {
                       badge = <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">Aguardando Correção</span>
-                      borderCls = 'border-amber-300/70 dark:border-amber-500/40 bg-amber-50/30 dark:bg-amber-500/5'
+                      tone = 'amber'
                     } else {
                       badge = <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${isHybrid ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300' : 'bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300'}`}>{isHybrid ? 'Híbrido' : 'Simulado Presencial'}</span>
-                      borderCls = isHybrid
-                        ? 'border-indigo-300/60 dark:border-indigo-500/30 bg-indigo-50/20 dark:bg-indigo-500/5'
-                        : 'border-violet-300/60 dark:border-violet-500/30 bg-violet-50/30 dark:bg-violet-500/5'
+                      tone = isHybrid ? 'indigo' : 'violet'
                     }
                   } else if (isAnswerKey) {
                     badge = <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">Cartão-resposta</span>
-                    borderCls = 'border-sky-300/60 dark:border-sky-500/30 bg-sky-50/20 dark:bg-sky-500/5'
+                    tone = 'sky'
                   } else {
                     badge = <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${sim.status === 'scheduled' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'}`}>{sim.status === 'scheduled' ? 'Agendado' : 'Ativo'}</span>
-                    borderCls = sim.status === 'scheduled'
-                      ? 'border-amber-300/70 dark:border-amber-500/40 bg-amber-50/30 dark:bg-amber-500/5'
-                      : 'border-emerald-300/60 dark:border-emerald-500/30 bg-white dark:bg-slate-900'
+                    tone = sim.status === 'scheduled' ? 'amber' : 'emerald'
                   }
 
                   // ── CTA ────────────────────────────────────────────────────
@@ -2299,21 +2337,23 @@ export default function SimuladoPage() {
                     )
                   }
 
+                  if (isPast && !hasPrintedSub) tone = 'slate'
                   return (
-                  <div key={sim.id} className={`overflow-hidden rounded-2xl border p-4 sm:p-5 ${borderCls}`}>
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <li key={sim.id} className="py-4 first:pt-1 last:pb-1">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                      <div className="flex min-w-0 flex-1 items-start gap-4">
+                      <DateTile iso={sim.starts_at} tone={tone} dayOnly={dayOnlyFlags(sim.config).start} />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="min-w-0 break-words text-[15px] font-bold leading-snug text-slate-900 dark:text-white">{sim.title}</h3>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
                           {badge}
-                          <h3 className="min-w-0 break-words text-base font-bold text-slate-900 dark:text-white">{sim.title}</h3>
                         </div>
                         <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                           <span className="break-words">{String(sim.config.bank ?? 'ENEM')} · {String(sim.config.qty ?? 10)} questões · {DIFFICULTY_LABELS[String(sim.config.difficulty ?? 'misto').toLowerCase()] ?? String(sim.config.difficulty ?? 'Misto')}</span>
-                          <span>Início: {formatDateTimeBR(sim.starts_at)}</span>
                           {Boolean(sim.config.time_limit_secs) && (
                             <span>⏱ {Math.round(Number(sim.config.time_limit_secs) / 60)} min</span>
                           )}
-                          {sim.ends_at && <span>Término: {formatDateTimeBR(sim.ends_at)}</span>}
+                          {sim.ends_at && <span>Término: {formatScheduleBR(sim.ends_at, dayOnlyFlags(sim.config).end)}</span>}
                           {(isPrinted || isHybrid) && sim.location_name && (
                             <span className="inline-flex items-center gap-1 font-semibold text-violet-600 dark:text-violet-300">
                               📍 {sim.location_name}
@@ -2335,12 +2375,28 @@ export default function SimuladoPage() {
                           </p>
                         )}
                       </div>
+                      </div>
                       {cta}
                     </div>
-                  </div>
+                  </li>
                   )
                 })}
-                <div className="h-px bg-slate-100 dark:bg-white/10" />
+                </ul>
+                {!showAllClassSims && !scheduledSimulados.some(isNearClassSim) && (
+                  <p className="py-3 text-[13px] text-slate-500 dark:text-white/50">
+                    Nenhum simulado da turma nas últimas ou nas próximas 2 semanas.
+                  </p>
+                )}
+                {scheduledSimulados.some((sim) => !isNearClassSim(sim)) && (
+                  <button type="button" onClick={() => setShowAllClassSims((v) => !v)}
+                    className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-bold hover:underline"
+                    style={{ color: 'var(--brand-ink, var(--brand-primary))' }}>
+                    {showAllClassSims ? 'Mostrar só as próximas 2 semanas' : `Ver todos os ${scheduledSimulados.length} simulados`}
+                    <ChevronDown size={14} className={showAllClassSims ? 'rotate-180 transition-transform' : 'transition-transform'} />
+                  </button>
+                )}
+              </div>
+              </ElevatedCard>
               </RevealItem>
             )}
 
@@ -2600,26 +2656,26 @@ export default function SimuladoPage() {
                   <SectionTitle kicker="Histórico" title="Últimos Simulados" hex={org.brand_primary} />
                   <Link href={`/partners/${slug}/student/simulado/historico`} className="text-xs font-bold text-slate-400 dark:text-white/40 hover:text-slate-700 dark:hover:text-white/70 transition-colors">Ver todos →</Link>
                 </div>
-                <div className="space-y-3">
-                  {recentEntries.map(entry => {
+                <ul className="divide-y divide-slate-100 dark:divide-white/5">
+                  {recentEntries.slice(0, 5).map((entry, idx) => {
                     if (entry.kind === 'external') {
                       const ext = entry.ext
                       const result = totalResult(ext)
                       const pct = result ? Math.round(result.pct) : null
                       return (
-                        <div key={entry.key} className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-200 dark:border-slate-700">
-                          <div className="flex-1 min-w-0">
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2">
-                              <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{ext.title}</span>
-                              <span className="shrink-0 rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">Externo</span>
-                              <span className="text-xs text-slate-400 flex items-center gap-1 shrink-0"><Clock size={11} />{formatDayBR(entry.dateKey, true)}</span>
-                              {result && <span className="text-xs text-slate-400 shrink-0">{result.correct}/{result.total} acertos</span>}
-                            </div>
-                            <div className="flex items-center gap-3">
-                              <div className="flex-1 bg-slate-200 dark:bg-slate-700 rounded-full h-1.5 overflow-hidden">
-                                {pct != null && <div className="h-1.5 rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: scoreBarColor(pct) }} />}
+                        <li key={entry.key} className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
+                          <div className="flex min-w-0 flex-1 items-center gap-4">
+                            <ScoreRing pct={pct} color={pct != null ? scoreRingColor(pct) : '#94a3b8'} />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                <span className="truncate text-[14.5px] font-bold text-slate-900 dark:text-slate-100">{ext.title}</span>
+                                <span className="shrink-0 rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">Externo</span>
+                                <DeltaChip delta={recentDelta(idx)} />
                               </div>
-                              <span className={`text-sm font-black shrink-0 ${pct != null ? scoreColor(pct) : 'text-slate-400'}`}>{pct != null ? `${pct}%` : '—'}</span>
+                              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-400">
+                                <span className="flex items-center gap-1"><Clock size={11} />{formatDayBR(entry.dateKey, true)}</span>
+                                {result && <span>{result.correct}/{result.total} acertos</span>}
+                              </div>
                             </div>
                           </div>
                           <Link href={`/partners/${slug}/student/simulado/historico?aba=externos`}
@@ -2627,24 +2683,25 @@ export default function SimuladoPage() {
                             style={{ color: 'var(--brand-ink, var(--brand-primary))', background: 'color-mix(in srgb, var(--brand-primary) 10%, transparent)' }}>
                             <ClipboardList size={13} /> Ver
                           </Link>
-                        </div>
+                        </li>
                       )
                     }
                     const session = entry.session
                     const pct = getSessionScopedStats(session, pageBankFilter)?.percentage ?? session.percentage ?? 0
                     return (
-                      <div key={session.id} className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700/50">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2">
-                            <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{getConfigLabel(session)}</span>
-                            <span className="text-xs text-slate-400 flex items-center gap-1 shrink-0"><Clock size={11} />{formatDate(session.started_at)}</span>
-                            {session.time_taken_secs > 0 && <span className="text-xs text-slate-400 flex items-center gap-1 shrink-0"><Zap size={11} />{formatDuration(session.time_taken_secs)}</span>}
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <div className="flex-1 bg-slate-200 dark:bg-slate-700 rounded-full h-1.5 overflow-hidden">
-                              <div className="h-1.5 rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: scoreBarColor(pct) }} />
+                      <li key={session.id} className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
+                        <div className="flex min-w-0 flex-1 items-center gap-4">
+                          <ScoreRing pct={pct} color={scoreRingColor(pct)} />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              <span className="truncate text-[14.5px] font-bold text-slate-900 dark:text-slate-100">{getConfigLabel(session)}</span>
+                              <DeltaChip delta={recentDelta(idx)} />
                             </div>
-                            <span className={`text-sm font-black shrink-0 ${scoreColor(pct)}`}>{pct}%</span>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-400">
+                              <span className="flex items-center gap-1"><Clock size={11} />{formatDate(session.started_at)}</span>
+                              {session.total_questions > 0 && <span>{session.score ?? 0}/{session.total_questions} acertos</span>}
+                              {session.time_taken_secs > 0 && <span className="flex items-center gap-1"><Zap size={11} />{formatDuration(session.time_taken_secs)}</span>}
+                            </div>
                           </div>
                         </div>
                         <Link href={(session.config as { question_type?: string } | undefined)?.question_type === 'gabarito' && (session as { scheduled_simulado_id?: string | null }).scheduled_simulado_id
@@ -2654,10 +2711,10 @@ export default function SimuladoPage() {
                           style={{ color: 'var(--brand-ink, var(--brand-primary))', background: 'color-mix(in srgb, var(--brand-primary) 10%, transparent)' }}>
                           <Brain size={13} /> Revisar
                         </Link>
-                      </div>
+                      </li>
                     )
                   })}
-                </div>
+                </ul>
               </div>
               </ElevatedCard>
               </RevealItem>
@@ -2686,28 +2743,7 @@ export default function SimuladoPage() {
                   <p className="text-xs text-slate-300 dark:text-white/30 mt-1">Faça seu primeiro simulado pra começar seu histórico!</p>
                 </div>
               ) : (
-                <div className="space-y-2">
-                  {bestPersonalResults.map((result, i) => {
-                    const medals = ['🥇', '🥈', '🥉']
-                    const isTop = i < 3
-                    return (
-                      <div key={result.key} className={`flex items-center gap-3 px-4 py-3 rounded-xl ${isTop ? 'border' : 'bg-slate-50 dark:bg-white/[0.03]'}`}
-                        style={isTop ? { background: 'color-mix(in srgb, var(--brand-primary) 8%, transparent)', borderColor: 'color-mix(in srgb, var(--brand-primary) 30%, transparent)' } : {}}>
-                        <span className="text-lg w-7 text-center" role="img" aria-label={`${i + 1}º melhor resultado`}>{medals[i] ?? `#${i + 1}`}</span>
-                        <span className="flex-1 min-w-0">
-                          <span className="flex items-center gap-1.5 min-w-0">
-                            <span className="block text-sm font-semibold truncate text-slate-700 dark:text-white/70">{result.label}</span>
-                            {result.external && (
-                              <span className="shrink-0 rounded-full border border-slate-300 bg-white px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">Externo</span>
-                            )}
-                          </span>
-                          <span className="block text-xs text-slate-400 dark:text-white/40">{result.date}</span>
-                        </span>
-                        <span className={`text-sm font-black ${scoreColor(result.pct)}`}>{result.pct}%</span>
-                      </div>
-                    )
-                  })}
-                </div>
+                <RecordsPodium results={bestPersonalResults} colorFor={scoreRingColor} />
               )}
             </div>
             </ElevatedCard>
