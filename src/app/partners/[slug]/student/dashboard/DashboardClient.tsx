@@ -1182,8 +1182,10 @@ export function DashboardClient({
                 : kpis ? 'Faça 10+ questões de uma matéria' : undefined}
               loading={kpis === null && !org.is_mock}
               icon={Flame}
-              href={kpis?.weakest && !kpis.weakest.errors_pending
-                ? `/partners/${slug}/student/banco-de-questoes?subject=${encodeURIComponent(kpis.weakest.subject)}`
+              href={kpis?.weakest
+                ? kpis.weakest.errors_pending
+                  ? `/partners/${slug}/student/meus-erros?subject=${encodeURIComponent(kpis.weakest.subject)}`
+                  : `/partners/${slug}/student/banco-de-questoes?subject=${encodeURIComponent(kpis.weakest.subject)}`
                 : `/partners/${slug}/student/meus-erros`}
               accentColor="#ef4444"
               accentHex="#ef4444"
