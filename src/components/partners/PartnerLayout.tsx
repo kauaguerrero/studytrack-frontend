@@ -74,6 +74,10 @@ interface NavItemDef {
   external?: boolean;
   /** Grupo da barra lateral (título acima do primeiro item do grupo). */
   section?: string;
+  /** Grupo sem título: só uma linha fina separa do grupo anterior. */
+  quietSection?: boolean;
+  /** Fica fora da barra lateral (abre por outro lugar), mas aparece na busca. */
+  hideInSidebar?: boolean;
 }
 
 function MobileAveBirdHeader() {
@@ -142,6 +146,19 @@ function MobileApprovedPhotosHeaderCluster({ photos }: { photos: OrgApprovedPhot
 }
 
 // ─── Sidebar nav item (desktop) ───────────────────────────────────────────────
+
+// Rodapé da barra: avatar e nome do aluno abrem o perfil (o Perfil saiu da lista).
+function ProfileLinkWrap({ href, onNavigate, className, children }: {
+  href: string | null; onNavigate?: () => void; className?: string; children: React.ReactNode;
+}) {
+  if (!href) return <div className={className}>{children}</div>;
+  return (
+    <Link href={href} onClick={onNavigate} title="Meu perfil" aria-label="Meu perfil"
+      className={cn(className, 'transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]')}>
+      {children}
+    </Link>
+  );
+}
 
 function SidebarNavItem({
   href,
@@ -436,37 +453,41 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     { section: 'Escola', href: `/partners/${org.slug}/configuracoes`, icon: Settings, label: 'Configurações', shortLabel: 'Config' },
   ];
 
+  // Menu do aluno (03/12/2026): agrupado pelo que o aluno vai fazer —
+  // aprender (conteúdo) e praticar (resolver: questões, simulados, redação) —
+  // em vez de "Estudar" separado de "Provas e redação". O topo (Início,
+  // Cronograma, Calendário) fica sem título.
   const studentNavItems: NavItemDef[] = [
-    // Meu dia
-    { section: 'Meu dia', href: `/partners/${org.slug}/student/dashboard`, icon: Home, label: 'Início', shortLabel: 'Início' },
-    ...(perm('cronograma_enabled', false) ? [{ section: 'Meu dia', href: `/partners/${org.slug}/student/cronograma`, icon: ListChecks, label: 'Cronograma', shortLabel: 'Cronograma' }] : []),
-    ...(perm('calendario_enabled') ? [{ section: 'Meu dia', href: `/partners/${org.slug}/student/calendario`, icon: CalendarDays, label: 'Calendário', shortLabel: 'Agenda' }] : []),
+    { href: `/partners/${org.slug}/student/dashboard`, icon: Home, label: 'Início', shortLabel: 'Início' },
+    ...(perm('cronograma_enabled', false) ? [{ href: `/partners/${org.slug}/student/cronograma`, icon: ListChecks, label: 'Cronograma', shortLabel: 'Cronograma' }] : []),
+    ...(perm('calendario_enabled') ? [{ href: `/partners/${org.slug}/student/calendario`, icon: CalendarDays, label: 'Calendário', shortLabel: 'Agenda' }] : []),
     // Timer não tem item no menu: começa em um toque no Início (QuickTimerButton);
     // /student/timer segue existindo como histórico, aberto a partir dali.
-    // Estudar
-    ...(perm('banco_questoes_enabled') ? [{ section: 'Estudar', href: `/partners/${org.slug}/student/banco-de-questoes`, icon: BookOpen, label: 'Questões', shortLabel: 'Questão' }] : []),
-    ...(perm('banco_questoes_enabled') ? [{ section: 'Estudar', href: `/partners/${org.slug}/student/meus-erros`, icon: Flame, label: 'Meus erros', shortLabel: 'Erros' }] : []),
-    ...(perm('lista_magica_enabled', false) ? [{ section: 'Estudar', href: `/partners/${org.slug}/student/lista-magica`, icon: Sparkles, label: 'Lista mágica', shortLabel: 'Lista' }] : []),
-    ...(perm('flashcards_enabled', false) ? [{ section: 'Estudar', href: `/partners/${org.slug}/student/flashcards`, icon: Layers, label: 'Flashcards', shortLabel: 'Cartões' }] : []),
-    ...(perm('materiais_enabled', false) ? [{ section: 'Estudar', href: `/partners/${org.slug}/student/materiais`, icon: FileText, label: 'Material', shortLabel: 'Material' }] : []),
-    ...(perm('video_lessons_enabled', false) ? [{ section: 'Estudar', href: `/partners/${org.slug}/student/aulas`, icon: Video, label: 'Aulas', shortLabel: 'Aulas' }] : []),
-    ...(perm('live_classes_enabled', false) ? [{ section: 'Estudar', href: `/partners/${org.slug}/student/aulas-vivo`, icon: Radio, label: 'Aulas ao Vivo', shortLabel: 'Ao Vivo' }] : []),
-    // Provas e redação
-    ...(perm('simulados_enabled') ? [{ section: 'Provas e redação', href: `/partners/${org.slug}/student/simulado`, icon: ClipboardCheck, label: 'Simulados', shortLabel: 'Simulado' }] : []),
-    ...(perm('redacoes_enabled') ? [{ section: 'Provas e redação', href: `/partners/${org.slug}/student/redacoes`, icon: PenLine, label: 'Redações', shortLabel: 'Redação' }] : []),
-    // Meu progresso
-    ...(perm('desempenho_enabled') ? [{ section: 'Meu progresso', href: `/partners/${org.slug}/student/desempenho`, icon: BarChart3, label: 'Meu Desempenho', shortLabel: 'Desempenho' }] : []),
-    ...(perm('ranking_enabled') ? [{ section: 'Meu progresso', href: `/partners/${org.slug}/student/ranking`, icon: Trophy, label: 'Ranking', shortLabel: 'Ranking' }] : []),
-    ...(perm('titulos_enabled') ? [{ section: 'Meu progresso', href: `/partners/${org.slug}/student/titulos`, icon: BadgeCheck, label: 'Títulos', shortLabel: 'Título' }] : []),
-    // Minha escola — os sites que a escola indica ficam juntos em "Links da
-    // escola" (uma página), em vez de um item avulso por site (03/12/2026).
-    ...(schoolLinks.length > 0 ? [{ section: 'Minha escola', href: `/partners/${org.slug}/student/links`, icon: Link2, label: 'Links da escola', shortLabel: 'Links' }] : []),
+    // Aprender
+    ...(perm('materiais_enabled', false) ? [{ section: 'Aprender', href: `/partners/${org.slug}/student/materiais`, icon: FileText, label: 'Material', shortLabel: 'Material' }] : []),
+    ...(perm('video_lessons_enabled', false) ? [{ section: 'Aprender', href: `/partners/${org.slug}/student/aulas`, icon: Video, label: 'Aulas', shortLabel: 'Aulas' }] : []),
+    ...(perm('live_classes_enabled', false) ? [{ section: 'Aprender', href: `/partners/${org.slug}/student/aulas-vivo`, icon: Radio, label: 'Aulas ao Vivo', shortLabel: 'Ao Vivo' }] : []),
+    // Praticar
+    ...(perm('banco_questoes_enabled') ? [{ section: 'Praticar', href: `/partners/${org.slug}/student/banco-de-questoes`, icon: BookOpen, label: 'Questões', shortLabel: 'Questão' }] : []),
+    ...(perm('simulados_enabled') ? [{ section: 'Praticar', href: `/partners/${org.slug}/student/simulado`, icon: ClipboardCheck, label: 'Simulados', shortLabel: 'Simulado' }] : []),
+    ...(perm('redacoes_enabled') ? [{ section: 'Praticar', href: `/partners/${org.slug}/student/redacoes`, icon: PenLine, label: 'Redações', shortLabel: 'Redação' }] : []),
+    ...(perm('banco_questoes_enabled') ? [{ section: 'Praticar', href: `/partners/${org.slug}/student/meus-erros`, icon: Flame, label: 'Meus erros', shortLabel: 'Erros' }] : []),
+    ...(perm('lista_magica_enabled', false) ? [{ section: 'Praticar', href: `/partners/${org.slug}/student/lista-magica`, icon: Sparkles, label: 'Lista mágica', shortLabel: 'Lista' }] : []),
+    ...(perm('flashcards_enabled', false) ? [{ section: 'Praticar', href: `/partners/${org.slug}/student/flashcards`, icon: Layers, label: 'Flashcards', shortLabel: 'Cartões' }] : []),
+    // Minha evolução
+    ...(perm('desempenho_enabled') ? [{ section: 'Minha evolução', href: `/partners/${org.slug}/student/desempenho`, icon: BarChart3, label: 'Meu Desempenho', shortLabel: 'Desempenho' }] : []),
+    ...(perm('ranking_enabled') ? [{ section: 'Minha evolução', href: `/partners/${org.slug}/student/ranking`, icon: Trophy, label: 'Ranking', shortLabel: 'Ranking' }] : []),
+    ...(perm('titulos_enabled') ? [{ section: 'Minha evolução', href: `/partners/${org.slug}/student/titulos`, icon: BadgeCheck, label: 'Títulos', shortLabel: 'Título' }] : []),
+    // Minha escola (sem título, separada por uma linha) — os sites que a escola
+    // indica ficam juntos em "Links da escola" (uma página). Perfil abre pelo
+    // avatar no rodapé da barra; segue na busca do menu.
+    ...(schoolLinks.length > 0 ? [{ section: 'Minha escola', quietSection: true, href: `/partners/${org.slug}/student/links`, icon: Link2, label: 'Links da escola', shortLabel: 'Links' }] : []),
     ...(perm('integracoes_enabled', false) && perm('financeiro_enabled', false)
-      ? [{ section: 'Minha escola', href: `/partners/${org.slug}/student/financeiro`, icon: Wallet, label: 'Financeiro', shortLabel: 'Financeiro' }]
-      : whatsappHref(org.whatsapp_finance) ? [{ section: 'Minha escola', href: whatsappHref(org.whatsapp_finance)!, icon: Wallet, label: 'Financeiro', shortLabel: 'Financeiro', external: true }] : []),
-    ...(whatsappHref(org.whatsapp_support) ? [{ section: 'Minha escola', href: whatsappHref(org.whatsapp_support)!, icon: MessageCircle, label: 'WhatsApp da escola', shortLabel: 'WhatsApp', external: true }] : []),
-    ...(perm('suporte_enabled') ? [{ section: 'Minha escola', href: `/partners/${org.slug}/student/suporte`, icon: LifeBuoy, label: 'Suporte', shortLabel: 'Suporte' }] : []),
-    { section: 'Minha escola', href: `/partners/${org.slug}/student/perfil`, icon: User, label: 'Perfil', shortLabel: 'Perfil' },
+      ? [{ section: 'Minha escola', quietSection: true, href: `/partners/${org.slug}/student/financeiro`, icon: Wallet, label: 'Financeiro', shortLabel: 'Financeiro' }]
+      : whatsappHref(org.whatsapp_finance) ? [{ section: 'Minha escola', quietSection: true, href: whatsappHref(org.whatsapp_finance)!, icon: Wallet, label: 'Financeiro', shortLabel: 'Financeiro', external: true }] : []),
+    ...(whatsappHref(org.whatsapp_support) ? [{ section: 'Minha escola', quietSection: true, href: whatsappHref(org.whatsapp_support)!, icon: MessageCircle, label: 'WhatsApp da escola', shortLabel: 'WhatsApp', external: true }] : []),
+    ...(perm('suporte_enabled') ? [{ section: 'Minha escola', quietSection: true, href: `/partners/${org.slug}/student/suporte`, icon: LifeBuoy, label: 'Suporte', shortLabel: 'Suporte' }] : []),
+    { section: 'Minha escola', quietSection: true, href: `/partners/${org.slug}/student/perfil`, icon: User, label: 'Perfil', shortLabel: 'Perfil', hideInSidebar: true },
   ];
 
   const associatePerms = userProfile.associatePermissions ?? { can_correct: true, can_import: false, can_view_students: false };
@@ -498,6 +519,10 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
   const navItems = variant === 'student'
     ? studentNavItems
     : (isAssociate ? associateNavItems : founderNavItems);
+  // Na barra lateral, sem os itens que abrem por outro lugar (Perfil do aluno →
+  // avatar no rodapé); a busca do menu continua com todos.
+  const sidebarItems = navItems.filter((item) => !item.hideInSidebar);
+  const studentProfileHref = variant === 'student' ? `/partners/${org.slug}/student/perfil` : null;
   const founderBottomHrefs = new Set([
     `/partners/${org.slug}/dashboard`,
     `/partners/${org.slug}/ranking`,
@@ -640,10 +665,10 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
           <NavSearchTrigger collapsed={c} dark={d} onOpen={() => { onNavigate?.(); setSearchOpen(true); }} />
         </div>
         <nav className={cn('partner-sidebar-links space-y-1 py-4', c ? 'px-2' : 'px-3')}>
-          {navItems.map((item, idx) => (
+          {sidebarItems.map((item, idx) => (
             <Fragment key={item.href}>
-            {item.section && item.section !== navItems[idx - 1]?.section && (
-              c ? (
+            {item.section && item.section !== sidebarItems[idx - 1]?.section && (
+              (c || item.quietSection) ? (
                 idx > 0 && <div aria-hidden className={cn('mx-2 my-2 border-t', d ? 'border-white/[0.08]' : 'border-slate-200 dark:border-slate-800')} />
               ) : (
                 <p className={cn('partner-sidebar-section px-3 pb-1 text-[10.5px] font-bold uppercase tracking-[0.14em]', d ? 'text-white/35' : 'text-slate-400 dark:text-slate-500', idx > 0 ? 'pt-4' : 'pt-0')}>
@@ -684,6 +709,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
       {/* User footer */}
       <div className={cn('py-3', d ? 'border-t border-white/[0.06]' : 'border-t dark:border-slate-800', c ? 'px-2' : 'px-3')}>
         <div className={cn('partner-sidebar-profile flex items-center gap-3 rounded-lg px-3 py-2', d ? 'bg-transparent' : 'bg-slate-50 dark:bg-slate-800', c && 'justify-center px-2')}>
+          <ProfileLinkWrap href={studentProfileHref} onNavigate={onNavigate} className="shrink-0 rounded-full">
           <div
             className={cn('relative w-9 h-9 shrink-0 rounded-full overflow-hidden flex items-center justify-center text-xs font-bold text-white', d && 'ring-1 ring-white/20')}
             style={{ backgroundColor: d ? 'rgb(255 255 255 / 0.1)' : 'var(--brand-primary)' }}
@@ -708,9 +734,10 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
               </span>
             )}
           </div>
+          </ProfileLinkWrap>
         {!c && (
           <>
-              <div className="min-w-0 flex-1">
+              <ProfileLinkWrap href={studentProfileHref} onNavigate={onNavigate} className="min-w-0 flex-1 rounded-md">
                 <p className={cn('truncate text-sm font-medium', d ? 'text-white/90' : 'text-slate-900 dark:text-white')}>
                   {userProfile.fullName}
                 </p>
@@ -725,7 +752,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
                     </span>
                   )}
                 </div>
-              </div>
+              </ProfileLinkWrap>
               <Button
                 variant="ghost"
                 size="icon"
