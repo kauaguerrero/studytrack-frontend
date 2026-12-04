@@ -1,18 +1,19 @@
 'use client';
 
-// Lista mágica da semana: 10 questões inéditas dos temas em que o aluno mais
-// errou ultimamente (e, sem erro recente, dos de nível mais baixo). Resolve no
-// mesmo motor do simulado; acertar esfria o tema.
+// Lista mágica da semana: 10 questões inéditas dos 6 temas em que o aluno mais
+// errou ultimamente (e, sem erro recente, dos de nível mais baixo). Montada na
+// segunda e fixa até domingo — a tela deixa isso explícito (03/12/2026).
+// Resolve no mesmo motor do simulado; acertar esfria o tema.
 
 import { useMagicListApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { ArrowRight, Flame, Loader2, Play, Sparkles, TrendingUp, Wand2 } from 'lucide-react';
+import { ArrowRight, CalendarDays, Flame, Loader2, Play, Sparkles, TrendingUp, Wand2 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { EmptyState, HeroStat, StudentPage, primaryBtn } from '@/components/partners/PageShell';
-import { MagicListFetchError, REASON_LABEL, weekLabel, type MagicList } from '@/lib/lista-magica';
+import { MagicListFetchError, REASON_LABEL, nextListDate, weekLabel, weekRange, type MagicList } from '@/lib/lista-magica';
 
 export function ListaMagica() {
   const magicListFetch = useMagicListApi();
@@ -78,13 +79,25 @@ export function ListaMagica() {
       kicker={`Lista mágica · ${weekLabel(list.week_start)}`}
       icon={Sparkles}
       title={`Suas ${total} questões da semana`}
-      description="Questões inéditas dos temas em que você mais precisa treinar. Acertar esfria o tema."
+      description="Uma lista por semana, com questões inéditas dos temas em que você mais errou."
       actions={cta || undefined}
       aside={list.status === 'empty' ? undefined : <>
-        <HeroStat label="Situação" value={statusLabel} hint={done && list.score != null ? `${list.score} de ${list.total} certas` : 'nova toda segunda'} />
+        <HeroStat label="Situação" value={statusLabel} hint={done && list.score != null ? `${list.score} de ${list.total} certas` : `vale até ${weekRange(list.week_start).split(' a ')[1]}`} />
+        <HeroStat label="Próxima lista" value={`seg., ${nextListDate(list.week_start)}`} hint="com seus erros mais novos" />
         <HeroStat label="Temas" value={list.topics.length} hint={`${total} questões`} />
       </>}
     >
+      {list.status !== 'empty' && (
+        <div className="flex items-start gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-4 text-[13.5px] text-violet-900 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-100">
+          <CalendarDays className="mt-0.5 h-5 w-5 shrink-0 text-violet-500" />
+          <p>
+            <strong>Esta é a lista da semana de {weekRange(list.week_start)}.</strong> Ela foi montada na segunda com até 6 temas em
+            que você mais errou até ali e não muda durante a semana. Os erros feitos depois disso entram na próxima
+            lista, que chega na <strong>segunda, {nextListDate(list.week_start)}</strong>.
+          </p>
+        </div>
+      )}
+
       {conflict && (
         <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
           Você tem outro simulado em andamento. Termine ou descarte em{' '}
@@ -109,7 +122,7 @@ export function ListaMagica() {
             <div className="min-w-0 flex-1">
               <p className="font-display text-xl font-black text-slate-900 dark:text-white">Lista da semana feita! 🎉</p>
               <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                {list.score != null ? `Você acertou ${list.score} de ${list.total}. ` : ''}Os temas que você acertou esfriaram. A próxima lista chega na segunda.
+                {list.score != null ? `Você acertou ${list.score} de ${list.total}. ` : ''}Os temas que você acertou esfriaram. A próxima lista chega na segunda, {nextListDate(list.week_start)}.
               </p>
               {list.session_id && (
                 <Link href={`/partners/${slug}/student/simulado/${list.session_id}/revisao`}
@@ -127,15 +140,15 @@ export function ListaMagica() {
           icon={Wand2}
           tone="violet"
           title="Sua lista começa com as suas respostas"
-          description="Toda segunda a lista mágica escolhe 10 questões que você nunca fez, dos temas em que você mais errou. Para isso ela precisa conhecer você."
-          steps={['Responda umas 15 questões no banco ou faça um simulado', 'Na segunda, sua lista aparece aqui pronta', 'Acertou? O tema esfria e sai da lista']}
+          description="Uma lista por semana: toda segunda a lista mágica escolhe 10 questões que você nunca fez, de até 6 temas em que você mais errou. Para isso ela precisa conhecer você."
+          steps={['Responda umas 15 questões no banco ou faça um simulado', 'A partir do dia seguinte, sua lista desta semana aparece aqui', 'Acertou? O tema esfria e perde prioridade na próxima lista']}
           action={<Link href={`/partners/${slug}/student/banco-de-questoes`} className={primaryBtn}>Responder questões agora <ArrowRight className="h-4 w-4" /></Link>}
           secondary={<Link href={`/partners/${slug}/student/simulado`} className="text-[13px] font-bold text-slate-600 underline-offset-4 hover:underline dark:text-slate-300">ou fazer um simulado</Link>}
           preview={<MagicListPreview />}
         />
       ) : (
         <section>
-          <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">O que vai cair na sua lista</p>
+          <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">{done ? 'O que caiu na sua lista' : 'O que vai cair na sua lista'}</p>
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {list.topics.map((t) => (
               <li key={`${t.subject}|${t.discipline}`} className="partner-elevated-card relative overflow-hidden rounded-[20px] bg-white p-4 dark:bg-slate-900">

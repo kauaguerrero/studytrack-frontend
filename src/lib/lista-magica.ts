@@ -51,3 +51,19 @@ export function weekLabel(weekStart: string): string {
   const [, m, d] = weekStart.split('-');
   return `semana de ${d}/${m}`;
 }
+
+function shiftDays(weekStart: string, days: number): string {
+  const [y, m, d] = weekStart.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return `${String(dt.getUTCDate()).padStart(2, '0')}/${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/** Segunda 30/11 → "30/11 a 06/12" (segunda a domingo). */
+export function weekRange(weekStart: string): string {
+  return `${shiftDays(weekStart, 0)} a ${shiftDays(weekStart, 6)}`;
+}
+
+/** Segunda 30/11 → "07/12" (quando chega a próxima lista). */
+export function nextListDate(weekStart: string): string {
+  return shiftDays(weekStart, 7);
+}
