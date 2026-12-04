@@ -640,6 +640,16 @@ export default function SimuladoPage() {
   }[]>([])
   const [nowTs, setNowTs] = useState<number>(Date.now())
   const [showAllClassSims, setShowAllClassSims] = useState(false)
+  // Simulados da turma: por padrão só os de perto — os que terminaram há no
+  // máximo 2 semanas e os que começam em até 2 semanas (os abertos sempre).
+  const CLASS_SIM_WINDOW_MS = 14 * 24 * 60 * 60 * 1000
+  const isNearClassSim = (sim: { starts_at: string; ends_at: string | null; status: string }) => {
+    const start = new Date(sim.starts_at).getTime()
+    const end = sim.ends_at ? new Date(sim.ends_at).getTime() : start
+    if (start <= nowTs && (end > nowTs || (!sim.ends_at && sim.status === 'active'))) return true
+    if (end <= nowTs) return nowTs - end <= CLASS_SIM_WINDOW_MS
+    return start - nowTs <= CLASS_SIM_WINDOW_MS
+  }
   const [hybridConfirmSimId, setHybridConfirmSimId] = useState<string | null>(null)
   // Simulados UFG/UEG completo|linguagens têm um bloco de língua estrangeira —
   // o aluno escolhe antes de iniciar, igual escolheria no cartão-resposta da
@@ -2218,7 +2228,7 @@ export default function SimuladoPage() {
                     const rank = (x: typeof a) => (x.ends_at && new Date(x.ends_at).getTime() <= nowTs ? 2 : x.status === 'active' ? 0 : 1)
                     return rank(a) - rank(b) || a.starts_at.localeCompare(b.starts_at)
                   })
-                  .slice(0, showAllClassSims ? undefined : 4)
+                  .filter((sim) => showAllClassSims || isNearClassSim(sim))
                   .map((sim) => {
                   const isPrinted = sim.modality === 'printed'
                   const isHybrid  = sim.modality === 'hybrid'
@@ -2371,11 +2381,16 @@ export default function SimuladoPage() {
                   )
                 })}
                 </ul>
-                {scheduledSimulados.length > 4 && (
+                {!showAllClassSims && !scheduledSimulados.some(isNearClassSim) && (
+                  <p className="py-3 text-[13px] text-slate-500 dark:text-white/50">
+                    Nenhum simulado da turma nas últimas ou nas próximas 2 semanas.
+                  </p>
+                )}
+                {scheduledSimulados.some((sim) => !isNearClassSim(sim)) && (
                   <button type="button" onClick={() => setShowAllClassSims((v) => !v)}
                     className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-bold hover:underline"
                     style={{ color: 'var(--brand-ink, var(--brand-primary))' }}>
-                    {showAllClassSims ? 'Mostrar menos' : `Ver todos os ${scheduledSimulados.length} simulados`}
+                    {showAllClassSims ? 'Mostrar só as próximas 2 semanas' : `Ver todos os ${scheduledSimulados.length} simulados`}
                     <ChevronDown size={14} className={showAllClassSims ? 'rotate-180 transition-transform' : 'transition-transform'} />
                   </button>
                 )}
