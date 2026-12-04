@@ -27,11 +27,12 @@ import {
 import {
   Plus, ChevronDown, Trophy, Users, BarChart2, BarChart3,
   CalendarDays, Pencil, Trash2, Play, Timer, BookOpen, X, SlidersHorizontal,
-  Shuffle, ListChecks, Monitor, Printer, FileText, Download, IdCard,
+  Shuffle, ListChecks, Monitor, Printer, FileText, Download,
   MapPin, Camera, Eye, RefreshCw, GraduationCap, Shield, ClipboardCheck, Layers,
 } from 'lucide-react';
 import SimuladoPreviewModal from '@/components/partners/simulados/SimuladoPreviewModal';
 import { NamedAnswerSheetsModal } from '@/components/partners/simulados/NamedAnswerSheetsModal';
+import { PrintedExamMenu } from '@/components/partners/simulados/PrintedExamMenu';
 import { downloadBlobResponse } from '@/lib/download-blob';
 import { useOrgClasses } from '@/lib/org-classes';
 import { AudiencePicker, AudienceBadges } from '@/components/partners/AudiencePicker';
@@ -1766,25 +1767,12 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                       </div>
 
                       <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => void downloadPrintedBundle(exam.id)}
+                        <PrintedExamMenu
+                          onDownload={() => void downloadPrintedBundle(exam.id)}
+                          onNamedSheets={() => setNamedSheetsExam({ id: exam.id, title: exam.title })}
+                          downloading={downloadingPrint === exam.id}
                           disabled={downloadingPrint !== null}
-                          className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50 dark:hover:bg-slate-800"
-                          title="Baixar provas (prova + gabarito em branco + gabarito oficial, .zip)"
-                          aria-label="Baixar provas em PDF (zip)"
-                        >
-                          {downloadingPrint === exam.id ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <FileText className="h-4 w-4" />}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setNamedSheetsExam({ id: exam.id, title: exam.title })}
-                          className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50 dark:hover:bg-slate-800"
-                          title="Cartões-resposta com nome (ex.: prova de bolsistas)"
-                          aria-label="Cartões-resposta com nome"
-                        >
-                          <IdCard className="h-4 w-4" />
-                        </button>
+                        />
                       </div>
                     </div>
                   </div>
@@ -1902,16 +1890,17 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                                 <Camera className="h-4 w-4" />
                               </button>
                             )}
-                            {sim.modality === 'printed' ? (
-                              <button type="button" onClick={() => void downloadPrintedBundle(printedExams.find((exam) => exam.scheduled_simulado_id === sim.id)?.id)} disabled={!printedExams.some((exam) => exam.scheduled_simulado_id === sim.id) || downloadingPrint !== null} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50 dark:hover:bg-slate-800" title="Baixar provas (prova + gabarito em branco + gabarito oficial, .zip)" aria-label="Baixar provas em PDF (zip)">
-                                {downloadingPrint === printedExams.find((exam) => exam.scheduled_simulado_id === sim.id)?.id ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <FileText className="h-4 w-4" />}
-                              </button>
-                            ) : null}
-                            {sim.modality === 'printed' ? (printedExams.some((exam) => exam.scheduled_simulado_id === sim.id) && (
-                              <button type="button" onClick={() => { const exam = printedExams.find((e) => e.scheduled_simulado_id === sim.id); if (exam) setNamedSheetsExam({ id: exam.id, title: sim.title }); }} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50 dark:hover:bg-slate-800" title="Cartões-resposta com nome (ex.: prova de bolsistas)" aria-label="Cartões-resposta com nome">
-                                <IdCard className="h-4 w-4" />
-                              </button>
-                            )) : (
+                            {sim.modality === 'printed' ? (() => {
+                              const exam = printedExams.find((e) => e.scheduled_simulado_id === sim.id);
+                              return (
+                                <PrintedExamMenu
+                                  onDownload={() => void downloadPrintedBundle(exam?.id)}
+                                  onNamedSheets={() => { if (exam) setNamedSheetsExam({ id: exam.id, title: sim.title }); }}
+                                  downloading={!!exam && downloadingPrint === exam.id}
+                                  disabled={!exam || downloadingPrint !== null}
+                                />
+                              );
+                            })() : (
                               <button
                                 type="button"
                                 onClick={() => void handlePrintScheduledSimulado(sim)}
