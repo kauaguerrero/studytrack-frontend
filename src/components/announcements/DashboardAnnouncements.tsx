@@ -4,9 +4,12 @@
 // o sino passava despercebido. Mostra até 3 avisos da escola — importantes e
 // não lidos primeiro — e "Ver todos" abre o mesmo painel do sino. Mesma fonte
 // (GET /api/student/announcements), então a regra de turma vale aqui também.
+//
+// O X fecha o cartão até chegar um aviso novo da escola: guarda no navegador a
+// data do aviso mais recente que o aluno já dispensou (03/12/2026).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, ChevronRight, Megaphone } from 'lucide-react';
+import { CalendarDays, ChevronRight, Megaphone, X } from 'lucide-react';
 import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { createClient } from '@/lib/supabase/client';
 import { ElevatedCard, SectionTitle } from '@/components/partners/founder-ui';
@@ -22,16 +25,22 @@ function eventLabel(iso: string): string {
   return new Date(iso).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
-export function DashboardAnnouncements() {
+const dismissKey = (userId: string) => `st:dash-avisos-dismissed:${userId}`;
+
+export function DashboardAnnouncements({ onVisibleChange }: { onVisibleChange?: (visible: boolean) => void } = {}) {
   const fetch = useOrgFetch();
   const { unreadCount, refresh } = useAnnouncementNotification();
   const [items, setItems] = useState<Item[] | null>(null);
   const [open, setOpen] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [dismissedAt, setDismissedAt] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       const { data: { session } } = await createClient().auth.getSession();
       if (!session?.access_token) { setItems([]); return; }
+      setUserId(session.user.id);
+      try { setDismissedAt(window.localStorage.getItem(dismissKey(session.user.id))); } catch { /* modo privado */ }
       const res = await fetch(`${apiBase()}/api/student/announcements`, {
         headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store',
       });
@@ -54,22 +63,38 @@ export function DashboardAnnouncements() {
       .slice(0, MAX);
   }, [items]);
 
-  if (!shown.length) return null;
+  const newest = shown.reduce<string | null>((m, a) => (!m || a.created_at > m ? a.created_at : m), null);
+  const visible = !!newest && (!dismissedAt || newest > dismissedAt);
+  useEffect(() => { onVisibleChange?.(visible); }, [visible, onVisibleChange]);
+
+  function dismiss() {
+    if (!newest) return;
+    setDismissedAt(newest);
+    try { if (userId) window.localStorage.setItem(dismissKey(userId), newest); } catch { /* segue só nesta sessão */ }
+  }
+
+  if (!visible) return null;
   const schoolUnread = (items ?? []).filter((a) => a.source === 'school' && !a.is_read).length;
 
   return (
     <>
-      <ElevatedCard accentColor="var(--brand-primary)">
+      <ElevatedCard accentColor="var(--brand-primary)" className="h-full">
         <div className="p-5">
           <SectionTitle
             kicker="Escola"
             title="Avisos da escola"
             colorVar="var(--brand-primary)"
             action={
-              <button type="button" onClick={() => setOpen(true)}
-                className="inline-flex items-center gap-0.5 text-xs font-bold text-slate-500 hover:text-slate-800 dark:text-white/50 dark:hover:text-white">
-                Ver todos <ChevronRight className="h-3.5 w-3.5" />
-              </button>
+              <span className="flex shrink-0 items-center gap-1">
+                <button type="button" onClick={() => setOpen(true)}
+                  className="inline-flex items-center gap-0.5 text-xs font-bold text-slate-500 hover:text-slate-800 dark:text-white/50 dark:hover:text-white">
+                  Ver todos <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+                <button type="button" onClick={dismiss} aria-label="Fechar avisos" title="Fechar até chegar um aviso novo"
+                  className="rounded-full p-1 text-slate-400 transition-colors hover:text-slate-700 dark:text-white/30 dark:hover:text-white/70">
+                  <X className="h-4 w-4" />
+                </button>
+              </span>
             }
           />
           <ul className="space-y-2">
