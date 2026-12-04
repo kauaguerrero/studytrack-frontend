@@ -458,16 +458,15 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     ...(perm('desempenho_enabled') ? [{ section: 'Meu progresso', href: `/partners/${org.slug}/student/desempenho`, icon: BarChart3, label: 'Meu Desempenho', shortLabel: 'Desempenho' }] : []),
     ...(perm('ranking_enabled') ? [{ section: 'Meu progresso', href: `/partners/${org.slug}/student/ranking`, icon: Trophy, label: 'Ranking', shortLabel: 'Ranking' }] : []),
     ...(perm('titulos_enabled') ? [{ section: 'Meu progresso', href: `/partners/${org.slug}/student/titulos`, icon: BadgeCheck, label: 'Títulos', shortLabel: 'Título' }] : []),
-    // Escola
-    ...schoolLinks.map((l) => (l.embeddable === true
-      ? { section: 'Escola', href: `/partners/${org.slug}/student/links/${l.id}`, icon: Link2, label: l.title, shortLabel: l.title.slice(0, 10) }
-      : { section: 'Escola', href: l.url, icon: Link2, label: l.title, shortLabel: l.title.slice(0, 10), external: true })),
+    // Minha escola — os sites que a escola indica ficam juntos em "Links da
+    // escola" (uma página), em vez de um item avulso por site (03/12/2026).
+    ...(schoolLinks.length > 0 ? [{ section: 'Minha escola', href: `/partners/${org.slug}/student/links`, icon: Link2, label: 'Links da escola', shortLabel: 'Links' }] : []),
     ...(perm('integracoes_enabled', false) && perm('financeiro_enabled', false)
-      ? [{ section: 'Escola', href: `/partners/${org.slug}/student/financeiro`, icon: Wallet, label: 'Financeiro', shortLabel: 'Financeiro' }]
-      : whatsappHref(org.whatsapp_finance) ? [{ section: 'Escola', href: whatsappHref(org.whatsapp_finance)!, icon: Wallet, label: 'Financeiro', shortLabel: 'Financeiro', external: true }] : []),
-    ...(whatsappHref(org.whatsapp_support) ? [{ section: 'Escola', href: whatsappHref(org.whatsapp_support)!, icon: MessageCircle, label: 'WhatsApp da escola', shortLabel: 'WhatsApp', external: true }] : []),
-    ...(perm('suporte_enabled') ? [{ section: 'Escola', href: `/partners/${org.slug}/student/suporte`, icon: LifeBuoy, label: 'Suporte', shortLabel: 'Suporte' }] : []),
-    { section: 'Escola', href: `/partners/${org.slug}/student/perfil`, icon: User, label: 'Perfil', shortLabel: 'Perfil' },
+      ? [{ section: 'Minha escola', href: `/partners/${org.slug}/student/financeiro`, icon: Wallet, label: 'Financeiro', shortLabel: 'Financeiro' }]
+      : whatsappHref(org.whatsapp_finance) ? [{ section: 'Minha escola', href: whatsappHref(org.whatsapp_finance)!, icon: Wallet, label: 'Financeiro', shortLabel: 'Financeiro', external: true }] : []),
+    ...(whatsappHref(org.whatsapp_support) ? [{ section: 'Minha escola', href: whatsappHref(org.whatsapp_support)!, icon: MessageCircle, label: 'WhatsApp da escola', shortLabel: 'WhatsApp', external: true }] : []),
+    ...(perm('suporte_enabled') ? [{ section: 'Minha escola', href: `/partners/${org.slug}/student/suporte`, icon: LifeBuoy, label: 'Suporte', shortLabel: 'Suporte' }] : []),
+    { section: 'Minha escola', href: `/partners/${org.slug}/student/perfil`, icon: User, label: 'Perfil', shortLabel: 'Perfil' },
   ];
 
   const associatePerms = userProfile.associatePermissions ?? { can_correct: true, can_import: false, can_view_students: false };
