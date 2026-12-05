@@ -620,7 +620,15 @@ function MobileDashboardCard() {
   const containerRef = useRef<HTMLDivElement>(null);
   // Do primeiro trecho visível até o tablet inteiro entrar na tela.
   const { scrollYProgress } = useScroll({ target: containerRef, offset: ["start end", "end end"] });
-  const dashboardProgress = useMotionValue(0);
+  const dashboardTarget = useMotionValue(0);
+  // Suaviza até um swipe rápido, mantendo contadores e gráficos sincronizados.
+  const smoothProgress = useSpring(dashboardTarget, {
+    stiffness: 49,
+    damping: 14,
+    restDelta: 0.0001,
+    restSpeed: 0.001,
+  });
+  const dashboardProgress = useTransform(smoothProgress, (value) => Math.min(1, Math.max(0, value)));
   useEffect(() => {
     // Se uma parte já aparece ao abrir a página, ela começa zerada também.
     const initialScrollY = window.scrollY;
@@ -630,11 +638,11 @@ function MobileDashboardCard() {
       const start = Math.max(initialScrollY, window.scrollY + rect.top - window.innerHeight);
       const end = window.scrollY + rect.bottom - window.innerHeight;
       const progress = end <= start ? 1 : (window.scrollY - start) / (end - start);
-      dashboardProgress.set(Math.min(1, Math.max(0, progress)));
+      dashboardTarget.set(Math.min(1, Math.max(0, progress)));
     };
     update();
     return scrollYProgress.on("change", update);
-  }, [scrollYProgress, dashboardProgress]);
+  }, [scrollYProgress, dashboardTarget]);
   const touchX = useMotionValue(0);
   const touchY = useMotionValue(0);
 
