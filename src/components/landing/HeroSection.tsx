@@ -2,6 +2,7 @@
 
 import {
   motion,
+  useInView,
   useMotionValue,
   useSpring,
   useTransform,
@@ -53,20 +54,20 @@ const fadeUp: Variants = {
 
 function useCountUp(target: number, duration = 1600, decimals = 0, delay = 500) {
   const [count, setCount] = useState(0);
-  const started = useRef(false);
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
+    let tick: ReturnType<typeof setInterval> | undefined;
     const timeout = setTimeout(() => {
       const t0 = Date.now();
-      const tick = setInterval(() => {
+      tick = setInterval(() => {
         const p = Math.min((Date.now() - t0) / duration, 1);
         setCount(parseFloat(((1 - Math.pow(1 - p, 3)) * target).toFixed(decimals)));
         if (p >= 1) clearInterval(tick);
       }, 16);
-      return () => clearInterval(tick);
     }, delay);
-    return () => clearTimeout(timeout);
+    return () => {
+      clearTimeout(timeout);
+      clearInterval(tick);
+    };
   }, [target, duration, decimals, delay]);
   return count;
 }
@@ -595,6 +596,9 @@ function TabletMockup3D() {
 // ─── Tablet mobile: amplia o aparelho compensando as margens da imagem ────
 
 function MobileDashboardCard() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  // Monta os contadores e gráficos só quando o tablet fica visível no mobile.
+  const isInView = useInView(containerRef, { once: true, amount: 0.35 });
   const touchX = useMotionValue(0);
   const touchY = useMotionValue(0);
 
@@ -612,7 +616,7 @@ function MobileDashboardCard() {
   function onTouchEnd() { touchX.set(0); touchY.set(0); }
 
   return (
-    <div className="relative mx-auto w-full max-w-lg">
+    <div ref={containerRef} className="relative mx-auto w-full max-w-lg">
       <div
         className="absolute inset-0 pointer-events-none"
         style={{ background: "radial-gradient(ellipse at 50% 45%, rgba(6,182,212,0.10) 0%, rgba(99,102,241,0.08) 55%, transparent 78%)" }}
@@ -636,7 +640,7 @@ function MobileDashboardCard() {
             aria-hidden
           />
           <TabletFrame>
-            <DashboardContent />
+            {isInView && <DashboardContent />}
           </TabletFrame>
         </motion.div>
       </motion.div>

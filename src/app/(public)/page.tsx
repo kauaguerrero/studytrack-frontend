@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
+import Script from "next/script";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, ArrowRight, LogIn } from "lucide-react";
 import { HeroSection } from "@/components/landing/HeroSection";
@@ -19,6 +20,19 @@ const navLinks = [
   { label: "Parceiros", href: "#parceiros" },
 ];
 
+function trackWhatsAppClick(event: React.MouseEvent<HTMLDivElement>) {
+  if (!(event.target instanceof Element)) return;
+
+  const link = event.target.closest<HTMLAnchorElement>('a[href^="https://wa.me/"]');
+  if (!link) return;
+
+  const trackingWindow = window as Window & { dataLayer?: unknown[] };
+  trackingWindow.dataLayer = trackingWindow.dataLayer || [];
+  trackingWindow.dataLayer.push({
+    event: "whatsapp_click",
+  });
+}
+
 export default function Home() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -31,7 +45,22 @@ export default function Home() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-white font-sans text-[#1A1A2E] overflow-x-hidden">
+    <div
+      className="min-h-screen bg-white font-sans text-[#1A1A2E] overflow-x-hidden"
+      onClickCapture={trackWhatsAppClick}
+    >
+      <Script id="landing-google-tag-init" strategy="afterInteractive">
+        {`
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){window.dataLayer.push(arguments);}
+          gtag('js', new Date());
+        `}
+      </Script>
+      <Script
+        id="landing-google-tag"
+        src="https://www.googletagmanager.com/gtm.js?id=GTM-WK4KN6FG"
+        strategy="afterInteractive"
+      />
 
       {/* ══ NAVBAR ══ */}
       <motion.header

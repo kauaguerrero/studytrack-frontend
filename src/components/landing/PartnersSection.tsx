@@ -100,18 +100,10 @@ function OrgCard({ org }: { org: (typeof orgs)[number] }) {
   );
 }
 
-// ─── Mobile: rolagem nativa com avanço automático e pausa durante o toque ──
+// ─── Mobile: avanço automático sem controle por toque ────────────────────
 
 function MobilePartnerCarousel() {
   const viewportRef = useRef<HTMLDivElement>(null);
-  const held = useRef(false);
-  const pauseUntil = useRef(0);
-  const expectedScroll = useRef(0);
-
-  function release() {
-    held.current = false;
-    pauseUntil.current = performance.now() + 2000;
-  }
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -130,13 +122,10 @@ function MobilePartnerCarousel() {
       if (!viewport) return;
       const elapsed = Math.min(now - previousTime, 50);
       previousTime = now;
-      if (held.current || now < pauseUntil.current || !groupWidth) {
-        position = viewport.scrollLeft;
-      } else {
+      if (groupWidth) {
         position += elapsed * 0.025;
         position = ((position % groupWidth) + groupWidth) % groupWidth + groupWidth;
         viewport.scrollLeft = position;
-        expectedScroll.current = viewport.scrollLeft;
       }
       frame = requestAnimationFrame(tick);
     }
@@ -154,7 +143,6 @@ function MobilePartnerCarousel() {
       groupWidth = group.getBoundingClientRect().width;
       position = groupWidth;
       viewport.scrollLeft = position;
-      expectedScroll.current = viewport.scrollLeft;
     });
     resizeObserver.observe(group);
 
@@ -184,21 +172,7 @@ function MobilePartnerCarousel() {
         role="region"
         aria-roledescription="carrossel"
         aria-labelledby="parceiros-title"
-        tabIndex={0}
-        className="overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-visible:outline-2 focus-visible:outline-indigo-500 focus-visible:-outline-offset-2"
-        onPointerDown={() => { held.current = true; }}
-        onPointerUp={release}
-        onPointerCancel={(event) => { if (event.pointerType !== "touch") release(); }}
-        onPointerLeave={(event) => { if (event.pointerType === "mouse") release(); }}
-        onTouchEnd={release}
-        onTouchCancel={release}
-        onFocus={() => { held.current = true; }}
-        onBlur={release}
-        onScroll={(event) => {
-          if (Math.abs(event.currentTarget.scrollLeft - expectedScroll.current) > 1) {
-            pauseUntil.current = performance.now() + 2000;
-          }
-        }}
+        className="overflow-hidden touch-pan-y select-none"
       >
         <div className="flex w-max px-4 py-2">
           {[0, 1, 2].map((copy) => (
@@ -305,7 +279,7 @@ export function PartnersSection() {
 // Curadoria: mantém só os recortes cortados na cintura (padrão majoritário do
 // lote), descartando os poucos de corpo inteiro para não ficar inconsistente.
 const APPROVED_INDEXES = [2, 3, 4, 5, 6, 7, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21];
-const MOBILE_APPROVED_INDEXES = [2, 3, 5, 9, 12, 14, 17, 21];
+const MOBILE_APPROVED_INDEXES = [2, 3, 4, 5, 7, 9, 12, 14, 17, 21];
 // Margem transparente inferior, em pixels dos arquivos originais (480px de altura).
 const APPROVED_BOTTOM_INSETS: Record<number, number> = { 4: 10, 16: 2, 17: 10, 18: 5, 21: 12 };
 const approvedPhotos = APPROVED_INDEXES.map((index) => ({
@@ -319,24 +293,24 @@ function ApprovedStrip() {
     <div
       role="img"
       aria-labelledby="aprovados-title"
-      className="relative mx-auto rounded-[20px] sm:rounded-[28px] px-3 sm:px-6 pt-3 pb-0 sm:pt-7 overflow-hidden [container-type:inline-size] [--approved-photo-height:min(110px,27cqw)] sm:[--approved-photo-height:min(210px,17.5cqw)]"
+      className="relative mx-auto rounded-[20px] sm:rounded-[28px] px-6 pt-4 pb-0 sm:pt-7 overflow-hidden [container-type:inline-size] [--approved-photo-height:min(140px,36cqw)] sm:[--approved-photo-height:min(210px,17.5cqw)]"
       style={{
         background: "linear-gradient(180deg, #FFFFFF 0%, #F2F4FA 100%)",
         boxShadow: "inset 0 0 0 1px rgba(15,23,42,0.04), 0 2px 4px rgba(15,23,42,0.03), 0 12px 28px rgba(15,23,42,0.06)",
       }}
     >
-      <div className="flex items-end justify-center flex-nowrap">
+      <div className="grid grid-cols-10 items-end sm:flex sm:justify-center sm:flex-nowrap">
         {approvedPhotos.map(({ src, bottomInset, visibleOnMobile }, i) => (
           <div
             key={src}
-            className={`${styles.approvedStudent} relative flex-shrink-0 ${visibleOnMobile ? "" : "hidden sm:block"} ${i === 0 ? "" : "-ml-[4.5cqw] sm:ml-[max(-50px,-4.5cqw)]"}`}
+            className={`${styles.approvedStudent} relative flex-shrink-0 justify-self-center ${visibleOnMobile ? "" : "hidden sm:block"} ${i === 0 ? "" : "sm:ml-[max(-50px,-4.5cqw)]"}`}
             style={{ zIndex: i, animationDelay: `${i * 0.28}s` }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={src}
               alt=""
-              className="block h-[var(--approved-photo-height)] w-auto select-none pointer-events-none"
+              className="block h-[var(--approved-photo-height)] w-auto max-w-none sm:max-w-full select-none pointer-events-none"
               style={{
                 filter: "drop-shadow(0 6px 12px rgba(15,23,42,0.14))",
                 marginBottom: `calc(var(--approved-photo-height) * ${-bottomInset / 480})`,
