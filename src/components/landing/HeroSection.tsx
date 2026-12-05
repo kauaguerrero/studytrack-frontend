@@ -2,10 +2,11 @@
 
 import {
   motion,
-  useInView,
   useMotionValue,
+  useScroll,
   useSpring,
   useTransform,
+  type MotionValue,
   type Variants,
 } from "framer-motion";
 import {
@@ -26,7 +27,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useWhatsAppContact } from "./useWhatsAppContact";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 // ─── Brand tokens (defaults da plataforma, ver partners/[slug]/layout.tsx) ───
 const BRAND = {
@@ -52,9 +53,18 @@ const fadeUp: Variants = {
   }),
 };
 
+// Só o tablet mobile recebe progresso de rolagem; o desktop mantém o tempo original.
+const DashboardScrollProgress = createContext<MotionValue<number> | null>(null);
+
 function useCountUp(target: number, duration = 1600, decimals = 0, delay = 500) {
+  const scrollProgress = useContext(DashboardScrollProgress);
   const [count, setCount] = useState(0);
   useEffect(() => {
+    if (scrollProgress) {
+      const update = (progress: number) => setCount(parseFloat((progress * target).toFixed(decimals)));
+      update(scrollProgress.get());
+      return scrollProgress.on("change", update);
+    }
     let tick: ReturnType<typeof setInterval> | undefined;
     const timeout = setTimeout(() => {
       const t0 = Date.now();
@@ -68,7 +78,7 @@ function useCountUp(target: number, duration = 1600, decimals = 0, delay = 500) 
       clearTimeout(timeout);
       clearInterval(tick);
     };
-  }, [target, duration, decimals, delay]);
+  }, [target, duration, decimals, delay, scrollProgress]);
   return count;
 }
 
@@ -148,11 +158,12 @@ function KpiCard({
   icon: React.ElementType; accent: string; label: string; value: string; sub: string;
   deltaUp?: boolean; delta?: string; delay: number; children?: React.ReactNode;
 }) {
+  const scrollProgress = useContext(DashboardScrollProgress);
   return (
     <motion.div
       className="relative rounded-[6px] bg-white overflow-hidden"
       style={{ boxShadow: "0 1px 2px rgba(15,23,42,0.06), 0 1px 6px rgba(15,23,42,0.06)" }}
-      initial={{ opacity: 0, y: 8 }}
+      initial={scrollProgress ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay, duration: 0.4 }}
     >
@@ -199,40 +210,47 @@ function MiniSectionLabel({ color, kicker, title }: { color: string; kicker: str
 // Barra vertical: entra crescendo até `pct`, depois respira suavemente entre
 // `pct` e um pouco abaixo, indefinidamente — dá a sensação de métrica viva.
 function AnimatedBar({ pct, color, delay, breatheDuration }: { pct: number; color: string; delay: number; breatheDuration: number }) {
+  const scrollProgress = useContext(DashboardScrollProgress);
+  const idleProgress = useMotionValue(0);
+  const height = useTransform(scrollProgress ?? idleProgress, (progress) => `${progress * pct}%`);
   const [entered, setEntered] = useState(false);
   const low = Math.max(pct - 7, 6);
   return (
     <motion.div
       className="absolute bottom-0 w-full rounded-t-[1px]"
-      style={{ background: color }}
-      initial={{ height: 0 }}
-      animate={entered ? { height: [`${pct}%`, `${low}%`] } : { height: `${pct}%` }}
+      style={{ background: color, ...(scrollProgress ? { height } : {}) }}
+      initial={scrollProgress ? false : { height: 0 }}
+      animate={scrollProgress ? undefined : entered ? { height: [`${pct}%`, `${low}%`] } : { height: `${pct}%` }}
       transition={entered
         ? { duration: breatheDuration, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }
         : { duration: 0.8, delay, ease: [0.16, 1, 0.3, 1] }}
-      onAnimationComplete={() => setEntered(true)}
+      onAnimationComplete={scrollProgress ? undefined : () => setEntered(true)}
     />
   );
 }
 
 // Barra horizontal (preenchimento): mesmo princípio, para progress bars.
 function AnimatedFill({ pct, background, delay, breatheDuration }: { pct: number; background: string; delay: number; breatheDuration: number }) {
+  const scrollProgress = useContext(DashboardScrollProgress);
+  const idleProgress = useMotionValue(0);
+  const width = useTransform(scrollProgress ?? idleProgress, (progress) => `${progress * pct}%`);
   const [entered, setEntered] = useState(false);
   const low = Math.max(pct - 6, 4);
   return (
     <motion.div
-      style={{ height: "100%", borderRadius: "inherit", background }}
-      initial={{ width: 0 }}
-      animate={entered ? { width: [`${pct}%`, `${low}%`] } : { width: `${pct}%` }}
+      style={{ height: "100%", borderRadius: "inherit", background, ...(scrollProgress ? { width } : {}) }}
+      initial={scrollProgress ? false : { width: 0 }}
+      animate={scrollProgress ? undefined : entered ? { width: [`${pct}%`, `${low}%`] } : { width: `${pct}%` }}
       transition={entered
         ? { duration: breatheDuration, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }
         : { duration: 0.7, delay, ease: [0.16, 1, 0.3, 1] }}
-      onAnimationComplete={() => setEntered(true)}
+      onAnimationComplete={scrollProgress ? undefined : () => setEntered(true)}
     />
   );
 }
 
 function DashboardContent() {
+  const scrollProgress = useContext(DashboardScrollProgress);
   const ativos    = useCountUp(612,   1600, 0, 500);
   const renda     = useCountUp(3678,  1800, 0, 550);
   const questoes  = useCountUp(36487, 1900, 0, 600);
@@ -314,11 +332,13 @@ function DashboardContent() {
                 </linearGradient>
               </defs>
               <motion.path d={sparkArea} fill="url(#st-spark-fill)"
-                initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+                style={scrollProgress ? { opacity: scrollProgress } : undefined}
+                initial={scrollProgress ? false : { opacity: 0 }} animate={scrollProgress ? undefined : { opacity: 1 }}
                 transition={{ delay: 1.3, duration: 0.5 }} />
               <motion.path d={sparkLine} fill="none" stroke={BRAND.success} strokeWidth="1.5"
                 strokeLinecap="round" strokeLinejoin="round"
-                initial={{ pathLength: 0 }} animate={{ pathLength: 1 }}
+                style={scrollProgress ? { pathLength: scrollProgress } : undefined}
+                initial={scrollProgress ? false : { pathLength: 0 }} animate={scrollProgress ? undefined : { pathLength: 1 }}
                 transition={{ delay: 1.3, duration: 1.2, ease: "easeOut" }} />
             </svg>
             <div className="flex justify-between mt-0.5">
@@ -362,7 +382,8 @@ function DashboardContent() {
             <svg viewBox="0 0 100 26" width="100%" height="24" style={{ display: "block", overflow: "visible" }}>
               <motion.path d={qLine} fill="none" stroke={BRAND.accent} strokeWidth="1.3"
                 strokeLinecap="round" strokeLinejoin="round"
-                initial={{ pathLength: 0 }} animate={{ pathLength: 1 }}
+                style={scrollProgress ? { pathLength: scrollProgress } : undefined}
+                initial={scrollProgress ? false : { pathLength: 0 }} animate={scrollProgress ? undefined : { pathLength: 1 }}
                 transition={{ delay: 1.4, duration: 1.3, ease: "easeOut" }} />
             </svg>
             <p className="text-[6px] text-white/40 mt-1">Total: <span className="font-bold text-white/70">36.487</span></p>
@@ -385,7 +406,7 @@ function DashboardContent() {
             <div className="space-y-1.5">
               {RANKING.map(({ name, initial, avatarBg, top, questions, simulados: sim, pct }, i) => (
                 <motion.div key={name} className="flex items-center gap-1"
-                  initial={{ opacity: 0, x: 5 }} animate={{ opacity: 1, x: 0 }}
+                  initial={scrollProgress ? false : { opacity: 0, x: 5 }} animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 1.1 + i * 0.1, duration: 0.35 }}>
                   <span
                     className="flex items-center justify-center rounded-full text-[5.5px] font-black flex-shrink-0"
@@ -432,7 +453,7 @@ function DashboardContent() {
             <div className="space-y-1.5">
               {UPCOMING_EXAMS.map(({ date, label, turma, status }, i) => (
                 <motion.div key={label} className="flex items-center gap-1.5"
-                  initial={{ opacity: 0, x: 5 }} animate={{ opacity: 1, x: 0 }}
+                  initial={scrollProgress ? false : { opacity: 0, x: 5 }} animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 1.2 + i * 0.1, duration: 0.35 }}>
                   <span
                     className="flex flex-col items-center justify-center rounded-[3px] flex-shrink-0 leading-none"
@@ -597,8 +618,23 @@ function TabletMockup3D() {
 
 function MobileDashboardCard() {
   const containerRef = useRef<HTMLDivElement>(null);
-  // Monta os contadores e gráficos só quando o tablet fica visível no mobile.
-  const isInView = useInView(containerRef, { once: true, amount: 0.35 });
+  // Do primeiro trecho visível até o tablet inteiro entrar na tela.
+  const { scrollYProgress } = useScroll({ target: containerRef, offset: ["start end", "end end"] });
+  const dashboardProgress = useMotionValue(0);
+  useEffect(() => {
+    // Se uma parte já aparece ao abrir a página, ela começa zerada também.
+    const initialScrollY = window.scrollY;
+    const update = () => {
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect || !rect.height) return;
+      const start = Math.max(initialScrollY, window.scrollY + rect.top - window.innerHeight);
+      const end = window.scrollY + rect.bottom - window.innerHeight;
+      const progress = end <= start ? 1 : (window.scrollY - start) / (end - start);
+      dashboardProgress.set(Math.min(1, Math.max(0, progress)));
+    };
+    update();
+    return scrollYProgress.on("change", update);
+  }, [scrollYProgress, dashboardProgress]);
   const touchX = useMotionValue(0);
   const touchY = useMotionValue(0);
 
@@ -640,7 +676,9 @@ function MobileDashboardCard() {
             aria-hidden
           />
           <TabletFrame>
-            {isInView && <DashboardContent />}
+            <DashboardScrollProgress.Provider value={dashboardProgress}>
+              <DashboardContent />
+            </DashboardScrollProgress.Provider>
           </TabletFrame>
         </motion.div>
       </motion.div>

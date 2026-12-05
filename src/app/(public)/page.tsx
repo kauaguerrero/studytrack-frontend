@@ -23,14 +23,20 @@ const navLinks = [
 function trackWhatsAppClick(event: React.MouseEvent<HTMLDivElement>) {
   if (!(event.target instanceof Element)) return;
 
-  const link = event.target.closest<HTMLAnchorElement>('a[href^="https://wa.me/"]');
+  const link = event.target.closest<HTMLAnchorElement>('a[href]');
   if (!link) return;
 
-  const trackingWindow = window as Window & { dataLayer?: unknown[] };
-  trackingWindow.dataLayer = trackingWindow.dataLayer || [];
-  trackingWindow.dataLayer.push({
-    event: "whatsapp_click",
-  });
+  const url = new URL(link.href);
+  if (!['wa.me', 'api.whatsapp.com'].includes(url.hostname)) return;
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
+
+  const trackingWindow = window as Window & {
+    gtag_report_conversion?: (url: string) => false;
+  };
+  if (!trackingWindow.gtag_report_conversion) return;
+
+  event.preventDefault();
+  trackingWindow.gtag_report_conversion(link.href);
 }
 
 export default function Home() {
@@ -54,11 +60,37 @@ export default function Home() {
           window.dataLayer = window.dataLayer || [];
           function gtag(){window.dataLayer.push(arguments);}
           gtag('js', new Date());
+          gtag('config', 'AW-18612468083', { send_page_view: false });
+
+          function gtag_report_conversion(url) {
+            var navigated = false;
+            var navigationTimeout;
+            var callback = function () {
+              if (navigated) return;
+              navigated = true;
+              window.clearTimeout(navigationTimeout);
+              if (typeof(url) != 'undefined') { window.location = url; }
+            };
+            // Mantém o WhatsApp acessível mesmo se a tag for bloqueada.
+            navigationTimeout = window.setTimeout(callback, 2000);
+            console.log('[Google Ads] Conversão de clique no WhatsApp disparada.');
+            gtag('event', 'conversion', {
+              'send_to': 'AW-18612468083/RD5BCPnD-sUdEPPyjqtF',
+              'event_callback': callback,
+              'event_timeout': 2000
+            });
+            return false;
+          }
         `}
       </Script>
       <Script
         id="landing-google-tag"
         src="https://www.googletagmanager.com/gtm.js?id=GTM-WK4KN6FG"
+        strategy="afterInteractive"
+      />
+      <Script
+        id="landing-google-ads-tag"
+        src="https://www.googletagmanager.com/gtag/js?id=AW-18612468083"
         strategy="afterInteractive"
       />
 
