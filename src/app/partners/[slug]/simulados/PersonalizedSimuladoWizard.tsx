@@ -1,5 +1,6 @@
 'use client';
 
+import { formatScheduleBR } from '@/lib/schedule-date';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
@@ -21,8 +22,10 @@ import { ManualQuestionForm } from '@/components/assessments/ManualQuestionForm'
 import { ContestQuotaBuilder } from './ContestQuotaBuilder';
 import SimuladoPreviewModal from '@/components/partners/simulados/SimuladoPreviewModal';
 import { downloadBlobResponse } from '@/lib/download-blob';
-import { useOrgClasses, visibleClassIdsPayload } from '@/lib/org-classes';
-import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
+import { useOrgClasses } from '@/lib/org-classes';
+import { AudiencePicker } from '@/components/partners/AudiencePicker';
+import { PdfLayoutPicker, type PdfLayout } from '@/components/partners/PdfLayoutPicker';
+import { audiencePayload, EMPTY_AUDIENCE, type Audience } from '@/lib/audience';
 import type { SelectedQuestion } from '@/types/simulado-preview';
 import { toCustomQuestionSnapshot } from '@/types/simulado-preview';
 import { useQuestionPool } from '@/hooks/useQuestionPool';
@@ -149,6 +152,8 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
   const [contest, setContest] = useState<{ bank: string; role: string } | null>(null);
   const [title, setTitle] = useState('');
   const [startsAt, setStartsAt] = useState('');
+  const [startsDayOnly, setStartsDayOnly] = useState(false);
+  const [endsDayOnly, setEndsDayOnly] = useState(false);
   const [endsAt, setEndsAt] = useState('');
   const invalidScheduleEnd = Boolean(startsAt && endsAt && endsAt <= startsAt);
   // Em SEGUNDOS (não minutos) — mesma unidade de scheduled_simulados.config.
@@ -160,7 +165,9 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
   const missingMandatorySchedule = !printedMode && (!endsAt || !durationSecs);
   const [locationName, setLocationName] = useState('');
   const [locationAddress, setLocationAddress] = useState('');
-  const [visibleClassIds, setVisibleClassIds] = useState<string[]>([]);
+  // Quem vê (turmas/alunos/oculto/data) e formato do PDF impresso.
+  const [audience, setAudience] = useState<Audience>(EMPTY_AUDIENCE);
+  const [pdfLayout, setPdfLayout] = useState<PdfLayout>('enem');
   // Nivelamento (fase 5b): só online/híbrido — o impresso não passa pelo envio do app.
   const [isLeveling, setIsLeveling] = useState(false);
   const { classes: orgClasses } = useOrgClasses(slug);
@@ -241,6 +248,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           bank: contest?.bank || 'CUSTOM',
           format: 'custom',
           time_limit_secs: durationSecs || null,
+          pdf_layout: pdfLayout,
         }),
       });
       if (!res.ok) {
@@ -295,7 +303,11 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
             ends_at: endsAt ? new Date(endsAt).toISOString() : undefined,
             location_name: locationName.trim() || null,
             location_address: locationAddress.trim() || null,
+            ...audiencePayload(audience),
             config: {
+              starts_day_only: startsDayOnly || null,
+              ends_day_only: endsDayOnly || null,
+              pdf_layout: pdfLayout === 'lista' ? 'lista' : null,
               format: 'custom',
               bank: contest?.bank || 'CUSTOM',
               question_type: contest ? 'concurso' : 'vestibular',
@@ -339,8 +351,11 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           modality,
           location_name: hasLocation ? (locationName.trim() || null) : null,
           location_address: hasLocation ? (locationAddress.trim() || null) : null,
-          ...(visibleClassIds.length ? { visible_class_ids: visibleClassIdsPayload(visibleClassIds) } : {}),
+          ...audiencePayload(audience),
           config: {
+            starts_day_only: startsDayOnly || undefined,
+            ends_day_only: endsDayOnly || undefined,
+            pdf_layout: pdfLayout === 'lista' ? 'lista' : undefined,
             format: 'custom',
             bank: contest?.bank || 'CUSTOM',
             question_type: contest ? 'concurso' : undefined,
@@ -573,6 +588,9 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                   <div className="grid gap-4 md:grid-cols-2">
                     <DateTimeField
                       label="Data de início"
+                      allowDayOnly="start"
+                      dayOnly={startsDayOnly}
+                      onDayOnlyChange={setStartsDayOnly}
                       value={startsAt}
                       onChange={setStartsAt}
                       labelClassName="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40"
@@ -580,6 +598,9 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                     />
                     <DateTimeField
                       label="Data de fim"
+                      allowDayOnly="end"
+                      dayOnly={endsDayOnly}
+                      onDayOnlyChange={setEndsDayOnly}
                       value={endsAt}
                       minDateTime={startsAt}
                       onChange={setEndsAt}
@@ -608,8 +629,9 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                   </p>
                 )}
 
-                {!printedMode && (
-                  <ClassVisibilityPicker classes={orgClasses} value={visibleClassIds} onChange={setVisibleClassIds} />
+                <AudiencePicker slug={slug} classes={orgClasses} value={audience} onChange={setAudience} />
+                {modality !== 'online' && (
+                  <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa e caderno no padrão da banca escolhida." />
                 )}
 
                 {!printedMode && (
@@ -676,7 +698,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                   { label: 'Método', value: methodLabel },
                   { label: 'Questões', value: String(pool.length) },
                   ...(modality !== 'online' ? [{ label: 'Local', value: locationName.trim() || '—' }] : []),
-                  ...(!printedMode ? [{ label: 'Início', value: startsAt ? formatDateTime(startsAt) : '—' }, { label: 'Fim', value: endsAt ? formatDateTime(endsAt) : '—' }] : []),
+                  ...(!printedMode ? [{ label: 'Início', value: startsAt ? formatScheduleBR(startsAt, startsDayOnly, '2-digit') : '—' }, { label: 'Fim', value: endsAt ? formatScheduleBR(endsAt, endsDayOnly, '2-digit') : '—' }] : []),
                   { label: 'Duração', value: durationSecs ? formatDuration(durationSecs) : 'Sem limite' },
                 ].map((row) => (
                   <div key={row.label} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">

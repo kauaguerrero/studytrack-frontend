@@ -217,6 +217,11 @@ function MeusErros() {
   const redoHref = (ids: string[], start = 0) =>
     `${bank}?question_ids=${ids.join(',')}${start ? `&start=${start}` : ''}&from=meus-erros`;
   const [f, setF] = useState<Filters>(EMPTY_FILTERS);
+  // ?subject=Física (vindo do card Ponto fraco do início) já abre filtrado na matéria.
+  useEffect(() => {
+    const subject = new URLSearchParams(window.location.search).get('subject');
+    if (subject) setF((cur) => ({ ...cur, subjects: [subject] }));
+  }, []);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const toggle = (k: 'temps' | 'subjects', v: string) =>
     setF((cur) => ({ ...cur, [k]: cur[k].includes(v) ? cur[k].filter((x) => x !== v) : [...cur[k], v] }));

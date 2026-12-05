@@ -3,6 +3,9 @@ import {
   Trophy, Flame, FlameKindling, PenLine, Medal, Compass, LibraryBig,
   Moon, Sunrise, Sparkles, Zap, ShieldCheck, ShieldPlus, Award, Gem, Infinity, Star,
   Rocket, Mountain, Orbit, Bug,
+  BrainCircuit, Target, Crosshair, TrendingUp, CheckCheck, GraduationCap, CalendarCheck,
+  CalendarDays, Sun, Globe, Feather, ScrollText, WandSparkles, Layers, Timer, Hourglass,
+  ListChecks, Repeat, Highlighter, Radio, Users,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -38,6 +41,27 @@ export const ACHIEVEMENT_ICONS: Record<string, LucideIcon> = {
   mountain: Mountain,
   orbit: Orbit,
   bug: Bug,
+  'brain-circuit': BrainCircuit,
+  target: Target,
+  crosshair: Crosshair,
+  'trending-up': TrendingUp,
+  'check-check': CheckCheck,
+  'graduation-cap': GraduationCap,
+  'calendar-check': CalendarCheck,
+  'calendar-days': CalendarDays,
+  sun: Sun,
+  globe: Globe,
+  feather: Feather,
+  'scroll-text': ScrollText,
+  'wand-sparkles': WandSparkles,
+  layers: Layers,
+  timer: Timer,
+  hourglass: Hourglass,
+  'list-checks': ListChecks,
+  repeat: Repeat,
+  highlighter: Highlighter,
+  radio: Radio,
+  users: Users,
 };
 
 export function getAchievementIcon(key: string | undefined | null): LucideIcon {

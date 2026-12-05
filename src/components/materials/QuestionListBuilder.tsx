@@ -14,6 +14,10 @@ import { QuestionBankExplorer } from '@/components/assessments/QuestionBankExplo
 import { QuestionListQuotaBuilder } from '@/components/materials/QuestionListQuotaBuilder';
 import { useQuestionPool } from '@/hooks/useQuestionPool';
 import type { QuestionListQuestion } from '@/lib/question-lists';
+import { AudiencePicker } from '@/components/partners/AudiencePicker';
+import { PdfLayoutPicker, type PdfLayout } from '@/components/partners/PdfLayoutPicker';
+import { useOrgClasses } from '@/lib/org-classes';
+import { audienceFromRow, type Audience } from '@/lib/audience';
 
 const input = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
 
@@ -45,7 +49,11 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
   const [subject, setSubject] = useState('');
   const [discipline, setDiscipline] = useState('');
   const [description, setDescription] = useState('');
-  const [isPublished, setIsPublished] = useState(false);
+  // Caderno novo nasce como rascunho (oculto), como antes.
+  const [audience, setAudience] = useState<Audience>({ hidden: true, release_at: null, visible_class_ids: [], visible_user_ids: [] });
+  const [pdfLayout, setPdfLayout] = useState<PdfLayout>('enem');
+  const [savedLayout, setSavedLayout] = useState<PdfLayout>('enem');
+  const { classes } = useOrgClasses(slug);
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -59,7 +67,10 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
         setSubject(r.question_list.subject ?? '');
         setDiscipline(r.question_list.discipline ?? '');
         setDescription(r.question_list.description ?? '');
-        setIsPublished(r.question_list.is_published);
+        setAudience(audienceFromRow(r.question_list, 'is_published'));
+        const layout = r.question_list.pdf_layout === 'lista' ? 'lista' : 'enem';
+        setPdfLayout(layout);
+        setSavedLayout(layout);
         addManyToPool(r.questions.map(toRawPreview));
       } catch (e) {
         toast.error(e instanceof Error ? e.message : 'Não foi possível carregar a lista.');
@@ -78,14 +89,18 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
     reorderPool(ids);
   }
 
-  async function save(publish?: boolean) {
+  async function save() {
     if (!title.trim()) { toast.error('Dê um título à lista.'); return; }
     if (pool.length === 0) { toast.error('Adicione pelo menos uma questão.'); return; }
     setSaving(true);
     const fields = {
       title: title.trim(), subject: subject.trim() || null, discipline: discipline.trim() || null,
       description: description.trim() || null, question_ids: pool.map((q) => q.id),
-      is_published: publish ?? isPublished,
+      is_published: !audience.hidden,
+      release_at: audience.release_at,
+      visible_class_ids: audience.visible_class_ids.length ? audience.visible_class_ids : null,
+      visible_user_ids: audience.visible_user_ids.length ? audience.visible_user_ids : null,
+      pdf_layout: pdfLayout,
     };
     try {
       if (isNew) {
@@ -94,7 +109,7 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
         router.replace(`/partners/${slug}/materiais/caderno/${r.question_list.id}`);
       } else {
         await updateQuestionList(slug, listId, fields);
-        setIsPublished(fields.is_published);
+        setSavedLayout(pdfLayout);
         toast.success('Lista salva.');
       }
     } catch (e) {
@@ -107,7 +122,14 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
   async function handleDownload() {
     if (pool.length === 0) return;
     setDownloading(true);
-    try { await downloadQuestionListPdf(slug, listId, title); }
+    try {
+      // O PDF sai no formato salvo: grava a troca de formato antes de baixar.
+      if (pdfLayout !== savedLayout) {
+        await updateQuestionList(slug, listId, { pdf_layout: pdfLayout });
+        setSavedLayout(pdfLayout);
+      }
+      await downloadQuestionListPdf(slug, listId, title);
+    }
     catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao gerar PDF.'); }
     finally { setDownloading(false); }
   }
@@ -137,11 +159,12 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
         <textarea aria-label="Descrição" className={`${input} mt-3 min-h-[60px]`} placeholder="Descrição (opcional)" maxLength={2000}
           value={description} onChange={(e) => setDescription(e.target.value)} />
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-white/70">
-            <input type="checkbox" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} className="h-4 w-4 rounded" />
-            Publicada (visível para os alunos)
-          </label>
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <AudiencePicker slug={slug} classes={classes} value={audience} onChange={setAudience} hiddenLabel="Rascunho (só a gestão vê)" />
+          <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa, sumário e miolo em duas colunas, com gabarito no fim." />
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
           <div className="flex flex-wrap gap-2">
             {!isNew && (
               <button type="button" disabled={downloading || pool.length === 0} onClick={() => void handleDownload()}

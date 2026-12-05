@@ -5,10 +5,11 @@ import { useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence, useReducedMotion, useAnimation } from 'framer-motion';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { BookOpen, FileText, Flame, Trophy, ArrowRight, ArrowUp, ArrowDown, GraduationCap, Shield, User, Zap, Play, Crown, Target, CheckCircle2, Circle, Swords, X, PartyPopper } from 'lucide-react';
+import { BookOpen, FileText, Flame, Trophy, ArrowRight, GraduationCap, Shield, User, Zap, Play, Crown, Target, CheckCircle2, Circle, Swords, X, PartyPopper } from 'lucide-react';
 import { toast } from 'sonner';
 import { ActivityHistoryModal } from '@/components/partners/ActivityHistoryModal';
 import { AnnouncementBell } from '@/components/announcements/AnnouncementBell';
+import { DashboardAnnouncements } from '@/components/announcements/DashboardAnnouncements';
 import { Typewriter } from '@/components/ui/typewriter';
 import { SmokeBackground } from '@/components/ui/spooky-smoke-animation';
 import { createClient } from '@/lib/supabase/client';
@@ -141,7 +142,8 @@ interface DashboardKpis {
   questions_7d: number;
   questions_prev_7d: number;
   active_days_7d: number;
-  weakest: { subject: string; accuracy: number; answers: number } | null;
+  weakest: { subject: string; accuracy: number; answers: number; errors_pending?: number } | null;
+  errors_pending?: number;
   last_simulado: { accuracy: number | null; delta: number | null; tri_score: number | null; total_questions: number } | null;
 }
 
@@ -590,35 +592,18 @@ export function DashboardClient({
   }, [slug]);
 
   // ── Conquistas permanentes ───────────────────────────────────────────────────
-  // Fica escondido na aba de perfil, então o dashboard é a "base": mostra a
-  // contagem no card Nível (que já leva pra lá) e dispara um popup pra cada
+  // Fica escondido na aba de perfil, então o dashboard é a "base": dispara um popup pra cada
   // conquista nova desde a última visita — comparação feita em localStorage
   // (achievements não têm timestamp de desbloqueio no backend, são puramente
   // derivadas; comparar o conjunto de IDs já vistos é o suficiente aqui).
-  const [achievementsUnlockedCount, setAchievementsUnlockedCount] = useState<number | null>(null);
-  const [achievementsTotalCount, setAchievementsTotalCount] = useState<number | null>(null);
-
   useEffect(() => {
     const supabase = createClient();
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) return;
       const api = (process.env.NEXT_PUBLIC_API_URL || 'https://studytrack-backend.fly.dev').replace(/\/$/, '');
 
-      if (org.is_mock) {
-        fetch(`${api}/api/partners/${slug}/demo-stats`, {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((data) => {
-            const achievements = data?.student_view?.achievements;
-            if (achievements) {
-              setAchievementsUnlockedCount(achievements.unlocked_count ?? null);
-              setAchievementsTotalCount(achievements.total_count ?? null);
-            }
-          })
-          .catch(() => {});
-        return;
-      }
+      // Demo: conquistas são fictícias, sem popup.
+      if (org.is_mock) return;
 
       fetch(`${api}/api/partner/gamification/achievements`, {
         headers: { Authorization: `Bearer ${session.access_token}` },
@@ -626,15 +611,15 @@ export function DashboardClient({
         .then((r) => (r.ok ? r.json() : null))
         .then((data: AchievementsResponse | null) => {
           if (!data) return;
-          setAchievementsUnlockedCount(data.unlocked_count);
-          setAchievementsTotalCount(data.total_count);
 
           const userId = session.user?.id;
           if (!userId) return;
           // ":v2" força um reset silencioso único (uma vez, em todo navegador)
           // pra quem foi bombardeado por conquistas retroativas antes desta
           // correção — depois disso a chave nunca mais precisa mudar.
-          const seenKey = `st:achievements-seen:v2:${slug}:${userId}`;
+          // ":v3" (03/12/2026): a leva de +35 conquistas desbloqueia várias de uma
+          // vez pra quem já cumpria — o reset evita uma fila de popups retroativos.
+          const seenKey = `st:achievements-seen:v3:${slug}:${userId}`;
           let seenIds: string[] = [];
           try {
             seenIds = JSON.parse(window.localStorage.getItem(seenKey) ?? '[]');
@@ -911,27 +896,37 @@ export function DashboardClient({
   const accountLevel = getAccountLevel(summary?.total_points ?? 0);
   const xpToNextLevel = accountLevel.xpForNextLevel - accountLevel.xpIntoLevel;
 
-  // Colocação por XP na org + delta vs. última visita (setinha verde/vermelha).
-  // Última posição vista fica em localStorage por usuário — nudge visual leve,
-  // sem precisar de coluna nova no banco.
-  const xpRank = summary?.xp_rank ?? null;
-  const [xpRankDelta, setXpRankDelta] = useState<'up' | 'down' | null>(null);
+  // Nível da conta: não ocupa mais um card fixo no início (03/12/2026). Só
+  // aparece um aviso quando o aluno sobe de nível desde a última visita; o
+  // nível visto fica no navegador e é gravado quando o aluno fecha o aviso.
+  const [levelUp, setLevelUp] = useState<number | null>(null);
+  const levelSeenKey = sessionUserId ? `st:level-seen:${slug}:${sessionUserId}` : null;
   useEffect(() => {
-    if (xpRank === null || !sessionUserId) return;
-    const key = `st:xp-rank-seen:${slug}:${sessionUserId}`;
+    if (!summary || !levelSeenKey) return;
     try {
-      const stored = window.localStorage.getItem(key);
-      if (stored !== null) {
-        const prevRank = parseInt(stored, 10);
-        if (Number.isFinite(prevRank) && prevRank !== xpRank) {
-          setXpRankDelta(xpRank < prevRank ? 'up' : 'down');
-        }
-      }
-      window.localStorage.setItem(key, String(xpRank));
+      const stored = parseInt(window.localStorage.getItem(levelSeenKey) ?? '', 10);
+      if (!Number.isFinite(stored)) window.localStorage.setItem(levelSeenKey, String(accountLevel.level));
+      else if (accountLevel.level > stored) setLevelUp(accountLevel.level);
     } catch {
-      // localStorage indisponível (modo privado etc.) — segue sem a setinha
+      // localStorage indisponível (modo privado etc.) — sem o aviso
     }
-  }, [xpRank, sessionUserId, slug]);
+  }, [summary, levelSeenKey, accountLevel.level]);
+  const dismissLevelUp = useCallback(() => {
+    if (levelUp !== null && levelSeenKey) {
+      try { window.localStorage.setItem(levelSeenKey, String(levelUp)); } catch { /* segue */ }
+    }
+    setLevelUp(null);
+  }, [levelUp, levelSeenKey]);
+  const [avisosVisible, setAvisosVisible] = useState(false);
+  const hasMission = !!(dailyMission?.available && dailyMission.mission);
+  // "Começar agora" leva para a primeira ação que falta.
+  const missionNextHref = (() => {
+    const next = (dailyMission?.actions ?? []).find((a) => !a.done)?.type;
+    if (next === 'reviews') return `/partners/${slug}/student/cronograma`;
+    if (next === 'errors') return `/partners/${slug}/student/meus-erros`;
+    if (next === 'simulado') return `/partners/${slug}/student/simulado`;
+    return `/partners/${slug}/student/banco-de-questoes`;
+  })();
   const monthLabel = summary?.month_label ?? '';
   const shieldCount = summary?.shield_count ?? 0;
   const hasShield = shieldCount > 0;
@@ -1184,12 +1179,15 @@ export function DashboardClient({
               title="Ponto fraco"
               value={kpis?.weakest?.subject ?? (kpis ? 'Sem dados' : '—')}
               subtitle={kpis?.weakest
-                ? `${kpis.weakest.accuracy}% de acerto em 30 dias · treinar agora`
+                ? `${kpis.weakest.accuracy}% de acerto em 30 dias${kpis.weakest.errors_pending ? ` · ${kpis.weakest.errors_pending} ${kpis.weakest.errors_pending === 1 ? 'erro' : 'erros'} para refazer` : ' · treinar agora'}`
+                : kpis?.errors_pending ? `${kpis.errors_pending} ${kpis.errors_pending === 1 ? 'erro' : 'erros'} para refazer em Meus erros`
                 : kpis ? 'Faça 10+ questões de uma matéria' : undefined}
               loading={kpis === null && !org.is_mock}
               icon={Flame}
               href={kpis?.weakest
-                ? `/partners/${slug}/student/banco-de-questoes?subject=${encodeURIComponent(kpis.weakest.subject)}`
+                ? kpis.weakest.errors_pending
+                  ? `/partners/${slug}/student/meus-erros?subject=${encodeURIComponent(kpis.weakest.subject)}`
+                  : `/partners/${slug}/student/banco-de-questoes?subject=${encodeURIComponent(kpis.weakest.subject)}`
                 : `/partners/${slug}/student/meus-erros`}
               accentColor="#ef4444"
               accentHex="#ef4444"
@@ -1211,12 +1209,40 @@ export function DashboardClient({
             />
           </RevealItem>
 
-          {/* ── Hábito: sequência e nível (gamificação, em segundo plano) ── */}
-          <RevealItem className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:gap-4">
+          {/* ── Subiu de nível: só aparece quando acontece ────────────────── */}
+          {levelUp !== null && (
+            <RevealItem>
+              <ElevatedCard accentColor="#8b5cf6">
+                <div className="relative flex items-center gap-4 p-5 pr-12">
+                  <button onClick={dismissLevelUp} aria-label="Fechar aviso de nível"
+                    className="absolute right-4 top-4 rounded-full p-1 text-slate-400 transition-colors hover:text-slate-700 dark:text-white/30 dark:hover:text-white/70">
+                    <X className="h-4 w-4" />
+                  </button>
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300">
+                    <Zap className="h-6 w-6" fill="currentColor" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-violet-600 dark:text-violet-300">Subiu de nível</p>
+                    <p className="font-display text-[17px] font-bold text-slate-900 dark:text-white">Você chegou ao nível {levelUp}!</p>
+                    <p className="text-[12.5px] text-slate-500 dark:text-white/55">
+                      Faltam {xpToNextLevel.toLocaleString('pt-BR')} XP para o nível {accountLevel.level + 1}.{' '}
+                      <Link href={`/partners/${slug}/student/perfil?tab=achievements`} onClick={dismissLevelUp} className="font-bold text-violet-600 hover:underline dark:text-violet-300">Ver conquistas</Link>
+                    </p>
+                  </div>
+                </div>
+              </ElevatedCard>
+            </RevealItem>
+          )}
+
+          {/* ── Sequência + missão do dia (esquerda) e avisos da escola (direita).
+               Sem avisos, Sequência e missão dividem a linha (1/3 + 2/3). ── */}
+          <RevealItem className="grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4">
+            <div className={avisosVisible ? 'flex flex-col gap-3 lg:gap-4' : 'contents'}>
+            <div className={!avisosVisible && !hasMission ? 'lg:col-span-3' : ''}>
             <KpiCard
               title="Sequência"
               value={effectiveCurrentStreak}
-              subtitle={`${effectiveCurrentStreak === 1 ? '1 dia seguido' : `${effectiveCurrentStreak} dias seguidos`}${streakStage.id > 0 ? ` · ${streakStage.name}` : ''}`}
+              subtitle={`${effectiveCurrentStreak === 1 ? '1 dia seguido' : `${effectiveCurrentStreak} dias seguidos`}${streakStage.id > 0 ? ` · ${streakStage.name}` : ''}${summary ? ` · ${formatStudyTimeToday(summary.study_minutes_today ?? 0)}` : ''}`}
               icon={Flame}
               iconNode={<StreakFlame stage={streakStage.id} size={20} animated={!shouldReduce} />}
               accentColor="var(--brand-primary)"
@@ -1250,47 +1276,66 @@ export function DashboardClient({
                 />
               }
             />
-            <KpiCard
-              title="Nível"
-              value={accountLevel.level}
-              subtitle={formatStudyTimeToday(summary?.study_minutes_today ?? 0)}
-              icon={Zap}
-              href={`/partners/${slug}/student/perfil?tab=achievements`}
-              loading={summary === null}
-              accentColor="#8b5cf6"
-              accentHex="#8b5cf6"
-              topRightBadge={achievementsUnlockedCount !== null && achievementsTotalCount !== null ? (
-                <span
-                  className="flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-600 dark:bg-amber-500/15 dark:text-amber-400"
-                  title="Conquistas desbloqueadas"
-                >
-                  <Trophy className="h-3 w-3" />
-                  {achievementsUnlockedCount}/{achievementsTotalCount}
-                </span>
-              ) : undefined}
-              iconAdornment={xpRank !== null ? (
-                <span
-                  className="flex min-w-0 items-center gap-0.5 text-[11px] font-bold text-violet-500 dark:text-violet-400"
-                  title={`Sua colocação por XP em ${orgName}`}
-                >
-                  <span className="tabular-nums">#{xpRank}</span>
-                  <span className="hidden min-w-0 truncate lg:inline lg:max-w-[110px]">da {orgName}</span>
-                  {xpRankDelta === 'up' && (
-                    <ArrowUp className="h-3.5 w-3.5 shrink-0 text-emerald-500" strokeWidth={3} aria-label="Subiu de posição" />
+            </div>
+            {hasMission && dailyMission?.mission && (
+              <div className={avisosVisible ? 'flex-1' : 'lg:col-span-2'}>
+              <ElevatedCard accentColor="#f59e0b" className="h-full">
+                <div className="p-5">
+                  <SectionTitle
+                    kicker="Missão do dia"
+                    title={dailyMission.mission.title}
+                    hex="#f59e0b"
+                    colorVar="#f59e0b"
+                    action={
+                      dailyMission.completed ? (
+                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Concluída · +{dailyMission.mission.bonus_points} pts
+                        </span>
+                      ) : (
+                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
+                          <Swords className="h-3.5 w-3.5" />
+                          +{dailyMission.mission.bonus_points} pts
+                        </span>
+                      )
+                    }
+                  />
+                  <p className="mb-3 text-[13px] text-slate-500 dark:text-white/40">
+                    {dailyMission.mission.description}
+                  </p>
+                  <ul className="space-y-2">
+                    {(dailyMission.actions ?? []).map((action) => (
+                      <li key={action.type} className="flex items-center gap-2.5">
+                        {action.done ? (
+                          <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-emerald-500" />
+                        ) : (
+                          <Circle className="h-4.5 w-4.5 shrink-0 text-slate-300 dark:text-white/20" />
+                        )}
+                        <span className={`text-[13px] font-medium ${action.done ? 'text-slate-400 line-through dark:text-white/30' : 'text-slate-700 dark:text-white/70'}`}>
+                          {action.qty} {action.label}
+                        </span>
+                        <span className="ml-auto text-[12px] font-bold tabular-nums text-slate-400 dark:text-white/30">
+                          {action.progress}/{action.qty}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {!dailyMission.completed && (
+                    <Link
+                      href={missionNextHref}
+                      className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] font-bold text-amber-600 hover:underline dark:text-amber-400"
+                    >
+                      Começar agora <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
                   )}
-                  {xpRankDelta === 'down' && (
-                    <ArrowDown className="h-3.5 w-3.5 shrink-0 text-red-500" strokeWidth={3} aria-label="Desceu de posição" />
-                  )}
-                </span>
-              ) : undefined}
-              footer={summary?.total_points !== undefined ? (
-                <KpiProgressBar
-                  pct={accountLevel.pct}
-                  color="linear-gradient(90deg, #8b5cf6, #a78bfa)"
-                  label={`Faltam ${xpToNextLevel.toLocaleString('pt-BR')} XP para o nível ${accountLevel.level + 1}`}
-                />
-              ) : undefined}
-            />
+                </div>
+              </ElevatedCard>
+              </div>
+            )}
+            </div>
+            <div className={avisosVisible ? 'lg:col-span-2' : 'hidden'}>
+              <DashboardAnnouncements onVisibleChange={setAvisosVisible} />
+            </div>
           </RevealItem>
 
           {/* ── 2. Corrida para aprovação ──────────────────────────────────── */}
@@ -1411,63 +1456,6 @@ export function DashboardClient({
             </ElevatedCard>
             </Link>
           </RevealItem>
-
-          {/* ── 2.5 Missão do dia — checklist (de propósito NÃO é mais uma barra) ── */}
-          {dailyMission?.available && dailyMission.mission && (
-            <RevealItem>
-              <ElevatedCard accentColor="#f59e0b">
-                <div className="p-5">
-                  <SectionTitle
-                    kicker="Missão do dia"
-                    title={dailyMission.mission.title}
-                    hex="#f59e0b"
-                    colorVar="#f59e0b"
-                    action={
-                      dailyMission.completed ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          Concluída · +{dailyMission.mission.bonus_points} pts
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
-                          <Swords className="h-3.5 w-3.5" />
-                          +{dailyMission.mission.bonus_points} pts
-                        </span>
-                      )
-                    }
-                  />
-                  <p className="mb-3 text-[13px] text-slate-500 dark:text-white/40">
-                    {dailyMission.mission.description}
-                  </p>
-                  <ul className="space-y-2">
-                    {(dailyMission.actions ?? []).map((action) => (
-                      <li key={action.type} className="flex items-center gap-2.5">
-                        {action.done ? (
-                          <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-emerald-500" />
-                        ) : (
-                          <Circle className="h-4.5 w-4.5 shrink-0 text-slate-300 dark:text-white/20" />
-                        )}
-                        <span className={`text-[13px] font-medium ${action.done ? 'text-slate-400 line-through dark:text-white/30' : 'text-slate-700 dark:text-white/70'}`}>
-                          {action.qty} {action.label}
-                        </span>
-                        <span className="ml-auto text-[12px] font-bold tabular-nums text-slate-400 dark:text-white/30">
-                          {action.progress}/{action.qty}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  {!dailyMission.completed && (
-                    <Link
-                      href={`/partners/${slug}/student/banco-de-questoes`}
-                      className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] font-bold text-amber-600 hover:underline dark:text-amber-400"
-                    >
-                      Começar agora <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  )}
-                </div>
-              </ElevatedCard>
-            </RevealItem>
-          )}
 
           {/* ── 3. Feed de atividades ────────────────────────────────────────── */}
           <RevealItem>

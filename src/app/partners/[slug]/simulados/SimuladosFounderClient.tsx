@@ -14,6 +14,7 @@ import { QuestionRichText } from '@/components/questions/QuestionRichText';
 import PersonalizedSimuladoWizard from '@/app/partners/[slug]/simulados/PersonalizedSimuladoWizard';
 import NovoSimuladoAleatorioWizard from '@/app/partners/[slug]/simulados/NovoSimuladoAleatorioWizard';
 import { DateTimeField } from '@/components/partners/simulado/DateTimeField';
+import { dayOnlyFlags, formatScheduleBR, isoToBrtInput } from '@/lib/schedule-date';
 import { DurationTimerField } from '@/components/partners/simulado/DurationTimerField';
 import { CUSTOM_SUBJECTS } from '@/lib/simuladoSubjects';
 import { createClient } from '@/lib/supabase/client';
@@ -30,14 +31,20 @@ import {
   MapPin, Camera, Eye, RefreshCw, GraduationCap, Shield, ClipboardCheck, Layers,
 } from 'lucide-react';
 import SimuladoPreviewModal from '@/components/partners/simulados/SimuladoPreviewModal';
+import { NamedAnswerSheetsModal } from '@/components/partners/simulados/NamedAnswerSheetsModal';
+import { PrintedExamMenu } from '@/components/partners/simulados/PrintedExamMenu';
 import { downloadBlobResponse } from '@/lib/download-blob';
-import { useOrgClasses, visibleClassIdsPayload } from '@/lib/org-classes';
-import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
+import { useOrgClasses } from '@/lib/org-classes';
+import { AudiencePicker, AudienceBadges } from '@/components/partners/AudiencePicker';
+import { PdfLayoutPicker, type PdfLayout } from '@/components/partners/PdfLayoutPicker';
+import { audienceFromRow, audiencePayload, EMPTY_AUDIENCE, type Audience } from '@/lib/audience';
 import { toCustomQuestionSnapshot, toSelectedQuestion } from '@/types/simulado-preview';
 import type { RawPreviewQuestion, SelectedQuestion } from '@/types/simulado-preview';
 
 // ── Tipos ──────────────────────────────────────────────────────────────────
 interface SimuladoConfig {
+  /** 'lista' = PDF em lista simples; ausente/null = padrão da banca (ENEM etc.). */
+  pdf_layout?: 'lista' | null;
   format: string;
   bank: string;
   question_type?: 'vestibular' | 'concurso' | null;
@@ -61,6 +68,8 @@ interface SimuladoConfig {
   exclude_foreign_language?: boolean;
   total_points?: number | null;
   passing_score_pct?: number | null;
+  starts_day_only?: boolean | null;
+  ends_day_only?: boolean | null;
 }
 
 interface ScheduledSimulado {
@@ -76,6 +85,9 @@ interface ScheduledSimulado {
   location_name?: string | null;
   location_address?: string | null;
   visible_class_ids?: string[] | null;
+  visible_user_ids?: string[] | null;
+  hidden_from_students?: boolean | null;
+  release_at?: string | null;
   metrics: {
     total_sessions: number;
     completed_sessions: number;
@@ -239,7 +251,9 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
   const [modality, setModality] = useState<'online' | 'hybrid' | 'printed'>('online');
   const [locationName, setLocationName] = useState('');
   // Turmas que veem o simulado ([] = todas). Só aparece se a org tem turma.
-  const [visibleClassIds, setVisibleClassIds] = useState<string[]>([]);
+  // + quem vê (oculto, data de liberação, só alguns alunos) e formato do PDF.
+  const [audience, setAudience] = useState<Audience>(EMPTY_AUDIENCE);
+  const [pdfLayout, setPdfLayout] = useState<PdfLayout>('enem');
   const { classes: orgClasses } = useOrgClasses(slug, { enabled: !org.is_mock });
   const [locationAddress, setLocationAddress] = useState('');
   // Vestibular/Concurso é decidido na Etapa 1 (antes até da modalidade) e,
@@ -270,6 +284,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
   const [typeSelectorStep, setTypeSelectorStep] = useState<1 | 2 | 3>(1);
   const [printedExamId, setPrintedExamId] = useState<string | null>(null);
   const [downloadingPrint, setDownloadingPrint] = useState<string | null>(null);
+  const [namedSheetsExam, setNamedSheetsExam] = useState<{ id: string; title: string } | null>(null);
   const [noQuestionsError, setNoQuestionsError] = useState(false);
   const [distributionShortfall, setDistributionShortfall] = useState<{
     expected: number;
@@ -419,7 +434,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
     setModality('online');
     setLocationName('');
     setLocationAddress('');
-    setVisibleClassIds([]);
+    setAudience(EMPTY_AUDIENCE);
+    setPdfLayout('enem');
   }
 
   async function handleSaveImpresso() {
@@ -449,6 +465,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
           ends_at: form.ends_at ? new Date(form.ends_at).toISOString() : undefined,
           location_name: locationName.trim() || null,
           location_address: locationAddress.trim() || null,
+          ...audiencePayload(audience),
         }),
       });
       const json = await res.json();
@@ -551,6 +568,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
   // exatamente a mesma config que a criação usaria.
   function buildConfigFromForm(overrides?: { overrideSubject?: string; overrideDifficulty?: string }): SimuladoConfig {
     return {
+      pdf_layout: pdfLayout === 'lista' ? 'lista' : null,
       format: form.format,
       bank: form.bank,
       question_type: simuladoFormat === 'concurso' ? 'concurso' : null,
@@ -574,6 +592,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
       exclude_foreign_language: form.exclude_foreign_language,
       total_points: form.total_points ?? null,
       passing_score_pct: form.passing_score_pct ?? null,
+      starts_day_only: form.starts_day_only || null,
+      ends_day_only: form.ends_day_only || null,
     };
   }
 
@@ -743,11 +763,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
         ...(form.same_for_all_students && previewQuestions
           ? { custom_question_ids: previewQuestions.map((q) => q.id) }
           : {}),
-        // Só manda o campo quando há turma em jogo: antes da migration de
-        // turmas o backend não tem a coluna.
-        ...(orgClasses.length || visibleClassIds.length || editingSim?.visible_class_ids?.length
-          ? { visible_class_ids: visibleClassIdsPayload(visibleClassIds) }
-          : {}),
+        ...audiencePayload(audience),
       };
 
       const url = editingId
@@ -839,7 +855,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
     setModality(sim.modality === 'gabarito' ? 'online' : (sim.modality ?? 'online'));
     setLocationName(sim.location_name ?? '');
     setLocationAddress(sim.location_address ?? '');
-    setVisibleClassIds(sim.visible_class_ids ?? []);
+    setAudience(audienceFromRow(sim));
+    setPdfLayout(sim.config.pdf_layout === 'lista' ? 'lista' : 'enem');
     // `simuladoFormat` idem — este form não tem UI pra trocar banca/cargo de
     // concurso, mas precisa saber que é concurso pra não zerar question_type/
     // role em buildConfigFromForm quando o founder só ajusta outro campo e salva.
@@ -853,8 +870,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
       difficulty: sim.config.difficulty,
       qty: sim.config.qty,
         time_limit_secs: sim.config.time_limit_secs ?? null,
-        starts_at: sim.starts_at.slice(0, 16),
-        ends_at: sim.ends_at ? sim.ends_at.slice(0, 16) : '',
+        starts_at: isoToBrtInput(sim.starts_at),
+        ends_at: isoToBrtInput(sim.ends_at),
         weights: sim.config.weights ?? {},
         allow_retry: sim.config.allow_retry ?? true,
         is_leveling: sim.config.purpose === 'nivelamento',
@@ -866,6 +883,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
         exclude_foreign_language: sim.config.exclude_foreign_language ?? false,
         total_points: sim.config.total_points ?? null,
         passing_score_pct: sim.config.passing_score_pct ?? null,
+        starts_day_only: sim.config.starts_day_only === true,
+        ends_day_only: sim.config.ends_day_only === true,
       });
       setShowForm(true);
   }
@@ -1260,7 +1279,10 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 )}
               </AnimatePresence>
 
-              <ClassVisibilityPicker classes={orgClasses} value={visibleClassIds} onChange={setVisibleClassIds} />
+              <AudiencePicker slug={slug} classes={orgClasses} value={audience} onChange={setAudience} />
+              {modality !== 'online' && (
+                <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa e caderno no padrão da banca escolhida." />
+              )}
 
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {/* Matéria — só para custom */}
@@ -1299,6 +1321,9 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 {/* Início */}
                 <DateTimeField
                   label="Início"
+                  allowDayOnly="start"
+                  dayOnly={form.starts_day_only}
+                  onDayOnlyChange={(v) => setForm((f) => ({ ...f, starts_day_only: v }))}
                   value={form.starts_at}
                   onChange={(v) => setForm((f) => ({ ...f, starts_at: v }))}
                   labelClassName={labelCls}
@@ -1308,6 +1333,9 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 {/* Fim */}
                 <DateTimeField
                   label="Fim"
+                  allowDayOnly="end"
+                  dayOnly={form.ends_day_only}
+                  onDayOnlyChange={(v) => setForm((f) => ({ ...f, ends_day_only: v }))}
                   hint={modality === 'printed' ? '(opcional)' : undefined}
                   value={form.ends_at}
                   minDateTime={form.starts_at}
@@ -1673,8 +1701,10 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
               locationAddress={locationAddress}
               setLocationAddress={setLocationAddress}
               classes={orgClasses}
-              visibleClassIds={visibleClassIds}
-              setVisibleClassIds={setVisibleClassIds}
+              audience={audience}
+              setAudience={setAudience}
+              pdfLayout={pdfLayout}
+              setPdfLayout={setPdfLayout}
               simuladoFormat={simuladoFormat}
               brandTextColor={onBrand}
               onClose={() => { setShowAleatorioWizard(false); setForm(EMPTY_FORM); setPreviewQuestions(null); }}
@@ -1737,16 +1767,12 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                       </div>
 
                       <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => void downloadPrintedBundle(exam.id)}
+                        <PrintedExamMenu
+                          onDownload={() => void downloadPrintedBundle(exam.id)}
+                          onNamedSheets={() => setNamedSheetsExam({ id: exam.id, title: exam.title })}
+                          downloading={downloadingPrint === exam.id}
                           disabled={downloadingPrint !== null}
-                          className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50 dark:hover:bg-slate-800"
-                          title="Baixar provas (prova + gabarito em branco + gabarito oficial, .zip)"
-                          aria-label="Baixar provas em PDF (zip)"
-                        >
-                          {downloadingPrint === exam.id ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <FileText className="h-4 w-4" />}
-                        </button>
+                        />
                       </div>
                     </div>
                   </div>
@@ -1773,9 +1799,13 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                           {sim.config.purpose === 'nivelamento' && (
                             <span className="rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-bold text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">Nivelamento</span>
                           )}
+                          {sim.config.pdf_layout === 'lista' && (
+                            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300">Lista simples</span>
+                          )}
                           <h2 className="text-base font-bold text-slate-900 dark:text-white">
                             {sim.title}
                           </h2>
+                          <AudienceBadges row={sim} className="mt-0" />
                         </div>
                         <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                           <span className="flex items-center gap-1">
@@ -1797,10 +1827,10 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                         <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400">
                           <span className="flex items-center gap-1">
                             <CalendarDays className="h-3.5 w-3.5" />
-                            Início: {formatDateTime(sim.starts_at)}
+                            Início: {formatScheduleBR(sim.starts_at, dayOnlyFlags(sim.config).start, '2-digit')}
                           </span>
                           {sim.ends_at && (
-                            <span>Fim: {formatDateTime(sim.ends_at)}</span>
+                            <span>Fim: {formatScheduleBR(sim.ends_at, dayOnlyFlags(sim.config).end, '2-digit')}</span>
                           )}
                         </div>
                       </div>
@@ -1860,11 +1890,17 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                                 <Camera className="h-4 w-4" />
                               </button>
                             )}
-                            {sim.modality === 'printed' ? (
-                              <button type="button" onClick={() => void downloadPrintedBundle(printedExams.find((exam) => exam.scheduled_simulado_id === sim.id)?.id)} disabled={!printedExams.some((exam) => exam.scheduled_simulado_id === sim.id) || downloadingPrint !== null} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50 dark:hover:bg-slate-800" title="Baixar provas (prova + gabarito em branco + gabarito oficial, .zip)" aria-label="Baixar provas em PDF (zip)">
-                                {downloadingPrint === printedExams.find((exam) => exam.scheduled_simulado_id === sim.id)?.id ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <FileText className="h-4 w-4" />}
-                              </button>
-                            ) : (
+                            {sim.modality === 'printed' ? (() => {
+                              const exam = printedExams.find((e) => e.scheduled_simulado_id === sim.id);
+                              return (
+                                <PrintedExamMenu
+                                  onDownload={() => void downloadPrintedBundle(exam?.id)}
+                                  onNamedSheets={() => { if (exam) setNamedSheetsExam({ id: exam.id, title: sim.title }); }}
+                                  downloading={!!exam && downloadingPrint === exam.id}
+                                  disabled={!exam || downloadingPrint !== null}
+                                />
+                              );
+                            })() : (
                               <button
                                 type="button"
                                 onClick={() => void handlePrintScheduledSimulado(sim)}
@@ -2562,8 +2598,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 <p><span className="font-semibold">Formato:</span> {formatLabel(form.bank, form.format)}</p>
                 <p><span className="font-semibold">Questões:</span> {form.qty}</p>
                 <p><span className="font-semibold">Dificuldade:</span> {DIFFICULTY_LABELS[form.difficulty] ?? form.difficulty}</p>
-                <p><span className="font-semibold">Início:</span> {form.starts_at ? formatDateTime(form.starts_at) : '—'}</p>
-                <p><span className="font-semibold">Fim:</span> {form.ends_at ? formatDateTime(form.ends_at) : '—'}</p>
+                <p><span className="font-semibold">Início:</span> {form.starts_at ? formatScheduleBR(form.starts_at, form.starts_day_only, '2-digit') : '—'}</p>
+                <p><span className="font-semibold">Fim:</span> {form.ends_at ? formatScheduleBR(form.ends_at, form.ends_day_only, '2-digit') : '—'}</p>
                 <p><span className="font-semibold">Refazer:</span> {form.allow_retry ? 'Permitido' : 'Desativado'}</p>
                 <p><span className="font-semibold">Distribuição:</span> {form.same_for_all_students ? 'Mesmo simulado para todos' : 'Simulado individual por aluno'}</p>
                 {form.bank === 'UEG' && (
@@ -2650,6 +2686,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
           </div>
         </div>
       )}
+
+      <NamedAnswerSheetsModal slug={slug} exam={namedSheetsExam} fetchWithAuth={fetchWithAuth} onClose={() => setNamedSheetsExam(null)} />
 
       {showAleatorioPreview && previewQuestions && (
         <SimuladoPreviewModal

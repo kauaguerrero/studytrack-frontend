@@ -53,7 +53,7 @@ export function StudyTimeKpi({ slug, accent }: { slug: string; accent: string })
       <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-10 h-40 w-40 rounded-full blur-3xl"
         style={{ background: `color-mix(in srgb, ${accent} 14%, transparent)` }} />
 
-      <div className="relative z-10 grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] md:items-end">
+      <div className="relative z-10 grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] md:items-end">
         <div>
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl"
@@ -99,7 +99,7 @@ export function StudyTimeKpi({ slug, accent }: { slug: string; accent: string })
         </div>
 
         <div>
-          <DayBarsChart days={w?.cur ?? Array.from({ length: 7 }, (_, i) => ({ date: String(i), seconds: 0 }))} color={accent} height={112} />
+          <DayBarsChart days={w?.cur ?? Array.from({ length: 7 }, (_, i) => ({ date: String(i), seconds: 0 }))} color={accent} height={112} wide />
           <div className="mt-3 flex justify-end">
             <Link href={`/partners/${slug}/student/timer`} className="inline-flex items-center gap-1 text-xs font-semibold hover:underline" style={{ color: accent }}>
               Abrir o timer <ArrowRight className="h-3.5 w-3.5" />

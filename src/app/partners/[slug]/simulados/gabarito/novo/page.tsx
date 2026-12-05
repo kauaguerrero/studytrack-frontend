@@ -3,6 +3,7 @@
 // Novo simulado por gabarito: a prova é aplicada fora da plataforma; aqui só
 // o gabarito (letra, matéria, disciplina). O aluno marca A–E no app.
 
+import { DateTimeField } from '@/components/partners/simulado/DateTimeField';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -12,9 +13,10 @@ import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import { ModuleGuard } from '@/components/partners/ModuleGuard';
 import { BrandButton, ElevatedCard, RevealGroup, RevealItem, SectionTitle } from '@/components/partners/founder-ui';
-import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
+import { AudiencePicker } from '@/components/partners/AudiencePicker';
+import { audiencePayload, EMPTY_AUDIENCE, type Audience } from '@/lib/audience';
 import { AnswerKeyEditor } from '@/components/partners/AnswerKeyEditor';
-import { useOrgClasses, visibleClassIdsPayload } from '@/lib/org-classes';
+import { useOrgClasses } from '@/lib/org-classes';
 import { answerKeyFetch, draftProblem, emptyItems, toPayload, type KeyItemDraft } from '@/lib/answer-key';
 
 const inputCls =
@@ -42,9 +44,11 @@ function NovoInner() {
   const { classes } = useOrgClasses(slug, { enabled: !org.is_mock });
   const [title, setTitle] = useState('');
   const [startsAt, setStartsAt] = useState('');
+  const [startsDayOnly, setStartsDayOnly] = useState(false);
+  const [endsDayOnly, setEndsDayOnly] = useState(false);
   const [endsAt, setEndsAt] = useState('');
   const [reveal, setReveal] = useState<'after_submit' | 'after_end'>('after_submit');
-  const [visible, setVisible] = useState<string[]>([]);
+  const [audience, setAudience] = useState<Audience>(EMPTY_AUDIENCE);
   const [leveling, setLeveling] = useState(false);
   const [items, setItems] = useState<KeyItemDraft[]>(() => emptyItems(45));
   const [saving, setSaving] = useState(false);
@@ -59,9 +63,10 @@ function NovoInner() {
         method: 'POST',
         body: JSON.stringify({
           title: title.trim(), starts_at: toIso(startsAt), ends_at: toIso(endsAt), reveal,
+          starts_day_only: startsDayOnly, ends_day_only: Boolean(endsAt) && endsDayOnly,
           ...(leveling ? { purpose: 'nivelamento' } : {}),
           items: toPayload(items),
-          ...(classes.length ? { visible_class_ids: visibleClassIdsPayload(visible) } : {}),
+          ...audiencePayload(audience),
         }),
       });
       toast.success('Simulado criado. Os alunos já veem o cartão-resposta no horário de início.');
@@ -91,14 +96,10 @@ function NovoInner() {
               <input id="sim-title" className={inputCls} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="Ex: Simulado ENEM — 1º dia" />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className={labelCls} htmlFor="sim-start">Alunos podem enviar a partir de</label>
-                <input id="sim-start" type="datetime-local" className={inputCls} value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
-              </div>
-              <div>
-                <label className={labelCls} htmlFor="sim-end">Até (opcional)</label>
-                <input id="sim-end" type="datetime-local" className={inputCls} value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
-              </div>
+              <DateTimeField label="Alunos podem enviar a partir de" allowDayOnly="start" dayOnly={startsDayOnly} onDayOnlyChange={setStartsDayOnly} value={startsAt} onChange={setStartsAt}
+                labelClassName={labelCls} inputClassName={inputCls} />
+              <DateTimeField label="Até" hint="(opcional)" allowDayOnly="end" dayOnly={endsDayOnly} onDayOnlyChange={setEndsDayOnly} value={endsAt} minDateTime={startsAt} onChange={setEndsAt}
+                labelClassName={labelCls} inputClassName={inputCls} />
             </div>
             <div>
               <span className={labelCls}>Quando o aluno vê o gabarito</span>
@@ -112,7 +113,7 @@ function NovoInner() {
                 ))}
               </div>
             </div>
-            {classes.length > 0 && <ClassVisibilityPicker classes={classes} value={visible} onChange={setVisible} />}
+            <AudiencePicker slug={slug} classes={classes} value={audience} onChange={setAudience} />
             <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
               <input type="checkbox" className="mt-1" checked={leveling} onChange={(e) => setLeveling(e.target.checked)} />
               <span>

@@ -113,13 +113,18 @@ describe('Galileu — aluno', () => {
   });
 
   it('CT-G04 sem vínculo avisa; erro do servidor aparece', async () => {
-    fetchMock.mockResolvedValueOnce({ whatsapp_finance: null, linked: false, installments: [], summary: null });
+    fetchMock.mockResolvedValueOnce({ whatsapp_finance: '34999990000', linked: false, installments: [], summary: null })
+      .mockResolvedValueOnce({ cpf: null, pending: null });
     const { unmount } = render(<StudentFinance />);
-    expect(await screen.findByText(/ainda não foi ligado ao financeiro/)).toBeInTheDocument();
+    expect(await screen.findByText(/ainda não foi ligado ao financeiro/, {}, { timeout: 3000 })).toBeInTheDocument();
+    // caminhos para resolver: WhatsApp do financeiro e o CPF (a escola aprova e liga)
+    expect(screen.getByRole('link', { name: /Falar com o financeiro/ }).getAttribute('href')).toContain('34999990000');
+    expect(screen.getByRole('region', { name: 'CPF para o financeiro' })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith('cenas', '/my-cpf');
     unmount();
     fetchMock.mockRejectedValueOnce(new Error('O financeiro não está ligado nesta escola.'));
     render(<StudentFinance />);
-    expect(await screen.findByText('O financeiro não está ligado nesta escola.')).toBeInTheDocument();
+    expect(await screen.findByText('O financeiro não está ligado nesta escola.', {}, { timeout: 3000 })).toBeInTheDocument();
   });
 
   it('CT-G05 agrupa e ordena; canceladas ficam de fora; data sem fuso', () => {

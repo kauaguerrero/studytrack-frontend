@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { Download, FileQuestion, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import type { QuestionList } from '@/lib/question-lists';
+import { AudienceBadges } from '@/components/partners/AudiencePicker';
 
 export function QuestionListsLibrary({ manage = false }: { manage?: boolean }) {
   const { listQuestionLists, archiveQuestionList, downloadQuestionListPdf } = useQuestionListsApi();
@@ -98,8 +99,9 @@ export function QuestionListsLibrary({ manage = false }: { manage?: boolean }) {
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">{l.title}</span>
                       <span className="block truncate text-xs text-slate-500 dark:text-white/55">
-                        {[l.discipline, `${l.question_count} questões`, manage && !l.is_published ? 'Rascunho' : null].filter(Boolean).join(' · ')}
+                        {[l.discipline, `${l.question_count} questões`, manage && l.pdf_layout === 'lista' ? 'Lista simples' : null].filter(Boolean).join(' · ')}
                       </span>
+                      {manage && <AudienceBadges row={l} hiddenField="is_published" />}
                     </span>
                   </Link>
                   <span className="flex shrink-0 gap-1">
