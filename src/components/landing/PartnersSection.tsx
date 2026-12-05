@@ -227,7 +227,6 @@ function Marquee() {
         .studytrack-marquee-track {
           animation: studytrack-partners-marquee 42s linear infinite;
         }
-        .studytrack-marquee-track:hover { animation-play-state: paused; }
         @media (prefers-reduced-motion: reduce) {
           .studytrack-marquee-track { animation: none; }
         }
