@@ -1,0 +1,13 @@
+.approvedStudent {
+  transform-origin: center bottom;
+  animation: approved-wave 9s ease-in-out infinite;
+}
+
+@keyframes approved-wave {
+  0%, 16%, 100% { transform: scaleY(1); }
+  8% { transform: scaleY(1.035); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .approvedStudent { animation: none; }
+}

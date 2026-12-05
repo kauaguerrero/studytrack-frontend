@@ -9,7 +9,7 @@ import { FeaturesSection } from "@/components/landing/FeaturesSection";
 import { HowItWorksSection } from "@/components/landing/HowItWorksSection";
 import { WhyMetricsSection } from "@/components/landing/WhyMetricsSection";
 import { PartnersSection } from "@/components/landing/PartnersSection";
-import { TestimonialsSection } from "@/components/landing/TestimonialsSection";
+import { MediaAlbumSection } from "@/components/landing/MediaAlbumSection";
 import { FinalCTASection } from "@/components/landing/FinalCTASection";
 import { useWhatsAppContact } from "@/components/landing/useWhatsAppContact";
 
@@ -170,8 +170,8 @@ export default function Home() {
         {/* 6. Partners */}
         <PartnersSection />
 
-        {/* 7. Testimonials */}
-        <TestimonialsSection />
+        {/* 7. Partner media album */}
+        <MediaAlbumSection />
 
         {/* 8. Final CTA */}
         <FinalCTASection />

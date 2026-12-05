@@ -9,7 +9,7 @@ export function FinalCTASection() {
 
   return (
     <section
-      className="py-20 sm:py-32 relative overflow-hidden"
+      className="py-12 sm:py-16 relative overflow-hidden"
       style={{ background: "linear-gradient(135deg, #EEF2FF 0%, #DBEAFE 60%, #ECFEFF 100%)" }}
     >
       <div
