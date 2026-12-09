@@ -5,6 +5,7 @@ import { reportError } from '@/lib/reportError';
 import { QuestionDisplay } from '@/components/questions/QuestionDisplay';
 import { QuestionRichText } from '@/components/questions/QuestionRichText';
 import { createClient } from '@/lib/supabase/client';
+import { getApiBaseUrl } from '@/lib/api-base';
 import { toast } from 'sonner';
 
 interface Alternative {
@@ -84,7 +85,9 @@ export function QuestionCard({ question, userId, onQuotaReached, onAnswer, onRep
           let lastError: unknown = null;
           for (let attempt = 0; attempt < 2; attempt += 1) {
             try {
-              return await fetch('/api/proxy/questions', {
+              // Direto no backend: o proxy da Vercel era um salto a mais
+              // (~350 ms) antes de o aluno ver se acertou.
+              return await fetch(`${getApiBaseUrl()}/api/questions/answer`, {
                 method: 'POST',
                 headers: {
                   'Content-Type': 'application/json',

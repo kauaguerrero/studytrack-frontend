@@ -55,7 +55,8 @@ export function createDemoTransport(org: Pick<OrgBranding, 'id' | 'slug'>, now =
     const isPartner = url.pathname === partnerPrefix || url.pathname.startsWith(`${partnerPrefix}/`);
     const isStudent = url.pathname.startsWith('/api/student/cronograma') || url.pathname.startsWith('/api/student/lista-magica') || url.pathname.startsWith('/api/student/announcements') || url.pathname === '/api/student/analytics/my-errors';
     const isSimulado = url.pathname.startsWith('/api/simulado/');
-    const isBank = url.pathname === '/api/proxy/questions' || url.pathname.startsWith('/api/proxy/questions/');
+    // A resposta vai direto ao backend (`/api/questions/answer`), sem o proxy.
+    const isBank = url.pathname === '/api/proxy/questions' || url.pathname.startsWith('/api/proxy/questions/') || url.pathname === '/api/questions/answer';
     const isTracks = url.pathname === '/api/account/exam-tracks';
     if (!isPartner && !isStudent && !isSimulado && !isBank && !isTracks) return undefined;
     const path = isPartner ? url.pathname.slice(partnerPrefix.length) : url.pathname;

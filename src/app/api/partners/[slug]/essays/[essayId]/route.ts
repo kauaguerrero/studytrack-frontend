@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ESSAY_TYPE_CONFIGS, type EssayType } from '@/lib/essay-types';
@@ -911,31 +911,33 @@ export async function DELETE(
   const auth = await authorize(slug);
   if (!auth.ok) return auth.response;
 
-  const { data: requester } = await auth.admin
-    .from('profiles')
-    .select('role')
-    .eq('id', auth.userId)
-    .maybeSingle<{ role: string | null }>();
+  // Papel e redação em paralelo: as duas leituras não dependem uma da outra.
+  const [{ data: requester }, { data: essay }] = await Promise.all([
+    auth.admin
+      .from('profiles')
+      .select('role')
+      .eq('id', auth.userId)
+      .maybeSingle<{ role: string | null }>(),
+    auth.admin
+      .from('essays')
+      .select('id, status, correction_lock_user_id, correction_lock_at, image_url, display_image_url, processed_image_url')
+      .eq('id', essayId)
+      .eq('org_id', auth.orgId)
+      .maybeSingle<{
+        id: string;
+        status: string;
+        correction_lock_user_id: string | null;
+        correction_lock_at: string | null;
+        image_url: string | null;
+        display_image_url: string | null;
+        processed_image_url: string | null;
+      }>(),
+  ]);
   const role = String(requester?.role || '').toLowerCase();
   const canManage = role === 'admin' || role === 'founder';
   if (!canManage) {
     return NextResponse.json({ error: 'Apenas founder/admin podem excluir redações.' }, { status: 403 });
   }
-
-  const { data: essay } = await auth.admin
-    .from('essays')
-    .select('id, status, correction_lock_user_id, correction_lock_at, image_url, display_image_url, processed_image_url')
-    .eq('id', essayId)
-    .eq('org_id', auth.orgId)
-    .maybeSingle<{
-      id: string;
-      status: string;
-      correction_lock_user_id: string | null;
-      correction_lock_at: string | null;
-      image_url: string | null;
-      display_image_url: string | null;
-      processed_image_url: string | null;
-    }>();
   if (!essay) return NextResponse.json({ error: 'Redação não encontrada.' }, { status: 404 });
 
   const lockAgeMs = essay.correction_lock_at ? Date.now() - new Date(essay.correction_lock_at).getTime() : Number.POSITIVE_INFINITY;
@@ -964,10 +966,9 @@ export async function DELETE(
     );
   }
 
-  // Compatibilidade quando não há CASCADE no banco.
-  await auth.admin.from('essay_annotations').delete().eq('essay_id', essayId);
-  await auth.admin.from('essay_competency_scores').delete().eq('essay_id', essayId);
-
+  // Todas as FKs para essays (annotations, competency_scores, corrections,
+  // ai_corrections, feedbacks, ratings, prompt_submissions) são ON DELETE
+  // CASCADE em prod: um DELETE só já limpa as filhas.
   const { error } = await auth.admin.from('essays').delete().eq('id', essayId).eq('org_id', auth.orgId);
   if (error) {
     return NextResponse.json(
@@ -981,15 +982,19 @@ export async function DELETE(
 
   // Apaga as imagens do R2 só depois do DELETE no banco: se falhar aqui, sobra
   // um arquivo órfão (inofensivo), nunca uma redação sem imagem.
-  try {
-    await deleteEssayImages([
-      essayImageKeyFromUrl(essay.image_url),
-      essayImageKeyFromUrl(essay.display_image_url),
-      essayImageKeyFromUrl(essay.processed_image_url),
-    ]);
-  } catch (e) {
-    console.error(`[EssayRoute] Falha ao apagar imagens da redação ${essayId} no R2:`, e);
-  }
+  // Roda depois de a resposta sair (after): o usuário não espera o R2.
+  const imageKeys = [
+    essayImageKeyFromUrl(essay.image_url),
+    essayImageKeyFromUrl(essay.display_image_url),
+    essayImageKeyFromUrl(essay.processed_image_url),
+  ];
+  after(async () => {
+    try {
+      await deleteEssayImages(imageKeys);
+    } catch (e) {
+      console.error(`[EssayRoute] Falha ao apagar imagens da redação ${essayId} no R2:`, e);
+    }
+  });
 
   return NextResponse.json({ ok: true });
 }

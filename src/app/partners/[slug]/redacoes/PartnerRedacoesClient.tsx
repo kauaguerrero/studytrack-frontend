@@ -1185,6 +1185,18 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
     const ok = window.confirm(`Excluir a redação de ${item.student.full_name || 'Aluno'}? Essa ação não pode ser desfeita.`);
     if (!ok) return;
     setDeletingId(item.id);
+    // Remoção otimista: a linha sai da lista na hora. A recarga depois é
+    // silenciosa (sem skeleton) só para acertar métricas, totais e paginação.
+    const wasPending = pendingEssays.some((e) => e.id === item.id);
+    const wasCorrected = correctedEssays.some((e) => e.id === item.id);
+    if (wasPending) {
+      setPendingEssays((prev) => prev.filter((e) => e.id !== item.id));
+      setPendingTotalItems((n) => Math.max(0, n - 1));
+    }
+    if (wasCorrected) {
+      setCorrectedEssays((prev) => prev.filter((e) => e.id !== item.id));
+      setCorrectedTotalItems((n) => Math.max(0, n - 1));
+    }
     try {
       const res = await fetch(`/api/partners/${slug}/essays/${item.id}`, { method: 'DELETE' });
       if (!res.ok) {
@@ -1192,11 +1204,12 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
         throw new Error(payload?.error || 'Falha ao excluir redação.');
       }
       toast.success('Redação excluída.');
-      await loadOverview();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Erro ao excluir redação.');
     } finally {
       setDeletingId(null);
+      // Sucesso: atualiza métricas/paginação. Falha: devolve a linha removida.
+      void loadOverview({ silent: true });
     }
   }
 
