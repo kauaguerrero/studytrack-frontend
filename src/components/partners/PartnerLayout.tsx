@@ -431,8 +431,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     // Alunos e turmas
     { section: 'Alunos e turmas', href: `/partners/${org.slug}/alunos`, icon: Users, label: 'Alunos', shortLabel: 'Alunos' },
     { section: 'Alunos e turmas', href: `/partners/${org.slug}/turmas`, icon: School, label: 'Turmas', shortLabel: 'Turmas' },
-    { section: 'Alunos e turmas', href: `/partners/${org.slug}/alunos/convidar`, icon: UserPlus, label: 'Adicionar Alunos', shortLabel: 'Adicionar' },
-    ...(perm('planos_enabled') ? [{ section: 'Alunos e turmas', href: `/partners/${org.slug}/planos`, icon: WalletCards, label: 'Planos', shortLabel: 'Planos' }] : []),
+    // Adicionar e Mensalidades viraram abas dentro de Alunos (StudentsTabs); a mensalidade mora na turma.
     // Ensino
     ...(perm('simulados_enabled') ? [{ section: 'Ensino', href: `/partners/${org.slug}/simulados`, icon: ClipboardCheck, label: 'Simulados', shortLabel: 'Simulados' }] : []),
     ...(perm('redacoes_enabled') ? [{ section: 'Ensino', href: `/partners/${org.slug}/redacoes`, icon: PenLine, label: 'Redações', shortLabel: 'Redações' }] : []),
@@ -525,7 +524,14 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
   const sidebarItems = navItems.filter((item) => !item.hideInSidebar);
   const studentProfileHref = variant === 'student' ? `/partners/${org.slug}/student/perfil` : null;
   // Busca: itens do menu + (aluno) abas, subpáginas e matérias de dentro das páginas.
-  const searchItems = variant === 'student' ? [...navItems, ...studentDeepLinks(org.slug, navItems)] : navItems;
+  // Abas de Alunos que saíram do menu (08/12) continuam achadas pela busca.
+  const founderDeepLinks = navItems.some((i) => i.href === `/partners/${org.slug}/alunos`) && userProfile.role !== 'associate'
+    ? [
+        { section: 'Alunos e turmas', href: `/partners/${org.slug}/alunos/convidar`, icon: UserPlus, label: 'Adicionar alunos', deep: true },
+        ...(perm('planos_enabled') ? [{ section: 'Alunos e turmas', href: `/partners/${org.slug}/planos`, icon: WalletCards, label: 'Mensalidades', deep: true, keywords: 'planos pagamento mensalidade cobranca financeiro vencido' }] : []),
+      ]
+    : [];
+  const searchItems = variant === 'student' ? [...navItems, ...studentDeepLinks(org.slug, navItems)] : [...navItems, ...founderDeepLinks];
   const founderBottomHrefs = new Set([
     `/partners/${org.slug}/dashboard`,
     `/partners/${org.slug}/ranking`,

@@ -1,28 +1,30 @@
 'use client';
 
+// Alunos › Mensalidades (antiga tela Planos). Desde 08/12 a mensalidade mora na turma
+// (Turmas): quem está na turma está no plano dela. Aqui fica só o dia a dia da cobrança —
+// pagamentos, situação, Galileu, valor exclusivo — e a troca de turma.
+
 import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, CheckCircle2, Coins, Pencil, Plus, Search, Settings2, Trash2, Users, WalletCards, X,
+  AlertTriangle, CheckCircle2, Coins, School, Search, Settings2, Users, WalletCards, X,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import { ModuleGuard } from '@/components/partners/ModuleGuard';
-import { BrandButton, ElevatedCard, RevealGroup, RevealItem } from '@/components/partners/founder-ui';
-import { examTracksLabel } from '@/components/partners/ExamTracksPicker';
-import { EMPTY_PLAN, PlanFormSheet, type PlanFormValues } from '@/components/partners/plans/PlanFormSheet';
+import { BrandPill, ElevatedCard, RevealGroup, RevealItem } from '@/components/partners/founder-ui';
+import { StudentsTabs } from '@/components/partners/StudentsTabs';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { onBrandText } from '@/lib/brand-color';
 import { todayBrtDateKey, toBrtDateKeyFromIso } from '@/lib/brt-date';
 import { billingEffectiveStatus, billingPlanStatus, galileuPlanStatus, planStatus, type GalileuFinance, type PlanSituation, type PlanStatus, type StudentBilling } from '@/lib/plan-status';
 import { StudentBillingDialog, type BillingDraft } from '@/components/partners/plans/StudentBillingDialog';
-import type { ExamTrack } from '@/lib/exam-tracks';
 import { cn } from '@/lib/utils';
 
 interface CustomPlan {
@@ -35,7 +37,15 @@ interface CustomPlan {
   credits_period: 'week' | 'month';
   is_active: boolean | string | number | null;
   students_total: number;
-  exam_tracks?: ExamTrack[] | null;
+  /** Turma dona do plano (o nome do plano acompanha o da turma). */
+  class_id?: string | null;
+}
+
+interface ClassItem {
+  id: string;
+  name: string;
+  archived_at: string | null;
+  plan?: { id: string } | null;
 }
 
 interface StudentItem {
@@ -114,7 +124,6 @@ export default function PartnerPlansPage() {
   const { org } = useOrg();
   const searchParams = useSearchParams();
   const api = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
-  const showTracks = !!org.permissions?.concursos_enabled;
   const showCredits = org.permissions?.redacoes_enabled !== false;
 
   const [plans, setPlans] = useState<CustomPlan[]>([]);
@@ -132,16 +141,13 @@ export default function PartnerPlansPage() {
   const deferredSearch = useDeferredValue(search);
   const [filter, setFilter] = useState<Filter>(searchParams.get('expiring') === '1' ? 'vencendo' : 'todos');
   const [planFilter, setPlanFilter] = useState<string>('all');
+  const [classes, setClasses] = useState<ClassItem[]>([]);
+  // user_id -> turma ativa (a turma define o plano).
+  const [classOf, setClassOf] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busyRows, setBusyRows] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState<string | null>(null);
 
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [editingPlan, setEditingPlan] = useState<CustomPlan | null>(null);
-  const [sheetInitial, setSheetInitial] = useState<PlanFormValues>(EMPTY_PLAN);
-  const [sheetKey, setSheetKey] = useState(0);
-  const [deleting, setDeleting] = useState<CustomPlan | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const token = useCallback(async () => {
     const { data: { session } } = await createClient().auth.getSession();
@@ -163,13 +169,17 @@ export default function PartnerPlansPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [p, a, first, b] = await Promise.all([
+      const [p, a, first, b, cls, ca] = await Promise.all([
         call('/plans?include_inactive=true'),
         call('/plans/assignments'),
         call('/students?limit=100&page=1&sort=full_name&order=asc'),
         // Cobrança por aluno é complementar: se falhar, a tela segue com tudo "ativo".
         call('/plans/billing').catch(() => null),
+        call('/classes').catch(() => null),
+        call('/classes/assignments').catch(() => null),
       ]);
+      setClasses(Array.isArray(cls?.classes) ? cls.classes : []);
+      setClassOf((ca?.assignments ?? {}) as Record<string, string>);
       setBilling((b?.items ?? {}) as Record<string, StudentBilling>);
       setPlans(Array.isArray(p?.items) ? p.items : []);
       const map: Record<string, Assignment> = {};
@@ -218,11 +228,23 @@ export default function PartnerPlansPage() {
   useEffect(() => { void syncGalileu(); }, [syncGalileu]);
 
   const planById = useMemo(() => new Map(plans.map((p) => [p.id, p])), [plans]);
+  // Cartões: só as mensalidades de turma ativa (as de turma arquivada não recebem ninguém).
   const sortedPlans = useMemo(
-    () => [...plans].sort((a, b) => Number(isPlanActive(b.is_active)) - Number(isPlanActive(a.is_active)) || a.name.localeCompare(b.name)),
+    () => plans.filter((p) => isPlanActive(p.is_active)).sort((a, b) => a.name.localeCompare(b.name)),
     [plans],
   );
-  const activePlans = useMemo(() => sortedPlans.filter((p) => isPlanActive(p.is_active)), [sortedPlans]);
+  const activeClasses = useMemo(
+    () => classes.filter((c) => !c.archived_at).sort((a, b) => a.name.localeCompare(b.name)),
+    [classes],
+  );
+
+  // Link do cartão da turma (Turmas › Pagamentos): ?turma=<id> filtra pelo plano dela.
+  const turmaParam = searchParams.get('turma');
+  useEffect(() => {
+    if (!turmaParam) return;
+    const plan = plans.find((p) => p.class_id === turmaParam);
+    if (plan) setPlanFilter(plan.id);
+  }, [turmaParam, plans]);
 
   const rows: Row[] = useMemo(() => {
     const today = todayBrtDateKey();
@@ -299,12 +321,43 @@ export default function PartnerPlansPage() {
     });
   }, [call]);
 
-  /** Ao vincular a um plano: a data mais recente entre a já registrada e a do Galileu. */
-  const paymentFor = (r: Row) => {
-    const stored = r.assignment?.last_payment_at ? toBrtDateKeyFromIso(r.assignment.last_payment_at) : null;
-    const gal = galileuPaid[r.student.id] ?? null;
-    return stored && gal ? (gal > stored ? gal : stored) : stored ?? gal;
-  };
+  /** Troca a turma (e com ela a mensalidade). classId vazio = tira da turma. */
+  const moveToClass = useCallback(async (studentIds: string[], classId: string) => {
+    await call(classId ? `/classes/${classId}/members` : '/classes/members/remove', {
+      method: 'POST', body: JSON.stringify({ user_ids: studentIds }),
+    });
+  }, [call]);
+
+  async function changeClass(row: Row, classId: string) {
+    setBusy(row.student.id, true);
+    try {
+      await moveToClass([row.student.id], classId);
+      const name = classes.find((c) => c.id === classId)?.name;
+      toast.success(name ? `${row.student.full_name} → ${name}.` : `${row.student.full_name} saiu da turma.`);
+      await loadData();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível trocar de turma.');
+    } finally {
+      setBusy(row.student.id, false);
+    }
+  }
+
+  async function bulkClass(classId: string) {
+    const ids = visible.filter((r) => selected.has(r.student.id)).map((r) => r.student.id);
+    if (!ids.length) return;
+    const name = classes.find((c) => c.id === classId)?.name;
+    setBulkBusy(name ? `Movendo para ${name}…` : 'Tirando da turma…');
+    try {
+      await moveToClass(ids, classId);
+      toast.success(`${ids.length} aluno${ids.length === 1 ? '' : 's'} atualizado${ids.length === 1 ? '' : 's'}.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível trocar de turma.');
+    } finally {
+      setBulkBusy(null);
+      setSelected(new Set());
+      void loadData();
+    }
+  }
 
   async function changeRow(row: Row, planId: string | null, paymentDate: string | null, success: string) {
     setBusy(row.student.id, true);
@@ -333,59 +386,6 @@ export default function PartnerPlansPage() {
     void loadData();
   }
 
-  function openCreate(preset?: Partial<PlanFormValues>) {
-    setEditingPlan(null);
-    setSheetInitial({ ...EMPTY_PLAN, ...preset });
-    setSheetKey((k) => k + 1);
-    setSheetOpen(true);
-  }
-
-  function openEdit(plan: CustomPlan) {
-    setEditingPlan(plan);
-    setSheetInitial({
-      name: plan.name, description: plan.description ?? null, price_cents: plan.price_cents,
-      duration_days: plan.duration_days, credits_limit: plan.credits_limit, credits_period: plan.credits_period,
-      is_active: isPlanActive(plan.is_active), exam_tracks: plan.exam_tracks ?? null,
-    });
-    setSheetKey((k) => k + 1);
-    setSheetOpen(true);
-  }
-
-  async function submitPlan(values: PlanFormValues): Promise<boolean> {
-    const body: Record<string, unknown> = { ...values };
-    if (!showTracks) delete body.exam_tracks;
-    try {
-      if (editingPlan) {
-        await call(`/plans/${editingPlan.id}`, { method: 'PATCH', body: JSON.stringify(body) });
-        toast.success('Plano atualizado.');
-      } else {
-        await call('/plans', { method: 'POST', body: JSON.stringify(body) });
-        toast.success('Plano criado. Agora vincule os alunos.');
-      }
-      await loadData();
-      return true;
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Não foi possível salvar o plano.');
-      return false;
-    }
-  }
-
-  async function confirmDelete() {
-    if (!deleting) return;
-    setDeleteBusy(true);
-    try {
-      await call(`/plans/${deleting.id}`, { method: 'DELETE' });
-      toast.success('Plano excluído.');
-      if (planFilter === deleting.id) setPlanFilter('all');
-      setDeleting(null);
-      await loadData();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Não foi possível excluir.');
-    } finally {
-      setDeleteBusy(false);
-    }
-  }
-
   const allVisibleSelected = visible.length > 0 && visible.every((r) => selected.has(r.student.id));
   const toggleAll = () => setSelected(allVisibleSelected ? new Set() : new Set(visible.map((r) => r.student.id)));
   const toggleOne = (id: string) => setSelected((prev) => {
@@ -405,12 +405,16 @@ export default function PartnerPlansPage() {
 
             {/* ── Cabeçalho ───────────────────────────────────────────────── */}
             <RevealItem>
+              <StudentsTabs />
+            </RevealItem>
+
+            <RevealItem>
               <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div className="min-w-0">
                   <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wide text-slate-500 dark:text-white/45">
                     <WalletCards className="h-3.5 w-3.5" /> Gestão
                   </p>
-                  <h1 className="font-display text-[26px] font-black leading-tight text-slate-900 dark:text-white lg:text-[30px]">Planos</h1>
+                  <h1 className="font-display text-[26px] font-black leading-tight text-slate-900 dark:text-white lg:text-[30px]">Mensalidades</h1>
                   <p className="mt-0.5 text-[13px] text-slate-500 dark:text-white/50">
                     {loading ? 'Carregando…' : (
                       <>
@@ -425,9 +429,10 @@ export default function PartnerPlansPage() {
                     )}
                   </p>
                 </div>
-                <BrandButton hex={org.brand_primary} onClick={() => openCreate()} className="h-10 self-start sm:self-auto">
-                  <Plus className="h-4 w-4" /> Novo plano
-                </BrandButton>
+                <Link href={`/partners/${org.slug}/turmas`}
+                  className="inline-flex h-10 items-center gap-1.5 self-start rounded-full border border-slate-200 px-4 text-[13px] font-bold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-white/80 dark:hover:bg-white/10 sm:self-auto">
+                  <School className="h-4 w-4" /> Valores por turma
+                </Link>
               </header>
             </RevealItem>
 
@@ -441,23 +446,15 @@ export default function PartnerPlansPage() {
                 <ElevatedCard>
                   <div className="flex flex-col items-start gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <p className="text-[15px] font-black text-slate-900 dark:text-white">Nenhum plano ainda</p>
+                      <p className="text-[15px] font-black text-slate-900 dark:text-white">Nenhuma turma com mensalidade</p>
                       <p className="mt-0.5 text-[13px] text-slate-500 dark:text-white/50">
-                        Crie um plano por turma — ele define a vigência, os créditos de redação{showTracks ? ' e o tipo de questões' : ''} dos alunos.
+                        A mensalidade é definida na turma: quem entra na turma passa a pagar por ela
+                        {showCredits ? ' e recebe os créditos de redação dela' : ''}.
                       </p>
                     </div>
-                    {showTracks && (
-                      <div className="flex flex-wrap gap-2">
-                        <button type="button" onClick={() => openCreate({ name: 'Turma do vestibular', exam_tracks: ['vestibular'] })}
-                          className="rounded-full border border-slate-200 px-3.5 py-1.5 text-[12.5px] font-bold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-white/80 dark:hover:bg-white/10">
-                          + Turma do vestibular
-                        </button>
-                        <button type="button" onClick={() => openCreate({ name: 'Turma do concurso', exam_tracks: ['concurso'] })}
-                          className="rounded-full border border-slate-200 px-3.5 py-1.5 text-[12.5px] font-bold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-white/80 dark:hover:bg-white/10">
-                          + Turma do concurso
-                        </button>
-                      </div>
-                    )}
+                    <BrandPill hex={org.brand_primary} href={`/partners/${org.slug}/turmas`} className="px-4 py-2 text-[12.5px]">
+                      <School className="h-4 w-4" /> Ir para Turmas
+                    </BrandPill>
                   </div>
                 </ElevatedCard>
               ) : (
@@ -477,26 +474,15 @@ export default function PartnerPlansPage() {
                                 {!active && <span className="ml-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-500 dark:bg-white/10 dark:text-white/50">Inativo</span>}
                               </p>
                             </div>
-                            <div className="flex shrink-0 gap-0.5">
-                              <button type="button" aria-label={`Editar ${plan.name}`} onClick={() => openEdit(plan)}
-                                className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:text-white/60 dark:hover:bg-white/10">
-                                <Pencil className="h-4 w-4" />
-                              </button>
-                              <button type="button" aria-label={`Excluir ${plan.name}`} onClick={() => setDeleting(plan)}
-                                className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10">
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </div>
+                            <Link href={`/partners/${org.slug}/turmas`} aria-label={`Editar a turma ${plan.name}`}
+                              className="shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-bold text-slate-500 hover:bg-slate-100 dark:text-white/60 dark:hover:bg-white/10">
+                              Editar turma
+                            </Link>
                           </div>
                           <div className="flex flex-wrap gap-1.5 text-[11.5px] font-semibold">
                             {showCredits && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-600 dark:bg-white/10 dark:text-white/70">
                                 <Coins className="h-3 w-3" /> {plan.credits_limit} redaç{plan.credits_limit === 1 ? 'ão' : 'ões'}/{plan.credits_period === 'week' ? 'semana' : 'mês'}
-                              </span>
-                            )}
-                            {showTracks && (
-                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600 dark:bg-white/10 dark:text-white/70">
-                                Questões: {examTracksLabel(plan.exam_tracks)}
                               </span>
                             )}
                           </div>
@@ -537,10 +523,10 @@ export default function PartnerPlansPage() {
                           aria-label="Buscar aluno" className="h-10 pl-9" />
                       </div>
                       <Select value={planFilter} onValueChange={setPlanFilter}>
-                        <SelectTrigger className="h-10 sm:w-52" aria-label="Filtrar por plano"><SelectValue /></SelectTrigger>
+                        <SelectTrigger className="h-10 sm:w-52" aria-label="Filtrar por turma"><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="all">Todos os planos</SelectItem>
-                          <SelectItem value="none">Sem plano</SelectItem>
+                          <SelectItem value="all">Todas as turmas</SelectItem>
+                          <SelectItem value="none">Sem mensalidade</SelectItem>
                           {sortedPlans.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
                         </SelectContent>
                       </Select>
@@ -582,23 +568,18 @@ export default function PartnerPlansPage() {
                     {/* Cabeçalho da tabela (desktop) */}
                     <div className="hidden grid-cols-[28px_minmax(180px,1.4fr)_minmax(160px,1fr)_96px_150px_minmax(150px,0.9fr)_116px] items-center gap-3 border-b border-slate-100 px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:border-white/5 dark:text-white/35 lg:grid">
                       <input type="checkbox" aria-label="Selecionar todos" checked={allVisibleSelected} onChange={toggleAll} className="h-4 w-4 accent-[var(--brand-primary)]" />
-                      <span>Aluno</span><span>Plano</span><span>Integrações</span><span>Último pagamento</span><span>Situação</span><span className="text-right">Ação</span>
+                      <span>Aluno</span><span>Turma</span><span>Integrações</span><span>Último pagamento</span><span>Situação</span><span className="text-right">Ação</span>
                     </div>
                     <ul className="divide-y divide-slate-100 dark:divide-white/5">
                       {visible.map((row) => (
                         <StudentRow key={row.student.id} row={row} today={today}
-                          plans={activePlans} planById={planById} showCredits={showCredits}
-                          galileuDate={galileuPaid[row.student.id] ?? null} onCreatePlan={() => openCreate()}
+                          classes={activeClasses} classId={classOf[row.student.id] ?? ''} showCredits={showCredits}
+                          galileuDate={galileuPaid[row.student.id] ?? null}
                           integrations={galileuFin[row.student.id] ? ['Galileu'] : []}
                           selected={selected.has(row.student.id)} busy={busyRows.has(row.student.id) || !!bulkBusy}
                           brandHex={org.brand_primary}
                           onToggle={() => toggleOne(row.student.id)}
-                          onPlan={(planId) => {
-                            if (!planId) return void changeRow(row, null, null, `${row.student.full_name} saiu do plano.`);
-                            const name = planById.get(planId)?.name ?? 'plano';
-                            void changeRow(row, planId, paymentFor(row),
-                              `${row.student.full_name} → ${name}.`);
-                          }}
+                          onClass={(classId) => void changeClass(row, classId)}
                           onPayment={(date) => row.plan && void changeRow(row, row.plan.id, date || null,
                             date ? `Pagamento de ${row.student.full_name} registrado.` : 'Pagamento removido.')}
                           onPaidToday={() => row.plan && void changeRow(row, row.plan.id, today, `${row.student.full_name}: pago hoje.`)}
@@ -622,30 +603,19 @@ export default function PartnerPlansPage() {
                 {bulkBusy ?? `${selected.size} selecionado${selected.size === 1 ? '' : 's'}`}
               </span>
               <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
-                {activePlans.length === 0 ? (
-                  <button type="button" onClick={() => openCreate()}
-                    className="inline-flex h-9 items-center rounded-full border border-slate-200 px-3.5 text-[12.5px] font-bold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-white/80">
-                    Crie um plano primeiro
-                  </button>
-                ) : (
-                <Select value="" disabled={!!bulkBusy} onValueChange={(planId) => {
-                  const plan = planById.get(planId);
-                  if (!plan) return;
-                  void runBulk(`Vinculando a ${plan.name}…`, (r) => saveAssignment(r.student.id, plan.id, paymentFor(r)));
-                }}>
-                  <SelectTrigger className="h-9 min-w-[150px] flex-1 sm:w-[200px] sm:flex-none"><SelectValue placeholder="Mudar de plano…" /></SelectTrigger>
-                  <SelectContent>{activePlans.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
+                {activeClasses.length > 0 && (
+                <Select value="" disabled={!!bulkBusy} onValueChange={(classId) => void bulkClass(classId === 'none' ? '' : classId)}>
+                  <SelectTrigger className="h-9 min-w-[150px] flex-1 sm:w-[200px] sm:flex-none"><SelectValue placeholder="Mudar de turma…" /></SelectTrigger>
+                  <SelectContent>
+                    {activeClasses.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}{c.plan ? '' : ' (sem mensalidade)'}</SelectItem>)}
+                    <SelectItem value="none">Tirar da turma</SelectItem>
+                  </SelectContent>
                 </Select>
                 )}
                 <button type="button" disabled={!!bulkBusy}
                   onClick={() => void runBulk('Registrando pagamentos…', async (r) => { if (r.plan) await saveAssignment(r.student.id, r.plan.id, today); else throw new Error('sem plano'); })}
                   className="inline-flex h-9 items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 text-[12.5px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50">
                   <CheckCircle2 className="h-4 w-4" /> Pago hoje
-                </button>
-                <button type="button" disabled={!!bulkBusy}
-                  onClick={() => void runBulk('Tirando do plano…', (r) => saveAssignment(r.student.id, null, null))}
-                  className="h-9 rounded-full px-3 text-[12.5px] font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:hover:bg-rose-500/10">
-                  Tirar do plano
                 </button>
                 <button type="button" aria-label="Limpar seleção" onClick={() => setSelected(new Set())}
                   className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10">
@@ -655,9 +625,6 @@ export default function PartnerPlansPage() {
             </div>
           </div>
         )}
-
-        <PlanFormSheet key={sheetKey} open={sheetOpen} onOpenChange={setSheetOpen} initial={sheetInitial} editing={!!editingPlan}
-          showTracks={showTracks} showCredits={showCredits} hex={org.brand_primary} onSubmit={submitPlan} />
 
         {billingRow && (
           <StudentBillingDialog
@@ -683,49 +650,27 @@ export default function PartnerPlansPage() {
           />
         )}
 
-        <Dialog open={!!deleting} onOpenChange={(v) => !v && !deleteBusy && setDeleting(null)}>
-          <DialogContent className="max-w-md">
-            <DialogTitle>Excluir “{deleting?.name}”?</DialogTitle>
-            <DialogDescription>
-              {(() => {
-                const n = deleting ? studentsByPlan.get(deleting.id) ?? 0 : 0;
-                return n > 0
-                  ? `${n} aluno${n === 1 ? ' fica' : 's ficam'} sem plano e o histórico de pagamento deles some. Se só quer parar de usar, desative o plano em Editar.`
-                  : 'Nenhum aluno está neste plano. Não dá para desfazer.';
-              })()}
-            </DialogDescription>
-            <div className="mt-2 flex justify-end gap-2">
-              <button type="button" onClick={() => setDeleting(null)} disabled={deleteBusy}
-                className="rounded-full px-4 py-2 text-[13px] font-bold text-slate-600 hover:bg-slate-100 dark:text-white/70 dark:hover:bg-white/10">Cancelar</button>
-              <button type="button" onClick={() => void confirmDelete()} disabled={deleteBusy}
-                className="rounded-full bg-rose-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-rose-700 disabled:opacity-50">
-                {deleteBusy ? 'Excluindo…' : 'Excluir plano'}
-              </button>
-            </div>
-          </DialogContent>
-        </Dialog>
       </PartnerLayout>
     </ModuleGuard>
   );
 }
 
 function StudentRow({
-  row, today, plans, planById, showCredits, selected, busy, brandHex, onToggle, onPlan, onPayment, onPaidToday, galileuDate, onCreatePlan, integrations, onBilling,
+  row, today, classes, classId, showCredits, selected, busy, brandHex, onToggle, onClass, onPayment, onPaidToday, galileuDate, integrations, onBilling,
 }: {
   onBilling: () => void;
   galileuDate: string | null;
-  onCreatePlan: () => void;
   integrations: string[];
   row: Row;
   today: string;
-  plans: CustomPlan[];
-  planById: Map<string, CustomPlan>;
+  classes: ClassItem[];
+  classId: string;
   showCredits: boolean;
   selected: boolean;
   busy: boolean;
   brandHex?: string;
   onToggle: () => void;
-  onPlan: (planId: string | null) => void;
+  onClass: (classId: string) => void;
   onPayment: (date: string) => void;
   onPaidToday: () => void;
 }) {
@@ -733,8 +678,6 @@ function StudentRow({
   const paid = toBrtDateKeyFromIso(assignment?.last_payment_at);
   const [draftDate, setDraftDate] = useState<string | null>(null);
   const date = draftDate ?? paid;
-  // O plano atual pode estar inativo: continua aparecendo na escolha dele.
-  const options = plan && !plans.some((p) => p.id === plan.id) ? [...plans, plan] : plans;
   const commitDate = () => {
     setDraftDate(null);
     if (date !== paid && (!date || /^\d{4}-\d{2}-\d{2}$/.test(date))) onPayment(date);
@@ -769,21 +712,19 @@ function StudentRow({
       </div>
 
       <div className="col-start-2 lg:col-start-auto">
-        <Select value={plan?.id ?? 'none'} disabled={busy} onValueChange={(v) => onPlan(v === 'none' ? null : v)}>
-          <SelectTrigger className="h-9" aria-label={`Plano de ${student.full_name}`}>
+        <Select value={classId || 'none'} disabled={busy} onValueChange={(v) => onClass(v === 'none' ? '' : v)}>
+          <SelectTrigger className="h-9" aria-label={`Turma de ${student.full_name}`}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="none">Sem plano</SelectItem>
-            {options.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}{planById.get(p.id) && !isPlanActive(p.is_active) ? ' (inativo)' : ''}</SelectItem>)}
-            {options.length === 0 && (
-              <div className="px-2 py-2 text-[12px] text-slate-500">
-                Nenhum plano criado ainda.{' '}
-                <button type="button" className="font-bold underline" onClick={onCreatePlan}>Criar plano</button>
-              </div>
-            )}
+            <SelectItem value="none">Sem turma</SelectItem>
+            {classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}{c.plan ? '' : ' (sem mensalidade)'}</SelectItem>)}
           </SelectContent>
         </Select>
+        {/* Plano legado sem turma (antes de 08/12): continua valendo até trocar de turma. */}
+        {plan && !plan.class_id && (
+          <p className="mt-1 text-[11px] font-semibold text-slate-500 dark:text-white/45">Plano: {plan.name}</p>
+        )}
         {exclusive != null && (
           <p className="mt-1 text-[11px] font-semibold text-violet-700 dark:text-violet-300" title={row.billing?.note ?? undefined}>
             Valor exclusivo: {formatMoney(exclusive)}/mês

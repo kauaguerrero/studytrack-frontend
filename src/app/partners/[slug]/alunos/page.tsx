@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { createClient } from '@/lib/supabase/client';
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
+import { StudentsTabs } from '@/components/partners/StudentsTabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -296,7 +297,7 @@ export default function AlunosPage() {
           }
           return { ...s, plan_id: null, plan_name: null };
         }));
-        toast.success('Plano atualizado.');
+        toast.success('Turma e mensalidade atualizadas.');
       } else { toast.error('Erro ao atualizar plano.'); }
     } catch { toast.error('Erro de conexão.'); }
     finally { setUpdatingPlan(null); }
@@ -363,6 +364,10 @@ export default function AlunosPage() {
     <PartnerLayout>
       <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
         <RevealGroup className="edificar-page-frame space-y-4 p-3 md:p-4">
+
+        <RevealItem>
+          <StudentsTabs />
+        </RevealItem>
 
         {/* ── Hero ──────────────────────────────────────────────────────────── */}
         <RevealItem>
@@ -486,11 +491,11 @@ export default function AlunosPage() {
                 <div className="flex gap-2 sm:contents">
                   <Select value={planFilter} onValueChange={(v) => { setPlanFilter(v); setPage(1); }}>
                     <SelectTrigger className="w-full bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10 sm:w-40">
-                      <SelectValue placeholder="Plano" />
+                      <SelectValue placeholder="Mensalidade" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">Todos os planos</SelectItem>
-                      <SelectItem value="none">Sem plano vinculado</SelectItem>
+                      <SelectItem value="all">Todas as mensalidades</SelectItem>
+                      <SelectItem value="none">Sem mensalidade</SelectItem>
                       {customPlans.map(p => <SelectItem key={p.id} value={`custom:${p.id}`}>{p.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
@@ -675,7 +680,7 @@ export default function AlunosPage() {
               <div className="space-y-4">
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-white/50">
-                    Plano
+                    Mensalidade (turma)
                   </label>
                   <Select
                     value={actionsStudent.plan_id ? `custom:${actionsStudent.plan_id}` : 'none'}
@@ -686,10 +691,11 @@ export default function AlunosPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">Sem plano vinculado</SelectItem>
+                      <SelectItem value="none">Sem mensalidade</SelectItem>
                       {customPlans.map(p => <SelectItem key={p.id} value={`custom:${p.id}`}>{p.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
+                  <p className="mt-1 text-[11px] text-slate-400 dark:text-white/40">Escolher a mensalidade coloca o aluno na turma dela.</p>
                 </div>
 
                 <Button variant="outline" className="w-full justify-start gap-2 border-slate-200 dark:border-white/10" asChild>
