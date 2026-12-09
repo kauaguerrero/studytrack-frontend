@@ -377,7 +377,7 @@ export function NamedAnswerSheetsModal({ slug, exam, fetchWithAuth, onClose }: P
             <p className="mt-1 text-xs text-slate-500 dark:text-white/50">
               {picking
                 ? 'Escolha a escola toda, uma turma ou só alguns alunos. Quem já está na lista aparece marcado.'
-                : 'Cada candidato recebe a prova com o nome na capa e o cartão-resposta com o nome já impresso. O .zip vem com uma pasta de provas e uma de cartões.'}
+                : 'Cada candidato recebe a prova com o nome na capa e o cartão-resposta com o nome já impresso. O .zip vem com uma pasta de provas, uma de cartões e o gabarito oficial.'}
             </p>
             {!picking && !examOver && formatExpiry(expiresAt) && (
               <p className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-300" data-testid="names-expiry">
