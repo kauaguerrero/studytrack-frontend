@@ -65,18 +65,31 @@ export default async function PartnerStudentLayout({ children, params }: Student
 
   // 2. Busca perfil via adminClient para garantir leitura de organization_id sem bloqueio de RLS
   type ProfileRow = { role: string | null; organization_id: string | null; plan_tier: string | null; full_name: string | null; avatar_url: string | null; theme_preference: string | null; must_change_password: boolean | null; username: string | null; birth_date: string | null; bio: string | null };
-  const profileRes = await adminClient
-    .from('profiles')
-    .select('role, organization_id, plan_tier, full_name, avatar_url, theme_preference, must_change_password, username, birth_date, bio')
-    .eq('id', user.id)
-    .single();
+  // Perfil, org e situação de matrícula não dependem um do outro: saem juntos
+  // (antes eram 3 idas ao banco em fila a cada navegação do aluno).
+  const [profileRes, orgRes, billingRes] = await Promise.all([
+    adminClient
+      .from('profiles')
+      .select('role, organization_id, plan_tier, full_name, avatar_url, theme_preference, must_change_password, username, birth_date, bio')
+      .eq('id', user.id)
+      .single(),
+    adminClient
+      .from('organizations')
+      .select('id, name, logo_url, brand_primary, brand_secondary, brand_accent, permissions, typewriter_tagline, approved_student_photos, is_mock, whatsapp_support, whatsapp_finance, finance_pix_code')
+      .eq('slug', slug)
+      .single(),
+    adminClient
+      .from('organization_student_billing')
+      .select('org_id, status')
+      .eq('student_id', user.id),
+  ]);
   const profile = profileRes.data as ProfileRow | null;
 
   if (!profile) {
     redirect(`/partners/${slug}/login?next=/partners/${slug}/student/dashboard`);
   }
 
-  // 3. Busca org (admin para bypass RLS)
+  // 3. Org (buscada acima, junto com o perfil; admin para bypass RLS)
   type OrgRow = {
     id: string; name: string; logo_url: string | null;
     brand_primary: string | null; brand_secondary: string | null; brand_accent: string | null;
@@ -88,11 +101,6 @@ export default async function PartnerStudentLayout({ children, params }: Student
     whatsapp_finance: string | null;
     finance_pix_code: string | null;
   };
-  const orgRes = await adminClient
-    .from('organizations')
-    .select('id, name, logo_url, brand_primary, brand_secondary, brand_accent, permissions, typewriter_tagline, approved_student_photos, is_mock, whatsapp_support, whatsapp_finance, finance_pix_code')
-    .eq('slug', slug)
-    .single();
   const org = orgRes.data as OrgRow | null;
 
   if (!org) {
@@ -113,13 +121,9 @@ export default async function PartnerStudentLayout({ children, params }: Student
   // Sem o módulo Planos a gestão não tem como reativar: não bloqueia.
   const planosOn = (org.permissions as Record<string, unknown> | null)?.planos_enabled !== false;
   if (role === 'student' && planosOn) {
-    const { data: billing } = await adminClient
-      .from('organization_student_billing')
-      .select('status')
-      .eq('org_id', org.id)
-      .eq('student_id', user.id)
-      .maybeSingle();
-    enrollmentInactive = (billing as { status?: string } | null)?.status === 'inactive';
+    const billing = ((billingRes.data ?? []) as { org_id: string; status?: string }[])
+      .find((row) => row.org_id === org.id);
+    enrollmentInactive = billing?.status === 'inactive';
   }
 
   // Rastreia acesso real de aluno a org demo (credenciais liberadas a um

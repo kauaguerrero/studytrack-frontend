@@ -1,4 +1,7 @@
 {
+  "regions": [
+    "gru1"
+  ],
   "functions": {
     "src/app/api/admin/social-media/render/route.ts": {
       "memory": 1024,

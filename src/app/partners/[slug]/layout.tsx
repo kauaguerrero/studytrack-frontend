@@ -108,11 +108,21 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
     must_change_password: boolean | null;
     associate_permissions: { can_correct?: boolean; can_import?: boolean; can_view_students?: boolean; can_manage_content?: boolean; active?: boolean } | null;
   };
-  const profileRes = await adminClient
-    .from('profiles')
-    .select('role, organization_id, plan_tier, full_name, avatar_url, theme_preference, must_change_password, associate_permissions')
-    .eq('id', user.id)
-    .single();
+  // Busca org pelo slug — cacheada por slug com TTL de 60s (ver src/lib/partner-org.ts).
+  // Tenta o slug decodificado (Next.js já decodifica params, mas o encodeURIComponent
+  // no Link do admin garante que %2B → + chega aqui corretamente) e cai no slug cru
+  // como fallback dentro do helper. Sai junto com o perfil: um não depende do outro.
+  let decodedSlug = slug;
+  try { decodedSlug = decodeURIComponent(slug); } catch { /* mantém slug original */ }
+
+  const [profileRes, org] = await Promise.all([
+    adminClient
+      .from('profiles')
+      .select('role, organization_id, plan_tier, full_name, avatar_url, theme_preference, must_change_password, associate_permissions')
+      .eq('id', user.id)
+      .single(),
+    getPartnerOrgBySlug(decodedSlug, slug),
+  ]);
   const profile = profileRes.data as ProfileRow | null;
 
   // Aluno B2B com org vinculada — delega para student/layout.tsx em vez de redirecionar
@@ -131,15 +141,6 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
     redirect('/portal');
   }
 
-  // Busca org pelo slug — cacheada por slug com TTL de 60s (ver src/lib/partner-org.ts).
-  // Tenta o slug decodificado (Next.js já decodifica params, mas o encodeURIComponent
-  // no Link do admin garante que %2B → + chega aqui corretamente) e cai no slug cru
-  // como fallback dentro do helper.
-  let decodedSlug = slug;
-  try { decodedSlug = decodeURIComponent(slug); } catch { /* mantém slug original */ }
-
-  const org = await getPartnerOrgBySlug(decodedSlug, slug);
-
   if (!org) {
     redirect('/portal');
   }
@@ -152,16 +153,19 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
   // Rastreia acesso real de founder a org demo (credenciais liberadas a um
   // prospect) — exclui admin de propósito, já que "Ver portal" reaproveita a
   // própria sessão do admin sem nunca autenticar como o founder demo.
-  if (org.is_mock && profile.role === 'founder' && profile.organization_id === org.id) {
-    await pingDemoOrgAccess(adminClient, org.id);
-  }
-
-  // Verifica se a org tem ao menos 1 associado (para exibir item na sidebar)
-  const { count: associateCount } = await adminClient
-    .from('profiles')
-    .select('id', { count: 'exact', head: true })
-    .eq('organization_id', org.id)
-    .eq('role', 'associate');
+  //
+  // Verifica se a org tem ao menos 1 associado (para exibir item na sidebar),
+  // junto com o ping de acesso da demo.
+  const [{ count: associateCount }] = await Promise.all([
+    adminClient
+      .from('profiles')
+      .select('id', { count: 'exact', head: true })
+      .eq('organization_id', org.id)
+      .eq('role', 'associate'),
+    org.is_mock && profile.role === 'founder' && profile.organization_id === org.id
+      ? pingDemoOrgAccess(adminClient, org.id)
+      : Promise.resolve(),
+  ]);
 
 
   // Associate: acesso restrito a /redacoes/*; roteamento fino baseado em permissões.
