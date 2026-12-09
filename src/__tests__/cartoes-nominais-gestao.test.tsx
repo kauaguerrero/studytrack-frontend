@@ -111,6 +111,6 @@ describe('modal', () => {
   it('CT-N05 prova encerrada: sem lista, só a explicação', async () => {
     setup([], { expires_at: '2026-12-01T12:00:00+00:00', exam_over: true });
     expect(await screen.findByTestId('names-exam-over')).toHaveTextContent('Esta prova já terminou.');
-    expect(screen.queryByRole('button', { name: /Baixar cartões/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Baixar provas e cartões/ })).toBeNull();
   });
 });
