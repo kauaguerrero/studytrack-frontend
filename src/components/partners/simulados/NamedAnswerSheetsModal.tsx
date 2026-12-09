@@ -1,8 +1,9 @@
 'use client';
 
-// Cartões-resposta com o nome de cada candidato (ex.: prova de bolsistas).
-// A coordenação monta a lista e baixa um .zip: um PDF por candidato, em ordem
-// alfabética, mais um PDF com todos juntos para imprimir. A lista fica salva
+// Provas e cartões-resposta com o nome de cada candidato (ex.: prova de bolsistas).
+// A coordenação monta a lista e baixa um .zip com duas pastas, Provas (nome na
+// capa) e Cartões-resposta: um PDF por candidato em cada, em ordem
+// alfabética, mais um PDF com todos os cartões juntos para imprimir. A lista fica salva
 // na própria prova impressa (GET/PUT /printed-exams/<id>/candidates,
 // GET /printed-exams/<id>/cartoes.zip).
 //
@@ -346,12 +347,12 @@ export function NamedAnswerSheetsModal({ slug, exam, fetchWithAuth, onClose }: P
       const res = await fetchWithAuth(`/api/partners/${slug}/printed-exams/${exam!.id}/cartoes.zip`);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || 'Não foi possível gerar os cartões.');
+        throw new Error(body.error || 'Não foi possível gerar as provas e os cartões.');
       }
-      await downloadBlobResponse(res, 'cartoes_com_nome.zip');
-      toast.success(`Baixado: ${names.length} cartão(ões)-resposta com nome.`);
+      await downloadBlobResponse(res, 'provas_e_cartoes_com_nome.zip');
+      toast.success(`Baixado: prova e cartão-resposta com nome de ${names.length} candidato(s).`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Não foi possível gerar os cartões.');
+      toast.error(e instanceof Error ? e.message : 'Não foi possível gerar as provas e os cartões.');
     } finally {
       setDownloading(false);
     }
@@ -370,13 +371,13 @@ export function NamedAnswerSheetsModal({ slug, exam, fetchWithAuth, onClose }: P
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-5 dark:border-white/10">
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              {picking ? 'Selecionar alunos cadastrados' : 'Cartões-resposta com nome'}
+              {picking ? 'Selecionar alunos cadastrados' : 'Provas e cartões com nome'}
             </p>
             <h2 id="named-sheets-title" className="truncate text-base font-bold text-slate-900 dark:text-white">{exam.title}</h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-white/50">
               {picking
                 ? 'Escolha a escola toda, uma turma ou só alguns alunos. Quem já está na lista aparece marcado.'
-                : 'O caderno de questões é o mesmo para todos. Cada candidato recebe o cartão-resposta com o nome já impresso.'}
+                : 'Cada candidato recebe a prova com o nome na capa e o cartão-resposta com o nome já impresso. O .zip vem com uma pasta de provas e uma de cartões.'}
             </p>
             {!picking && !examOver && formatExpiry(expiresAt) && (
               <p className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-300" data-testid="names-expiry">
@@ -531,7 +532,7 @@ export function NamedAnswerSheetsModal({ slug, exam, fetchWithAuth, onClose }: P
                 <button type="button" onClick={() => void download()} disabled={downloading || saving || names.length === 0}
                   className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50 dark:bg-white dark:text-slate-900">
                   {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                  Baixar cartões (.zip)
+                  Baixar provas e cartões (.zip)
                 </button>
               </div>
             </div>
