@@ -502,7 +502,7 @@ export default function StudentProfilePage() {
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="text-right text-xs text-slate-500 dark:text-slate-300">
-                    <p>Plano atual</p>
+                    <p>Mensalidade (turma)</p>
                     <p className="font-semibold text-slate-700 dark:text-slate-100">{currentPlanLabel}</p>
                   </div>
                   {canManageStudents && (
@@ -515,7 +515,7 @@ export default function StudentProfilePage() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="none">Sem plano vinculado</SelectItem>
+                        <SelectItem value="none">Sem mensalidade</SelectItem>
                         {plans.map((plan) => (
                           <SelectItem key={plan.id} value={plan.id}>
                             {plan.name}

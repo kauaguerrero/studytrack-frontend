@@ -21,6 +21,18 @@ export interface OrgClass {
   created_at: string;
   updated_at: string;
   student_count?: number;
+  /** Mensalidade da turma (só gestão founder/admin recebe; null = turma sem mensalidade). */
+  plan?: ClassPlan | null;
+}
+
+/** Mensalidade da turma (organization_plans.class_id): quem está na turma está no plano. */
+export interface ClassPlan {
+  id: string;
+  price_cents: number;
+  duration_days: number;
+  credits_limit: number;
+  credits_period: 'week' | 'month';
+  is_active: boolean;
 }
 
 export interface ClassMember {

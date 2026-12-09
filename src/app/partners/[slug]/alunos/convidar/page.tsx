@@ -1,10 +1,10 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
+import { StudentsTabs } from '@/components/partners/StudentsTabs';
 import {
   RevealGroup, RevealItem, ElevatedCard, SectionTitle, BrandButton, BrandHero, HERO_ACCENT_COLOR,
 } from '@/components/partners/founder-ui';
@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
-  ArrowLeft, Upload, Copy, Check, AlertCircle, FileSpreadsheet,
+  Upload, Copy, Check, AlertCircle, FileSpreadsheet,
   RefreshCw, Eye, EyeOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -197,12 +197,8 @@ export default function ConvidarAlunosPage() {
       <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
         <RevealGroup className="edificar-page-frame mx-auto w-full max-w-4xl p-3 md:p-4">
 
-        <RevealItem className="mb-3">
-          <Button variant="ghost" size="sm" asChild className="gap-1.5 -ml-2">
-            <Link href={`/partners/${org.slug}/alunos`}>
-              <ArrowLeft className="h-4 w-4" /> Voltar para Alunos
-            </Link>
-          </Button>
+        <RevealItem className="mb-4">
+          <StudentsTabs />
         </RevealItem>
 
         <RevealItem className="mb-5">
