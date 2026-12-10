@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { AlertTriangle } from 'lucide-react';
 import { UserRole } from '@/types/roles';
+import { getAuthUser } from '@/lib/supabase/auth-user';
 
 const SUPPORT_WHATSAPP = '5516994045785';
 const SUPPORT_MESSAGE = encodeURIComponent(
@@ -49,7 +50,7 @@ function StudentSyncErrorScreen() {
 
 export default async function Page() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { user } = await getAuthUser(supabase);
 
   if (!user) {
     redirect('/auth/login');

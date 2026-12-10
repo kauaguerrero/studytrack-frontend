@@ -20,6 +20,7 @@ import { sidebarBrandBackground } from '@/lib/brand-color';
 import { normalizeOrgTypewriterTagline, type OrgTypewriterTagline } from '@/lib/org-typewriter-tagline';
 import { normalizeOrgApprovedPhotos, type OrgApprovedPhoto } from '@/lib/org-approved-photos';
 import { pingDemoOrgAccess } from '@/lib/demo-org-access';
+import { getAuthUser } from '@/lib/supabase/auth-user';
 
 const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 function sanitizeCssHexColor(value: string | null | undefined, fallback: string): string {
@@ -91,7 +92,7 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
   // A partir daqui: rotas do painel do parceiro (founder/admin)
   const supabase = await createClient();
 
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  const { user, error: authError } = await getAuthUser(supabase);
   if (authError || !user) {
     redirect(`/auth/login?next=/partners/${slug}`);
   }
