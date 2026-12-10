@@ -10,6 +10,7 @@ const { classesFetch, toast } = vi.hoisted(() => ({
 vi.mock('sonner', () => ({ toast }));
 vi.mock('@/lib/demo/hooks', () => ({ useClassesApi: (f: unknown) => f }));
 vi.mock('@/lib/org-classes', () => ({ classesFetch }));
+vi.mock('@/lib/download-blob', () => ({ downloadBlobResponse: vi.fn(async () => {}) }));
 
 import { NamedAnswerSheetsModal, listReducer, renameIn, addNames } from '@/components/partners/simulados/NamedAnswerSheetsModal';
 
@@ -105,12 +106,21 @@ describe('modal', () => {
 
   it('CT-N04 avisa até quando os nomes ficam e trava se a prova acabou', async () => {
     setup(['Ana'], { expires_at: '2026-12-11T02:59:59+00:00', exam_over: false });
-    expect(await screen.findByTestId('names-expiry')).toHaveTextContent('até o fim da prova (10/12/2026)');
+    expect(await screen.findByTestId('names-expiry')).toHaveTextContent('até 3 dias depois da prova (10/12/2026)');
   });
 
   it('CT-N05 prova encerrada: sem lista, só a explicação', async () => {
     setup([], { expires_at: '2026-12-01T12:00:00+00:00', exam_over: true });
-    expect(await screen.findByTestId('names-exam-over')).toHaveTextContent('Esta prova já terminou.');
+    expect(await screen.findByTestId('names-exam-over')).toHaveTextContent('Os nomes desta prova já foram apagados.');
     expect(screen.queryByRole('button', { name: /Baixar provas e cartões/ })).toBeNull();
+  });
+
+  it('CT-N06 baixa a lista de presença em PDF', async () => {
+    const fetchWithAuth = setup(['Ana', 'Bruno']);
+    await screen.findByText('Ana');
+    fetchWithAuth.mockImplementationOnce(async () => new Response('%PDF', { status: 200 }));
+    fireEvent.click(screen.getByRole('button', { name: /Lista de presença/ }));
+    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledWith('/api/partners/cenas/printed-exams/e1/lista-presenca.pdf'));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lista de presença baixada (2 candidato(s)).'));
   });
 });

@@ -13,7 +13,7 @@
 
 import { useEffect, useMemo, useReducer, useState } from 'react';
 import { toast } from 'sonner';
-import { Check, Clock, Download, Loader2, Pencil, Plus, Search, Trash2, Undo2, UserPlus, Users, X } from 'lucide-react';
+import { Check, ClipboardList, Clock, Download, Loader2, Pencil, Plus, Search, Trash2, Undo2, UserPlus, Users, X } from 'lucide-react';
 import { downloadBlobResponse } from '@/lib/download-blob';
 import { classesFetch as productionClassesFetch, type OrgClass } from '@/lib/org-classes';
 import { useClassesApi } from '@/lib/demo/hooks';
@@ -52,7 +52,7 @@ export function addNames(current: string[], incoming: string[]): string[] {
   return out;
 }
 
-/** "10/12/2026" — dia (horário de Brasília) em que os nomes são apagados. */
+/** "10/12/2026" — dia (horário de Brasília) em que os nomes são apagados (fim da prova + 3 dias). */
 export function formatExpiry(iso: string | null | undefined): string | null {
   if (!iso) return null;
   const d = new Date(iso);
@@ -235,6 +235,7 @@ export function NamedAnswerSheetsModal({ slug, exam, fetchWithAuth, onClose }: P
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [downloadingList, setDownloadingList] = useState(false);
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [examOver, setExamOver] = useState(false);
 
@@ -358,6 +359,26 @@ export function NamedAnswerSheetsModal({ slug, exam, fetchWithAuth, onClose }: P
     }
   }
 
+  // Lista de presença (10/12/2026): PDF leve só com os nomes (Nº | Nome | Assinatura).
+  async function downloadAttendance() {
+    if (!names.length) { toast.error('Adicione pelo menos um nome.'); return; }
+    if (dirty && !(await save())) return;
+    setDownloadingList(true);
+    try {
+      const res = await fetchWithAuth(`/api/partners/${slug}/printed-exams/${exam!.id}/lista-presenca.pdf`);
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || 'Não foi possível gerar a lista de presença.');
+      }
+      await downloadBlobResponse(res, 'lista_de_presenca.pdf');
+      toast.success(`Lista de presença baixada (${names.length} candidato(s)).`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Não foi possível gerar a lista de presença.');
+    } finally {
+      setDownloadingList(false);
+    }
+  }
+
   function close() {
     if (dirty && !window.confirm('Há alterações não salvas na lista. Fechar mesmo assim?')) return;
     onClose();
@@ -382,7 +403,7 @@ export function NamedAnswerSheetsModal({ slug, exam, fetchWithAuth, onClose }: P
             {!picking && !examOver && formatExpiry(expiresAt) && (
               <p className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-300" data-testid="names-expiry">
                 <Clock className="h-3.5 w-3.5" />
-                Os nomes ficam salvos até o fim da prova ({formatExpiry(expiresAt)}) e depois são apagados.
+                Os nomes ficam salvos até 3 dias depois da prova ({formatExpiry(expiresAt)}) e depois são apagados.
               </p>
             )}
           </div>
@@ -394,8 +415,8 @@ export function NamedAnswerSheetsModal({ slug, exam, fetchWithAuth, onClose }: P
         {examOver ? (
           <div className="p-8 text-center" data-testid="names-exam-over">
             <Clock className="mx-auto h-8 w-8 text-slate-300" />
-            <p className="mt-3 text-sm font-semibold text-slate-800 dark:text-white">Esta prova já terminou.</p>
-            <p className="mt-1 text-sm text-slate-500 dark:text-white/50">Os nomes dos candidatos foram apagados, como previsto. Eles só ficam guardados até o fim da prova.</p>
+            <p className="mt-3 text-sm font-semibold text-slate-800 dark:text-white">Os nomes desta prova já foram apagados.</p>
+            <p className="mt-1 text-sm text-slate-500 dark:text-white/50">Como previsto, os nomes dos candidatos só ficam guardados até 3 dias depois do fim da prova.</p>
           </div>
         ) : picking ? (
           <StudentPicker
@@ -524,10 +545,15 @@ export function NamedAnswerSheetsModal({ slug, exam, fetchWithAuth, onClose }: P
               <span className="text-xs text-slate-500 dark:text-white/50">
                 {names.length} candidato(s){dirty ? ' · alterações não salvas' : ''}
               </span>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => void save()} disabled={!dirty || saving}
                   className="h-10 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-white/80 dark:hover:bg-white/5">
                   {saving ? 'Salvando…' : 'Salvar'}
+                </button>
+                <button type="button" onClick={() => void downloadAttendance()} disabled={downloadingList || saving || names.length === 0}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-white/80 dark:hover:bg-white/5">
+                  {downloadingList ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardList className="h-4 w-4" />}
+                  Lista de presença (PDF)
                 </button>
                 <button type="button" onClick={() => void download()} disabled={downloading || saving || names.length === 0}
                   className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50 dark:bg-white dark:text-slate-900">
