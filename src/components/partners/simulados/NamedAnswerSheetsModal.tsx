@@ -52,7 +52,7 @@ export function addNames(current: string[], incoming: string[]): string[] {
   return out;
 }
 
-/** "10/12/2026" — dia (horário de Brasília) em que os nomes são apagados. */
+/** "10/12/2026" — dia (horário de Brasília) em que os nomes são apagados (fim da prova + 3 dias). */
 export function formatExpiry(iso: string | null | undefined): string | null {
   if (!iso) return null;
   const d = new Date(iso);
@@ -403,7 +403,7 @@ export function NamedAnswerSheetsModal({ slug, exam, fetchWithAuth, onClose }: P
             {!picking && !examOver && formatExpiry(expiresAt) && (
               <p className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-300" data-testid="names-expiry">
                 <Clock className="h-3.5 w-3.5" />
-                Os nomes ficam salvos até o fim da prova ({formatExpiry(expiresAt)}) e depois são apagados.
+                Os nomes ficam salvos até 3 dias depois da prova ({formatExpiry(expiresAt)}) e depois são apagados.
               </p>
             )}
           </div>
@@ -415,8 +415,8 @@ export function NamedAnswerSheetsModal({ slug, exam, fetchWithAuth, onClose }: P
         {examOver ? (
           <div className="p-8 text-center" data-testid="names-exam-over">
             <Clock className="mx-auto h-8 w-8 text-slate-300" />
-            <p className="mt-3 text-sm font-semibold text-slate-800 dark:text-white">Esta prova já terminou.</p>
-            <p className="mt-1 text-sm text-slate-500 dark:text-white/50">Os nomes dos candidatos foram apagados, como previsto. Eles só ficam guardados até o fim da prova.</p>
+            <p className="mt-3 text-sm font-semibold text-slate-800 dark:text-white">Os nomes desta prova já foram apagados.</p>
+            <p className="mt-1 text-sm text-slate-500 dark:text-white/50">Como previsto, os nomes dos candidatos só ficam guardados até 3 dias depois do fim da prova.</p>
           </div>
         ) : picking ? (
           <StudentPicker
