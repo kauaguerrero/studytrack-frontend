@@ -89,7 +89,7 @@ export function PrintedExamMenu({ onDownload, onNamedSheets, downloading = false
             <IdCard className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
             <span>
               <span className="block text-sm font-semibold text-slate-800 dark:text-white">Provas e cartões com nome</span>
-              <span className="block text-xs text-slate-500 dark:text-white/50">Cadastre os candidatos e baixe prova e cartão com o nome de cada um</span>
+              <span className="block text-xs text-slate-500 dark:text-white/50">Cadastre os candidatos e baixe prova e cartão com o nome de cada um, ou a lista de presença</span>
             </span>
           </button>
         </div>,
