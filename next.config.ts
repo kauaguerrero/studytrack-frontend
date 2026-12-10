@@ -13,6 +13,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // O QA do backend (qa/run_all.py) compila em .next-qa, apontando para o Supabase local,
+  // sem sobrescrever o .next do dia a dia.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/**" },
