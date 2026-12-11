@@ -88,6 +88,7 @@ const MODULE_DEFS: ModuleDef[] = [
   { key: 'integracoes_enabled', label: 'Integrações (Galileu)', description: 'Libera a tela de Integrações: a escola liga o financeiro e cola a própria chave do Galileu.', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
   { key: 'materiais_enabled', label: 'Material em PDF', description: 'PDFs por turma; o aluno lê, grifa e comenta (anotações só dele).', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
   { key: 'plurall_enabled', label: 'Atividades do Plurall', description: 'Links do Plurall por assunto/tema e na grade da turma; aparecem no card de estudo e na aula do cronograma.', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
+  { key: 'chamada_enabled', label: 'Chamada', description: 'Chamada pela professora por turma e dia, dias letivos e painel de frequência.', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: false },
   { key: 'resultados_externos_enabled', label: 'Resultados externos', description: 'Lançamento de notas de simulados de fora (Evolucional etc.) pela gestão.', icon: BarChart3, defaultEnabled: true, affectsFounder: true, affectsStudent: false },
   { key: 'timer_enabled', label: 'Timer de estudo', description: 'Cronômetro por matéria que lança no diário; relatório de tempo para a coordenação.', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
   { key: 'lista_magica_enabled', label: 'Lista mágica', description: 'Toda segunda, 10 questões inéditas dos temas em que o aluno mais errou.', icon: BarChart3, defaultEnabled: false, affectsFounder: false, affectsStudent: true },
@@ -383,7 +384,7 @@ export default function SuperAdminDashboard() {
     simulados_enabled: true, redacoes_enabled: true, ranking_enabled: true,
     planos_enabled: true, banco_questoes_enabled: true, desempenho_enabled: true,
     titulos_enabled: true, suporte_enabled: true, video_lessons_enabled: false, concursos_enabled: false, cronograma_enabled: false, lista_magica_enabled: false, flashcards_enabled: false, timer_enabled: false, materiais_enabled: false, plurall_enabled: false, integracoes_enabled: false, calendario_enabled: true, links_enabled: false,
-    resultados_externos_enabled: true,
+    resultados_externos_enabled: true, chamada_enabled: false,
     live_classes_enabled: false,
     allow_multiple_pending_essays: false, max_video_lessons: '',
   });
@@ -575,6 +576,7 @@ export default function SuperAdminDashboard() {
       links_enabled:          p.links_enabled          !== undefined ? Boolean(p.links_enabled)          : false,
       live_classes_enabled:   p.live_classes_enabled   !== undefined ? Boolean(p.live_classes_enabled)   : false,
       resultados_externos_enabled: p.resultados_externos_enabled !== undefined ? Boolean(p.resultados_externos_enabled) : true,
+      chamada_enabled:        p.chamada_enabled        !== undefined ? Boolean(p.chamada_enabled)        : false,
       allow_multiple_pending_essays: org.allow_multiple_pending_essays ?? false,
       max_video_lessons: org.max_video_lessons != null ? String(org.max_video_lessons) : '',
     });
@@ -613,6 +615,7 @@ export default function SuperAdminDashboard() {
         links_enabled:          modulesForm.links_enabled,
         live_classes_enabled:   modulesForm.live_classes_enabled,
         resultados_externos_enabled: modulesForm.resultados_externos_enabled,
+        chamada_enabled:        modulesForm.chamada_enabled,
       };
       const res = await fetch(`/api/admin/b2b/organizations/${modulesModal.org.id}`, {
         method: 'PATCH',

@@ -52,6 +52,7 @@ import {
   TriangleAlert,
   ListChecks,
   School,
+  UserCheck,
   Flame,
   FileText,
   BookMarked, FileSpreadsheet,
@@ -431,6 +432,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     // Alunos e turmas
     { section: 'Alunos e turmas', href: `/partners/${org.slug}/alunos`, icon: Users, label: 'Alunos', shortLabel: 'Alunos' },
     { section: 'Alunos e turmas', href: `/partners/${org.slug}/turmas`, icon: School, label: 'Turmas', shortLabel: 'Turmas' },
+    ...(perm('chamada_enabled', false) ? [{ section: 'Alunos e turmas', href: `/partners/${org.slug}/chamada`, icon: UserCheck, label: 'Chamada', shortLabel: 'Chamada' }] : []),
     // Adicionar e Mensalidades viraram abas dentro de Alunos (StudentsTabs); a mensalidade mora na turma.
     // Ensino
     ...(perm('simulados_enabled') ? [{ section: 'Ensino', href: `/partners/${org.slug}/simulados`, icon: ClipboardCheck, label: 'Simulados', shortLabel: 'Simulados' }] : []),
@@ -501,6 +503,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     ...(associatePerms.can_manage_content
       ? [
           ...(perm('simulados_enabled') ? [{ href: `/partners/${org.slug}/simulados`, icon: ClipboardCheck, label: 'Simulados', shortLabel: 'Simulados' }] : []),
+          ...(perm('chamada_enabled', false) ? [{ href: `/partners/${org.slug}/chamada`, icon: UserCheck, label: 'Chamada', shortLabel: 'Chamada' }] : []),
           { href: `/partners/${org.slug}/turmas`, icon: School, label: 'Turmas', shortLabel: 'Turmas' },
           ...(perm('plurall_enabled', false) ? [{ href: `/partners/${org.slug}/plurall`, icon: BookMarked, label: 'Atividades do Plurall', shortLabel: 'Plurall' }] : []),
           ...(perm('resultados_externos_enabled') ? [{ href: `/partners/${org.slug}/resultados-externos`, icon: FileSpreadsheet, label: 'Resultados externos', shortLabel: 'Externos' }] : []),
