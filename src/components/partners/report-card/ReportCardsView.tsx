@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Download, FileStack, FolderDown, Loader2, Users } from 'lucide-react';
+import { Download, FileStack, FolderDown, Loader2, Search, Users, X } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { useClassesApi } from '@/lib/demo/hooks';
 import { classesFetch as productionClassesFetch } from '@/lib/org-classes';
@@ -23,6 +23,7 @@ export function ReportCardsView({ classId, className, term }: { classId: string;
   const [data, setData] = useState<ReportCardsResponse | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -61,6 +62,9 @@ export function ReportCardsView({ classId, className, term }: { classId: string;
     return <div className={cn(pageCard, 'flex items-center justify-center gap-2 p-10 text-sm text-slate-500')}><Users className="h-4 w-4" /> A turma ainda não tem alunos.</div>;
   }
   const card = data.cards.find((c) => c.user_id === selected) ?? data.cards[0];
+  const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const q = norm(query.trim());
+  const shown = q ? data.cards.filter((c) => norm(c.name).includes(q)) : data.cards;
   const passing = data.settings.passing_grade;
 
   return (
@@ -79,8 +83,19 @@ export function ReportCardsView({ classId, className, term }: { classId: string;
             A pasta tem um PDF por aluno e mais um com todos juntos.
           </p>
         </div>
+        <label className="relative mt-3 block">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar aluno…" aria-label="Buscar aluno"
+            onKeyDown={(e) => { if (e.key === 'Enter' && shown[0]) setSelected(shown[0].user_id); }}
+            className="h-10 w-full rounded-full border border-slate-200 bg-white pl-9 pr-9 text-[13px] outline-none focus:border-slate-400 dark:border-white/10 dark:bg-slate-900 dark:text-white [&::-webkit-search-cancel-button]:hidden" />
+          {query && (
+            <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"><X className="h-3.5 w-3.5" /></button>
+          )}
+        </label>
         <ul className="mt-2 max-h-[560px] space-y-0.5 overflow-y-auto" aria-label="Alunos">
-          {data.cards.map((c) => {
+          {!shown.length && <li className="px-3 py-4 text-center text-[12.5px] text-slate-500">Nenhum aluno com “{query.trim()}”.</li>}
+          {shown.map((c) => {
             const on = c.user_id === card.user_id;
             const low = c.subjects.filter((s) => {
               const g = s.grades[term.id];

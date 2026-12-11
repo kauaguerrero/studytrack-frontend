@@ -14,7 +14,7 @@ import { useClassesApi } from '@/lib/demo/hooks';
 import { classesFetch as productionClassesFetch } from '@/lib/org-classes';
 import { BrandButton, ElevatedCard, SectionTitle, Segmented } from '@/components/partners/founder-ui';
 import { SubjectPicker } from '@/components/partners/report-card/SubjectPicker';
-import { fmtNum, type GradingMode, type ReportCardSettings, type SettingsResponse, type Term } from '@/lib/report-card';
+import { fmtNum, type GradingMode, type ReportCardSettings, type SettingsResponse } from '@/lib/report-card';
 import { cn } from '@/lib/utils';
 
 const inputCls = 'h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
@@ -33,7 +33,6 @@ export function ReportCardSettingsCard() {
   const [year, setYear] = useState<number>(new Date().getFullYear());
   const [rows, setRows] = useState<TermRow[]>(blankTerms());
   const [saving, setSaving] = useState<'settings' | 'terms' | null>(null);
-  const [toggling, setToggling] = useState<string | null>(null);
 
   const fillForm = (s: ReportCardSettings) => setForm({
     grading_mode: s.grading_mode, max_grade: fmtNum(s.max_grade), passing_grade: fmtNum(s.passing_grade), subjects: s.subjects,
@@ -93,23 +92,6 @@ export function ReportCardSettingsCard() {
       toast.error(e instanceof Error ? e.message : 'Erro ao salvar os bimestres.');
     } finally {
       setSaving(null);
-    }
-  }
-
-  async function toggleClosed(t: Term) {
-    const msg = t.closed
-      ? `Reabrir o ${t.name}? As notas voltam a poder ser alteradas e o boletim volta a "Bimestre em andamento".`
-      : `Fechar o ${t.name}? As notas ficam travadas e o boletim passa a mostrar "Bimestre fechado".`;
-    if (!window.confirm(msg)) return;
-    setToggling(t.id);
-    try {
-      await classesFetch(slug, `/report-card/terms/${t.id}/${t.closed ? 'reopen' : 'close'}`, { method: 'POST' });
-      toast.success(t.closed ? `${t.name} reaberto` : `${t.name} fechado`);
-      await load(year);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Erro ao mudar o bimestre.');
-    } finally {
-      setToggling(null);
     }
   }
 
@@ -194,13 +176,11 @@ export function ReportCardSettingsCard() {
                   </div>
                   <div className="col-span-2 flex items-center justify-end gap-1 sm:col-span-1">
                     {saved && (
-                      <button type="button" onClick={() => toggleClosed(saved)} disabled={toggling === saved.id}
-                        className={cn('inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[12px] font-bold',
-                          saved.closed ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200')}
-                        title={saved.closed ? 'Reabrir o bimestre' : 'Fechar o bimestre'}>
-                        {toggling === saved.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : saved.closed ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5" />}
+                      <span className={cn('inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[12px] font-bold',
+                        saved.closed ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200')}>
+                        {saved.closed ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5" />}
                         {saved.closed ? 'Fechado' : 'Em andamento'}
-                      </button>
+                      </span>
                     )}
                     <button type="button" aria-label={`Tirar ${r.name}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}
                       className="rounded-full p-2 text-slate-400 hover:bg-white hover:text-rose-600 dark:hover:bg-slate-800"><Trash2 className="h-4 w-4" /></button>
@@ -220,7 +200,7 @@ export function ReportCardSettingsCard() {
               {saving === 'terms' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Salvar bimestres de {year}
             </BrandButton>
           </div>
-          <p className="mt-2 text-[11px] text-slate-500">Fechar um bimestre trava as notas dele e o boletim passa a mostrar “Bimestre fechado”. Dá para reabrir.</p>
+          <p className="mt-2 text-[11px] text-slate-500">O bimestre fecha sozinho depois da data de fim: as notas travam e o boletim passa a mostrar “Bimestre fechado”. Precisa de mais prazo? Estenda a data de fim.</p>
         </div>
       </div>
     </ElevatedCard>

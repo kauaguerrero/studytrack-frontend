@@ -155,6 +155,19 @@ export function RollCallDashboard() {
     .sort((a, b) => (a.rate ?? 0) - (b.rate ?? 0));
   const pendingYear = (yk?.pending_days ?? []).slice().reverse();
   const todayDone = byDay.has(today) || (year?.days ?? []).some((d) => d.day === today);
+  // "Chamadas feitas": feitas / dias letivos do mês inteiro (não só até hoje), para
+  // um mês que ainda não começou mostrar o que vem pela frente em vez de 0/0.
+  const monthDays = month?.school_days ?? [];
+  const upcoming = monthDays.filter((d) => d > today);
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const doneSubtitle = (pending: number) => {
+    if (!hasSchoolDays) return 'cadastre os dias letivos para ver as pendentes';
+    if (pending) return `${plural(pending, 'dia letivo', 'dias letivos')} sem chamada`;
+    if (!monthDays.length) return 'nenhum dia letivo no mês';
+    if (upcoming.length === monthDays.length) return `começa em ${upcoming[0].slice(8, 10)}/${upcoming[0].slice(5, 7)}`;
+    if (upcoming.length) return `em dia · ${plural(upcoming.length, 'dia letivo', 'dias letivos')} pela frente`;
+    return 'todas feitas no mês';
+  };
 
   if (!classesLoading && !active.length) {
     return (
@@ -212,8 +225,8 @@ export function RollCallDashboard() {
           subtitle={k ? `${k.active_students} aluno${k.active_students === 1 ? '' : 's'} na turma` : undefined}
           accentColor="#f43f5e" accentHex="#f43f5e" />
         <KpiCard title="Chamadas feitas" icon={CalendarCheck2} loading={!k}
-          value={k ? (hasSchoolDays ? `${k.roll_calls_done}/${k.school_days_until_today}` : k.roll_calls_done) : 0}
-          subtitle={k ? (k.pending_days.length ? `${k.pending_days.length} dia${k.pending_days.length === 1 ? '' : 's'} letivo${k.pending_days.length === 1 ? '' : 's'} sem chamada` : hasSchoolDays ? 'nenhuma pendente no mês' : 'cadastre os dias letivos para ver as pendentes') : undefined}
+          value={k ? (hasSchoolDays ? `${k.roll_calls_done}/${monthDays.length}` : k.roll_calls_done) : 0}
+          subtitle={k ? doneSubtitle(k.pending_days.length) : undefined}
           accentColor="#10b981" accentHex="#10b981" />
         <KpiCard title="Alunos em atenção" icon={AlertTriangle} loading={!yk} value={yk?.students_below_min ?? 0}
           subtitle={`abaixo de ${yk?.min_rate ?? 75}% no ano letivo`}
