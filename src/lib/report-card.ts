@@ -53,8 +53,28 @@ export interface Assessment {
   name: string;
   weight: number;
   source: 'manual' | 'simulado';
+  source_ref?: { scheduled_simulado_id: string; subject: string | null; title: string } | null;
   position: number;
   max: number;
+  /** Só em avaliação ligada a simulado: resultado de quem já fez (nota travada). */
+  simulado_results?: Record<string, SimuladoResult> | null;
+}
+
+export interface SimuladoResult {
+  correct: number;
+  total: number;
+  origin: 'online' | 'impresso';
+  grade: number;
+}
+
+export interface LinkableSimulado {
+  id: string;
+  title: string;
+  starts_at: string | null;
+  status: 'scheduled' | 'active' | 'finished';
+  modality: string | null;
+  subjects: string[];
+  results: number;
 }
 
 export interface SheetStudent {
@@ -152,16 +172,44 @@ export function brDate(iso: string): string {
   return `${d}/${m}/${y}`;
 }
 
-/** Baixa um PDF/ZIP do backend com o token da sessão. */
-export async function downloadReportFile(slug: string, path: string, fallbackName: string): Promise<void> {
+async function authFetch(apiPath: string): Promise<Response> {
   const supabase = createClient();
   const { data: { session } } = await supabase.auth.getSession();
-  const res = await fetch(`${getApiBaseUrl()}/api/partners/${slug}${path}`, {
+  const res = await fetch(`${getApiBaseUrl()}${apiPath}`, {
     headers: { Authorization: `Bearer ${session?.access_token ?? ''}` },
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error((body as { error?: string }).error || 'Não foi possível baixar o arquivo.');
+    throw new Error((body as { error?: string }).error || 'Não foi possível carregar.');
   }
-  await downloadBlobResponse(res, fallbackName);
+  return res;
+}
+
+/** Baixa um PDF/ZIP do backend com o token da sessão (rotas da gestão). */
+export async function downloadReportFile(slug: string, path: string, fallbackName: string): Promise<void> {
+  await downloadBlobResponse(await authFetch(`/api/partners/${slug}${path}`), fallbackName);
+}
+
+// ─── Boletim do próprio aluno (/api/student/report-card) ──────────────────────
+
+export interface StudentReportCardResponse {
+  available: boolean;
+  terms?: Term[];
+  today?: string;
+  school?: { name: string | null; logo_url: string | null };
+  class?: { id: string; name?: string } | null;
+  term?: Term | null;
+  terms_of_year?: Term[];
+  settings?: ReportCardSettings;
+  year?: number;
+  report_card?: ReportCard | null;
+}
+
+export async function fetchMyReportCard(termId?: string): Promise<StudentReportCardResponse> {
+  const res = await authFetch(`/api/student/report-card${termId ? `?term_id=${termId}` : ''}`);
+  return res.json();
+}
+
+export async function downloadMyReportCard(termId: string, fallbackName: string): Promise<void> {
+  await downloadBlobResponse(await authFetch(`/api/student/report-card.pdf?term_id=${termId}`), fallbackName);
 }

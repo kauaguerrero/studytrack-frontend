@@ -4,13 +4,15 @@
 // lançamento por disciplina (alunos × avaliações, média do bimestre ao vivo) e
 // aba "Boletins" é a prévia do boletim de cada aluno, com PDF e a pasta (ZIP).
 // Bimestre fechado: tudo só leitura; só a direção fecha/reabre.
+// Avaliação pode vir de um simulado (etapa 2): a nota de quem fez entra sozinha
+// (online ao terminar; impresso ao lançar em Simulados → Corrigir) e fica travada.
 
 import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, CalendarRange, ClipboardList, FileText, Loader2, Lock, LockOpen, NotebookPen,
-  Pencil, Plus, Save, School, Sigma, Trash2, Users, X,
+  AlertTriangle, CalendarRange, ClipboardCheck, ClipboardList, FileText, Loader2, Lock, LockOpen,
+  MonitorCheck, NotebookPen, Pencil, Plus, Save, School, Sigma, Trash2, Users, X,
 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { useClassesApi } from '@/lib/demo/hooks';
@@ -21,11 +23,15 @@ import { ReportCardsView } from '@/components/partners/report-card/ReportCardsVi
 import { onBrandText } from '@/lib/brand-color';
 import {
   brDate, fmtGrade, fmtNum, parseGrade, termAverage, termStatusLabel,
-  type Assessment, type GradeSheet, type SettingsResponse, type Term,
+  type Assessment, type GradeSheet, type LinkableSimulado, type SettingsResponse, type Term,
 } from '@/lib/report-card';
 import { cn } from '@/lib/utils';
 
 const CLASS_KEY = 'st-notas-turma';
+type AssessmentForm = {
+  id?: string; name: string; weight: string;
+  source: 'manual' | 'simulado'; simId: string; simSubject: string;
+};
 type Tab = 'notas' | 'boletins';
 
 export function GradesDashboard() {
@@ -171,8 +177,29 @@ function GradeSheetView({ classId, term, canConfigure }: { classId: string; term
   const [loading, setLoading] = useState(false);
   const [draft, setDraft] = useState<Record<string, Record<string, string>>>({});
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState<{ id?: string; name: string; weight: string } | null>(null);
+  const [form, setForm] = useState<AssessmentForm | null>(null);
   const [formBusy, setFormBusy] = useState(false);
+  const [simulados, setSimulados] = useState<LinkableSimulado[] | null>(null);
+
+  async function openNewForm(soma: boolean) {
+    setForm({ name: '', weight: soma ? '' : '1', source: 'manual', simId: '', simSubject: '' });
+    if (simulados === null) {
+      try {
+        const d = await classesFetch<{ simulados: LinkableSimulado[] }>(slug, `/classes/${classId}/linkable-simulados`);
+        setSimulados(d.simulados);
+      } catch {
+        setSimulados([]);
+      }
+    }
+  }
+
+  function pickSimulado(id: string) {
+    if (!form) return;
+    const sim = simulados?.find((x) => x.id === id);
+    // Se o simulado tem questões da disciplina aberta, a nota já sai só delas.
+    const part = sim && subject && sim.subjects.includes(subject) && sim.subjects.length > 1 ? subject : '';
+    setForm({ ...form, simId: id, simSubject: part });
+  }
 
   const load = useCallback(async (subj: string | null) => {
     setLoading(true);
@@ -242,7 +269,10 @@ function GradeSheetView({ classId, term, canConfigure }: { classId: string; term
       if (form.id) {
         await classesFetch(slug, `/grade-assessments/${form.id}`, { method: 'PATCH', body: JSON.stringify(body) });
       } else {
-        await classesFetch(slug, `/classes/${classId}/assessments`, { method: 'POST', body: JSON.stringify({ ...body, term_id: term.id, subject }) });
+        const link = form.source === 'simulado'
+          ? { source: 'simulado', scheduled_simulado_id: form.simId, simulado_subject: form.simSubject || null }
+          : {};
+        await classesFetch(slug, `/classes/${classId}/assessments`, { method: 'POST', body: JSON.stringify({ ...body, ...link, term_id: term.id, subject }) });
       }
       toast.success(form.id ? 'Avaliação atualizada' : 'Avaliação criada');
       setForm(null);
@@ -343,7 +373,7 @@ function GradeSheetView({ classId, term, canConfigure }: { classId: string; term
           <div className="flex items-center gap-2">
             {loading && <Loader2 className="h-4 w-4 animate-spin text-slate-400" />}
             {!locked && (
-              <button type="button" onClick={() => setForm({ name: '', weight: soma ? '' : '1' })} className={cn(secondaryBtn, 'h-9 py-0 text-[12.5px]')}>
+              <button type="button" onClick={() => void openNewForm(soma)} className={cn(secondaryBtn, 'h-9 py-0 text-[12.5px]')}>
                 <Plus className="h-4 w-4" /> Nova avaliação
               </button>
             )}
@@ -353,17 +383,70 @@ function GradeSheetView({ classId, term, canConfigure }: { classId: string; term
         {form && (
           <form className="flex flex-wrap items-end gap-2 border-b border-slate-100 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/5"
             onSubmit={(e) => { e.preventDefault(); void saveAssessment(); }}>
+            {!form.id && (
+              <div className="w-full">
+                <span className="mb-1 block text-[11px] font-bold text-slate-500">De onde vem a nota</span>
+                <div className="inline-flex items-center gap-1 rounded-full bg-slate-200/70 p-1 dark:bg-white/10" role="radiogroup" aria-label="De onde vem a nota">
+                  {([['manual', 'Lançada à mão', Pencil], ['simulado', 'De um simulado da plataforma', MonitorCheck]] as const).map(([v, label, Icon]) => (
+                    <button key={v} type="button" role="radio" aria-checked={form.source === v}
+                      onClick={() => setForm({ ...form, source: v })}
+                      className={cn('inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-bold transition',
+                        form.source === v ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white' : 'text-slate-500 hover:text-slate-700 dark:text-white/50')}>
+                      <Icon className="h-3.5 w-3.5" /> {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {!form.id && form.source === 'simulado' && (
+              simulados === null ? (
+                <p className="flex w-full items-center gap-2 text-[12.5px] text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Buscando os simulados da turma…</p>
+              ) : !simulados.length ? (
+                <p className="w-full rounded-xl bg-white px-3 py-2.5 text-[12.5px] text-slate-600 dark:bg-slate-900 dark:text-white/70">
+                  Nenhum simulado disponível para esta turma. Crie um em{' '}
+                  <Link href={`/partners/${slug}/simulados`} className="font-bold underline">Simulados</Link> e volte aqui para ligar a nota.
+                </p>
+              ) : (
+                <>
+                  <label className="min-w-[220px] flex-1">
+                    <span className="mb-1 block text-[11px] font-bold text-slate-500">Simulado</span>
+                    <select required value={form.simId} onChange={(e) => pickSimulado(e.target.value)} aria-label="Simulado"
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-400 dark:border-white/10 dark:bg-slate-900 dark:text-white">
+                      <option value="">Escolha o simulado…</option>
+                      {simulados.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.title}{x.starts_at ? ` · ${brDate(x.starts_at.slice(0, 10))}` : ''} · {x.results} resultado{x.results === 1 ? '' : 's'}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="min-w-[180px]">
+                    <span className="mb-1 block text-[11px] font-bold text-slate-500">Conta para a nota</span>
+                    <select value={form.simSubject} onChange={(e) => setForm({ ...form, simSubject: e.target.value })} aria-label="Conta para a nota"
+                      disabled={!form.simId}
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-400 disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-white">
+                      <option value="">A prova inteira</option>
+                      {(simulados.find((x) => x.id === form.simId)?.subjects ?? []).map((sub) => (
+                        <option key={sub} value={sub}>Só as questões de {sub}</option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              )
+            )}
             <label className="min-w-[200px] flex-1">
-              <span className="mb-1 block text-[11px] font-bold text-slate-500">Nome da avaliação</span>
-              <input autoFocus required maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="Ex.: Prova bimestral" className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-400 dark:border-white/10 dark:bg-slate-900 dark:text-white" />
+              <span className="mb-1 block text-[11px] font-bold text-slate-500">Nome da avaliação{form.source === 'simulado' && !form.id ? ' (opcional)' : ''}</span>
+              <input autoFocus={form.source !== 'simulado'} required={form.source !== 'simulado' || !!form.id} maxLength={80} value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                placeholder={form.source === 'simulado' ? (simulados?.find((x) => x.id === form.simId)?.title ?? 'Nome do simulado') : 'Ex.: Prova bimestral'}
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-400 dark:border-white/10 dark:bg-slate-900 dark:text-white" />
             </label>
             <label className="w-32">
               <span className="mb-1 block text-[11px] font-bold text-slate-500">{soma ? 'Vale (pontos)' : 'Peso'}</span>
               <input required inputMode="decimal" value={form.weight} onChange={(e) => setForm({ ...form, weight: e.target.value })}
                 placeholder={soma ? 'Ex.: 6' : '1'} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-400 dark:border-white/10 dark:bg-slate-900 dark:text-white" />
             </label>
-            <button type="submit" disabled={formBusy} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-slate-900 px-4 text-[13px] font-bold text-white disabled:opacity-50 dark:bg-white dark:text-slate-900">
+            <button type="submit" disabled={formBusy || (form.source === 'simulado' && !form.id && !form.simId)} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-slate-900 px-4 text-[13px] font-bold text-white disabled:opacity-50 dark:bg-white dark:text-slate-900">
               {formBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {form.id ? 'Salvar' : 'Criar avaliação'}
             </button>
             <button type="button" onClick={() => setForm(null)} aria-label="Cancelar" className="rounded-full p-2.5 text-slate-400 hover:bg-white dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
@@ -389,9 +472,19 @@ function GradeSheetView({ classId, term, canConfigure }: { classId: string; term
                       <div className="group mx-auto flex max-w-[150px] flex-col items-center">
                         <span className="truncate normal-case text-[12.5px] font-extrabold tracking-normal text-slate-800 dark:text-white" title={a.name}>{a.name}</span>
                         <span className="normal-case tracking-normal">{soma ? `vale ${fmtNum(a.weight)}` : `peso ${fmtNum(a.weight)}`}</span>
+                        {a.source === 'simulado' && (
+                          <span className="mt-0.5 inline-flex max-w-full items-center gap-1 truncate rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold normal-case tracking-normal text-sky-700 dark:bg-sky-500/15 dark:text-sky-300"
+                            title={`Nota do simulado "${a.source_ref?.title ?? ''}"${a.source_ref?.subject ? `, só as questões de ${a.source_ref.subject}` : ', prova inteira'}`}>
+                            <MonitorCheck className="h-3 w-3 shrink-0" /> {a.source_ref?.subject ? `simulado · ${a.source_ref.subject}` : 'simulado'}
+                          </span>
+                        )}
                         {!locked && (
                           <span className="mt-0.5 flex gap-0.5 opacity-60 transition group-hover:opacity-100">
-                            <button type="button" aria-label={`Editar ${a.name}`} onClick={() => setForm({ id: a.id, name: a.name, weight: fmtNum(a.weight) })}
+                            {a.source === 'simulado' && a.source_ref && (
+                              <Link href={`/partners/${slug}/simulados/${a.source_ref.scheduled_simulado_id}/corrigir`} aria-label={`Corrigir gabaritos de ${a.name}`}
+                                title="Lançar gabarito impresso (Corrigir)" className="rounded-full p-1 hover:bg-slate-100 dark:hover:bg-white/10"><ClipboardCheck className="h-3 w-3" /></Link>
+                            )}
+                            <button type="button" aria-label={`Editar ${a.name}`} onClick={() => setForm({ id: a.id, name: a.name, weight: fmtNum(a.weight), source: a.source, simId: '', simSubject: '' })}
                               className="rounded-full p-1 hover:bg-slate-100 dark:hover:bg-white/10"><Pencil className="h-3 w-3" /></button>
                             <button type="button" aria-label={`Excluir ${a.name}`} onClick={() => removeAssessment(a)}
                               className="rounded-full p-1 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"><Trash2 className="h-3 w-3" /></button>
@@ -418,13 +511,16 @@ function GradeSheetView({ classId, term, canConfigure }: { classId: string; term
                         const parsed = parseGrade(v);
                         const bad = parsed === undefined || (typeof parsed === 'number' && parsed > a.max);
                         const dirty = draft[a.id]?.[s.user_id] !== undefined;
+                        const fromSim = a.simulado_results?.[s.user_id];
                         return (
-                          <td key={a.id} className="px-2 py-1.5 text-center">
-                            <input value={v} disabled={locked} inputMode="decimal" aria-label={`Nota de ${s.name} em ${a.name}`}
+                          <td key={a.id} className="px-2 py-1.5 text-center"
+                            title={fromSim ? `${fromSim.correct} de ${fromSim.total} acertos no simulado (${fromSim.origin === 'online' ? 'feito online' : 'gabarito corrigido'})` : undefined}>
+                            <input value={v} disabled={locked || !!fromSim} inputMode="decimal" aria-label={`Nota de ${s.name} em ${a.name}`}
                               onChange={(e) => setCell(a.id, s.user_id, e.target.value, saved)}
                               placeholder="—"
                               className={cn('h-9 w-[72px] rounded-lg border text-center text-[14px] font-bold outline-none transition disabled:bg-transparent disabled:text-slate-500',
-                                bad ? 'border-rose-400 bg-rose-50 text-rose-700 dark:bg-rose-500/10'
+                                fromSim && !locked ? 'border-sky-200 !bg-sky-50 !text-sky-800 dark:border-sky-500/30 dark:!bg-sky-500/10 dark:!text-sky-200'
+                                : bad ? 'border-rose-400 bg-rose-50 text-rose-700 dark:bg-rose-500/10'
                                   : dirty ? 'border-amber-400 bg-amber-50 dark:bg-amber-500/10 dark:text-white'
                                     : 'border-slate-200 bg-white focus:border-slate-400 dark:border-white/10 dark:bg-slate-900 dark:text-white')} />
                           </td>
@@ -451,7 +547,9 @@ function GradeSheetView({ classId, term, canConfigure }: { classId: string; term
                 ? `${term.name} fechado: as notas estão travadas.${canConfigure ? ' Reabra o bimestre para alterar.' : ''}`
                 : invalid ? 'Há nota inválida ou acima do máximo (em vermelho). Use números como 7,5.'
                   : dirtyCount ? `${dirtyCount} nota${dirtyCount === 1 ? '' : 's'} alterada${dirtyCount === 1 ? '' : 's'} (em amarelo), ainda não salva${dirtyCount === 1 ? '' : 's'}.`
-                    : summary ? `Notas em vermelho ficam abaixo da média de ${fmtGrade(st.passing_grade)}.` : ''}
+                    : sheet.assessments.some((a) => a.source === 'simulado')
+                      ? 'Notas em azul vêm do simulado (online ao terminar, impresso ao lançar em Corrigir) e não se editam aqui. Quem não fez pode receber nota à mão.'
+                      : summary ? `Notas em vermelho ficam abaixo da média de ${fmtGrade(st.passing_grade)}.` : ''}
             </p>
             {!locked && (
               <button type="button" onClick={saveGrades} disabled={!dirtyCount || invalid || saving}

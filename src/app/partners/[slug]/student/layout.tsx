@@ -40,6 +40,7 @@ export interface OrgBranding {
   max_students?: number;
   invite_code?: string | null;
   permissions?: Record<string, boolean>;
+  focus_areas?: string[];
   typewriter_tagline?: OrgTypewriterTagline | null;
   approved_student_photos?: OrgApprovedPhoto[] | null;
   is_mock?: boolean;
@@ -76,7 +77,7 @@ export default async function PartnerStudentLayout({ children, params }: Student
       .single(),
     adminClient
       .from('organizations')
-      .select('id, name, logo_url, brand_primary, brand_secondary, brand_accent, permissions, typewriter_tagline, approved_student_photos, is_mock, whatsapp_support, whatsapp_finance, finance_pix_code')
+      .select('id, name, logo_url, brand_primary, brand_secondary, brand_accent, permissions, focus_areas, typewriter_tagline, approved_student_photos, is_mock, whatsapp_support, whatsapp_finance, finance_pix_code')
       .eq('slug', slug)
       .single(),
     adminClient
@@ -95,6 +96,7 @@ export default async function PartnerStudentLayout({ children, params }: Student
     id: string; name: string; logo_url: string | null;
     brand_primary: string | null; brand_secondary: string | null; brand_accent: string | null;
     permissions: Record<string, boolean> | null;
+    focus_areas: string[] | null;
     typewriter_tagline: unknown;
     approved_student_photos: unknown;
     is_mock: boolean | null;
@@ -156,6 +158,7 @@ export default async function PartnerStudentLayout({ children, params }: Student
     max_students:     0,
     invite_code:      null,
     permissions:      org.permissions ?? {},
+    focus_areas:      org.focus_areas ?? ['vestibular'],
     typewriter_tagline: normalizeOrgTypewriterTagline(org.typewriter_tagline),
     approved_student_photos: normalizeOrgApprovedPhotos(org.approved_student_photos),
     is_mock:          org.is_mock ?? false,
