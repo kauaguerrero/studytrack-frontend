@@ -53,6 +53,7 @@ import {
   ListChecks,
   School,
   UserCheck,
+  NotebookPen,
   Flame,
   FileText,
   BookMarked, FileSpreadsheet,
@@ -425,6 +426,9 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     return v === undefined ? def : Boolean(v);
   };
 
+  // Notas e boletim: só para escola com Ensino Fundamental (organizations.focus_areas).
+  const fundamental = (org.focus_areas ?? []).includes('fundamental');
+
   const founderNavItems: NavItemDef[] = [
     // Visão geral
     { section: 'Visão geral', href: `/partners/${org.slug}/dashboard`, icon: LayoutDashboard, label: 'Dashboard', shortLabel: 'Dashboard' },
@@ -433,6 +437,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     { section: 'Alunos e turmas', href: `/partners/${org.slug}/alunos`, icon: Users, label: 'Alunos', shortLabel: 'Alunos' },
     { section: 'Alunos e turmas', href: `/partners/${org.slug}/turmas`, icon: School, label: 'Turmas', shortLabel: 'Turmas' },
     ...(perm('chamada_enabled', false) ? [{ section: 'Alunos e turmas', href: `/partners/${org.slug}/chamada`, icon: UserCheck, label: 'Chamada', shortLabel: 'Chamada' }] : []),
+    ...(fundamental ? [{ section: 'Alunos e turmas', href: `/partners/${org.slug}/notas`, icon: NotebookPen, label: 'Notas e boletim', shortLabel: 'Notas' }] : []),
     // Adicionar e Mensalidades viraram abas dentro de Alunos (StudentsTabs); a mensalidade mora na turma.
     // Ensino
     ...(perm('simulados_enabled') ? [{ section: 'Ensino', href: `/partners/${org.slug}/simulados`, icon: ClipboardCheck, label: 'Simulados', shortLabel: 'Simulados' }] : []),
@@ -504,6 +509,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
       ? [
           ...(perm('simulados_enabled') ? [{ href: `/partners/${org.slug}/simulados`, icon: ClipboardCheck, label: 'Simulados', shortLabel: 'Simulados' }] : []),
           ...(perm('chamada_enabled', false) ? [{ href: `/partners/${org.slug}/chamada`, icon: UserCheck, label: 'Chamada', shortLabel: 'Chamada' }] : []),
+          ...(fundamental ? [{ href: `/partners/${org.slug}/notas`, icon: NotebookPen, label: 'Notas e boletim', shortLabel: 'Notas' }] : []),
           { href: `/partners/${org.slug}/turmas`, icon: School, label: 'Turmas', shortLabel: 'Turmas' },
           ...(perm('plurall_enabled', false) ? [{ href: `/partners/${org.slug}/plurall`, icon: BookMarked, label: 'Atividades do Plurall', shortLabel: 'Plurall' }] : []),
           ...(perm('resultados_externos_enabled') ? [{ href: `/partners/${org.slug}/resultados-externos`, icon: FileSpreadsheet, label: 'Resultados externos', shortLabel: 'Externos' }] : []),

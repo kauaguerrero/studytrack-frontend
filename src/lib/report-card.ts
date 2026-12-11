@@ -1,0 +1,167 @@
+'use client';
+
+// Notas e boletim (11/12) — tipos e utilitários das rotas Flask
+// /api/partners/<slug>/report-card/*, /classes/<id>/grades, /assessments, /report-cards.
+
+import { createClient } from '@/lib/supabase/client';
+import { getApiBaseUrl } from '@/lib/api-base';
+import { downloadBlobResponse } from '@/lib/download-blob';
+
+export type GradingMode = 'media' | 'soma';
+
+export interface ReportCardSettings {
+  configured: boolean;
+  grading_mode: GradingMode;
+  max_grade: number;
+  passing_grade: number;
+  subjects: string[];
+  suggested_subjects: string[];
+}
+
+export interface Term {
+  id: string;
+  year: number;
+  number: number;
+  name: string;
+  start_date: string;
+  end_date: string;
+  closed: boolean;
+  closed_at: string | null;
+}
+
+export interface SettingsResponse {
+  settings: ReportCardSettings;
+  terms: Term[];
+  current_year: number | null;
+  current_term_id: string | null;
+  today: string;
+  can_configure: boolean;
+}
+
+export interface ClassSubjects {
+  custom: boolean;
+  subjects: string[];
+  org_subjects: string[];
+  available: string[];
+}
+
+export interface Assessment {
+  id: string;
+  class_id: string;
+  term_id: string;
+  subject: string;
+  name: string;
+  weight: number;
+  source: 'manual' | 'simulado';
+  position: number;
+  max: number;
+}
+
+export interface SheetStudent {
+  user_id: string;
+  name: string;
+  active: boolean;
+  grades: Record<string, number | null>;
+  average: number | null;
+}
+
+export interface SubjectSummary {
+  subject: string;
+  assessments: number;
+  class_average: number | null;
+  below: number;
+  missing: number;
+}
+
+export interface GradeSheet {
+  settings: ReportCardSettings;
+  term: Term;
+  subject: string | null;
+  subjects: SubjectSummary[];
+  class_subjects: ClassSubjects;
+  assessments: Assessment[];
+  students: SheetStudent[];
+}
+
+export interface TermFrequency { present: number; absent: number; total: number; rate: number | null }
+
+export interface ReportCard {
+  user_id: string;
+  name: string;
+  subjects: { subject: string; grades: Record<string, number | null>; annual: number | null; status: string | null }[];
+  frequency: Record<string, TermFrequency>;
+  situation: 'Cursando' | 'Aprovado' | 'Em recuperação';
+}
+
+export interface ReportCardsResponse {
+  school: { name: string | null };
+  class: { id: string; name: string };
+  settings: ReportCardSettings;
+  term: Term;
+  terms: Term[];
+  year: number;
+  cards: ReportCard[];
+}
+
+/** 7.5 → "7,5"; null → "—". */
+export function fmtGrade(v: number | null | undefined, digits = 1): string {
+  if (v === null || v === undefined || Number.isNaN(v)) return '—';
+  return v.toFixed(digits).replace('.', ',');
+}
+
+/** Número curto para pesos e valores: 2 → "2", 1.5 → "1,5". */
+export function fmtNum(v: number): string {
+  return String(Math.round(v * 100) / 100).replace('.', ',');
+}
+
+/** Texto digitado → nota. "" → null; inválido → undefined. */
+export function parseGrade(raw: string): number | null | undefined {
+  const t = raw.trim().replace(',', '.');
+  if (!t) return null;
+  if (!/^\d+(\.\d{0,2})?$/.test(t)) return undefined;
+  return Number(t);
+}
+
+/** Mesma conta do backend (report_card_service.term_grade), para a média ao vivo enquanto digita. */
+export function termAverage(mode: GradingMode, maxGrade: number, items: { id: string; weight: number }[],
+  grades: Record<string, number | null | undefined>): number | null {
+  const done = items.filter((a) => grades[a.id] !== null && grades[a.id] !== undefined);
+  if (!done.length) return null;
+  const round1 = (v: number) => Math.round((v + Number.EPSILON) * 10) / 10;
+  if (mode === 'soma') {
+    const total = done.reduce((s, a) => s + Math.min(grades[a.id] as number, a.weight), 0);
+    return round1(Math.min(total, maxGrade));
+  }
+  const w = done.reduce((s, a) => s + a.weight, 0);
+  return w ? round1(done.reduce((s, a) => s + (grades[a.id] as number) * a.weight, 0) / w) : null;
+}
+
+export function termStatusLabel(t: Pick<Term, 'closed'>): string {
+  return t.closed ? 'Bimestre fechado' : 'Bimestre em andamento';
+}
+
+export function shortTerm(t: Pick<Term, 'name' | 'number'>): string {
+  const low = t.name.toLowerCase();
+  if (low.includes('bimestre')) return `${t.number}º bim.`;
+  if (low.includes('trimestre')) return `${t.number}º trim.`;
+  return t.name;
+}
+
+export function brDate(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split('-');
+  return `${d}/${m}/${y}`;
+}
+
+/** Baixa um PDF/ZIP do backend com o token da sessão. */
+export async function downloadReportFile(slug: string, path: string, fallbackName: string): Promise<void> {
+  const supabase = createClient();
+  const { data: { session } } = await supabase.auth.getSession();
+  const res = await fetch(`${getApiBaseUrl()}/api/partners/${slug}${path}`, {
+    headers: { Authorization: `Bearer ${session?.access_token ?? ''}` },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error((body as { error?: string }).error || 'Não foi possível baixar o arquivo.');
+  }
+  await downloadBlobResponse(res, fallbackName);
+}
