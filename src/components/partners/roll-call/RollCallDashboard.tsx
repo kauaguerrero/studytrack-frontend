@@ -159,9 +159,15 @@ export function RollCallDashboard() {
   if (!classesLoading && !active.length) {
     return (
       <PageShell kicker="Alunos e turmas" icon={UserCheck} title="Chamada">
-        <EmptyState icon={School} title="Crie uma turma para fazer a chamada"
-          description="A chamada é feita por turma. Crie a turma e matricule os alunos; depois é só abrir a lista de presença."
-          action={<Link href={`/partners/${slug}/turmas`} className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[14px] font-bold" style={{ background: 'var(--brand-primary)', color: onBrand }}>Ir para Turmas</Link>} />
+        <EmptyState icon={UserCheck} tone="brand" title="Nenhuma turma para a chamada ainda"
+          description="A chamada é feita por turma. Crie a turma e matricule os alunos; depois é só abrir a lista de presença do dia."
+          steps={[
+            <span key="1" className="inline-flex items-center gap-1.5"><School className="h-4 w-4 text-sky-500" /> Crie a turma e matricule os alunos</span>,
+            <span key="2" className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4 text-violet-500" /> Marque os dias letivos no calendário (opcional)</span>,
+            <span key="3" className="inline-flex items-center gap-1.5"><ClipboardList className="h-4 w-4 text-emerald-500" /> Abra a lista e desmarque quem faltou</span>,
+          ]}
+          action={<Link href={`/partners/${slug}/turmas`} className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-bold shadow-sm" style={{ background: 'var(--brand-primary)', color: onBrand }}><School className="h-4 w-4" /> Criar a primeira turma</Link>}
+          preview={<RollCallPreview onBrand={onBrand} />} />
       </PageShell>
     );
   }
@@ -404,5 +410,52 @@ export function RollCallDashboard() {
           onSaved={() => { void load(); }} />
       )}
     </PageShell>
+  );
+}
+
+/** Prévia decorativa do estado vazio: calendário com dias letivos e uma lista de presença. */
+function RollCallPreview({ onBrand }: { onBrand: string }) {
+  const rows: [string, string, boolean][] = [['AL', 'Ana Luiza', true], ['BT', 'Bernardo', false], ['CA', 'Cecília', true], ['DM', 'Davi Lucas', true]];
+  return (
+    <div className="relative mx-auto h-[270px] max-w-[420px]">
+      <div className="absolute left-0 top-[58px] w-[50%] -rotate-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 shadow-sm dark:border-white/10 dark:bg-white/5">
+        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Fevereiro</p>
+        <div className="mt-2 grid grid-cols-7 gap-1">
+          {Array.from({ length: 28 }, (_, i) => {
+            const weekend = i % 7 === 0 || i % 7 === 6;
+            const today = i === 14;
+            return (
+              <div key={i} className="aspect-square rounded-[5px]"
+                style={today ? { background: 'var(--brand-primary)' }
+                  : weekend ? { background: 'color-mix(in srgb, var(--brand-primary) 22%, transparent)' }
+                  : { background: 'rgb(226 232 240 / 0.7)' }} />
+            );
+          })}
+        </div>
+      </div>
+      <div className="absolute right-0 top-0 w-[56%] rotate-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-lg dark:border-white/10 dark:bg-slate-800">
+        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Lista de presença · 5º ano</p>
+        <p className="font-display mt-1 text-[14px] font-black text-slate-900 dark:text-white">Sábado, 6 de fevereiro</p>
+        <ul className="mt-3 space-y-1.5">
+          {rows.map(([ini, name, present]) => (
+            <li key={ini} className={cn('flex items-center gap-2 rounded-lg px-2 py-1.5', present ? 'bg-slate-50 dark:bg-white/5' : 'bg-rose-50 dark:bg-rose-500/10')}>
+              <span className="flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-black"
+                style={{ background: 'color-mix(in srgb, var(--brand-primary) 15%, transparent)', color: 'var(--brand-primary)' }}>{ini}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[11px] font-semibold text-slate-800 dark:text-white/90">{name}</span>
+                <span className={cn('block text-[9px] font-bold', present ? 'text-emerald-600' : 'text-rose-500')}>{present ? 'Presente' : 'Faltou'}</span>
+              </span>
+              <span className={cn('flex h-4 w-4 items-center justify-center rounded-[5px]', !present && 'border border-slate-300 bg-white')}
+                style={present ? { background: 'var(--brand-primary)', color: onBrand } : undefined}>
+                {present && <Check className="h-3 w-3" strokeWidth={3} />}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="absolute left-1 top-1 -rotate-3 rounded-xl bg-emerald-100 px-3 py-2 text-[11.5px] font-bold text-emerald-800 shadow-md dark:bg-emerald-500/90 dark:text-white">
+        ✓ 3 de 4 presentes
+      </div>
+    </div>
   );
 }
