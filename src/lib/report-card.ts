@@ -25,8 +25,8 @@ export interface Term {
   name: string;
   start_date: string;
   end_date: string;
+  /** Fecha sozinho no dia seguinte ao end_date (fuso da escola). */
   closed: boolean;
-  closed_at: string | null;
 }
 
 export interface SettingsResponse {
@@ -81,8 +81,10 @@ export interface SheetStudent {
   user_id: string;
   name: string;
   active: boolean;
+  /** Nota de cada avaliação do bimestre (todas as disciplinas). */
   grades: Record<string, number | null>;
-  average: number | null;
+  /** Nota do bimestre por disciplina, como o servidor calculou ao carregar. */
+  averages: Record<string, number | null>;
 }
 
 export interface SubjectSummary {
@@ -93,10 +95,10 @@ export interface SubjectSummary {
   missing: number;
 }
 
+/** O bimestre inteiro da turma, todas as disciplinas numa chamada só. */
 export interface GradeSheet {
   settings: ReportCardSettings;
   term: Term;
-  subject: string | null;
   subjects: SubjectSummary[];
   class_subjects: ClassSubjects;
   assessments: Assessment[];

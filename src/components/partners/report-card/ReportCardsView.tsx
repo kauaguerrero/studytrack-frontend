@@ -1,42 +1,46 @@
 'use client';
 
 // Aba "Boletins": lista da turma à esquerda e a prévia do boletim do aluno
-// escolhido (mesmo conteúdo do PDF). Baixa o PDF de um aluno, um PDF único com
+// escolhido (mesmo conteúdo do PDF). O bimestre vem do servidor: o atual, ou o
+// último com avaliação lançada na turma (boletim até ali). Baixa o PDF de um aluno, um PDF único com
 // a turma toda (para imprimir) ou a pasta (ZIP) com um PDF por aluno.
 
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Download, FileStack, FolderDown, Loader2, Users } from 'lucide-react';
+import { Download, FileStack, FolderDown, Loader2, Search, Users, X } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { useClassesApi } from '@/lib/demo/hooks';
 import { classesFetch as productionClassesFetch } from '@/lib/org-classes';
 import { pageCard, secondaryBtn } from '@/components/partners/PageShell';
 import { ReportCardSheet } from '@/components/partners/report-card/ReportCardSheet';
-import { downloadReportFile, type ReportCard, type ReportCardsResponse, type Term } from '@/lib/report-card';
+import { downloadReportFile, type ReportCard, type ReportCardsResponse } from '@/lib/report-card';
 import { onBrandText } from '@/lib/brand-color';
 import { cn } from '@/lib/utils';
 
-export function ReportCardsView({ classId, className, term }: { classId: string; className: string; term: Term }) {
+export function ReportCardsView({ classId, className }: { classId: string; className: string }) {
   const classesFetch = useClassesApi(productionClassesFetch);
   const { org } = useOrg();
   const slug = org.slug;
   const [data, setData] = useState<ReportCardsResponse | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
     try {
-      const d = await classesFetch<ReportCardsResponse>(slug, `/classes/${classId}/report-cards?term_id=${term.id}`);
+      const d = await classesFetch<ReportCardsResponse>(slug, `/classes/${classId}/report-cards`);
       setData(d);
       setSelected((cur) => (cur && d.cards.some((c) => c.user_id === cur) ? cur : d.cards[0]?.user_id ?? null));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Erro ao carregar os boletins.');
     }
-  }, [slug, classId, term.id, classesFetch]);
+  }, [slug, classId, classesFetch]);
   useEffect(() => { void load(); }, [load]);
 
-  const label = `${term.name} ${term.year}`;
   async function download(kind: 'one' | 'all' | 'zip', card?: ReportCard) {
+    if (!data) return;
+    const term = data.term;
+    const label = `${term.name} ${term.year}`;
     const key = kind === 'one' ? `one-${card?.user_id}` : kind;
     setBusy(key);
     try {
@@ -60,7 +64,11 @@ export function ReportCardsView({ classId, className, term }: { classId: string;
   if (!data.cards.length) {
     return <div className={cn(pageCard, 'flex items-center justify-center gap-2 p-10 text-sm text-slate-500')}><Users className="h-4 w-4" /> A turma ainda não tem alunos.</div>;
   }
+  const term = data.term;
   const card = data.cards.find((c) => c.user_id === selected) ?? data.cards[0];
+  const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const q = norm(query.trim());
+  const shown = q ? data.cards.filter((c) => norm(c.name).includes(q)) : data.cards;
   const passing = data.settings.passing_grade;
 
   return (
@@ -79,8 +87,19 @@ export function ReportCardsView({ classId, className, term }: { classId: string;
             A pasta tem um PDF por aluno e mais um com todos juntos.
           </p>
         </div>
+        <label className="relative mt-3 block">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar aluno…" aria-label="Buscar aluno"
+            onKeyDown={(e) => { if (e.key === 'Enter' && shown[0]) setSelected(shown[0].user_id); }}
+            className="h-10 w-full rounded-full border border-slate-200 bg-white pl-9 pr-9 text-[13px] outline-none focus:border-slate-400 dark:border-white/10 dark:bg-slate-900 dark:text-white [&::-webkit-search-cancel-button]:hidden" />
+          {query && (
+            <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"><X className="h-3.5 w-3.5" /></button>
+          )}
+        </label>
         <ul className="mt-2 max-h-[560px] space-y-0.5 overflow-y-auto" aria-label="Alunos">
-          {data.cards.map((c) => {
+          {!shown.length && <li className="px-3 py-4 text-center text-[12.5px] text-slate-500">Nenhum aluno com “{query.trim()}”.</li>}
+          {shown.map((c) => {
             const on = c.user_id === card.user_id;
             const low = c.subjects.filter((s) => {
               const g = s.grades[term.id];
