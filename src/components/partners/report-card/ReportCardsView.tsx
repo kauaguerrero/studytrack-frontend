@@ -1,7 +1,8 @@
 'use client';
 
 // Aba "Boletins": lista da turma à esquerda e a prévia do boletim do aluno
-// escolhido (mesmo conteúdo do PDF). Baixa o PDF de um aluno, um PDF único com
+// escolhido (mesmo conteúdo do PDF). O bimestre vem do servidor: o atual, ou o
+// último com avaliação lançada na turma (boletim até ali). Baixa o PDF de um aluno, um PDF único com
 // a turma toda (para imprimir) ou a pasta (ZIP) com um PDF por aluno.
 
 import { useCallback, useEffect, useState } from 'react';
@@ -12,11 +13,11 @@ import { useClassesApi } from '@/lib/demo/hooks';
 import { classesFetch as productionClassesFetch } from '@/lib/org-classes';
 import { pageCard, secondaryBtn } from '@/components/partners/PageShell';
 import { ReportCardSheet } from '@/components/partners/report-card/ReportCardSheet';
-import { downloadReportFile, type ReportCard, type ReportCardsResponse, type Term } from '@/lib/report-card';
+import { downloadReportFile, type ReportCard, type ReportCardsResponse } from '@/lib/report-card';
 import { onBrandText } from '@/lib/brand-color';
 import { cn } from '@/lib/utils';
 
-export function ReportCardsView({ classId, className, term }: { classId: string; className: string; term: Term }) {
+export function ReportCardsView({ classId, className }: { classId: string; className: string }) {
   const classesFetch = useClassesApi(productionClassesFetch);
   const { org } = useOrg();
   const slug = org.slug;
@@ -27,17 +28,19 @@ export function ReportCardsView({ classId, className, term }: { classId: string;
 
   const load = useCallback(async () => {
     try {
-      const d = await classesFetch<ReportCardsResponse>(slug, `/classes/${classId}/report-cards?term_id=${term.id}`);
+      const d = await classesFetch<ReportCardsResponse>(slug, `/classes/${classId}/report-cards`);
       setData(d);
       setSelected((cur) => (cur && d.cards.some((c) => c.user_id === cur) ? cur : d.cards[0]?.user_id ?? null));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Erro ao carregar os boletins.');
     }
-  }, [slug, classId, term.id, classesFetch]);
+  }, [slug, classId, classesFetch]);
   useEffect(() => { void load(); }, [load]);
 
-  const label = `${term.name} ${term.year}`;
   async function download(kind: 'one' | 'all' | 'zip', card?: ReportCard) {
+    if (!data) return;
+    const term = data.term;
+    const label = `${term.name} ${term.year}`;
     const key = kind === 'one' ? `one-${card?.user_id}` : kind;
     setBusy(key);
     try {
@@ -61,6 +64,7 @@ export function ReportCardsView({ classId, className, term }: { classId: string;
   if (!data.cards.length) {
     return <div className={cn(pageCard, 'flex items-center justify-center gap-2 p-10 text-sm text-slate-500')}><Users className="h-4 w-4" /> A turma ainda não tem alunos.</div>;
   }
+  const term = data.term;
   const card = data.cards.find((c) => c.user_id === selected) ?? data.cards[0];
   const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const q = norm(query.trim());

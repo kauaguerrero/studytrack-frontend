@@ -72,9 +72,8 @@ export function GradesDashboard() {
     window.localStorage.setItem(CLASS_KEY, id);
   }
 
-  // Boletins não escolhem bimestre: o boletim já traz todos e sai até o bimestre atual.
-  const currentTermId = conf?.current_term_id ?? conf?.terms[0]?.id ?? '';
-  const term = conf?.terms.find((t) => t.id === (tab === 'boletins' ? currentTermId : termId)) ?? null;
+  // Boletins não escolhem bimestre: o servidor emite até o último com nota lançada.
+  const term = conf?.terms.find((t) => t.id === termId) ?? null;
   const currentClass = active.find((c) => c.id === classId);
 
   const shell = (children: React.ReactNode, actions?: React.ReactNode) => (
@@ -118,7 +117,7 @@ export function GradesDashboard() {
     <>
       {term && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className={cn('flex flex-wrap items-center gap-2.5', tab === 'boletins' && 'invisible')}>
             <span className={cn('inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-extrabold',
               term.closed ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200')}
               data-testid="term-status">
@@ -135,7 +134,7 @@ export function GradesDashboard() {
       )}
       {term && classId && (tab === 'notas'
         ? <GradeSheetView key={`${classId}-${term.id}`} classId={classId} term={term} />
-        : <ReportCardsView key={`${classId}-${term.id}`} classId={classId} className={currentClass?.name ?? 'Turma'} term={term} />)}
+        : <ReportCardsView key={classId} classId={classId} className={currentClass?.name ?? 'Turma'} />)}
     </>,
     <>
       <select aria-label="Turma" value={classId} onChange={(e) => setClassId(e.target.value)} className={selectCls}>
