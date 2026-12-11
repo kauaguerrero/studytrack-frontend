@@ -18,6 +18,7 @@ import { BRAZIL_TIMEZONES, DEFAULT_BRAZIL_TIMEZONE } from '@/lib/brazil-timezone
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { RevenueViewersCard } from '@/components/partners/RevenueViewersCard';
+import { ReportCardSettingsCard } from '@/components/partners/report-card/ReportCardSettingsCard';
 import { onBrandText } from '@/lib/brand-color';
 import {
   applyPartnerStaffTheme,
@@ -1259,6 +1260,13 @@ export default function ConfiguracoesPage() {
           </div>
         </ElevatedCard>
         </RevealItem>
+
+        {/* Boletim e notas: só escola com Ensino Fundamental */}
+        {(org.focus_areas ?? []).includes('fundamental') && (
+          <RevealItem>
+            <ReportCardSettingsCard />
+          </RevealItem>
+        )}
 
         {/* Janela de envio de redações */}
         <RevealItem>

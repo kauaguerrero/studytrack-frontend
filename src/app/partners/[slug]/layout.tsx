@@ -190,7 +190,7 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
       pathname === `/partners/${slug}/suporte` ||
       pathname === `/partners/${slug}/perfil` ||
       (canViewStudents && /^\/partners\/[^/]+\/alunos(\/[0-9a-f-]{36})?$/.test(pathname)) ||
-      (canManageContent && /^\/partners\/[^/]+\/(simulados|turmas|chamada)(\/.*)?$/.test(pathname));
+      (canManageContent && /^\/partners\/[^/]+\/(simulados|turmas|chamada|notas)(\/.*)?$/.test(pathname));
 
     // Fora das rotas permitidas → home do associate
     if (!isAllowedBaseRoute) {

@@ -14,6 +14,7 @@ import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import { BrandButton, ElevatedCard, RevealGroup, RevealItem, SectionTitle, Segmented } from '@/components/partners/founder-ui';
 import { classesFetch as productionclassesFetch, type OrgClass } from '@/lib/org-classes';
+import { ClassReportSubjects } from '@/components/partners/report-card/ClassReportSubjects';
 
 const WEEKDAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 const inputCls =
@@ -88,6 +89,8 @@ export default function TurmaPage() {
   );
 }
 
+type Tab = 'grade' | 'faltas' | 'boletim';
+
 function TurmaInner() {
   const classesFetch = useClassesApi(productionclassesFetch);
   const { org } = useOrg();
@@ -95,7 +98,9 @@ function TurmaInner() {
   const { id } = useParams<{ id: string }>();
   const params = useSearchParams();
   const router = useRouter();
-  const tab = params.get('aba') === 'faltas' ? 'faltas' : 'grade';
+  const fundamental = (org.focus_areas ?? []).includes('fundamental');
+  const aba = params.get('aba');
+  const tab: Tab = aba === 'faltas' ? 'faltas' : aba === 'boletim' && fundamental ? 'boletim' : 'grade';
   const [klass, setKlass] = useState<OrgClass | null>(null);
 
   // Turmas são reais até na escola de demonstração (P16): a grade e as faltas também.
@@ -118,18 +123,23 @@ function TurmaInner() {
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 {tab === 'grade'
                   ? 'As aulas aparecem em roxo no cronograma dos alunos e puxam a matéria do dia para a frente.'
-                  : 'Faltas marcadas pelos alunos no cronograma. O alerta aparece para quem falta muito em pouco tempo.'}
+                  : tab === 'faltas'
+                    ? 'Faltas marcadas pelos alunos no cronograma. O alerta aparece para quem falta muito em pouco tempo.'
+                    : 'Disciplinas que aparecem nas notas e no boletim desta turma.'}
               </p>
             </div>
-            <Segmented<'grade' | 'faltas'>
-              options={[{ value: 'grade', label: 'Grade de aulas' }, { value: 'faltas', label: 'Faltas' }]}
+            <Segmented<Tab>
+              options={[{ value: 'grade', label: 'Grade de aulas' }, { value: 'faltas', label: 'Faltas' },
+                ...(fundamental ? [{ value: 'boletim' as const, label: 'Boletim' }] : [])]}
               value={tab}
               onChange={(v) => router.replace(`/partners/${slug}/turmas/${id}?aba=${v}`)}
               hex={org.brand_primary}
             />
           </div>
         </RevealItem>
-        {tab === 'grade' ? <ScheduleEditor slug={slug} classId={id} hex={org.brand_primary} /> : <AttendanceView slug={slug} classId={id} />}
+        {tab === 'grade' ? <ScheduleEditor slug={slug} classId={id} hex={org.brand_primary} />
+          : tab === 'faltas' ? <AttendanceView slug={slug} classId={id} />
+          : <ClassReportSubjects classId={id} />}
       </RevealGroup>
     </div>
   );
