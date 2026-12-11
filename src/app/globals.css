@@ -601,3 +601,21 @@
   background: rgba(255, 255, 255, 0.14);
   border-radius: 9999px;
 }
+
+/* Videoaulas (components/aulas): ícone que pisca no play/pausa do player,
+   equalizador da aula em reprodução e linhas roláveis do catálogo. */
+@keyframes player-flash {
+  0% { opacity: 0; transform: scale(.7); }
+  25% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.25); }
+}
+@keyframes aulas-eq {
+  0%, 100% { transform: scaleY(.35); }
+  50% { transform: scaleY(1); }
+}
+.aulas-row-scroll {
+  scrollbar-width: none;
+}
+.aulas-row-scroll::-webkit-scrollbar {
+  display: none;
+}

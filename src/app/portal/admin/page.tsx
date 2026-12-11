@@ -45,7 +45,6 @@ interface Org {
   brand_secondary: string;
   brand_accent: string;
   contact_email: string | null;
-  has_video_library: boolean;
   monthly_value: number | null;
   billing_enabled: boolean;
   is_active: boolean;
@@ -56,7 +55,6 @@ interface Org {
   allow_multiple_pending_essays: boolean;
   permissions?: Record<string, boolean>;
   focus_areas?: string[] | null;
-  max_video_lessons?: number | null;
 }
 
 interface ModuleDef {
@@ -65,7 +63,7 @@ interface ModuleDef {
   description: string;
   defaultEnabled: boolean;
   icon: React.ElementType;
-  subConfig?: 'max_video_lessons' | 'allow_multiple_pending_essays';
+  subConfig?: 'allow_multiple_pending_essays';
   affectsStudent: boolean;
   affectsFounder: boolean;
 }
@@ -79,7 +77,7 @@ const MODULE_DEFS: ModuleDef[] = [
   { key: 'desempenho_enabled',     label: 'Meu Desempenho',      description: 'Painel de estatísticas individuais do aluno.',                icon: BarChart3,      defaultEnabled: true,  affectsFounder: false, affectsStudent: true  },
   { key: 'titulos_enabled',        label: 'Títulos e check-in mensal', description: 'Pop-up de perguntas do check-in mensal no painel do aluno e a página Títulos. Desligado: some o pop-up e a página.',                icon: BadgeCheck,     defaultEnabled: true,  affectsFounder: false, affectsStudent: true  },
   { key: 'suporte_enabled',        label: 'Suporte',             description: 'Canal de suporte e FAQ para alunos e gestores.',              icon: LifeBuoy,       defaultEnabled: true,  affectsFounder: true,  affectsStudent: true  },
-  { key: 'video_lessons_enabled',  label: 'Videoaulas',          description: 'Biblioteca de aulas em vídeo hospedada via Bunny CDN.',       icon: Video,          defaultEnabled: false, affectsFounder: true,  affectsStudent: true, subConfig: 'max_video_lessons' },
+  { key: 'video_lessons_enabled',  label: 'Videoaulas',          description: 'Catálogo de videoaulas em formato streaming (vídeos do YouTube não listados).', icon: Video, defaultEnabled: false, affectsFounder: true,  affectsStudent: true },
   { key: 'concursos_enabled', label: 'Concursos', description: 'Questões e simulados de concursos públicos.', icon: BookOpen, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
   { key: 'cronograma_enabled', label: 'Cronograma Inteligente', description: 'Plano de estudos ENEM com revisão espaçada e assistente.', icon: BarChart3, defaultEnabled: false, affectsFounder: false, affectsStudent: true },
   { key: 'flashcards_enabled', label: 'Flashcards', description: 'Baralhos da escola e do aluno com revisão espaçada.', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
@@ -386,7 +384,7 @@ export default function SuperAdminDashboard() {
     titulos_enabled: true, suporte_enabled: true, video_lessons_enabled: false, concursos_enabled: false, cronograma_enabled: false, lista_magica_enabled: false, flashcards_enabled: false, timer_enabled: false, materiais_enabled: false, plurall_enabled: false, integracoes_enabled: false, calendario_enabled: true, links_enabled: false,
     resultados_externos_enabled: true, chamada_enabled: false,
     live_classes_enabled: false,
-    allow_multiple_pending_essays: false, max_video_lessons: '',
+    allow_multiple_pending_essays: false,
   });
   const [savingModules, setSavingModules] = useState(false);
   // Focos da escola (tipos de turma): só a equipe StudyTrack altera, aqui.
@@ -578,7 +576,6 @@ export default function SuperAdminDashboard() {
       resultados_externos_enabled: p.resultados_externos_enabled !== undefined ? Boolean(p.resultados_externos_enabled) : true,
       chamada_enabled:        p.chamada_enabled        !== undefined ? Boolean(p.chamada_enabled)        : false,
       allow_multiple_pending_essays: org.allow_multiple_pending_essays ?? false,
-      max_video_lessons: org.max_video_lessons != null ? String(org.max_video_lessons) : '',
     });
     setFocusForm(((org.focus_areas?.length ? org.focus_areas : ['vestibular']) as OrgFocus[]));
     setModulesModal({ open: true, org });
@@ -624,7 +621,6 @@ export default function SuperAdminDashboard() {
           permissions,
           focus_areas: focusForm,
           allow_multiple_pending_essays: modulesForm.allow_multiple_pending_essays,
-          max_video_lessons: modulesForm.max_video_lessons ? Number(modulesForm.max_video_lessons) : null,
         }),
       });
       if (res.ok) {
@@ -1662,22 +1658,6 @@ export default function SuperAdminDashboard() {
                       </label>
 
                       {/* Sub-configs (visíveis apenas quando o módulo está ativo) */}
-                      {enabled && mod.subConfig === 'max_video_lessons' && (
-                        <div className="px-4 pb-3 border-t border-slate-100 dark:border-zinc-700 pt-3 ml-7">
-                          <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
-                            Limite de videoaulas (Bunny) — deixe vazio para ilimitado
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={modulesForm.max_video_lessons}
-                            onChange={e => setModulesForm(f => ({ ...f, max_video_lessons: e.target.value }))}
-                            placeholder="Ex: 200"
-                            className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-400"
-                          />
-                        </div>
-                      )}
-
                       {enabled && mod.subConfig === 'allow_multiple_pending_essays' && (
                         <div className="px-4 pb-3 border-t border-slate-100 dark:border-zinc-700 pt-3 ml-7">
                           <label className="flex items-center gap-3 cursor-pointer">
