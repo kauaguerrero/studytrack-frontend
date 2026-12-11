@@ -12,6 +12,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { DashboardClient } from './DashboardClient';
+import { getAuthUser } from '@/lib/supabase/auth-user';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -51,7 +52,7 @@ export default async function PartnerStudentDashboard({ params }: Props) {
 
   const supabase = await createClient();
 
-  const { data: { user } } = await supabase.auth.getUser();
+  const { user } = await getAuthUser(supabase);
   if (!user) redirect(`/partners/${slug}/login?next=/partners/${slug}/student/dashboard`);
 
   const { data: profile } = await supabase

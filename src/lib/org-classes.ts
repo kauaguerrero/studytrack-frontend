@@ -8,7 +8,24 @@ import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { getApiBaseUrl } from '@/lib/api-base';
 
-export type ClassGoal = 'ENEM' | 'MED' | 'CONCURSO';
+export type ClassGoal = 'ENEM' | 'MED' | 'CONCURSO' | 'FUNDAMENTAL';
+
+/** Focos da escola (organizations.focus_areas), marcados pela equipe StudyTrack no painel admin. */
+export type OrgFocus = 'vestibular' | 'concurso' | 'fundamental';
+export const ORG_FOCUS_LABELS: Record<OrgFocus, string> = {
+  vestibular: 'Vestibulares',
+  concurso: 'Concurso',
+  fundamental: 'Ensino Fundamental',
+};
+/** Foco que libera cada objetivo de turma (mesma regra do backend, class_service.GOAL_FOCUS). */
+export const GOAL_FOCUS: Record<ClassGoal, OrgFocus> = {
+  ENEM: 'vestibular', MED: 'vestibular', CONCURSO: 'concurso', FUNDAMENTAL: 'fundamental',
+};
+/** Objetivos de turma que a escola pode usar; sem focos gravados vale só vestibular. */
+export function goalsForFocus(focus: readonly string[] | null | undefined): ClassGoal[] {
+  const f = focus && focus.length ? focus : ['vestibular'];
+  return (Object.keys(GOAL_FOCUS) as ClassGoal[]).filter((g) => f.includes(GOAL_FOCUS[g]));
+}
 
 export interface OrgClass {
   id: string;
@@ -46,6 +63,7 @@ export const CLASS_GOAL_LABELS: Record<ClassGoal, string> = {
   ENEM: 'ENEM / vestibular',
   MED: 'Medicina',
   CONCURSO: 'Concurso',
+  FUNDAMENTAL: 'Ensino Fundamental',
 };
 
 export async function classesFetch<T = unknown>(slug: string, path: string, init: RequestInit = {}): Promise<T> {

@@ -9,7 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { BrandButton, Segmented } from '@/components/partners/founder-ui';
 import { centsToReaisInput, parseReaisToCents } from '@/lib/plan-status';
-import { CLASS_GOAL_LABELS, type ClassGoal, type OrgClass } from '@/lib/org-classes';
+import { CLASS_GOAL_LABELS, goalsForFocus, type ClassGoal, type OrgClass } from '@/lib/org-classes';
+import { useOrg } from '@/contexts/OrgContext';
 import { cn } from '@/lib/utils';
 
 export interface ClassPlanInput {
@@ -56,7 +57,11 @@ export function ClassFormSheet({
   const editing = !!initial;
   const plan = initial?.plan ?? null;
   const [name, setName] = useState(initial?.name ?? '');
-  const [goal, setGoal] = useState<ClassGoal>(initial?.goal ?? 'ENEM');
+  const { org } = useOrg();
+  // Só os tipos de turma dos focos da escola; a turma editada mantém o tipo atual na lista.
+  const allowedGoals = goalsForFocus(org.focus_areas);
+  const goalOptions = initial?.goal && !allowedGoals.includes(initial.goal) ? [initial.goal, ...allowedGoals] : allowedGoals;
+  const [goal, setGoal] = useState<ClassGoal>(initial?.goal ?? allowedGoals[0] ?? 'ENEM');
   const [examDate, setExamDate] = useState(initial?.exam_date ?? '');
   const [billed, setBilled] = useState(editing ? !!plan : canBill);
   const [price, setPrice] = useState(centsToReaisInput(plan?.price_cents ?? 0));
@@ -120,7 +125,7 @@ export function ClassFormSheet({
               <div className="space-y-1.5">
                 <label htmlFor="class-goal" className={labelCls}>Objetivo</label>
                 <select id="class-goal" className={selectCls} value={goal} onChange={(e) => setGoal(e.target.value as ClassGoal)}>
-                  {(Object.keys(CLASS_GOAL_LABELS) as ClassGoal[]).map((g) => (
+                  {goalOptions.map((g) => (
                     <option key={g} value={g}>{CLASS_GOAL_LABELS[g]}</option>
                   ))}
                 </select>
@@ -132,7 +137,7 @@ export function ClassFormSheet({
             </div>
             {showTracks && (
               <p className={cn(hintCls, '-mt-3')}>
-                O banco de questões dos alunos mostra {goal === 'CONCURSO' ? 'só questões de concurso' : 'só questões de vestibular'}.
+                O banco de questões dos alunos mostra {goal === 'CONCURSO' ? 'só questões de concurso' : goal === 'FUNDAMENTAL' ? 'as questões de vestibular (ENEM)' : 'só questões de vestibular'}.
               </p>
             )}
 

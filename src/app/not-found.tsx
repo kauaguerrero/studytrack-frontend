@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { BrokenPencilIllustration } from '@/components/ui/broken-pencil-illustration';
+import { getAuthUser } from '@/lib/supabase/auth-user';
 
 export default async function NotFound() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { user } = await getAuthUser(supabase);
 
   let homeLink = '/'; // Default fallback
 

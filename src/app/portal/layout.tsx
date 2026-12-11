@@ -18,6 +18,7 @@ import {
 } from '@/lib/sidebar-cookie';
 import PortalLoading from './loading';
 import { PortalThemeSync } from '@/components/layout/PortalThemeSync';
+import { getAuthUser } from '@/lib/supabase/auth-user';
 
 /**
  * Async sub-component that fetches the user profile.
@@ -140,8 +141,7 @@ export default async function PortalLayout({
   const supabase = await createClient();
 
   // Auth check is the only blocking await — required for the redirect.
-  const { data: { user }, error: authError } =
-    await supabase.auth.getUser();
+  const { user, error: authError } = await getAuthUser(supabase);
 
   if (authError || !user) {
     redirect('/auth/login');

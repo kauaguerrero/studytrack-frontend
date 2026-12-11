@@ -13,6 +13,7 @@ import InfraCostCards from "@/components/admin/InfraCostCards";
 import { KpiCard, ElevatedCard } from "@/components/partners/founder-ui";
 import { SmokeBackground } from "@/components/ui/spooky-smoke-animation";
 import { ExpandingIconButton } from "@/components/ui/expanding-icon-button";
+import { ORG_FOCUS_LABELS, type OrgFocus } from "@/lib/org-classes";
 import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Users, Brain, Database, GraduationCap, BarChart3,
@@ -54,6 +55,7 @@ interface Org {
   created_at: string;
   allow_multiple_pending_essays: boolean;
   permissions?: Record<string, boolean>;
+  focus_areas?: string[] | null;
   max_video_lessons?: number | null;
 }
 
@@ -86,6 +88,7 @@ const MODULE_DEFS: ModuleDef[] = [
   { key: 'integracoes_enabled', label: 'Integrações (Galileu)', description: 'Libera a tela de Integrações: a escola liga o financeiro e cola a própria chave do Galileu.', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
   { key: 'materiais_enabled', label: 'Material em PDF', description: 'PDFs por turma; o aluno lê, grifa e comenta (anotações só dele).', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
   { key: 'plurall_enabled', label: 'Atividades do Plurall', description: 'Links do Plurall por assunto/tema e na grade da turma; aparecem no card de estudo e na aula do cronograma.', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
+  { key: 'resultados_externos_enabled', label: 'Resultados externos', description: 'Lançamento de notas de simulados de fora (Evolucional etc.) pela gestão.', icon: BarChart3, defaultEnabled: true, affectsFounder: true, affectsStudent: false },
   { key: 'timer_enabled', label: 'Timer de estudo', description: 'Cronômetro por matéria que lança no diário; relatório de tempo para a coordenação.', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
   { key: 'lista_magica_enabled', label: 'Lista mágica', description: 'Toda segunda, 10 questões inéditas dos temas em que o aluno mais errou.', icon: BarChart3, defaultEnabled: false, affectsFounder: false, affectsStudent: true },
   { key: 'live_classes_enabled', label: 'Aulas ao Vivo', description: 'Aulas síncronas com câmera, enquete e chat em tempo real.', icon: Radio, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
@@ -380,10 +383,13 @@ export default function SuperAdminDashboard() {
     simulados_enabled: true, redacoes_enabled: true, ranking_enabled: true,
     planos_enabled: true, banco_questoes_enabled: true, desempenho_enabled: true,
     titulos_enabled: true, suporte_enabled: true, video_lessons_enabled: false, concursos_enabled: false, cronograma_enabled: false, lista_magica_enabled: false, flashcards_enabled: false, timer_enabled: false, materiais_enabled: false, plurall_enabled: false, integracoes_enabled: false, calendario_enabled: true, links_enabled: false,
+    resultados_externos_enabled: true,
     live_classes_enabled: false,
     allow_multiple_pending_essays: false, max_video_lessons: '',
   });
   const [savingModules, setSavingModules] = useState(false);
+  // Focos da escola (tipos de turma): só a equipe StudyTrack altera, aqui.
+  const [focusForm, setFocusForm] = useState<OrgFocus[]>(['vestibular']);
   const [deleteOrgModal, setDeleteOrgModal] = useState<{ open: boolean; org: Org | null }>({ open: false, org: null });
   const [deleteConfirmName, setDeleteConfirmName] = useState('');
   const [deletingOrg, setDeletingOrg]     = useState(false);
@@ -568,14 +574,20 @@ export default function SuperAdminDashboard() {
       calendario_enabled:     p.calendario_enabled     !== undefined ? Boolean(p.calendario_enabled)     : true,
       links_enabled:          p.links_enabled          !== undefined ? Boolean(p.links_enabled)          : false,
       live_classes_enabled:   p.live_classes_enabled   !== undefined ? Boolean(p.live_classes_enabled)   : false,
+      resultados_externos_enabled: p.resultados_externos_enabled !== undefined ? Boolean(p.resultados_externos_enabled) : true,
       allow_multiple_pending_essays: org.allow_multiple_pending_essays ?? false,
       max_video_lessons: org.max_video_lessons != null ? String(org.max_video_lessons) : '',
     });
+    setFocusForm(((org.focus_areas?.length ? org.focus_areas : ['vestibular']) as OrgFocus[]));
     setModulesModal({ open: true, org });
   }
 
   async function handleSaveModules() {
     if (!modulesModal.org) return;
+    if (focusForm.length === 0) {
+      toast.error('Marque pelo menos um foco da escola.');
+      return;
+    }
     setSavingModules(true);
     try {
       const permissions: Record<string, boolean> = {
@@ -600,12 +612,14 @@ export default function SuperAdminDashboard() {
         calendario_enabled:     modulesForm.calendario_enabled,
         links_enabled:          modulesForm.links_enabled,
         live_classes_enabled:   modulesForm.live_classes_enabled,
+        resultados_externos_enabled: modulesForm.resultados_externos_enabled,
       };
       const res = await fetch(`/api/admin/b2b/organizations/${modulesModal.org.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           permissions,
+          focus_areas: focusForm,
           allow_multiple_pending_essays: modulesForm.allow_multiple_pending_essays,
           max_video_lessons: modulesForm.max_video_lessons ? Number(modulesForm.max_video_lessons) : null,
         }),
@@ -1594,6 +1608,25 @@ export default function SuperAdminDashboard() {
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Módulos desativados ficam invisíveis na sidebar e inacessíveis por URL para alunos e gestores desta instituição.
                 </p>
+
+                <div className="rounded-xl border border-slate-200 dark:border-zinc-700 p-4 space-y-2">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">Focos da escola</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Definem os tipos de turma que a gestão pode criar. Concurso aqui não liga o módulo de concursos.
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {(Object.keys(ORG_FOCUS_LABELS) as OrgFocus[]).map((f) => {
+                      const on = focusForm.includes(f);
+                      return (
+                        <button key={f} type="button" aria-pressed={on}
+                          onClick={() => setFocusForm((cur) => (on ? cur.filter((x) => x !== f) : [...cur, f]))}
+                          className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${on ? 'border-indigo-500 bg-indigo-500 text-white' : 'border-slate-300 text-slate-600 dark:border-zinc-600 dark:text-slate-300'}`}>
+                          {ORG_FOCUS_LABELS[f]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
                 {MODULE_DEFS.map((mod) => {
                   const enabled = modulesForm[mod.key as keyof typeof modulesForm] as boolean;

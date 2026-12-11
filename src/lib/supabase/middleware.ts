@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { UserRole } from '@/types/roles';
+import { getAuthUser } from '@/lib/supabase/auth-user';
 
 export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -55,7 +56,7 @@ export async function updateSession(request: NextRequest) {
   );
 
   // 3. Validação de Sessão
-  const { data: { user } } = await supabase.auth.getUser();
+  const { user } = await getAuthUser(supabase);
 
   // 4. Rotas Públicas e Redirect de Auth
   if (path === '/' || path.startsWith('/auth') || path.startsWith('/api')) {

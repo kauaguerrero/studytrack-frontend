@@ -14,6 +14,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { GraduationCap, BookOpen, ArrowRight, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { getAuthUser } from '@/lib/supabase/auth-user';
 
 const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 function sanitizeCssHexColor(value: string | null | undefined, fallback: string): string {
@@ -48,7 +49,7 @@ export default async function Page({ params }: OrgLandingProps) {
 
   // Se usuário já está logado, redireciona para o lugar certo
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { user } = await getAuthUser(supabase);
 
   if (user) {
     const { data: profile } = await supabase

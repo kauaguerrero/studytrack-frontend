@@ -439,7 +439,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     ...(perm('live_classes_enabled', false) ? [{ section: 'Ensino', href: `/partners/${org.slug}/aulas-vivo`, icon: Radio, label: 'Aulas ao Vivo', shortLabel: 'Ao Vivo' }] : []),
     ...(perm('materiais_enabled', false) ? [{ section: 'Ensino', href: `/partners/${org.slug}/materiais`, icon: FileText, label: 'Material', shortLabel: 'Material' }] : []),
     ...(perm('plurall_enabled', false) ? [{ section: 'Ensino', href: `/partners/${org.slug}/plurall`, icon: BookMarked, label: 'Atividades do Plurall', shortLabel: 'Plurall' }] : []),
-    { section: 'Ensino', href: `/partners/${org.slug}/resultados-externos`, icon: FileSpreadsheet, label: 'Resultados externos', shortLabel: 'Externos' },
+    ...(perm('resultados_externos_enabled') ? [{ section: 'Ensino', href: `/partners/${org.slug}/resultados-externos`, icon: FileSpreadsheet, label: 'Resultados externos', shortLabel: 'Externos' }] : []),
     ...(perm('flashcards_enabled', false) ? [{ section: 'Ensino', href: `/partners/${org.slug}/flashcards`, icon: Layers, label: 'Flashcards', shortLabel: 'Cartões' }] : []),
     ...(perm('timer_enabled', false) ? [{ section: 'Ensino', href: `/partners/${org.slug}/tempo-de-estudo`, icon: Timer, label: 'Tempo de estudo', shortLabel: 'Tempo' }] : []),
     // Comunicação
@@ -503,7 +503,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
           ...(perm('simulados_enabled') ? [{ href: `/partners/${org.slug}/simulados`, icon: ClipboardCheck, label: 'Simulados', shortLabel: 'Simulados' }] : []),
           { href: `/partners/${org.slug}/turmas`, icon: School, label: 'Turmas', shortLabel: 'Turmas' },
           ...(perm('plurall_enabled', false) ? [{ href: `/partners/${org.slug}/plurall`, icon: BookMarked, label: 'Atividades do Plurall', shortLabel: 'Plurall' }] : []),
-          { href: `/partners/${org.slug}/resultados-externos`, icon: FileSpreadsheet, label: 'Resultados externos', shortLabel: 'Externos' },
+          ...(perm('resultados_externos_enabled') ? [{ href: `/partners/${org.slug}/resultados-externos`, icon: FileSpreadsheet, label: 'Resultados externos', shortLabel: 'Externos' }] : []),
         ]
       : []),
     ...(associatePerms.can_import

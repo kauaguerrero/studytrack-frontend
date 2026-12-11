@@ -33,6 +33,7 @@ export interface PartnerOrgRow {
   max_students: number | null;
   invite_code: string | null;
   permissions: Record<string, boolean> | null;
+  focus_areas: string[] | null;
   typewriter_tagline: unknown;
   approved_student_photos: unknown;
   is_mock: boolean | null;
@@ -48,7 +49,7 @@ export interface PartnerOrgRow {
 }
 
 const ORG_COLUMNS =
-  'id, name, slug, logo_url, brand_primary, brand_secondary, brand_accent, plan_tier, max_students, invite_code, permissions, typewriter_tagline, approved_student_photos, is_mock, timezone, essay_window_enabled, essay_window_start_day, essay_window_start_time, essay_window_end_day, essay_window_end_time, whatsapp_support, whatsapp_finance, finance_pix_code';
+  'id, name, slug, logo_url, brand_primary, brand_secondary, brand_accent, plan_tier, max_students, invite_code, permissions, focus_areas, typewriter_tagline, approved_student_photos, is_mock, timezone, essay_window_enabled, essay_window_start_day, essay_window_start_time, essay_window_end_day, essay_window_end_time, whatsapp_support, whatsapp_finance, finance_pix_code';
 
 // Sem acesso a APIs de request (headers/cookies) aqui dentro — só o slug e o
 // admin client (service role, sem contexto de request). Requisito do

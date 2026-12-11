@@ -19,6 +19,7 @@ import { normalizeOrgTypewriterTagline, type OrgTypewriterTagline } from '@/lib/
 import { normalizeOrgApprovedPhotos, type OrgApprovedPhoto } from '@/lib/org-approved-photos';
 import { pingDemoOrgAccess } from '@/lib/demo-org-access';
 import { readableBrandText, readableBrandTextOnDark, sidebarBrandBackground } from '@/lib/brand-color';
+import { getAuthUser } from '@/lib/supabase/auth-user';
 
 const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 function sanitizeCssHexColor(value: string | null | undefined, fallback: string): string {
@@ -56,7 +57,7 @@ export default async function PartnerStudentLayout({ children, params }: Student
   const supabase = await createClient();
 
   // 1. Autenticação
-  const { data: { user }, error } = await supabase.auth.getUser();
+  const { user, error } = await getAuthUser(supabase);
   if (error || !user) {
     redirect(`/partners/${slug}/login?next=/partners/${slug}/student/dashboard`);
   }
