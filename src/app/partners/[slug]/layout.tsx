@@ -40,6 +40,7 @@ export interface OrgBranding {
   max_students: number;
   invite_code: string | null;
   permissions: Record<string, boolean>;
+  focus_areas?: string[];
   typewriter_tagline: OrgTypewriterTagline;
   approved_student_photos: OrgApprovedPhoto[];
   hasAssociates?: boolean;
@@ -229,6 +230,7 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
     max_students:    org.max_students ?? 200,
     invite_code:     org.invite_code ?? null,
     permissions:     org.permissions ?? {},
+    focus_areas:     org.focus_areas ?? ['vestibular'],
     typewriter_tagline: normalizeOrgTypewriterTagline(org.typewriter_tagline),
     approved_student_photos: normalizeOrgApprovedPhotos(org.approved_student_photos),
     hasAssociates:   org.is_mock || (associateCount ?? 0) > 0,

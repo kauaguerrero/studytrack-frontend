@@ -18,6 +18,8 @@ export interface OrgBranding {
   max_students?: number;
   invite_code?: string | null;
   permissions?: Record<string, boolean>;
+  /** Focos da escola: vestibular, concurso, fundamental (definem os tipos de turma). */
+  focus_areas?: string[];
   typewriter_tagline?: OrgTypewriterTagline | null;
   approved_student_photos?: OrgApprovedPhoto[] | null;
   hasAssociates?: boolean;
