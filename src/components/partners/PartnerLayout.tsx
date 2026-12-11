@@ -482,6 +482,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     ...(perm('lista_magica_enabled', false) ? [{ section: 'Praticar', href: `/partners/${org.slug}/student/lista-magica`, icon: Sparkles, label: 'Lista mágica', shortLabel: 'Lista' }] : []),
     ...(perm('flashcards_enabled', false) ? [{ section: 'Praticar', href: `/partners/${org.slug}/student/flashcards`, icon: Layers, label: 'Flashcards', shortLabel: 'Cartões' }] : []),
     // Minha evolução
+    ...(fundamental ? [{ section: 'Minha evolução', href: `/partners/${org.slug}/student/boletim`, icon: NotebookPen, label: 'Boletim', shortLabel: 'Boletim' }] : []),
     ...(perm('desempenho_enabled') ? [{ section: 'Minha evolução', href: `/partners/${org.slug}/student/desempenho`, icon: BarChart3, label: 'Meu Desempenho', shortLabel: 'Desempenho' }] : []),
     ...(perm('ranking_enabled') ? [{ section: 'Minha evolução', href: `/partners/${org.slug}/student/ranking`, icon: Trophy, label: 'Ranking', shortLabel: 'Ranking' }] : []),
     ...(perm('titulos_enabled') ? [{ section: 'Minha evolução', href: `/partners/${org.slug}/student/titulos`, icon: BadgeCheck, label: 'Títulos', shortLabel: 'Título' }] : []),
