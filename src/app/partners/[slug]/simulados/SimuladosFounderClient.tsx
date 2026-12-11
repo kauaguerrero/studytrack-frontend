@@ -518,27 +518,54 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
     return [];
   }
 
+  // Cria a prova impressa de um simulado online/híbrido. O backend carrega os
+  // candidatos com nome da prova anterior do mesmo simulado (CANDIDATES_KEY).
+  async function createPrintedExamFor(sim: ScheduledSimulado): Promise<string> {
+    const questionIds = resolveScheduledQuestionIds(sim);
+    const createBody = questionIds.length > 0
+      ? { title: sim.title, question_ids: questionIds, scheduled_simulado_id: sim.id, config: sim.config }
+      : { title: sim.title, config: sim.config, scheduled_simulado_id: sim.id };
+
+    const createRes = await fetchWithAuth(`/api/partners/${slug}/printed-exams`, {
+      method: 'POST',
+      body: JSON.stringify(createBody),
+    });
+    const created = await createRes.json();
+    if (!createRes.ok) {
+      throw new Error(created.error || 'Erro ao criar prova impressa.');
+    }
+    const printedId = created.printed_exam_id;
+    if (!printedId) {
+      throw new Error('Prova impressa criada sem identificador.');
+    }
+    return printedId;
+  }
+
+  // Simulado online/híbrido (11/12/2026): o menu "Provas e cartões com nome"
+  // abre a prova impressa mais recente do simulado (a lista vem em
+  // created_at desc); se ainda não houver nenhuma, cria uma antes.
+  async function openNamedSheetsForScheduled(sim: ScheduledSimulado) {
+    const existing = printedExams.find((e) => e.scheduled_simulado_id === sim.id);
+    if (existing) {
+      setNamedSheetsExam({ id: existing.id, title: sim.title });
+      return;
+    }
+    setPrintingSimuladoId(sim.id);
+    try {
+      const printedId = await createPrintedExamFor(sim);
+      setNamedSheetsExam({ id: printedId, title: sim.title });
+      void loadSimulados();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível abrir a lista de nomes.');
+    } finally {
+      setPrintingSimuladoId(null);
+    }
+  }
+
   async function handlePrintScheduledSimulado(sim: ScheduledSimulado) {
     setPrintingSimuladoId(sim.id);
     try {
-      const questionIds = resolveScheduledQuestionIds(sim);
-      const createBody = questionIds.length > 0
-        ? { title: sim.title, question_ids: questionIds, scheduled_simulado_id: sim.id, config: sim.config }
-        : { title: sim.title, config: sim.config, scheduled_simulado_id: sim.id };
-
-      const createRes = await fetchWithAuth(`/api/partners/${slug}/printed-exams`, {
-        method: 'POST',
-        body: JSON.stringify(createBody),
-      });
-      const created = await createRes.json();
-      if (!createRes.ok) {
-        throw new Error(created.error || 'Erro ao criar prova impressa.');
-      }
-
-      const printedId = created.printed_exam_id;
-      if (!printedId) {
-        throw new Error('Prova impressa criada sem identificador.');
-      }
+      const printedId = await createPrintedExamFor(sim);
 
       // Um único .zip (prova + gabarito em branco + gabarito oficial) em vez
       // de 3 downloads separados: disparar 3 `a.click()` em sequência sem
@@ -1901,19 +1928,12 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                                 />
                               );
                             })() : (
-                              <button
-                                type="button"
-                                onClick={() => void handlePrintScheduledSimulado(sim)}
+                              <PrintedExamMenu
+                                onDownload={() => void handlePrintScheduledSimulado(sim)}
+                                onNamedSheets={() => void openNamedSheetsForScheduled(sim)}
+                                downloading={printingSimuladoId === sim.id}
                                 disabled={printingSimuladoId === sim.id}
-                                className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 disabled:cursor-wait disabled:opacity-60 dark:hover:bg-slate-800"
-                                title="Imprimir"
-                              >
-                                {printingSimuladoId === sim.id ? (
-                                  <span className="block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                                ) : (
-                                  <Printer className="h-4 w-4" />
-                                )}
-                              </button>
+                              />
                             )}
                             {sim.config.purpose === 'nivelamento' && (
                               <button
