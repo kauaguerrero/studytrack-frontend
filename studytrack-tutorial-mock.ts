@@ -193,32 +193,57 @@ const _MOCK_VIDEO_KPI = {
   students_total: 42, lessons_total: 8, period_days: 7 as const, module_id: null,
 };
 
-const _MOCK_VIDEO_MODULES = {
-  modules: [
-    {
-      id: '0d000001-0000-4000-8000-000000000001', title: 'Módulo 1 — Fundamentos ENEM',
-      description: 'Matemática, Física e Química com foco no ENEM.', display_order: 1, is_active: true,
-      lessons: [
-        { id: '1e000001-0000-4000-8000-000000000001', title: 'Funções do 1º Grau',    description: null, bunny_video_id: 'tutorial-vid-01', thumbnail_url: null, duration_secs: 1847, status: 'ready' as const, display_order: 1, is_active: true },
-        { id: '1e000002-0000-4000-8000-000000000002', title: 'Funções do 2º Grau',    description: null, bunny_video_id: 'tutorial-vid-02', thumbnail_url: null, duration_secs: 2103, status: 'ready' as const, display_order: 2, is_active: true },
-        { id: '1e000003-0000-4000-8000-000000000003', title: 'Progressões (PA e PG)', description: null, bunny_video_id: 'tutorial-vid-03', thumbnail_url: null, duration_secs: 2410, status: 'ready' as const, display_order: 3, is_active: true },
-        { id: '1e000004-0000-4000-8000-000000000004', title: 'Geometria Plana',       description: null, bunny_video_id: 'tutorial-vid-04', thumbnail_url: null, duration_secs: 1920, status: 'ready' as const, display_order: 4, is_active: true },
-      ],
-      progress: { total: 4, completed: 3, pct: 75 },
-    },
-    {
-      id: '0d000002-0000-4000-8000-000000000002', title: 'Módulo 2 — Redação e Linguagens',
-      description: 'Estrutura de texto, coesão e as 5 competências do ENEM.', display_order: 2, is_active: true,
-      lessons: [
-        { id: '1e000005-0000-4000-8000-000000000005', title: 'Estrutura da Redação ENEM', description: null, bunny_video_id: 'tutorial-vid-05', thumbnail_url: null, duration_secs: 2234, status: 'ready' as const, display_order: 1, is_active: true },
-        { id: '1e000006-0000-4000-8000-000000000006', title: 'Conectivos e Coesão',       description: null, bunny_video_id: 'tutorial-vid-06', thumbnail_url: null, duration_secs: 1678, status: 'ready' as const, display_order: 2, is_active: true },
-        { id: '1e000007-0000-4000-8000-000000000007', title: 'Competências I e II',       description: null, bunny_video_id: 'tutorial-vid-07', thumbnail_url: null, duration_secs: 2891, status: 'ready' as const, display_order: 3, is_active: true },
-        { id: '1e000008-0000-4000-8000-000000000008', title: 'Competências III, IV e V',  description: null, bunny_video_id: 'tutorial-vid-08', thumbnail_url: null, duration_secs: 3241, status: 'ready' as const, display_order: 4, is_active: true },
-      ],
-      progress: { total: 4, completed: 2, pct: 50 },
-    },
+// Videoaulas (formato streaming, 12/2026). A demo não tem vídeos: youtube_id vazio
+// mostra a arte automática nas miniaturas e um aviso no player.
+const _vl = (id: string, module_id: string, title: string, duration_secs: number, display_order: number,
+  watched_pct = 0, last_watched_at: string | null = null) => ({
+  id, module_id, title, description: null, youtube_id: '', duration_secs, display_order, is_active: true,
+  watched_pct, completed: watched_pct >= 80, last_watched_at,
+});
+const _vm = (id: string, title: string, section_id: string, display_order: number, description: string,
+  lessons: ReturnType<typeof _vl>[]) => {
+  const completed = lessons.filter((l) => l.completed).length;
+  return {
+    id, title, description, section_id, cover_url: null, display_order, is_active: true, lessons,
+    total_secs: lessons.reduce((s, l) => s + l.duration_secs, 0),
+    progress: { total: lessons.length, completed, pct: Math.round((completed / lessons.length) * 100) },
+  };
+};
+const _VS1 = '0c000001-0000-4000-8000-000000000001';
+const _VS2 = '0c000002-0000-4000-8000-000000000002';
+const _M1 = '0d000001-0000-4000-8000-000000000001';
+const _M2 = '0d000002-0000-4000-8000-000000000002';
+const _M3 = '0d000003-0000-4000-8000-000000000003';
+const _M4 = '0d000004-0000-4000-8000-000000000004';
+const _MOCK_VIDEO_CATALOG = {
+  can_manage: false,
+  sections: [
+    { id: _VS1, title: 'Comece aqui', display_order: 0 },
+    { id: _VS2, title: 'Ciclo 1 — Fundamentos ENEM', display_order: 1 },
   ],
-  has_library: true,
+  modules: [
+    _vm(_M1, 'Boas-vindas ao cursinho', _VS1, 0, 'Como funciona a plataforma e o seu plano de estudos.', [
+      _vl('1e000001-0000-4000-8000-000000000001', _M1, 'Como estudar com a plataforma', 412, 0, 100, '2026-07-20T19:10:00'),
+      _vl('1e000002-0000-4000-8000-000000000002', _M1, 'Montando o seu cronograma', 538, 1, 100, '2026-07-21T19:30:00'),
+    ]),
+    _vm(_M2, 'Matemática básica', _VS2, 1, 'Funções, progressões e geometria plana com foco no ENEM.', [
+      _vl('1e000003-0000-4000-8000-000000000003', _M2, 'Funções do 1º Grau', 1847, 0, 100, '2026-07-22T20:00:00'),
+      _vl('1e000004-0000-4000-8000-000000000004', _M2, 'Funções do 2º Grau', 2103, 1, 46, '2026-07-25T20:15:00'),
+      _vl('1e000005-0000-4000-8000-000000000005', _M2, 'Progressões (PA e PG)', 2410, 2),
+      _vl('1e000006-0000-4000-8000-000000000006', _M2, 'Geometria Plana', 1920, 3),
+    ]),
+    _vm(_M3, 'Redação nota 1000', _VS2, 2, 'Estrutura do texto, coesão e as 5 competências do ENEM.', [
+      _vl('1e000007-0000-4000-8000-000000000007', _M3, 'Estrutura da Redação ENEM', 2234, 0, 100, '2026-07-23T18:00:00'),
+      _vl('1e000008-0000-4000-8000-000000000008', _M3, 'Conectivos e Coesão', 1678, 1, 31, '2026-07-24T18:40:00'),
+      _vl('1e000009-0000-4000-8000-000000000009', _M3, 'Competências I e II', 2891, 2),
+      _vl('1e000010-0000-4000-8000-000000000010', _M3, 'Competências III, IV e V', 3241, 3),
+    ]),
+    _vm(_M4, 'Ciências da Natureza', _VS2, 3, 'Física, Química e Biologia do zero.', [
+      _vl('1e000011-0000-4000-8000-000000000011', _M4, 'Cinemática', 2050, 0),
+      _vl('1e000012-0000-4000-8000-000000000012', _M4, 'Estequiometria', 2280, 1),
+      _vl('1e000013-0000-4000-8000-000000000013', _M4, 'Ecologia', 1990, 2),
+    ]),
+  ],
 };
 
 // ─── Students ──────────────────────────────────────────────────────────────────
@@ -1173,7 +1198,7 @@ export const MOCK_ESSAYS_COUNT = shiftDates(_MOCK_ESSAYS_COUNT);
 export const MOCK_ANALYTICS = shiftDates(_MOCK_ANALYTICS);
 export const MOCK_VIDEO_ADOPTION = shiftDates(_MOCK_VIDEO_ADOPTION);
 export const MOCK_VIDEO_KPI = shiftDates(_MOCK_VIDEO_KPI);
-export const MOCK_VIDEO_MODULES = shiftDates(_MOCK_VIDEO_MODULES);
+export const MOCK_VIDEO_CATALOG = shiftDates(_MOCK_VIDEO_CATALOG);
 export const MOCK_STUDENTS = shiftDates(_MOCK_STUDENTS);
 export const MOCK_STUDENT_DETAILS = shiftDates(_MOCK_STUDENT_DETAILS);
 export const MOCK_STUDENT_ESSAYS = shiftDates(_MOCK_STUDENT_ESSAYS);
