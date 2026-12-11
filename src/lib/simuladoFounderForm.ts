@@ -237,6 +237,9 @@ export const EMPTY_FORM = {
   role: '',
   format: 'custom',
   subject: '',
+  // Divisão por matéria (Personalizado): ex.: 10 Matemática + 5 Português +
+  // 5 Geografia. Com linhas, a soma vira a quantidade e `subject` fica vazio.
+  compositions: [] as { subject: string; qty: number }[],
   difficulty: 'misto',
   qty: 10,
   // Em SEGUNDOS (não minutos) — alimenta DurationTimerField diretamente,

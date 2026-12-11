@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, ChevronDown, MapPin } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, MapPin, Plus, Trash2 } from 'lucide-react';
 import { WizardStepper, type WizardStepperStep } from '@/components/partners/simulado/WizardStepper';
 import { WizardSidebar } from '@/components/partners/simulado/WizardSidebar';
 import { DateTimeField } from '@/components/partners/simulado/DateTimeField';
@@ -66,8 +66,27 @@ export function NovoSimuladoAleatorioWizard({
   classes, audience, setAudience, pdfLayout, setPdfLayout,
   simuladoFormat, brandTextColor, onClose, onReviewAndCreate,
 }: Props) {
-  const [wizardStep, setWizardStep] = useState<StepKey>('titulo');
   const isConcurso = simuladoFormat === 'concurso';
+  const [wizardStep, setWizardStep] = useState<StepKey>('titulo');
+  // Matérias do Personalizado (vestibular): todas misturadas, uma só, ou
+  // dividida (ex.: 10 Matemática + 5 Português + 5 Geografia).
+  const [subjMode, setSubjMode] = useState<'todas' | 'uma' | 'dividir'>(
+    () => (form.compositions?.length ? 'dividir' : form.subject ? 'uma' : 'todas'));
+  const comps = form.compositions ?? [];
+  const compsTotal = comps.reduce((n, c) => n + (Number(c.qty) || 0), 0);
+  const dividing = form.format === 'custom' && !isConcurso && subjMode === 'dividir';
+  function setComps(next: { subject: string; qty: number }[]) {
+    const total = next.reduce((n, c) => n + (Number(c.qty) || 0), 0);
+    setForm((f) => ({ ...f, compositions: next, subject: '', qty: total >= 5 ? Math.min(180, total) : f.qty }));
+  }
+  function pickSubjMode(mode: 'todas' | 'uma' | 'dividir') {
+    setSubjMode(mode);
+    if (mode === 'todas') setForm((f) => ({ ...f, subject: '', compositions: [] }));
+    if (mode === 'uma') setForm((f) => ({ ...f, compositions: [] }));
+    if (mode === 'dividir' && !comps.length) {
+      setComps([{ subject: 'Matemática', qty: 10 }, { subject: 'Língua Portuguesa', qty: 5 }]);
+    }
+  }
   const { facets, loading: catalogLoading, error: catalogError, retry: retryCatalog } = useFounderConcursoFacets(slug, isConcurso);
 
   const concursoBanks = unique(facets.map((f) => f.bank));
@@ -116,6 +135,11 @@ export function NovoSimuladoAleatorioWizard({
     ...((FORMATS_BY_BANK[form.bank]?.length ?? 0) > 1
       ? [{ label: 'Formato', value: reached('formato') ? formatLabel(form.bank, form.format) : '—' }]
       : []),
+    ...(form.format === 'custom' && !isConcurso
+      ? [{ label: 'Matérias', value: reached('quantidade')
+          ? (dividing && comps.length ? comps.map((c) => `${c.qty} ${c.subject}`).join(' · ') : form.subject || 'Todas')
+          : '—' }]
+      : []),
     { label: 'Dificuldade', value: reached('dificuldade') ? (DIFFICULTY_LABELS[form.difficulty] ?? form.difficulty) : '—' },
   ];
 
@@ -130,8 +154,16 @@ export function NovoSimuladoAleatorioWizard({
   // Impresso é isento — é aplicado presencialmente.
   const missingMandatorySchedule = modality !== 'printed' && (!form.ends_at || !form.time_limit_secs);
 
+  const compsProblem = !dividing ? null
+    : !comps.length ? 'Adicione pelo menos uma matéria.'
+      : comps.some((c) => !c.subject) ? 'Escolha a matéria de cada linha.'
+        : comps.some((c) => !(Number(c.qty) >= 1)) ? 'Cada matéria precisa de pelo menos 1 questão.'
+          : compsTotal < 5 ? 'O simulado precisa de pelo menos 5 questões no total.'
+            : compsTotal > 180 ? 'No máximo 180 questões no total.' : null;
+
   function canAdvance(): boolean {
     if (wizardStep === 'titulo') return form.title.trim().length > 0;
+    if (wizardStep === 'quantidade' && compsProblem) return false;
     if (wizardStep === 'banca' && isConcurso) return form.bank.trim().length > 0;
     return true;
   }
@@ -317,9 +349,82 @@ export function NovoSimuladoAleatorioWizard({
               {wizardStep === 'quantidade' && (
                 <div className="space-y-5">
                   <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Quantidade de questões</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Escolha quantas questões o simulado vai ter.</p>
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{form.format === 'custom' && !isConcurso ? 'Matérias e quantidade' : 'Quantidade de questões'}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {form.format === 'custom' && !isConcurso
+                        ? 'Escolha de quais matérias vêm as questões e quantas de cada.'
+                        : 'Escolha quantas questões o simulado vai ter.'}
+                    </p>
                   </div>
+                  {form.format === 'custom' && !isConcurso && (
+                    <div className="space-y-3">
+                      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Matérias das questões">
+                        {([
+                          ['todas', 'Todas as matérias', 'Mistura as matérias da banca'],
+                          ['uma', 'Uma matéria só', 'Todas as questões de uma matéria'],
+                          ['dividir', 'Dividir por matéria', 'Ex.: 10 de Matemática e 5 de Português'],
+                        ] as const).map(([v, title, hint]) => (
+                          <button key={v} type="button" role="radio" aria-checked={subjMode === v} onClick={() => pickSubjMode(v)}
+                            className={`rounded-xl border-2 p-3 text-left transition-all ${subjMode === v
+                              ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>
+                            <span className="block text-sm font-bold">{title}</span>
+                            <span className={`block text-[11px] ${subjMode === v ? 'opacity-80' : 'text-slate-500 dark:text-slate-400'}`}>{hint}</span>
+                          </button>
+                        ))}
+                      </div>
+                      {subjMode === 'uma' && (
+                        <div>
+                          <label className={labelCls}>Matéria</label>
+                          <div className="relative">
+                            <select aria-label="Matéria" value={form.subject}
+                              onChange={(e) => setForm((f) => ({ ...f, subject: e.target.value }))} className={selectCls} style={ringStyle}>
+                              <option value="">Escolha a matéria</option>
+                              {VESTIBULAR_SUBJECTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                            </select>
+                            <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          </div>
+                        </div>
+                      )}
+                      {subjMode === 'dividir' && (
+                        <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700" data-testid="divisao-materias">
+                          {comps.map((c, i) => (
+                            <div key={i} className="flex items-center gap-2">
+                              <div className="relative min-w-0 flex-1">
+                                <select aria-label={`Matéria ${i + 1}`} value={c.subject}
+                                  onChange={(e) => setComps(comps.map((x, j) => (j === i ? { ...x, subject: e.target.value } : x)))}
+                                  className={selectCls} style={ringStyle}>
+                                  <option value="">Escolha a matéria</option>
+                                  {VESTIBULAR_SUBJECTS.filter((s) => s.value === c.subject || !comps.some((x) => x.subject === s.value)).map((s) => (
+                                    <option key={s.value} value={s.value}>{s.label}</option>
+                                  ))}
+                                </select>
+                                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                              </div>
+                              <input type="number" min={1} max={180} aria-label={`Questões de ${c.subject || `matéria ${i + 1}`}`}
+                                value={c.qty || ''} onChange={(e) => setComps(comps.map((x, j) => (j === i ? { ...x, qty: Number(e.target.value) } : x)))}
+                                className={`${inputCls} !w-24 shrink-0 text-center`} style={ringStyle} />
+                              <button type="button" aria-label={`Tirar ${c.subject || 'linha'}`} onClick={() => setComps(comps.filter((_, j) => j !== i))}
+                                className="rounded-full p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10">
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          ))}
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            {comps.length < VESTIBULAR_SUBJECTS.length ? (
+                              <button type="button" onClick={() => setComps([...comps, { subject: '', qty: 5 }])}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+                                <Plus className="h-3.5 w-3.5" /> Adicionar matéria
+                              </button>
+                            ) : <span />}
+                            <span className="text-sm font-bold text-slate-800 dark:text-slate-100">Total: {compsTotal} questões</span>
+                          </div>
+                          {compsProblem && <p role="status" className="text-xs font-semibold text-amber-700 dark:text-amber-400">{compsProblem}</p>}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {!dividing && (
                   <div>
                     <label className={labelCls}>
                       Questões
@@ -343,6 +448,7 @@ export function NovoSimuladoAleatorioWizard({
                       style={ringStyle}
                     />
                   </div>
+                  )}
                   {distributionHint && (
                     <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -574,7 +680,7 @@ export function NovoSimuladoAleatorioWizard({
                 <div className="space-y-5">
                   <div>
                     <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Detalhes (opcional)</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Instruções pra turma e, se o formato for Personalizado, a matéria.</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{isConcurso && form.format === 'custom' ? 'Quem vê, instruções pra turma e a matéria.' : 'Quem vê o simulado e instruções pra turma.'}</p>
                   </div>
                   <AudiencePicker slug={slug} classes={classes} value={audience} onChange={setAudience} />
                   {modality !== 'online' && (
@@ -630,24 +736,6 @@ export function NovoSimuladoAleatorioWizard({
                       </div>
                     </div>
                   )}
-                  {form.format === 'custom' && !isConcurso && (
-                    <div>
-                      <label className={labelCls}>Matéria</label>
-                      <div className="relative">
-                        <select
-                          aria-label="Matéria"
-                          value={form.subject}
-                          onChange={(e) => setForm((f) => ({ ...f, subject: e.target.value }))}
-                          className={selectCls}
-                          style={ringStyle}
-                        >
-                          <option value="">Todas as Matérias</option>
-                          {VESTIBULAR_SUBJECTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                        </select>
-                        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                      </div>
-                    </div>
-                  )}
                   <div>
                     <label className={labelCls}>Instruções do Simulado</label>
                     <textarea
@@ -686,7 +774,7 @@ export function NovoSimuladoAleatorioWizard({
                       ringStyle={ringStyle}
                     />
                   </div>
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="space-y-5">
                     <DateTimeField
                       label="Início"
                       allowDayOnly="start"
@@ -765,7 +853,7 @@ export function NovoSimuladoAleatorioWizard({
             </div>
           </div>
 
-          <WizardSidebar rows={summaryRows} totalLabel="Total de questões" totalValue={reached('quantidade') ? String(form.qty) : '—'} />
+          <WizardSidebar rows={summaryRows} totalLabel="Total de questões" totalValue={reached('quantidade') ? String(dividing ? compsTotal : form.qty) : '—'} />
         </div>
       </div>
     </div>

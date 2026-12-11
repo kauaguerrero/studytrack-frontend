@@ -50,6 +50,8 @@ interface SimuladoConfig {
   question_type?: 'vestibular' | 'concurso' | null;
   role?: string | null;
   subject: string | null;
+  /** Divisão por matéria no Personalizado (a soma é a quantidade). */
+  compositions?: { subject: string; qty: number }[] | null;
   difficulty: string;
   qty: number;
   time_limit_secs: number | null;
@@ -640,15 +642,19 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
   // quanto, indiretamente, para o registro final: assim o preview sorteia com
   // exatamente a mesma config que a criação usaria.
   function buildConfigFromForm(overrides?: { overrideSubject?: string; overrideDifficulty?: string }): SimuladoConfig {
+    const comps = form.format === 'custom'
+      ? (form.compositions ?? []).filter((c) => c.subject && c.qty > 0)
+      : [];
     return {
       pdf_layout: pdfLayout === 'lista' ? 'lista' : null,
       format: form.format,
       bank: form.bank,
       question_type: simuladoFormat === 'concurso' ? 'concurso' : null,
       role: simuladoFormat === 'concurso' ? (form.role || null) : null,
-      subject: overrides?.overrideSubject !== undefined ? (overrides.overrideSubject || null) : (form.subject || null),
+      subject: comps.length ? null : overrides?.overrideSubject !== undefined ? (overrides.overrideSubject || null) : (form.subject || null),
+      compositions: comps.length ? comps : null,
       difficulty: overrides?.overrideDifficulty ?? form.difficulty,
-      qty: Number(form.qty),
+      qty: comps.length ? comps.reduce((n, c) => n + c.qty, 0) : Number(form.qty),
       time_limit_secs: form.time_limit_secs || null,
       weights: Object.keys(form.weights || {}).length > 0
         ? Object.fromEntries(
@@ -940,6 +946,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
       role: sim.config.role ?? '',
       format: sim.config.format,
       subject: sim.config.subject ?? '',
+      compositions: (sim.config.compositions ?? []).map((c) => ({ subject: c.subject, qty: c.qty })),
       difficulty: sim.config.difficulty,
       qty: sim.config.qty,
         time_limit_secs: sim.config.time_limit_secs ?? null,

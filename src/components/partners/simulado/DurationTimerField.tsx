@@ -15,25 +15,19 @@ interface DurationTimerFieldProps {
   ringStyle?: React.CSSProperties
 }
 
-function secondsToParts(totalSeconds: number | null | undefined): { h: string; m: string; s: string } {
+function secondsToParts(totalSeconds: number | null | undefined): { h: string; m: string } {
   if (totalSeconds === null || totalSeconds === undefined || Number.isNaN(totalSeconds)) {
-    return { h: '', m: '', s: '' }
+    return { h: '', m: '' }
   }
   const safe = Math.max(0, Math.floor(totalSeconds))
-  const h = Math.floor(safe / 3600)
-  const m = Math.floor((safe % 3600) / 60)
-  const s = safe % 60
-  return { h: String(h), m: String(m), s: String(s) }
+  return { h: String(Math.floor(safe / 3600)), m: String(Math.floor((safe % 3600) / 60)) }
 }
 
-// Timer HH:MM:SS pra duração da prova — substitui um número cru de minutos
-// por um controle no formato que todo mundo já reconhece (cronômetro),
-// pra ficar intuitivo configurar "1h30" em vez de digitar "90".
-//
-// Emite sempre o total em SEGUNDOS (mesma unidade de
-// scheduled_simulados.config.time_limit_secs no banco) — nunca minutos, pra
-// não reintroduzir a conversão ×60/÷60 que esse campo tinha espalhada pelos
-// formulários antes dessa mudança.
+const noSpin = '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
+
+// Duração da prova em horas e minutos (12/2026: segundos saíram, ninguém
+// marca prova com segundos). Emite sempre o total em SEGUNDOS, mesma unidade
+// de scheduled_simulados.config.time_limit_secs no banco.
 export function DurationTimerField({
   label,
   value,
@@ -47,18 +41,36 @@ export function DurationTimerField({
   const initial = secondsToParts(value)
   const [h, setH] = useState(initial.h)
   const [m, setM] = useState(initial.m)
-  const [s, setS] = useState(initial.s)
 
-  function emit(nextH: string, nextM: string, nextS: string) {
-    if (!nextH && !nextM && !nextS) {
+  function emit(nextH: string, nextM: string) {
+    if (!nextH && !nextM) {
       onChange(null)
       return
     }
-    const hNum = Number(nextH) || 0
-    const mNum = Number(nextM) || 0
-    const sNum = Number(nextS) || 0
-    onChange(hNum * 3600 + mNum * 60 + sNum)
+    onChange((Number(nextH) || 0) * 3600 + (Number(nextM) || 0) * 60)
   }
+
+  const part = (val: string, set: (v: string) => void, max: number, unit: string, name: string, other: () => [string, string]) => (
+    <div className="flex items-center gap-1.5">
+      <input
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={max}
+        aria-label={`${label} — ${name}`}
+        placeholder="0"
+        value={val}
+        onChange={(e) => {
+          set(e.target.value)
+          const [nh, nm] = other()
+          emit(name === 'horas' ? e.target.value : nh, name === 'minutos' ? e.target.value : nm)
+        }}
+        className={`${inputClassName} ${noSpin} !w-[4.5rem] min-w-0 text-center tabular-nums`}
+        style={ringStyle}
+      />
+      <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">{unit}</span>
+    </div>
+  )
 
   return (
     <div className={className}>
@@ -66,52 +78,9 @@ export function DurationTimerField({
         {label}
         {hint && <span className="ml-1 normal-case font-normal text-slate-400">{hint}</span>}
       </label>
-      <div className="flex items-center gap-1.5">
-        <input
-          type="number"
-          min={0}
-          max={23}
-          aria-label={`${label} — horas`}
-          placeholder="00"
-          value={h}
-          onChange={(e) => {
-            setH(e.target.value)
-            emit(e.target.value, m, s)
-          }}
-          className={`${inputClassName} w-16 min-w-0 text-center`}
-          style={ringStyle}
-        />
-        <span className="text-xs font-bold text-slate-400">h</span>
-        <input
-          type="number"
-          min={0}
-          max={59}
-          aria-label={`${label} — minutos`}
-          placeholder="00"
-          value={m}
-          onChange={(e) => {
-            setM(e.target.value)
-            emit(h, e.target.value, s)
-          }}
-          className={`${inputClassName} w-16 min-w-0 text-center`}
-          style={ringStyle}
-        />
-        <span className="text-xs font-bold text-slate-400">min</span>
-        <input
-          type="number"
-          min={0}
-          max={59}
-          aria-label={`${label} — segundos`}
-          placeholder="00"
-          value={s}
-          onChange={(e) => {
-            setS(e.target.value)
-            emit(h, m, e.target.value)
-          }}
-          className={`${inputClassName} w-16 min-w-0 text-center`}
-          style={ringStyle}
-        />
-        <span className="text-xs font-bold text-slate-400">seg</span>
+      <div className="flex w-fit items-center gap-3">
+        {part(h, setH, 23, 'h', 'horas', () => [h, m])}
+        {part(m, setM, 59, 'min', 'minutos', () => [h, m])}
       </div>
     </div>
   )

@@ -585,7 +585,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                 )}
 
                 {!printedMode && (
-                  <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-5">
                     <DateTimeField
                       label="Data de início"
                       allowDayOnly="start"
