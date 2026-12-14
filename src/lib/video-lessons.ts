@@ -29,6 +29,8 @@ export interface VideoModule {
   cover_url: string | null;
   display_order: number;
   is_active: boolean;
+  /** Só na visão da gestão. null = a escola toda. */
+  visible_class_ids?: string[] | null;
   created_at?: string;
   lessons: VideoLesson[];
   total_secs: number;
@@ -103,7 +105,7 @@ export const videosApi = {
     videosFetch(slug, '/reorder', { method: 'POST', body: JSON.stringify({ kind, ids }) }),
   createModule: (slug: string, body: { title: string; description?: string; section_id?: string | null }) =>
     videosFetch<{ module: VideoModule }>(slug, '/modules', { method: 'POST', body: JSON.stringify(body) }),
-  updateModule: (slug: string, id: string, body: Partial<Pick<VideoModule, 'title' | 'description' | 'is_active' | 'section_id'>>) =>
+  updateModule: (slug: string, id: string, body: Partial<Pick<VideoModule, 'title' | 'description' | 'is_active' | 'section_id' | 'visible_class_ids'>>) =>
     videosFetch<{ module: VideoModule }>(slug, `/modules/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteModule: (slug: string, id: string) =>
     videosFetch(slug, `/modules/${id}`, { method: 'DELETE' }),

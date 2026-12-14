@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import {
   AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ExternalLink, EyeOff,
-  FolderPlus, Info, Layers, Loader2, Pencil, Plus, Trash2, X,
+  FolderPlus, Info, Layers, Loader2, Pencil, Plus, Trash2, Users, X,
 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
@@ -21,6 +21,7 @@ import {
   catalogRows, formatLength, lessonsLabel, videosApi,
   type VideoCatalog, type VideoModule, type VideoSection, type VideoUpload,
 } from '@/lib/video-lessons';
+import { useOrgClasses } from '@/lib/org-classes';
 import { onArrival } from '@/lib/video-upload';
 import { MOCK_VIDEO_CATALOG } from '../../../../../studytrack-tutorial-mock';
 import { ModuleEditor } from './ModuleEditor';
@@ -33,6 +34,7 @@ export default function AulasFounderClient({ slug }: { slug: string }) {
   const { org } = useOrg();
   const enabled = org.permissions?.video_lessons_enabled === true;
   const demo = Boolean(org.is_mock);
+  const { classes } = useOrgClasses(slug, { enabled });
 
   const [catalog, setCatalog] = useState<VideoCatalog | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -180,6 +182,13 @@ export default function AulasFounderClient({ slug }: { slug: string }) {
   }
 
   // ── módulos ──
+  /** Turmas que veem o módulo; null = a escola toda. */
+  function audienceOf(m: VideoModule): string | null {
+    if (!m.visible_class_ids?.length) return null;
+    const names = classes.filter((c) => m.visible_class_ids?.includes(c.id)).map((c) => c.name);
+    return names.join(', ') || 'Turmas específicas';
+  }
+
   async function createModule() {
     if (!newModule?.title.trim()) return;
     const res = await run(() => videosApi.createModule(slug, {
@@ -313,6 +322,7 @@ export default function AulasFounderClient({ slug }: { slug: string }) {
                     module={m}
                     number={numberOf.get(m.id) ?? 1}
                     kicker={section?.title}
+                    audience={audienceOf(m)}
                     onOpen={() => setEditingId(m.id)}
                     onMove={(dir) => moveModule(gm, i, dir)}
                     canLeft={i > 0}
@@ -386,6 +396,7 @@ export default function AulasFounderClient({ slug }: { slug: string }) {
         module={editing}
         number={editing ? numberOf.get(editing.id) ?? 1 : 1}
         sections={sections}
+        classes={classes}
         demo={demo}
         uploadEnabled={uploadEnabled}
         uploads={uploads}
@@ -509,10 +520,11 @@ function SectionBlock({ section, index, total, onRename, onDelete, onMove, onAdd
   );
 }
 
-function ManagerModuleCard({ module, number, kicker, onOpen, onMove, canLeft, canRight }: {
+function ManagerModuleCard({ module, number, kicker, audience, onOpen, onMove, canLeft, canRight }: {
   module: VideoModule;
   number: number;
   kicker?: string | null;
+  audience?: string | null;
   onOpen: () => void;
   onMove: (dir: -1 | 1) => void;
   canLeft: boolean;
@@ -541,6 +553,11 @@ function ManagerModuleCard({ module, number, kicker, onOpen, onMove, canLeft, ca
             {module.lessons.length ? `${lessonsLabel(module.lessons.length)}${length ? ` · ${length}` : ''}` : 'Sem aulas (não aparece)'}
             {hidden > 0 && ` · ${hidden} oculta${hidden > 1 ? 's' : ''}`}
           </p>
+          {audience && (
+            <p className="mt-0.5 flex items-center gap-1 text-[11.5px] text-slate-500 dark:text-white/45" title={`Só para: ${audience}`}>
+              <Users className="h-3 w-3 shrink-0" /> <span className="line-clamp-1">{audience}</span>
+            </p>
+          )}
         </div>
         <div className="flex shrink-0 opacity-0 transition-opacity group-hover/mc:opacity-100 focus-within:opacity-100">
           <IconBtn label="Mover para a esquerda" disabled={!canLeft} onClick={() => onMove(-1)} small><ArrowLeft className="h-3.5 w-3.5" /></IconBtn>

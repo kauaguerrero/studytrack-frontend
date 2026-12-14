@@ -10,9 +10,11 @@ import {
 import { useOrg } from '@/contexts/OrgContext';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { BrandButton } from '@/components/partners/founder-ui';
+import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
 import { ModuleCover } from '@/components/aulas/ModuleCover';
 import { LessonThumb } from '@/components/aulas/LessonThumb';
 import { cn } from '@/lib/utils';
+import { visibleClassIdsPayload, type OrgClass } from '@/lib/org-classes';
 import {
   formatLength, parseYouTubeId, videosApi,
   type VideoLesson, type VideoModule, type VideoSection, type VideoUpload,
@@ -23,11 +25,12 @@ import { IconBtn, ghostBtn, inputCls, labelCls } from './manage-ui';
 
 const MAX_COVER = 8 * 1024 * 1024;
 
-export function ModuleEditor({ slug, module, number, sections, demo, uploadEnabled, uploads, onUploadsChanged, onClose, onPatch, onDeleted }: {
+export function ModuleEditor({ slug, module, number, sections, classes, demo, uploadEnabled, uploads, onUploadsChanged, onClose, onPatch, onDeleted }: {
   slug: string;
   module: VideoModule | null;
   number: number;
   sections: VideoSection[];
+  classes: OrgClass[];
   demo: boolean;
   uploadEnabled: boolean;
   uploads: VideoUpload[];
@@ -41,7 +44,7 @@ export function ModuleEditor({ slug, module, number, sections, demo, uploadEnabl
       {/* O X padrão do Sheet ficaria atrás do cabeçalho fixo; o daqui vai dentro dele. */}
       <SheetContent side="right" className="w-full overflow-y-auto p-0 sm:max-w-[680px] [&>button]:hidden">
         {module && (
-          <EditorBody key={module.id} slug={slug} module={module} number={number} sections={sections} demo={demo}
+          <EditorBody key={module.id} slug={slug} module={module} number={number} sections={sections} classes={classes} demo={demo}
             uploadEnabled={uploadEnabled} uploads={uploads} onUploadsChanged={onUploadsChanged}
             onPatch={onPatch} onDeleted={onDeleted} />
         )}
@@ -50,11 +53,12 @@ export function ModuleEditor({ slug, module, number, sections, demo, uploadEnabl
   );
 }
 
-function EditorBody({ slug, module, number, sections, demo, uploadEnabled, uploads, onUploadsChanged, onPatch, onDeleted }: {
+function EditorBody({ slug, module, number, sections, classes, demo, uploadEnabled, uploads, onUploadsChanged, onPatch, onDeleted }: {
   slug: string;
   module: VideoModule;
   number: number;
   sections: VideoSection[];
+  classes: OrgClass[];
   demo: boolean;
   uploadEnabled: boolean;
   uploads: VideoUpload[];
@@ -69,12 +73,14 @@ function EditorBody({ slug, module, number, sections, demo, uploadEnabled, uploa
     description: module.description ?? '',
     section_id: module.section_id ?? '',
     is_active: module.is_active,
+    visible_class_ids: module.visible_class_ids ?? [],
   });
   const [saving, setSaving] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const kicker = sections.find((s) => s.id === form.section_id)?.title ?? null;
-  const dirty = form.title !== module.title || form.description !== (module.description ?? '')
+  const classesChanged = [...form.visible_class_ids].sort().join() !== [...(module.visible_class_ids ?? [])].sort().join();
+  const dirty = classesChanged || form.title !== module.title || form.description !== (module.description ?? '')
     || form.section_id !== (module.section_id ?? '') || form.is_active !== module.is_active;
 
   const guard = () => {
@@ -91,6 +97,8 @@ function EditorBody({ slug, module, number, sections, demo, uploadEnabled, uploa
         description: form.description.trim(),
         section_id: form.section_id || null,
         is_active: form.is_active,
+        // só quando mudou: turma arquivada que já estava no módulo não trava o salvar
+        ...(classesChanged ? { visible_class_ids: visibleClassIdsPayload(form.visible_class_ids) } : {}),
       };
       await videosApi.updateModule(slug, module.id, body);
       onPatch(module.id, { ...body, description: body.description || null });
@@ -216,6 +224,8 @@ function EditorBody({ slug, module, number, sections, demo, uploadEnabled, uploa
                 {form.is_active ? 'Visível para os alunos' : 'Oculto dos alunos'}
               </span>
             </label>
+            <ClassVisibilityPicker classes={classes} value={form.visible_class_ids}
+              onChange={(ids) => setForm({ ...form, visible_class_ids: ids })} />
             <div className="flex justify-end">
               <BrandButton type="submit" hex={org.brand_primary} disabled={!dirty || saving || !form.title.trim()}>
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Salvar módulo
