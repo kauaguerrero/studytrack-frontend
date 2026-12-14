@@ -40,6 +40,8 @@ export interface OrgClass {
   student_count?: number;
   /** Mensalidade da turma (só gestão founder/admin recebe; null = turma sem mensalidade). */
   plan?: ClassPlan | null;
+  /** Módulos desligados só para esta turma (dentro do que a org já libera); null/chave ausente = herda da org. */
+  enabled_modules?: Record<string, boolean> | null;
 }
 
 /** Mensalidade da turma (organization_plans.class_id): quem está na turma está no plano. */
