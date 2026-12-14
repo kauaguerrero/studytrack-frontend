@@ -16,11 +16,12 @@ export function StudentsTabs({ className }: { className?: string }) {
   const pathname = usePathname() ?? '';
   const base = `/partners/${org.slug}`;
   const isAssociate = userProfile.role === 'associate';
+  const perms = userProfile.associatePermissions;
   const tabs = [
-    { href: `${base}/alunos`, label: 'Alunos', icon: Users, exact: true },
+    ...(!isAssociate || perms?.can_view_students ? [{ href: `${base}/alunos`, label: 'Alunos', icon: Users, exact: true }] : []),
     ...(!isAssociate && org.permissions?.planos_enabled !== false
       ? [{ href: `${base}/planos`, label: 'Mensalidades', icon: WalletCards, exact: false }] : []),
-    ...(!isAssociate ? [{ href: `${base}/alunos/convidar`, label: 'Adicionar', icon: UserPlus, exact: false }] : []),
+    ...(!isAssociate || perms?.can_add_students ? [{ href: `${base}/alunos/convidar`, label: 'Adicionar', icon: UserPlus, exact: false }] : []),
   ];
   if (tabs.length < 2) return null;
 

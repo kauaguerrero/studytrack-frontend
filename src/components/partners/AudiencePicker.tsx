@@ -8,6 +8,7 @@ import { CalendarClock, EyeOff, Eye, Search, UserCheck } from 'lucide-react';
 import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
 import { classesFetch as productionClassesFetch, type OrgClass } from '@/lib/org-classes';
 import { useClassesApi } from '@/lib/demo/hooks';
+import { useOrg } from '@/contexts/OrgContext';
 import { audienceBadges, isoToLocalInput, localInputToIso, type Audience, type AudienceRow } from '@/lib/audience';
 
 interface StudentRow {
@@ -37,6 +38,9 @@ export function AudiencePicker({ slug, classes, value, onChange, hiddenLabel = '
   // Escolha do gestor; aluno marcado (ou data salva) já liga a opção sozinho.
   const [onlySomeChoice, setOnlySome] = useState(false);
   const onlySome = onlySomeChoice || value.visible_user_ids.length > 0;
+  // Escolher aluno por aluno exige a lista da escola (permissão "Ver alunos").
+  const { userProfile } = useOrg();
+  const canPickStudents = userProfile.role !== 'associate' || userProfile.associatePermissions?.can_view_students === true;
   const [students, setStudents] = useState<StudentRow[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -45,7 +49,7 @@ export function AudiencePicker({ slug, classes, value, onChange, hiddenLabel = '
 
   // Lista de alunos só quando o gestor escolhe "Só alguns alunos".
   useEffect(() => {
-    if (!onlySome || students !== null) return;
+    if (!canPickStudents || !onlySome || students !== null) return;
     let cancelled = false;
     (async () => {
       try {
@@ -65,7 +69,7 @@ export function AudiencePicker({ slug, classes, value, onChange, hiddenLabel = '
       }
     })();
     return () => { cancelled = true; };
-  }, [onlySome, students, fetcher, slug]);
+  }, [canPickStudents, onlySome, students, fetcher, slug]);
 
   const selected = useMemo(() => new Set(value.visible_user_ids), [value.visible_user_ids]);
   const filtered = useMemo(() => {
@@ -147,9 +151,11 @@ export function AudiencePicker({ slug, classes, value, onChange, hiddenLabel = '
               >
                 Por turma
               </button>
-              <button type="button" className={chip(onlySome)} aria-pressed={onlySome} onClick={() => setOnlySome(true)}>
-                <UserCheck className="h-3 w-3" /> Só alguns alunos
-              </button>
+              {(canPickStudents || onlySome) && (
+                <button type="button" className={chip(onlySome)} aria-pressed={onlySome} onClick={() => setOnlySome(true)}>
+                  <UserCheck className="h-3 w-3" /> Só alguns alunos
+                </button>
+              )}
             </div>
 
             {!onlySome && (
@@ -158,7 +164,13 @@ export function AudiencePicker({ slug, classes, value, onChange, hiddenLabel = '
                 : <p className="text-[11px] text-slate-500 dark:text-slate-400">A escola ainda não tem turmas: todos os alunos veem.</p>
             )}
 
-            {onlySome && (
+            {onlySome && !canPickStudents && (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                A gestão liberou só para {value.visible_user_ids.length} aluno(s). Para trocar quem vê, escolha &quot;Por turma&quot; ou fale com a gestão.
+              </p>
+            )}
+
+            {onlySome && canPickStudents && (
               <div className="space-y-2">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />

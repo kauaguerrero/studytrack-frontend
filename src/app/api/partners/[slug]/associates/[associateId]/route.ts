@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { hasAnyPermission, parseAssociatePermissions, type RawAssociatePermissions } from '@/lib/associate-permissions';
 
 const ASSOCIATE_DB_ROLE = 'associate';
 const CSRF_HEADER = 'x-studytrack-csrf';
@@ -94,7 +95,7 @@ export async function PATCH(
   const profilesTable = auth.adminClient.from('profiles') as any;
   type AssocRow = {
     id: string; role: string | null; organization_id: string | null;
-    associate_permissions: { can_correct?: boolean; can_import?: boolean; can_view_students?: boolean; active?: boolean } | null;
+    associate_permissions: RawAssociatePermissions;
   };
   const { data: associate } = await profilesTable
     .select('id, role, organization_id, associate_permissions')
@@ -105,26 +106,20 @@ export async function PATCH(
     return NextResponse.json({ error: 'Associado não encontrado nesta organização.' }, { status: 404 });
   }
 
-  const body = await request.json().catch(() => ({} as { active?: boolean; permissions?: { can_correct?: boolean; can_import?: boolean; can_view_students?: boolean; can_manage_content?: boolean } }));
+  const body = await request.json().catch(() => ({} as { active?: boolean; permissions?: unknown }));
 
   // Atualização de permissões funcionais
   if (body.permissions !== undefined) {
-    const canCorrect = Boolean(body.permissions?.can_correct);
-    const canImport = Boolean(body.permissions?.can_import);
-    const canViewStudents = Boolean(body.permissions?.can_view_students);
-    const canManageContent = Boolean(body.permissions?.can_manage_content);
-    if (!canCorrect && !canImport && !canViewStudents && !canManageContent) {
-      return NextResponse.json({ error: 'O associate deve ter ao menos uma permissão ativa.' }, { status: 400 });
+    const permissions = parseAssociatePermissions(body.permissions);
+    if (!hasAnyPermission(permissions)) {
+      return NextResponse.json({ error: 'O associado deve ter ao menos uma permissão ativa.' }, { status: 400 });
     }
     const currentPerms = associate.associate_permissions ?? {};
     const { error } = await profilesTable
       .update({
         associate_permissions: {
           ...currentPerms,
-          can_correct: canCorrect,
-          can_import: canImport,
-          can_view_students: canViewStudents,
-          can_manage_content: canManageContent,
+          ...permissions,
         },
         updated_at: new Date().toISOString(),
       } as never)

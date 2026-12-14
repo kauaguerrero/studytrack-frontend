@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { ASSOCIATE_PERMISSIONS, readAssociatePermissions, type RawAssociatePermissions } from '@/lib/associate-permissions';
 
 type RequesterRow = { role: string | null; organization_id: string | null };
 type OrgRow = { id: string; slug: string };
@@ -71,7 +72,7 @@ export async function GET(
   type AssocRow = {
     id: string; full_name: string | null; email: string | null;
     avatar_url: string | null; organization_id: string; role: string | null;
-    associate_permissions: { can_correct?: boolean; can_import?: boolean; can_view_students?: boolean; can_manage_content?: boolean; active?: boolean } | null;
+    associate_permissions: RawAssociatePermissions;
     created_at: string;
   };
   const assoc = associate as AssocRow;
@@ -225,12 +226,9 @@ export async function GET(
       is_founder: isFounder,
       // Founder é sempre ativo e tem todas as permissões implícitas.
       active: isFounder ? true : assoc.associate_permissions?.active !== false,
-      associate_permissions: {
-        can_correct: isFounder ? true : assoc.associate_permissions?.can_correct !== false,
-        can_import: isFounder ? true : assoc.associate_permissions?.can_import === true,
-        can_view_students: isFounder ? true : assoc.associate_permissions?.can_view_students === true,
-        can_manage_content: isFounder ? true : assoc.associate_permissions?.can_manage_content === true,
-      },
+      associate_permissions: isFounder
+        ? Object.fromEntries(ASSOCIATE_PERMISSIONS.map(({ key }) => [key, true]))
+        : readAssociatePermissions(assoc.associate_permissions),
       created_at: assoc.created_at,
     },
     metrics: {

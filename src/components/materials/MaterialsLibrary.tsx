@@ -34,10 +34,12 @@ const EMPTY: Draft = { title: '', subject: '', discipline: '', description: '', 
 export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
   const materialsFetch = useClassesApi(productionmaterialsFetch);
   const classesFetch = useClassesApi(productionclassesFetch);
-  const { org } = useOrg();
+  const { org, userProfile } = useOrg();
   const slug = org.slug;
   const base = manage ? `/partners/${slug}/materiais` : `/partners/${slug}/student/materiais`;
   const { classes } = useOrgClasses(slug, { enabled: manage });
+  // Lista de exercícios sai do banco de questões: associado só de mídia fica com os PDFs.
+  const showLists = !manage || userProfile.role !== 'associate' || userProfile.associatePermissions?.can_manage_content === true;
   const [tab, setTab] = useState<'pdf' | 'listas'>('pdf');
   const [items, setItems] = useState<Material[] | null>(null);
   const [subjects, setSubjects] = useState<{ subject: string; display_name: string | null }[]>([]);
@@ -122,6 +124,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
       </>}
     >
 
+      {showLists && (
       <div className="inline-flex rounded-2xl bg-slate-100 p-1 dark:bg-white/5" role="tablist" aria-label="Tipo de material">
         <button type="button" role="tab" aria-selected={tab === 'pdf'} onClick={() => setTab('pdf')}
           className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${tab === 'pdf' ? 'bg-white text-slate-900 shadow-sm dark:bg-white/10 dark:text-white' : 'text-slate-500 dark:text-white/50'}`}>
@@ -132,6 +135,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
           <FileQuestion className="h-4 w-4" /> Listas de Exercícios
         </button>
       </div>
+      )}
 
       {tab === 'listas' ? (
         <QuestionListsLibrary manage={manage} />

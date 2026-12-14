@@ -34,7 +34,9 @@ interface CsvRow {
 }
 
 export default function ConvidarAlunosPage() {
-  const { org } = useOrg();
+  const { org, userProfile } = useOrg();
+  // Trocar o código derruba o link que a escola já mandou: só a gestão.
+  const canRefreshCode = userProfile.role !== 'associate';
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [csvRows, setCsvRows] = useState<CsvRow[]>([]);
   const [fileName, setFileName] = useState('');
@@ -243,20 +245,22 @@ export default function ConvidarAlunosPage() {
                 >
                   {copiedInvite ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
                 </Button>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={handleRefreshCode}
-                  disabled={refreshingCode}
-                  className="shrink-0"
-                  title="Gerar novo código (invalida o anterior)"
-                >
-                  <RefreshCw className={`h-4 w-4 ${refreshingCode ? 'animate-spin' : ''}`} />
-                </Button>
+                {canRefreshCode && (
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={handleRefreshCode}
+                    disabled={refreshingCode}
+                    className="shrink-0"
+                    title="Gerar novo código (invalida o anterior)"
+                  >
+                    <RefreshCw className={`h-4 w-4 ${refreshingCode ? 'animate-spin' : ''}`} />
+                  </Button>
+                )}
               </div>
               <p className="text-xs text-slate-400">
                 Ao clicar no link, o aluno é direcionado para criar uma conta vinculada a {org.name}.
-                Gere um novo código para invalidar o link atual.
+                {canRefreshCode && ' Gere um novo código para invalidar o link atual.'}
               </p>
             </div>
           </div>

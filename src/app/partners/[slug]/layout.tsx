@@ -16,6 +16,9 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getPartnerOrgBySlug } from '@/lib/partner-org';
 import { OrgProvider } from '@/contexts/OrgContext';
+import {
+  associateCanOpen, associateHome, readAssociatePermissions, type RawAssociatePermissions,
+} from '@/lib/associate-permissions';
 import { sidebarBrandBackground } from '@/lib/brand-color';
 import { normalizeOrgTypewriterTagline, type OrgTypewriterTagline } from '@/lib/org-typewriter-tagline';
 import { normalizeOrgApprovedPhotos, type OrgApprovedPhoto } from '@/lib/org-approved-photos';
@@ -43,7 +46,6 @@ export interface OrgBranding {
   focus_areas?: string[];
   typewriter_tagline: OrgTypewriterTagline;
   approved_student_photos: OrgApprovedPhoto[];
-  hasAssociates?: boolean;
   is_mock?: boolean;
   timezone: string;
   essay_window_enabled: boolean;
@@ -108,7 +110,7 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
     avatar_url: string | null;
     theme_preference: string | null;
     must_change_password: boolean | null;
-    associate_permissions: { can_correct?: boolean; can_import?: boolean; can_view_students?: boolean; can_manage_content?: boolean; active?: boolean } | null;
+    associate_permissions: RawAssociatePermissions;
   };
   // Busca org pelo slug — cacheada por slug com TTL de 60s (ver src/lib/partner-org.ts).
   // Tenta o slug decodificado (Next.js já decodifica params, mas o encodeURIComponent
@@ -155,66 +157,17 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
   // Rastreia acesso real de founder a org demo (credenciais liberadas a um
   // prospect) — exclui admin de propósito, já que "Ver portal" reaproveita a
   // própria sessão do admin sem nunca autenticar como o founder demo.
-  //
-  // Verifica se a org tem ao menos 1 associado (para exibir item na sidebar),
-  // junto com o ping de acesso da demo.
-  const [{ count: associateCount }] = await Promise.all([
-    adminClient
-      .from('profiles')
-      .select('id', { count: 'exact', head: true })
-      .eq('organization_id', org.id)
-      .eq('role', 'associate'),
-    org.is_mock && profile.role === 'founder' && profile.organization_id === org.id
-      ? pingDemoOrgAccess(adminClient, org.id)
-      : Promise.resolve(),
-  ]);
+  if (org.is_mock && profile.role === 'founder' && profile.organization_id === org.id) {
+    await pingDemoOrgAccess(adminClient, org.id);
+  }
 
-
-  // Associate: acesso restrito a /redacoes/*; roteamento fino baseado em permissões.
-  if (isAssociateRole(profile.role) && pathname !== '') {
-    const rawPerms = profile.associate_permissions || {};
-    const canCorrect = rawPerms.can_correct !== false;  // default true (legado)
-    const canImport = rawPerms.can_import === true;     // default false
-    const canViewStudents = rawPerms.can_view_students === true; // default false
-    const canManageContent = rawPerms.can_manage_content === true; // default false
-    const associateHome = !canCorrect && canImport
-      ? `/partners/${slug}/redacoes/minhas-importacoes`
-      : canCorrect
-        ? `/partners/${slug}/redacoes`
-        : canViewStudents
-          ? `/partners/${slug}/alunos`
-          : `/partners/${slug}/suporte`;
-
-    const isAllowedBaseRoute =
-      /^\/partners\/[^/]+\/redacoes(\/.*)?$/.test(pathname) ||
-      pathname === `/partners/${slug}/suporte` ||
-      pathname === `/partners/${slug}/perfil` ||
-      (canViewStudents && /^\/partners\/[^/]+\/alunos(\/[0-9a-f-]{36})?$/.test(pathname)) ||
-      (canManageContent && /^\/partners\/[^/]+\/(simulados|turmas|chamada|notas)(\/.*)?$/.test(pathname));
-
-    // Fora das rotas permitidas → home do associate
-    if (!isAllowedBaseRoute) {
-      redirect(associateHome);
-    }
-
-    // can_import_only: redireciona /redacoes base e detalhe de correção (UUID)
-    if (!canCorrect && canImport) {
-      if (
-        pathname === `/partners/${slug}/redacoes` ||
-        /^\/partners\/[^/]+\/redacoes\/[0-9a-f-]{36}$/i.test(pathname)
-      ) {
-        redirect(`/partners/${slug}/redacoes/minhas-importacoes`);
-      }
-    }
-
-    // can_correct_only: bloqueia páginas de importação
-    if (canCorrect && !canImport) {
-      if (
-        pathname === `/partners/${slug}/redacoes/importar` ||
-        pathname === `/partners/${slug}/redacoes/minhas-importacoes`
-      ) {
-        redirect(`/partners/${slug}/redacoes`);
-      }
+  // Associate: só as páginas das permissões dele; fora delas, volta para a primeira.
+  if (isAssociateRole(profile.role)) {
+    // Conta desativada com sessão aberta: o login encerra a sessão e mostra o aviso.
+    if (profile.associate_permissions?.active === false) redirect(`/partners/${slug}/login`);
+    const perms = readAssociatePermissions(profile.associate_permissions);
+    if (pathname !== '' && !associateCanOpen(pathname, slug, perms)) {
+      redirect(associateHome(slug, perms, org.permissions as Record<string, unknown> | null));
     }
   }
 
@@ -233,7 +186,6 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
     focus_areas:     org.focus_areas ?? ['vestibular'],
     typewriter_tagline: normalizeOrgTypewriterTagline(org.typewriter_tagline),
     approved_student_photos: normalizeOrgApprovedPhotos(org.approved_student_photos),
-    hasAssociates:   org.is_mock || (associateCount ?? 0) > 0,
     is_mock:         org.is_mock ?? false,
     timezone:        org.timezone ?? 'America/Sao_Paulo',
     essay_window_enabled:    org.essay_window_enabled ?? false,
@@ -271,12 +223,7 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
         themePreference: safeThemePreference,
         mustChangePassword: profile.must_change_password === true,
         associatePermissions: isAssociateRole(profile.role)
-          ? {
-              can_correct: (profile.associate_permissions?.can_correct) !== false,
-              can_import: profile.associate_permissions?.can_import === true,
-              can_view_students: profile.associate_permissions?.can_view_students === true,
-              can_manage_content: profile.associate_permissions?.can_manage_content === true,
-            }
+          ? readAssociatePermissions(profile.associate_permissions)
           : undefined,
       }}
     >

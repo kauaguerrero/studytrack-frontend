@@ -2,6 +2,10 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { randomInt } from 'node:crypto';
+import {
+  ASSOCIATE_PERMISSIONS, DEFAULT_ASSOCIATE_PERMISSIONS, hasAnyPermission, parseAssociatePermissions,
+  readAssociatePermissions, type RawAssociatePermissions,
+} from '@/lib/associate-permissions';
 
 const ASSOCIATE_DB_ROLE = 'associate';
 const CSRF_HEADER = 'x-studytrack-csrf';
@@ -11,14 +15,6 @@ type RequesterRow = {
   organization_id: string | null;
 };
 
-type AssociatePermissions = {
-  can_correct?: boolean;
-  can_import?: boolean;
-  can_view_students?: boolean;
-  can_manage_content?: boolean;
-  active?: boolean;
-};
-
 type AssociateListRow = {
   id: string;
   full_name: string | null;
@@ -26,7 +22,7 @@ type AssociateListRow = {
   avatar_url: string | null;
   organization_id: string | null;
   role: string | null;
-  associate_permissions: AssociatePermissions | null;
+  associate_permissions: RawAssociatePermissions;
 };
 
 async function authorize(slug: string) {
@@ -168,12 +164,9 @@ export async function GET(
         // Founder não tem associate_permissions: é sempre ativo e pode tudo.
         // active: ausência do flag ou true = ativo (compatibilidade com registros antigos)
         active: isFounder ? true : rawPerms.active !== false,
-        associate_permissions: {
-          can_correct: isFounder ? true : rawPerms.can_correct !== false,
-          can_import: isFounder ? true : rawPerms.can_import === true,
-          can_view_students: isFounder ? true : rawPerms.can_view_students === true,
-          can_manage_content: isFounder ? true : rawPerms.can_manage_content === true,
-        },
+        associate_permissions: isFounder
+          ? Object.fromEntries(ASSOCIATE_PERMISSIONS.map(({ key }) => [key, true]))
+          : readAssociatePermissions(rawPerms),
       };
     });
 
@@ -196,7 +189,7 @@ export async function POST(
   const auth = await authorize(slug);
   if (!auth.ok) return auth.response;
 
-  const body = await request.json().catch(() => ({} as { full_name?: string; email?: string }));
+  const body = await request.json().catch(() => ({} as { full_name?: string; email?: string; permissions?: unknown }));
   const fullName = String(body.full_name || '').trim();
   const email = String(body.email || '').trim().toLowerCase();
 
@@ -205,6 +198,13 @@ export async function POST(
   }
   if (!email || !email.includes('@')) {
     return NextResponse.json({ error: 'E-mail inválido.' }, { status: 400 });
+  }
+
+  const permissions = body.permissions === undefined
+    ? DEFAULT_ASSOCIATE_PERMISSIONS
+    : parseAssociatePermissions(body.permissions);
+  if (!hasAnyPermission(permissions)) {
+    return NextResponse.json({ error: 'Escolha ao menos uma permissão.' }, { status: 400 });
   }
 
   const temporaryPassword = generateTemporaryPassword();
@@ -233,7 +233,7 @@ export async function POST(
     email,
     role: ASSOCIATE_DB_ROLE,
     organization_id: auth.orgId,
-    associate_permissions: { can_correct: true, can_import: false, can_view_students: false },
+    associate_permissions: permissions,
     must_change_password: true,
     updated_at: new Date().toISOString(),
   };

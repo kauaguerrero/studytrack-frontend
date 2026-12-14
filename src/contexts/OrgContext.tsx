@@ -4,6 +4,7 @@ import { createContext, useContext, ReactNode } from 'react';
 import { DemoApiProvider } from '@/components/demo/DemoApiProvider';
 import type { OrgTypewriterTagline } from '@/lib/org-typewriter-tagline';
 import type { OrgApprovedPhoto } from '@/lib/org-approved-photos';
+import type { AssociatePermissions } from '@/lib/associate-permissions';
 
 // Interface espelhada para garantir desacoplamento e sucesso no build
 export interface OrgBranding {
@@ -22,7 +23,6 @@ export interface OrgBranding {
   focus_areas?: string[];
   typewriter_tagline?: OrgTypewriterTagline | null;
   approved_student_photos?: OrgApprovedPhoto[] | null;
-  hasAssociates?: boolean;
   is_mock?: boolean;
   timezone?: string;
   essay_window_enabled?: boolean;
@@ -44,7 +44,7 @@ interface UserProfile {
   isTestAccount?: boolean;
   themePreference?: 'light' | 'dark' | 'system' | null;
   mustChangePassword?: boolean;
-  associatePermissions?: { can_correct: boolean; can_import: boolean; can_view_students: boolean; can_manage_content?: boolean };
+  associatePermissions?: AssociatePermissions;
   username?: string | null;
   birthDate?: string | null;
   /** Usado pelo nudge "Complete seu perfil" da sidebar do aluno (foto + bio). */
