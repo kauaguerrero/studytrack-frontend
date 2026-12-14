@@ -17,6 +17,7 @@ import {
   RefreshCw, Eye, EyeOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { UnlinkedNotice, type UnlinkedStudent } from '@/components/partners/UnlinkedNotice';
 import { SingleStudentForm } from '@/components/partners/SingleStudentForm';
 
 interface ImportResult {
@@ -24,6 +25,7 @@ interface ImportResult {
   linked: number;
   assigned_to_class?: number;
   cpf_saved?: number;
+  unlinked?: UnlinkedStudent[];
   errors: { row: number | null; email: string | null; reason: string }[];
 }
 
@@ -118,7 +120,7 @@ export default function ConvidarAlunosPage() {
     setResult(null);
     setProgress(0);
 
-    const sum: ImportResult = { imported: 0, linked: 0, assigned_to_class: 0, cpf_saved: 0, errors: [] };
+    const sum: ImportResult = { imported: 0, linked: 0, assigned_to_class: 0, cpf_saved: 0, unlinked: [], errors: [] };
     const total = preview.rows.length;
     let sent = 0;
     try {
@@ -130,6 +132,7 @@ export default function ConvidarAlunosPage() {
         sum.linked += data.linked;
         sum.assigned_to_class! += data.assigned_to_class ?? 0;
         sum.cpf_saved! += data.cpf_saved ?? 0;
+        sum.unlinked!.push(...(data.unlinked ?? []));
         sum.errors.push(...data.errors);
         setProgress(Math.min(sent + IMPORT_BATCH, total));
       }
@@ -452,6 +455,8 @@ export default function ConvidarAlunosPage() {
                 </div>
               </div>
             )}
+
+            <UnlinkedNotice students={result?.unlinked} />
 
             {/* Resultado completo (erros e vinculados) */}
             {result && (result.linked > 0 || result.errors.length > 0 || (result.assigned_to_class ?? 0) > 0 || (result.cpf_saved ?? 0) > 0) && (

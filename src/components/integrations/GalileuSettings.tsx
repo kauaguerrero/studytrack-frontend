@@ -7,6 +7,7 @@
 // planilha) ou do aluno (perfil), e aí só vale depois da aprovação.
 
 import { useClassesApi } from '@/lib/demo/hooks';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, CheckCircle2, ChevronDown, KeyRound, Link2, Loader2, Plug, Search, Sparkles, Trash2, Unlink, Users, X, XCircle } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
@@ -48,7 +49,7 @@ export function GalileuSettings() {
   const [refreshing, setRefreshing] = useState(false);
   const [open, setOpen] = useState<boolean | null>(null);
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState<LinkFilter>('todos');
+  const [filter, setFilter] = useState<LinkFilter>(useSearchParams()?.get('filtro') === 'sem' ? 'sem' : 'todos');
   const [linking, setLinking] = useState<LinkRow | null>(null);
   const [cpfFor, setCpfFor] = useState<LinkRow | null>(null);
 
