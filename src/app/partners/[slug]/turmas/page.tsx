@@ -341,7 +341,7 @@ export default function TurmasPage() {
                   </select>
                 </div>
                 <p className="mb-2 text-[11px] text-slate-500 dark:text-slate-400">
-                  Para importar vários de uma vez, use a coluna <strong>turma</strong> no CSV de Adicionar Alunos.
+                  Para importar vários de uma vez, use a coluna <strong>turma</strong> na planilha de Adicionar Alunos.
                   {canBill && ' Trocar o aluno de turma troca também a mensalidade dele (o último pagamento fica).'}
                 </p>
                 {studentsLoading ? (
