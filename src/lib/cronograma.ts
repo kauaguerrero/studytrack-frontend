@@ -88,6 +88,7 @@ export interface ClassOccurrence {
   minutes: number;
   subject: string;
   title: string | null;
+  teacher?: string | null;
   plurall_url: string | null;
   slot_id: string | null;
   exception_id: string | null;

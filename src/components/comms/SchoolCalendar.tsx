@@ -176,7 +176,8 @@ export function SchoolCalendar({ manage = false }: { manage?: boolean }) {
   const timeLabel = (it: CalendarItem) => it.all_day ? 'Dia todo'
     : new Date(it.starts_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
       + (it.ends_at ? ` – ${new Date(it.ends_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : '');
-  const kindLabel = (it: CalendarItem) => it.source === 'simulado' ? 'Simulado'
+  const kindLabel = (it: CalendarItem) => it.source === 'class' ? (manage ? it.class_name ?? 'Escola toda' : 'Grade de horários')
+    : it.source === 'simulado' ? 'Simulado'
     : it.source === 'announcement' ? (it.announcement_source === 'platform' ? 'Aviso StudyTrack' : 'Aviso da escola')
     : EVENT_KIND_LABEL[it.kind];
   const canEditAnn = (it: CalendarItem) => manage && it.source === 'announcement' && it.announcement_source === 'school';
@@ -197,8 +198,8 @@ export function SchoolCalendar({ manage = false }: { manage?: boolean }) {
       icon={CalendarDays}
       title="Calendário"
       description={manage
-        ? 'Eventos, avisos e simulados da escola. Cada turma vê só o que for dela.'
-        : 'Eventos, avisos e provas da sua escola.'}
+        ? 'Aulas, eventos, avisos e simulados da escola. Cada turma vê só o que for dela.'
+        : 'Aulas, eventos, avisos e provas da sua escola.'}
       actions={manage ? (
         <button type="button" onClick={newEvent}
           className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-extrabold text-white shadow-sm transition-transform hover:scale-[1.02]" style={{ background: 'var(--brand-primary)' }}>
@@ -281,7 +282,7 @@ export function SchoolCalendar({ manage = false }: { manage?: boolean }) {
                     <div className="min-w-0">
                       <p className="flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white">
                         {it.source === 'announcement' && <Megaphone className="h-3.5 w-3.5 shrink-0" style={{ color: EVENT_KIND_COLOR.aviso }} />}
-                        {it.title}
+                        {it.lessons ? `${it.lessons.length} ${it.lessons.length === 1 ? 'aula' : 'aulas'}` : it.title}
                       </p>
                       <p className="text-xs text-slate-500 dark:text-white/55">{kindLabel(it)} · {timeLabel(it)}</p>
                       {it.recurrence_label && (
@@ -303,6 +304,20 @@ export function SchoolCalendar({ manage = false }: { manage?: boolean }) {
                       </span>
                     )}
                   </div>
+                  {it.lessons && (
+                    <ul className="mt-2 divide-y divide-slate-100 dark:divide-white/10" aria-label="Aulas do dia">
+                      {it.lessons.map((l) => (
+                        <li key={`${l.starts_at}-${l.subject}`} className="flex items-baseline gap-3 py-1.5 text-[13px]">
+                          <span className="w-[78px] shrink-0 text-xs tabular-nums text-slate-500 dark:text-white/55">{l.starts_at}–{l.ends_at}</span>
+                          <span className="min-w-0">
+                            <span className="font-semibold text-slate-900 dark:text-white">{l.title || l.subject}</span>
+                            {l.teacher && <span className="text-slate-500 dark:text-white/55"> · {l.teacher}</span>}
+                            {l.changed && <span className="block text-[11px] font-semibold text-violet-600 dark:text-violet-300">horário alterado</span>}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   {it.image_url && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={it.image_url} alt="" className="mt-2 max-h-40 w-full rounded-xl object-cover" />

@@ -615,6 +615,7 @@ function ClassCard({ occ, isPast, onOpen }: { occ: ClassOccurrence; isPast: bool
       <span className="mt-0.5 block truncate text-[12px] font-semibold text-slate-800 dark:text-white/85">
         {occ.title || occ.subject}
       </span>
+      {occ.teacher && <span className="block truncate text-[11px] text-slate-500 dark:text-white/50">{occ.teacher}</span>}
       {a ? (
         <span className={`mt-0.5 inline-flex items-center gap-1 text-[10.5px] font-bold ${a.status === 'faltou' ? 'text-rose-600 dark:text-rose-300' : 'text-amber-700 dark:text-amber-300'}`}>
           {ATTENDANCE_LABEL[a.status]}

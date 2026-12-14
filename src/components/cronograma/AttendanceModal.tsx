@@ -71,7 +71,7 @@ export function AttendanceModal({
               </span>
               <DialogTitle className="font-display text-[19px] text-slate-900 dark:text-white">{occ.title || occ.subject}</DialogTitle>
               <DialogDescription className="text-[12.5px] text-slate-500 dark:text-white/60">
-                {occ.subject} · {formatMinutes(occ.minutes)}. A aula não ocupa o seu tempo de estudo.
+                {occ.subject}{occ.teacher ? ` · ${occ.teacher}` : ''} · {formatMinutes(occ.minutes)}. A aula não ocupa o seu tempo de estudo.
               </DialogDescription>
             </DialogHeader>
 
