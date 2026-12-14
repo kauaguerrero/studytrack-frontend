@@ -64,6 +64,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { ForcePasswordChangeModal } from '@/components/partners/ForcePasswordChangeModal';
 import { NavSearchDialog, NavSearchTrigger } from '@/components/partners/NavSearch';
+import { UploadDock } from '@/components/aulas/UploadDock';
 import { normalizeOrgApprovedPhotos, type OrgApprovedPhoto } from '@/lib/org-approved-photos';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -944,6 +945,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
           {isPartnerStudent ? <div className="mx-auto w-full max-w-[1760px]">{children}</div> : children}
         </main>
         {showTimerWidget && <StudyTimerWidget slug={org.slug} />}
+        {!isPartnerStudent && <UploadDock slug={org.slug} />}
       </div>
 
       {/* ── Mobile bottom tab bar ──────────────────────────────────────────── */}

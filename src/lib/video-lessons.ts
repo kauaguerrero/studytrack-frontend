@@ -45,6 +45,22 @@ export interface VideoCatalog {
   sections: VideoSection[];
   modules: VideoModule[];
   can_manage: boolean;
+  /** Só na visão da gestão: o envio de arquivo pela plataforma está ligado. */
+  upload_enabled?: boolean;
+}
+
+/** Envio conhecido pelo servidor (o progresso desta aba vem de lib/video-upload). */
+export interface VideoUpload {
+  id: string;
+  module_id: string;
+  lesson_id: string | null;
+  title: string;
+  filename: string | null;
+  size_bytes: number;
+  status: 'uploading' | 'processing' | 'ready' | 'failed';
+  error: string | null;
+  interrupted: boolean;
+  created_at: string;
 }
 
 export const COMPLETION_PCT = 80;
@@ -104,6 +120,16 @@ export const videosApi = {
     videosFetch<{ lesson: VideoLesson }>(slug, `/lessons/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteLesson: (slug: string, id: string) =>
     videosFetch(slug, `/lessons/${id}`, { method: 'DELETE' }),
+  uploads: (slug: string) => videosFetch<{ uploads: VideoUpload[] }>(slug, '/uploads'),
+  createUpload: (slug: string, body: {
+    module_id?: string; lesson_id?: string; title: string; description?: string; filename: string; size_bytes: number; mime: string;
+  }) => videosFetch<{ upload: VideoUpload; session_url: string }>(slug, '/uploads', { method: 'POST', body: JSON.stringify(body) }),
+  pingUpload: (slug: string, id: string) => videosFetch(slug, `/uploads/${id}/ping`, { method: 'POST', body: '{}' }),
+  uploadState: (slug: string, id: string, video_id?: string | null) =>
+    videosFetch<{ upload: VideoUpload; offset: number; session_url?: string }>(slug, `/uploads/${id}/state`, {
+      method: 'POST', body: JSON.stringify({ video_id: video_id ?? undefined }),
+    }),
+  deleteUpload: (slug: string, id: string) => videosFetch(slug, `/uploads/${id}`, { method: 'DELETE' }),
   progress: (slug: string, id: string, watched_pct: number, duration_secs?: number) =>
     videosFetch<{ watched_pct: number; completed: boolean; saved: boolean }>(slug, `/lessons/${id}/progress`, {
       method: 'PATCH', body: JSON.stringify({ watched_pct, duration_secs }),
