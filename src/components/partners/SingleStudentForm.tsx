@@ -12,11 +12,13 @@ import { useClassesApi } from '@/lib/demo/hooks';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { BrandButton } from '@/components/partners/founder-ui';
+import { UnlinkedNotice, type UnlinkedStudent } from '@/components/partners/UnlinkedNotice';
 
 interface Result {
   status: 'created' | 'linked';
   student: { id: string; full_name: string; email: string };
   warnings: string[];
+  unlinked?: UnlinkedStudent[];
 }
 
 const PASSWORD_RULES: [RegExp, string][] = [
@@ -136,6 +138,7 @@ export function SingleStudentForm({ slug, brandHex }: { slug: string; brandHex?:
           )}
         </div>
       )}
+      <UnlinkedNotice students={result?.unlinked} />
     </form>
   );
 }
