@@ -1,10 +1,10 @@
 'use client';
 
 // Gestão das videoaulas (formato streaming, 12/2026).
-// Conteúdo: seções (as linhas do catálogo) → módulos (capa 2:3) → aulas (link
-// do YouTube não listado). Desempenho: o painel de KPIs de sempre.
+// Conteúdo: seções (as linhas do catálogo) → módulos (capa 2:3) → aulas (arquivo
+// enviado aqui ou link do YouTube não listado). Desempenho: o painel de KPIs de sempre.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
@@ -19,8 +19,9 @@ import { ModuleCover } from '@/components/aulas/ModuleCover';
 import { cn } from '@/lib/utils';
 import {
   catalogRows, formatLength, lessonsLabel, videosApi,
-  type VideoCatalog, type VideoModule, type VideoSection,
+  type VideoCatalog, type VideoModule, type VideoSection, type VideoUpload,
 } from '@/lib/video-lessons';
+import { onArrival } from '@/lib/video-upload';
 import { MOCK_VIDEO_CATALOG } from '../../../../../studytrack-tutorial-mock';
 import { ModuleEditor } from './ModuleEditor';
 import { VideoKpiPanel } from './VideoKpiPanel';
@@ -57,6 +58,40 @@ export default function AulasFounderClient({ slug }: { slug: string }) {
   useEffect(() => {
     if (enabled) void load();
   }, [enabled, load]);
+
+  // ── envios de vídeo ──
+  const uploadEnabled = catalog?.upload_enabled === true;
+  const [uploads, setUploads] = useState<VideoUpload[]>([]);
+  const converting = useRef<string[]>([]);
+
+  const loadUploads = useCallback(async () => {
+    try {
+      const list = (await videosApi.uploads(slug)).uploads;
+      setUploads(list);
+      // saiu da lista de envios: virou aula
+      const ready = converting.current.some((id) => !list.some((u) => u.id === id));
+      converting.current = list.filter((u) => u.status !== 'failed').map((u) => u.id);
+      if (ready) void load();
+    } catch {
+      // a próxima consulta tenta de novo
+    }
+  }, [load, slug]);
+
+  const waiting = uploads.some((u) => u.status === 'processing' || u.status === 'uploading');
+  useEffect(() => {
+    if (!uploadEnabled) return undefined;
+    const first = setTimeout(() => void loadUploads(), 0);
+    const off = onArrival((s) => { if (s === slug) void loadUploads(); });
+    return () => {
+      clearTimeout(first);
+      off();
+    };
+  }, [uploadEnabled, loadUploads, slug]);
+  useEffect(() => {
+    if (!uploadEnabled || !waiting) return undefined;
+    const t = setInterval(() => { if (!document.hidden) void loadUploads(); }, 20_000);
+    return () => clearInterval(t);
+  }, [uploadEnabled, waiting, loadUploads]);
 
   /** Executa uma ação da gestão com aviso de erro; na demo só avisa. */
   const run = useCallback(async <T,>(fn: () => Promise<T>, ok?: string): Promise<T | null> => {
@@ -246,7 +281,7 @@ export default function AulasFounderClient({ slug }: { slug: string }) {
           </div>
         ) : (
           <div className="space-y-4">
-            <HowToCard defaultOpen={totalLessons === 0} />
+            <HowToCard defaultOpen={totalLessons === 0} upload={uploadEnabled} />
 
             {groups.map(({ section, modules: gm }, gi) => (
               <SectionBlock
@@ -336,6 +371,9 @@ export default function AulasFounderClient({ slug }: { slug: string }) {
         number={editing ? numberOf.get(editing.id) ?? 1 : 1}
         sections={sections}
         demo={demo}
+        uploadEnabled={uploadEnabled}
+        uploads={uploads}
+        onUploadsChanged={() => void loadUploads()}
         onClose={() => setEditingId(null)}
         onPatch={patchModule}
         onDeleted={(id) => {
@@ -349,7 +387,18 @@ export default function AulasFounderClient({ slug }: { slug: string }) {
 
 // ── peças ─────────────────────────────────────────────────────────────────────
 
-function HowToCard({ defaultOpen }: { defaultOpen: boolean }) {
+const HOW_TO_UPLOAD = [
+  ['Abra um módulo', 'Crie o módulo (ou escolha um) e clique na capa para abrir.'],
+  ['Envie os vídeos', 'Arraste um ou vários arquivos e confira os títulos. Enquanto envia, só não feche a aba.'],
+  ['Pronto', 'Depois do envio o vídeo é preparado sozinho, o que leva alguns minutos, e a aula aparece para os alunos.'],
+];
+const HOW_TO_LINK = [
+  ['Suba no YouTube como "Não listado"', 'No YouTube Studio, em Visibilidade, escolha Não listado. Privado não funciona.'],
+  ['Deixe a incorporação ligada', 'Em Detalhes → Mostrar mais, mantenha "Permitir incorporação" marcado.'],
+  ['Cole o link aqui', 'Abra um módulo, cole o link do vídeo e pronto: o aluno assiste no player da escola, sem a cara do YouTube.'],
+];
+
+function HowToCard({ defaultOpen, upload }: { defaultOpen: boolean; upload: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div className="rounded-[20px] bg-sky-50 ring-1 ring-sky-100 dark:bg-sky-500/[0.07] dark:ring-sky-400/15">
@@ -360,19 +409,17 @@ function HowToCard({ defaultOpen }: { defaultOpen: boolean }) {
       </button>
       {open && (
         <ol className="grid gap-3 px-4 pb-4 text-[13px] text-sky-950/80 sm:grid-cols-3 dark:text-sky-50/75">
-          {[
-            ['Suba no YouTube como "Não listado"', 'No YouTube Studio, em Visibilidade, escolha Não listado. Privado não funciona.'],
-            ['Deixe a incorporação ligada', 'Em Detalhes → Mostrar mais, mantenha "Permitir incorporação" marcado.'],
-            ['Cole o link aqui', 'Abra um módulo, cole o link do vídeo e pronto: o aluno assiste no player da escola, sem a cara do YouTube.'],
-          ].map(([t, d], i) => (
+          {(upload ? HOW_TO_UPLOAD : HOW_TO_LINK).map(([t, d], i) => (
             <li key={t} className="rounded-xl bg-white/70 p-3 dark:bg-white/[0.04]">
               <p className="font-bold text-sky-950 dark:text-white"><span className="mr-1.5 text-sky-500">{i + 1}.</span>{t}</p>
               <p className="mt-1 text-[12.5px] leading-relaxed">{d}</p>
             </li>
           ))}
-          <li className="text-[12px] sm:col-span-3">
-            Dica: use um canal sem monetização, senão o YouTube pode mostrar anúncios dentro da aula.
-          </li>
+          {!upload && (
+            <li className="text-[12px] sm:col-span-3">
+              Dica: use um canal sem monetização, senão o YouTube pode mostrar anúncios dentro da aula.
+            </li>
+          )}
         </ol>
       )}
     </div>

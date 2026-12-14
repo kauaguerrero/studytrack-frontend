@@ -20,13 +20,23 @@ import { useOrgClasses } from '@/lib/org-classes';
 import { answerKeyFetch, draftProblem, emptyItems, toPayload, type KeyItemDraft } from '@/lib/answer-key';
 
 const inputCls =
-  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
 const labelCls = 'mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300';
 
 function toIso(local: string): string | null {
   if (!local) return null;
   const d = new Date(local);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+function FormBlock({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className="py-5">
+      <h2 className="text-[15px] font-bold text-slate-900 dark:text-white">{title}</h2>
+      {hint && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{hint}</p>}
+      <div className="mt-3">{children}</div>
+    </section>
+  );
 }
 
 export default function NovoSimuladoGabaritoPage() {
@@ -90,37 +100,43 @@ function NovoInner() {
         </RevealItem>
 
         <RevealItem>
-          <ElevatedCard className="space-y-4 p-4 sm:p-5">
-            <div>
-              <label className={labelCls} htmlFor="sim-title">Título</label>
-              <input id="sim-title" className={inputCls} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="Ex: Simulado ENEM — 1º dia" />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <DateTimeField label="Alunos podem enviar a partir de" allowDayOnly="start" dayOnly={startsDayOnly} onDayOnlyChange={setStartsDayOnly} value={startsAt} onChange={setStartsAt}
-                labelClassName={labelCls} inputClassName={inputCls} />
-              <DateTimeField label="Até" hint="(opcional)" allowDayOnly="end" dayOnly={endsDayOnly} onDayOnlyChange={setEndsDayOnly} value={endsAt} minDateTime={startsAt} onChange={setEndsAt}
-                labelClassName={labelCls} inputClassName={inputCls} />
-            </div>
-            <div>
-              <span className={labelCls}>Quando o aluno vê o gabarito</span>
-              <div className="flex flex-wrap gap-2">
-                {([['after_submit', 'Logo depois de enviar'], ['after_end', 'Só depois do prazo final']] as const).map(([v, l]) => (
-                  <button key={v} type="button" aria-pressed={reveal === v} onClick={() => setReveal(v)}
+          <ElevatedCard className="divide-y divide-slate-100 px-4 sm:px-6 dark:divide-white/10">
+            <FormBlock title="Nome do simulado" hint="Aparece na lista de simulados e para os alunos.">
+              <input id="sim-title" aria-label="Título" className={inputCls} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="Ex: Simulado ENEM — 1º dia" />
+            </FormBlock>
+            <FormBlock title="Quando os alunos enviam" hint="O cartão-resposta abre no início. Sem data final, fica aberto até você encerrar.">
+              <div className="space-y-4">
+                <DateTimeField label="A partir de" allowDayOnly="start" dayOnly={startsDayOnly} onDayOnlyChange={setStartsDayOnly} value={startsAt} onChange={setStartsAt}
+                  labelClassName={labelCls} inputClassName={inputCls} />
+                <DateTimeField label="Até" hint="(opcional)" allowDayOnly="end" dayOnly={endsDayOnly} onDayOnlyChange={setEndsDayOnly} value={endsAt} minDateTime={startsAt} onChange={setEndsAt}
+                  labelClassName={labelCls} inputClassName={inputCls} />
+              </div>
+            </FormBlock>
+            <FormBlock title="Quando o aluno vê o gabarito" hint={endsAt ? undefined : '“Só depois do prazo final” precisa de uma data final.'}>
+              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Quando o aluno vê o gabarito">
+                {([['after_submit', 'Logo depois de enviar', 'O aluno confere a nota e as respostas na hora.'],
+                  ['after_end', 'Só depois do prazo final', 'Ninguém vê as respostas antes de todos enviarem.']] as const).map(([v, l, d]) => (
+                  <button key={v} type="button" role="radio" aria-checked={reveal === v} onClick={() => setReveal(v)}
                     disabled={v === 'after_end' && !endsAt}
-                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold disabled:opacity-40 ${reveal === v ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}>
-                    {l}
+                    className={`rounded-xl border-2 p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-40 ${reveal === v ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-white/5'}`}>
+                    <span className="block text-sm font-bold">{l}</span>
+                    <span className={`block text-xs ${reveal === v ? 'opacity-80' : 'text-slate-500 dark:text-slate-400'}`}>{d}</span>
                   </button>
                 ))}
               </div>
-            </div>
-            <AudiencePicker slug={slug} classes={classes} value={audience} onChange={setAudience} />
-            <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
-              <input type="checkbox" className="mt-1" checked={leveling} onChange={(e) => setLeveling(e.target.checked)} />
-              <span>
-                <b>É um nivelamento</b>
-                <span className="block text-xs text-slate-500">Cada aluno recebe uma faixa por matéria (Básico, Intermediário…) e você vê a matriz da turma.</span>
-              </span>
-            </label>
+            </FormBlock>
+            <FormBlock title="Quem vê o simulado">
+              <AudiencePicker slug={slug} classes={classes} value={audience} onChange={setAudience} />
+            </FormBlock>
+            <FormBlock title="Nivelamento">
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-white/5">
+                <input type="checkbox" className="mt-1 h-4 w-4" checked={leveling} onChange={(e) => setLeveling(e.target.checked)} />
+                <span>
+                  <b>É um nivelamento</b>
+                  <span className="block text-xs text-slate-500 dark:text-slate-400">Cada aluno recebe uma faixa por matéria (Básico, Intermediário…) e você vê a matriz da turma.</span>
+                </span>
+              </label>
+            </FormBlock>
           </ElevatedCard>
         </RevealItem>
 

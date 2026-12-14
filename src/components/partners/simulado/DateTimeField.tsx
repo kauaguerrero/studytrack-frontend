@@ -71,7 +71,7 @@ export function DateTimeField({ label, value, onChange, hint, minDateTime, class
             style={ringStyle}
           />
         </div>
-        {!dayOnly && <div className="w-28 shrink-0">
+        {!dayOnly && <div className="w-36 shrink-0">
           <input
             type="time"
             aria-label={`${label} — horário`}
@@ -83,7 +83,7 @@ export function DateTimeField({ label, value, onChange, hint, minDateTime, class
           />
         </div>}
         {showDayOnly && (
-          <label className="inline-flex h-auto shrink-0 cursor-pointer select-none items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300"
+          <label className="inline-flex min-h-11 shrink-0 cursor-pointer select-none items-center gap-2 rounded-xl border border-slate-200 px-3.5 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300"
             style={dayOnly ? { borderColor: 'var(--brand-primary)', color: 'var(--brand-ink, var(--brand-primary))' } : undefined}>
             <input
               type="checkbox"

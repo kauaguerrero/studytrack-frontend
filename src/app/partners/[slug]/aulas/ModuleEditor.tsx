@@ -1,11 +1,11 @@
 'use client';
 
-// Editor lateral de um módulo: capa, dados, aulas (link do YouTube) e exclusão.
+// Editor lateral de um módulo: capa, dados, aulas (arquivo enviado ou link) e exclusão.
 
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  ArrowDown, ArrowUp, Check, Eye, EyeOff, ImagePlus, Link2, Loader2, Pencil, Plus, Trash2, X,
+  ArrowDown, ArrowUp, Check, Eye, EyeOff, ImagePlus, Link2, Loader2, Pencil, Plus, Trash2, UploadCloud, X,
 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
@@ -15,18 +15,23 @@ import { LessonThumb } from '@/components/aulas/LessonThumb';
 import { cn } from '@/lib/utils';
 import {
   formatLength, parseYouTubeId, videosApi,
-  type VideoLesson, type VideoModule, type VideoSection,
+  type VideoLesson, type VideoModule, type VideoSection, type VideoUpload,
 } from '@/lib/video-lessons';
+import { enqueueUpload, videoFileProblem } from '@/lib/video-upload';
+import { UploadLesson, UploadList } from './LessonUpload';
 import { IconBtn, ghostBtn, inputCls, labelCls } from './manage-ui';
 
 const MAX_COVER = 8 * 1024 * 1024;
 
-export function ModuleEditor({ slug, module, number, sections, demo, onClose, onPatch, onDeleted }: {
+export function ModuleEditor({ slug, module, number, sections, demo, uploadEnabled, uploads, onUploadsChanged, onClose, onPatch, onDeleted }: {
   slug: string;
   module: VideoModule | null;
   number: number;
   sections: VideoSection[];
   demo: boolean;
+  uploadEnabled: boolean;
+  uploads: VideoUpload[];
+  onUploadsChanged: () => void;
   onClose: () => void;
   onPatch: (id: string, patch: Partial<VideoModule>) => void;
   onDeleted: (id: string) => void;
@@ -36,6 +41,7 @@ export function ModuleEditor({ slug, module, number, sections, demo, onClose, on
       <SheetContent side="right" className="w-full overflow-y-auto p-0 sm:max-w-[680px]">
         {module && (
           <EditorBody key={module.id} slug={slug} module={module} number={number} sections={sections} demo={demo}
+            uploadEnabled={uploadEnabled} uploads={uploads} onUploadsChanged={onUploadsChanged}
             onPatch={onPatch} onDeleted={onDeleted} />
         )}
       </SheetContent>
@@ -43,16 +49,20 @@ export function ModuleEditor({ slug, module, number, sections, demo, onClose, on
   );
 }
 
-function EditorBody({ slug, module, number, sections, demo, onPatch, onDeleted }: {
+function EditorBody({ slug, module, number, sections, demo, uploadEnabled, uploads, onUploadsChanged, onPatch, onDeleted }: {
   slug: string;
   module: VideoModule;
   number: number;
   sections: VideoSection[];
   demo: boolean;
+  uploadEnabled: boolean;
+  uploads: VideoUpload[];
+  onUploadsChanged: () => void;
   onPatch: (id: string, patch: Partial<VideoModule>) => void;
   onDeleted: (id: string) => void;
 }) {
   const { org } = useOrg();
+  const [byLink, setByLink] = useState(false);
   const [form, setForm] = useState({
     title: module.title,
     description: module.description ?? '',
@@ -126,7 +136,7 @@ function EditorBody({ slug, module, number, sections, demo, onPatch, onDeleted }
   async function removeModule() {
     if (guard()) return;
     const n = module.lessons.length;
-    if (!window.confirm(`Apagar o módulo "${module.title}"${n ? ` e as ${n} aulas dele` : ''}? O progresso dos alunos nessas aulas também é apagado.`)) return;
+    if (!window.confirm(`Apagar o módulo "${module.title}"${n ? ` e as ${n} aulas dele` : ''}? O progresso dos alunos nessas aulas também é apagado.${uploadEnabled ? ' Os vídeos enviados por aqui também são apagados e não dá para recuperar.' : ''}`)) return;
     try {
       await videosApi.deleteModule(slug, module.id);
       toast.success('Módulo apagado.');
@@ -218,12 +228,24 @@ function EditorBody({ slug, module, number, sections, demo, onPatch, onDeleted }
             {module.total_secs > 0 && <span className="text-[12px] font-semibold text-slate-400">{formatLength(module.total_secs)}</span>}
           </div>
 
-          <AddLesson slug={slug} moduleId={module.id} demo={demo}
-            onAdded={(l) => setLessons([...module.lessons, l])} />
+          {uploadEnabled && <UploadLesson slug={slug} moduleId={module.id} demo={demo} />}
+          {uploadEnabled && (
+            <button type="button" onClick={() => setByLink((x) => !x)} aria-expanded={byLink}
+              className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] font-bold text-slate-500 hover:text-slate-800 dark:text-white/45 dark:hover:text-white/80">
+              <Link2 className="h-3.5 w-3.5" /> {byLink ? 'Fechar link' : 'Adicionar por link'}
+            </button>
+          )}
+          {(!uploadEnabled || byLink) && (
+            <div className={cn(uploadEnabled && 'mt-2')}>
+              <AddLesson slug={slug} moduleId={module.id} demo={demo}
+                onAdded={(l) => setLessons([...module.lessons, l])} />
+            </div>
+          )}
+          {uploadEnabled && <UploadList slug={slug} moduleId={module.id} uploads={uploads} onChanged={onUploadsChanged} />}
 
           <ol className="mt-3 space-y-2">
             {module.lessons.map((l, i) => (
-              <LessonRow key={l.id} slug={slug} lesson={l} n={i + 1} demo={demo}
+              <LessonRow key={l.id} slug={slug} lesson={l} n={i + 1} demo={demo} uploadEnabled={uploadEnabled}
                 canUp={i > 0} canDown={i < module.lessons.length - 1}
                 onMove={async (dir) => {
                   if (guard()) return;
@@ -394,13 +416,30 @@ function AddLesson({ slug, moduleId, demo, onAdded }: {
 
 // ── linha de aula ─────────────────────────────────────────────────────────────
 
-function LessonRow({ slug, lesson, n, demo, canUp, canDown, onMove, onChange, onRemoved }: {
-  slug: string; lesson: VideoLesson; n: number; demo: boolean; canUp: boolean; canDown: boolean;
+function LessonRow({ slug, lesson, n, demo, uploadEnabled, canUp, canDown, onMove, onChange, onRemoved }: {
+  slug: string; lesson: VideoLesson; n: number; demo: boolean; uploadEnabled: boolean; canUp: boolean; canDown: boolean;
   onMove: (dir: -1 | 1) => void; onChange: (patch: Partial<VideoLesson>) => void; onRemoved: () => void;
 }) {
   const { org } = useOrg();
   const [edit, setEdit] = useState<{ title: string; description: string; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  function swapVideo(file: File | undefined) {
+    if (!file) return;
+    if (demo) {
+      toast.info('Na demonstração não dá para editar as aulas.');
+      return;
+    }
+    const problem = videoFileProblem(file);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    enqueueUpload({ slug, moduleId: lesson.module_id, lessonId: lesson.id, title: lesson.title, file });
+    setEdit(null);
+    toast.success('Enviando o novo vídeo. O atual continua no ar até ele ficar pronto.');
+  }
 
   const call = async (fn: () => Promise<void>) => {
     if (demo) {
@@ -437,7 +476,7 @@ function LessonRow({ slug, lesson, n, demo, canUp, canDown, onMove, onChange, on
   });
 
   const remove = () => {
-    if (!window.confirm(`Apagar a aula "${lesson.title}"? O progresso dos alunos nela também é apagado.`)) return;
+    if (!window.confirm(`Apagar a aula "${lesson.title}"? O progresso dos alunos nela também é apagado.${uploadEnabled ? ' Se o vídeo foi enviado por aqui, ele também é apagado e não dá para recuperar.' : ''}`)) return;
     void call(async () => {
       await videosApi.deleteLesson(slug, lesson.id);
       onRemoved();
@@ -446,7 +485,7 @@ function LessonRow({ slug, lesson, n, demo, canUp, canDown, onMove, onChange, on
 
   return (
     <li className={cn('rounded-[16px] bg-white ring-1 ring-slate-200/80 dark:bg-white/[0.03] dark:ring-white/10', !lesson.is_active && 'opacity-60')}>
-      <div className="flex items-center gap-3 p-2.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 p-2.5 sm:flex-nowrap">
         <span className="w-5 shrink-0 text-center text-[12px] font-black tabular-nums text-slate-400">{n}</span>
         <LessonThumb youtubeId={lesson.youtube_id} seed={lesson.id} className="w-[96px] shrink-0 rounded-lg" />
         <div className="min-w-0 flex-1">
@@ -456,7 +495,7 @@ function LessonRow({ slug, lesson, n, demo, canUp, canDown, onMove, onChange, on
             {!lesson.is_active && ' · oculta'}
           </p>
         </div>
-        <div className="flex shrink-0 items-center">
+        <div className="flex w-full shrink-0 items-center justify-end sm:w-auto">
           {busy && <Loader2 className="mr-1 h-4 w-4 animate-spin text-slate-400" />}
           <IconBtn label="Subir" disabled={!canUp || busy} onClick={() => onMove(-1)} small><ArrowUp className="h-3.5 w-3.5" /></IconBtn>
           <IconBtn label="Descer" disabled={!canDown || busy} onClick={() => onMove(1)} small><ArrowDown className="h-3.5 w-3.5" /></IconBtn>
@@ -475,9 +514,19 @@ function LessonRow({ slug, lesson, n, demo, canUp, canDown, onMove, onChange, on
           <input value={edit.title} maxLength={140} onChange={(e) => setEdit({ ...edit, title: e.target.value })} placeholder="Título" className={inputCls} />
           <textarea value={edit.description} rows={2} maxLength={4000} onChange={(e) => setEdit({ ...edit, description: e.target.value })}
             placeholder="Descrição (opcional)" className={cn(inputCls, 'resize-y')} />
-          <input value={edit.url} onChange={(e) => setEdit({ ...edit, url: e.target.value })}
-            placeholder="Trocar o vídeo: cole outro link (opcional)" className={cn(inputCls, 'font-mono text-[13px]')} />
-          <div className="flex justify-end gap-2">
+          {uploadEnabled ? (
+            <input ref={fileRef} type="file" accept="video/*,.mkv" className="hidden"
+              onChange={(e) => { swapVideo(e.target.files?.[0]); e.target.value = ''; }} />
+          ) : (
+            <input value={edit.url} onChange={(e) => setEdit({ ...edit, url: e.target.value })}
+              placeholder="Trocar o vídeo: cole outro link (opcional)" className={cn(inputCls, 'font-mono text-[13px]')} />
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            {uploadEnabled && (
+              <button type="button" onClick={() => fileRef.current?.click()} className={cn(ghostBtn, 'mr-auto')}>
+                <UploadCloud className="h-3.5 w-3.5" /> Trocar vídeo
+              </button>
+            )}
             <button type="button" onClick={() => setEdit(null)} className={ghostBtn}><X className="h-3.5 w-3.5" /> Cancelar</button>
             <BrandButton type="submit" hex={org.brand_primary} disabled={busy || !edit.title.trim()}>
               <Check className="h-4 w-4" /> Salvar
