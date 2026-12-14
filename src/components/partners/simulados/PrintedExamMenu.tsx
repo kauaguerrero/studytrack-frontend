@@ -7,18 +7,21 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, FileText, IdCard } from 'lucide-react';
+import { ChevronDown, FileText, IdCard, FileCheck2, ScrollText } from 'lucide-react';
+
+export type PrintedSingleKind = 'prova' | 'gabarito' | 'gabarito-oficial';
 
 interface Props {
   onDownload: () => void;
+  onDownloadSingle: (kind: PrintedSingleKind) => void;
   onNamedSheets: () => void;
   downloading?: boolean;
   disabled?: boolean;
 }
 
-export function PrintedExamMenu({ onDownload, onNamedSheets, downloading = false, disabled = false }: Props) {
+export function PrintedExamMenu({ onDownload, onDownloadSingle, onNamedSheets, downloading = false, disabled = false }: Props) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -47,7 +50,19 @@ export function PrintedExamMenu({ onDownload, onNamedSheets, downloading = false
 
   function toggle() {
     const r = btnRef.current?.getBoundingClientRect();
-    if (r) setPos({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) });
+    if (r) {
+      const margin = 8;
+      const width = Math.min(288, window.innerWidth - margin * 2);
+      // Ancora pela direita do botão, mas clampa dentro da viewport: numa
+      // tela estreita, ancorar só por `right` deixava a borda esquerda do
+      // menu (w-72 = 288px) sair da tela quando o botão não está colado
+      // na ponta direita do viewport (texto cortado no mobile).
+      const left = Math.min(
+        Math.max(r.right - width, margin),
+        window.innerWidth - width - margin,
+      );
+      setPos({ top: r.bottom + 6, left, width });
+    }
     setOpen((v) => !v);
   }
 
@@ -75,8 +90,8 @@ export function PrintedExamMenu({ onDownload, onNamedSheets, downloading = false
         <div
           ref={menuRef}
           role="menu"
-          className="fixed z-50 w-72 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-white/10 dark:bg-slate-900"
-          style={{ top: pos.top, right: pos.right }}
+          className="fixed z-50 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-white/10 dark:bg-slate-900"
+          style={{ top: pos.top, left: pos.left, width: pos.width }}
         >
           <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onDownload(); }}>
             <FileText className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
@@ -91,6 +106,22 @@ export function PrintedExamMenu({ onDownload, onNamedSheets, downloading = false
               <span className="block text-sm font-semibold text-slate-800 dark:text-white">Provas e cartões com nome</span>
               <span className="block text-xs text-slate-500 dark:text-white/50">Cadastre os candidatos e baixe prova e cartão com o nome de cada um, ou a lista de presença</span>
             </span>
+          </button>
+          <div className="my-1 border-t border-slate-100 dark:border-white/10" />
+          <p className="px-3 pb-1 pt-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-white/40">
+            Ou baixe um PDF avulso
+          </p>
+          <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onDownloadSingle('prova'); }}>
+            <FileText className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+            <span className="block text-sm text-slate-700 dark:text-white/80">Só a prova</span>
+          </button>
+          <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onDownloadSingle('gabarito'); }}>
+            <ScrollText className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+            <span className="block text-sm text-slate-700 dark:text-white/80">Só o gabarito em branco</span>
+          </button>
+          <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onDownloadSingle('gabarito-oficial'); }}>
+            <FileCheck2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+            <span className="block text-sm text-slate-700 dark:text-white/80">Só o gabarito oficial</span>
           </button>
         </div>,
         document.body,
