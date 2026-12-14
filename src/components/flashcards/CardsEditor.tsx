@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { FileSpreadsheet, Loader2, Plus, Trash2 } from 'lucide-react';
 import { parseCardsCsv, type CardDraft, type RejectedRow } from '@/lib/flashcards';
 import { FLASHCARDS_TEMPLATE, downloadCsvTemplate } from '@/lib/csv-template';
+import { SHEET_ACCEPT } from '@/lib/sheet-file';
 
 const inputCls =
   'w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
@@ -56,9 +57,9 @@ export function CardsEditor({ slug, csvPath, cards, onChange }: {
           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 dark:border-white/10 dark:text-white/80">
           <Plus className="h-3.5 w-3.5" /> Cartão
         </button>
-        <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" aria-label="Planilha de cartões"
+        <input ref={fileRef} type="file" accept={SHEET_ACCEPT} className="hidden" aria-label="Planilha de cartões"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void importCsv(f); }} />
-        <button type="button" onClick={() => fileRef.current?.click()} disabled={importing} title="Colunas: frente; verso"
+        <button type="button" onClick={() => fileRef.current?.click()} disabled={importing} title="Excel ou CSV. Colunas: frente e verso"
           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-50 dark:border-white/10 dark:text-white/80">
           {importing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5" />} Importar planilha
         </button>

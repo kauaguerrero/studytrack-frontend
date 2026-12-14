@@ -14,6 +14,7 @@ import {
   type SchedulePreview,
 } from '@/lib/schedule-import';
 import { cn } from '@/lib/utils';
+import { EXCEL_ACCEPT, isExcelFile } from '@/lib/sheet-file';
 
 const field = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-slate-950 dark:text-slate-100';
 const title = 'text-[13px] font-bold text-slate-800 dark:text-white/85';
@@ -50,13 +51,13 @@ export function ScheduleImportSheet({ open, onOpenChange, slug, classes, classId
   async function read(file: File | undefined) {
     if (!file || busy) return;
     setError(null); setConflicts(0); setPreview(null); setFixes({});
-    if (!/\.xlsx$/i.test(file.name)) { setError('Envie a planilha modelo em Excel (.xlsx).'); return; }
+    if (!isExcelFile(file.name)) { setError('Envie a planilha modelo em Excel (.xlsx ou .xls).'); return; }
     setBusy('read');
     try {
       setPreview(await readSpreadsheet(slug, file));
       setFileName(file.name);
       if (!name.trim()) {
-        const base = file.name.replace(/\.xlsx$/i, '').replace(/[-_]+/g, ' ').replace(/\s*\(\d+\)$/, '').trim();
+        const base = file.name.replace(/\.xlsx?$/i, '').replace(/[-_]+/g, ' ').replace(/\s*\(\d+\)$/, '').trim();
         if (!/^modelo grade de horarios/i.test(base)) setName(base.slice(0, 120));
       }
     } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
@@ -117,9 +118,9 @@ export function ScheduleImportSheet({ open, onOpenChange, slug, classes, classId
               {busy === 'read' ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
                 : preview ? <FileSpreadsheet className="h-5 w-5 text-emerald-600" /> : <Upload className="h-5 w-5 text-slate-400" />}
               <span className="text-[13.5px] font-bold text-slate-800 dark:text-white/85">{busy === 'read' ? 'Lendo a planilha…' : preview ? fileName : 'Escolher planilha'}</span>
-              <span className={hint}>{preview ? 'Clique para trocar o arquivo' : 'Clique ou arraste o arquivo .xlsx'}</span>
+              <span className={hint}>{preview ? 'Clique para trocar o arquivo' : 'Clique ou arraste o arquivo do Excel'}</span>
             </button>
-            <input ref={input} type="file" accept=".xlsx" className="hidden" aria-label="Planilha da grade"
+            <input ref={input} type="file" accept={EXCEL_ACCEPT} className="hidden" aria-label="Planilha da grade"
               onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
           </section>
 

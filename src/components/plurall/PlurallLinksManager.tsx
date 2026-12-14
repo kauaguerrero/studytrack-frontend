@@ -15,6 +15,7 @@ import {
   type ApplyResult, type CatalogDiscipline, downloadPlurallSheet, isValidPlurallUrl, linkKey, plurallApi, uploadPlurallSheet,
 } from '@/lib/plurall-results';
 import { cn } from '@/lib/utils';
+import { EXCEL_ACCEPT } from '@/lib/sheet-file';
 
 const SUBJECT_COLORS: Record<string, string> = {
   'Matemática': '#2563eb', 'Língua Portuguesa': '#9333ea', 'Literatura': '#a855f7', 'Inglês': '#7c3aed',
@@ -139,7 +140,7 @@ export function PlurallLinksManager() {
           style={{ background: 'var(--brand-primary)' }}>
           {busy === 'upload' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Importar planilha
         </button>
-        <input ref={fileRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden
+        <input ref={fileRef} type="file" accept={EXCEL_ACCEPT} hidden
           aria-label="Planilha preenchida" onChange={(e) => void upload(e.target.files?.[0])} />
       </>}
     >
