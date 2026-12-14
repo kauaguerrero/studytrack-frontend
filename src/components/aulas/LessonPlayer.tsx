@@ -8,12 +8,14 @@
 //   * uma camada transparente por cima recebe todo clique/toque — o mouse nunca
 //     chega ao iframe (sem hover do YouTube, sem menu do botão direito);
 //   * capa, tela de fim e controles são nossos (cor da escola).
+// No celular: um toque mostra/esconde os controles, dois toques nas laterais
+// saltam 10s, e virar o aparelho entra/sai da tela cheia.
 // Não é proteção: o ID do vídeo continua na página. É acabamento.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FastForward, Gauge, Loader2, Maximize, Minimize, Pause, Play, RotateCcw, Rewind,
-  SkipForward, Volume1, Volume2, VolumeX, AlertTriangle,
+  SkipForward, Volume1, Volume2, VolumeX, AlertTriangle, X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatClock, ytThumb } from '@/lib/video-lessons';
@@ -58,6 +60,9 @@ const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const VOL_KEY = 'studytrack:aulas:volume';
 const RATE_KEY = 'studytrack:aulas:rate';
 const CROP = 60; // px escondidos em cima e embaixo
+/** Celular deitado (tablet deitado tem altura de sobra e fica de fora). */
+const PHONE_LANDSCAPE = '(orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
+const PHONE_PORTRAIT = '(orientation: portrait) and (max-width: 500px) and (pointer: coarse)';
 
 function readNum(key: string, fallback: number): number {
   try {
@@ -104,6 +109,7 @@ export function LessonPlayer({
   const hideRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clickRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastReportRef = useRef(0);
+  const touchRef = useRef(false); // o último toque foi com o dedo?
   const cbRef = useRef({ onProgress, onEnded });
   cbRef.current = { onProgress, onEnded };
 
@@ -119,11 +125,13 @@ export function LessonPlayer({
   const [rateOpen, setRateOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [pseudoFull, setPseudoFull] = useState(false);
+  const [portrait, setPortrait] = useState(false);
+  const [drag, setDrag] = useState<number | null>(null);
   const [controls, setControls] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [needsTap, setNeedsTap] = useState(false);
   const [hover, setHover] = useState<{ x: number; t: number } | null>(null);
-  const [flash, setFlash] = useState<{ key: number; icon: 'play' | 'pause' | 'back' | 'fwd' } | null>(null);
+  const [flash, setFlash] = useState<{ key: number; icon: 'play' | 'pause' | 'back' | 'fwd'; side?: boolean } | null>(null);
 
   const playing = state === ST.PLAYING || state === ST.BUFFERING;
   const ended = state === ST.ENDED;
@@ -261,7 +269,10 @@ export function LessonPlayer({
   const showControls = useCallback(() => {
     setControls(true);
     if (hideRef.current) clearTimeout(hideRef.current);
-    hideRef.current = setTimeout(() => setControls(false), 2600);
+    hideRef.current = setTimeout(() => {
+      setControls(false);
+      setRateOpen(false);
+    }, touchRef.current ? 3500 : 2600);
   }, []);
 
   useEffect(() => {
@@ -311,7 +322,7 @@ export function LessonPlayer({
     const p = playerRef.current;
     if (!p?.getCurrentTime) return;
     seek((p.getCurrentTime() || 0) + delta);
-    setFlash({ key: Date.now(), icon: delta < 0 ? 'back' : 'fwd' });
+    setFlash({ key: Date.now(), icon: delta < 0 ? 'back' : 'fwd', side: touchRef.current });
   }, [seek]);
 
   const setVol = useCallback((v: number) => {
@@ -354,6 +365,7 @@ export function LessonPlayer({
   const toggleFullscreen = useCallback(() => {
     const el = rootRef.current;
     if (!el) return;
+    setRateOpen(false);
     if (document.fullscreenElement) {
       void document.exitFullscreen();
       return;
@@ -363,7 +375,11 @@ export function LessonPlayer({
       return;
     }
     if (el.requestFullscreen) {
-      el.requestFullscreen().catch(() => setPseudoFull(true));
+      el.requestFullscreen().then(() => {
+        // Android: já abre deitado; onde não dá para travar (desktop), segue como está
+        const o = window.screen.orientation as (ScreenOrientation & { lock?: (t: string) => Promise<void> }) | undefined;
+        if (touchRef.current) o?.lock?.('landscape').catch(() => {});
+      }).catch(() => setPseudoFull(true));
     } else {
       setPseudoFull(true);
     }
@@ -373,10 +389,51 @@ export function LessonPlayer({
     if (!pseudoFull) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    // O player não pode mudar de lugar no DOM (o iframe recarregaria), então quem sobe são os
+    // ancestrais com z-index: senão o topo e a barra inferior do portal ficam por cima do vídeo.
+    const lifted: [HTMLElement, string][] = [];
+    for (let el = rootRef.current?.parentElement; el && el !== document.body; el = el.parentElement) {
+      if (getComputedStyle(el).zIndex === 'auto') continue;
+      lifted.push([el, el.style.zIndex]);
+      el.style.zIndex = '200';
+    }
     return () => {
       document.body.style.overflow = prev;
+      lifted.forEach(([el, z]) => { el.style.zIndex = z; });
     };
   }, [pseudoFull]);
+
+  // celular: deitou tocando = tela cheia; voltou a ficar em pé = sai dela
+  useEffect(() => {
+    const land = window.matchMedia(PHONE_LANDSCAPE);
+    const port = window.matchMedia(PHONE_PORTRAIT);
+    const enter = () => {
+      if (land.matches && started && !document.fullscreenElement) setPseudoFull(true);
+    };
+    const onLand = () => {
+      if (land.matches) enter();
+      else setPseudoFull(false);
+    };
+    const onPort = () => setPortrait(port.matches);
+    enter();
+    onPort();
+    land.addEventListener('change', onLand);
+    port.addEventListener('change', onPort);
+    return () => {
+      land.removeEventListener('change', onLand);
+      port.removeEventListener('change', onPort);
+    };
+  }, [started]);
+
+  // iPhone em pé não tem tela cheia nativa: gira o player para o vídeo ocupar a tela
+  const rotated = pseudoFull && portrait;
+
+  /** Posição (0–1) do ponteiro ao longo da largura do elemento, mesmo com o player girado. */
+  const along = (el: Element, e: { clientX: number; clientY: number }) => {
+    const r = el.getBoundingClientRect();
+    const f = rotated ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
+    return Math.max(0, Math.min(1, f));
+  };
 
   // teclado (com o player em foco)
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -401,9 +458,32 @@ export function LessonPlayer({
     }
   };
 
-  // clique simples = play/pausa; duplo = tela cheia
-  const onSurfaceClick = () => {
+  // dedo: um toque mostra/esconde os controles; dois nas laterais saltam 10s
+  const onSurfaceTap = (e: React.MouseEvent) => {
+    const f = along(e.currentTarget, e);
+    if (clickRef.current) {
+      clearTimeout(clickRef.current);
+      clickRef.current = null;
+      if (started && !ended && (f < 0.4 || f > 0.6)) skip(f < 0.4 ? -10 : 10);
+      showControls();
+      return;
+    }
+    const wasVisible = controls;
+    if (!wasVisible) showControls();
+    clickRef.current = setTimeout(() => {
+      clickRef.current = null;
+      setRateOpen(false);
+      if (wasVisible && playing) setControls(false);
+    }, 280);
+  };
+
+  // mouse: clique simples = play/pausa; duplo = tela cheia
+  const onSurfaceClick = (e: React.MouseEvent) => {
     if (!ready || error) return;
+    if (touchRef.current) {
+      onSurfaceTap(e);
+      return;
+    }
     if (clickRef.current) {
       clearTimeout(clickRef.current);
       clickRef.current = null;
@@ -416,7 +496,8 @@ export function LessonPlayer({
     }, 220);
   };
 
-  const pct = duration ? (current / duration) * 100 : 0;
+  const shown = drag ?? current;
+  const pct = duration ? (shown / duration) * 100 : 0;
   const posterSrc = poster ?? (youtubeId ? ytThumb(youtubeId, 'hq') : '');
   const VolIcon = muted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
   const isFull = fullscreen || pseudoFull;
@@ -428,25 +509,37 @@ export function LessonPlayer({
       role="region"
       aria-label={`Player da aula: ${title}`}
       onKeyDown={onKeyDown}
-      onMouseMove={() => playing && showControls()}
-      onMouseLeave={() => playing && setControls(false)}
+      onPointerDownCapture={(e) => { touchRef.current = e.pointerType === 'touch'; }}
+      // o toque também dispara eventos de mouse simulados: só o mouse de verdade conta aqui
+      onMouseMove={() => playing && !touchRef.current && showControls()}
+      onMouseLeave={() => playing && !touchRef.current && setControls(false)}
       onContextMenu={(e) => e.preventDefault()}
       className={cn(
-        'group/player relative select-none overflow-hidden bg-black outline-none',
+        'group/player select-none overflow-hidden bg-black outline-none [container-type:size]',
         'focus-visible:ring-4 focus-visible:ring-[color:var(--brand-accent)]',
-        pseudoFull ? 'fixed inset-0 z-[200] rounded-none' : 'aspect-video w-full rounded-[18px]',
+        pseudoFull
+          ? cn('fixed z-[200] !m-0 touch-none rounded-none', rotated
+            ? 'left-0 top-0 h-[100dvw] w-[100dvh] origin-top-left [transform:translateX(100dvw)_rotate(90deg)]'
+            : 'inset-0')
+          : 'relative aspect-video w-full touch-manipulation rounded-[18px]',
         fullscreen && 'rounded-none',
         playing && !controls && 'cursor-none',
         className,
       )}
       style={{ ['--player-accent' as string]: accent }}
     >
-      {/* vídeo recortado */}
+      {/* vídeo recortado, sempre numa moldura 16:9: em tela mais larga que isso (celular
+          deitado), sem a moldura o recorte comeria o próprio vídeo */}
       <div
-        ref={mountRef}
-        className={cn('absolute inset-x-0 [&_iframe]:h-full [&_iframe]:w-full', needsTap ? 'z-30' : 'pointer-events-none')}
-        style={{ top: -CROP, height: `calc(100% + ${CROP * 2}px)` }}
-      />
+        className={cn('absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden', needsTap ? 'z-30' : 'pointer-events-none')}
+        style={{ width: 'min(100cqw, 177.78cqh)', height: 'min(100cqh, 56.25cqw)' }}
+      >
+        <div
+          ref={mountRef}
+          className="absolute inset-x-0 [&_iframe]:h-full [&_iframe]:w-full"
+          style={{ top: -CROP, height: `calc(100% + ${CROP * 2}px)` }}
+        />
+      </div>
 
       {/* superfície de clique (o mouse nunca toca o iframe) */}
       {!needsTap && <div className="absolute inset-0 z-10" onClick={onSurfaceClick} aria-hidden />}
@@ -494,7 +587,8 @@ export function LessonPlayer({
 
       {/* ícone que pisca no play/pausa/salto */}
       {flash && (
-        <div key={flash.key} className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+        <div key={flash.key} className={cn('pointer-events-none absolute inset-0 z-20 flex items-center',
+          !flash.side ? 'justify-center [@media(pointer:coarse)]:hidden' : flash.icon === 'back' ? 'justify-start pl-[6%]' : 'justify-end pr-[6%]')}>
           <span className="flex h-16 w-16 animate-[player-flash_.55s_ease-out_forwards] items-center justify-center rounded-full bg-black/50 text-white">
             {flash.icon === 'play' && <Play className="ml-1 h-7 w-7 fill-white" />}
             {flash.icon === 'pause' && <Pause className="h-7 w-7 fill-white" />}
@@ -551,47 +645,58 @@ export function LessonPlayer({
       {started && !ended && !error && !needsTap && (
         <div
           className={cn(
-            'absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3 pb-2.5 pt-14 transition-opacity duration-300 sm:px-4 sm:pb-3',
-            controls ? 'opacity-100' : 'pointer-events-none opacity-0',
+            'pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3 pb-2.5 pt-14 transition-[opacity,visibility] duration-300 sm:px-4 sm:pb-3 [&>*]:pointer-events-auto',
+            controls ? 'opacity-100' : 'invisible opacity-0',
           )}
-          onClick={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); if (playing) showControls(); }}
         >
           {/* linha do tempo */}
           <div
-            className="group/seek relative flex h-4 cursor-pointer items-center"
+            className="group/seek relative flex h-4 cursor-pointer touch-none items-center [@media(pointer:coarse)]:h-7"
             onMouseMove={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              const x = Math.max(0, Math.min(r.width, e.clientX - r.left));
-              setHover({ x, t: duration ? (x / r.width) * duration : 0 });
+              if (touchRef.current) return;
+              const f = along(e.currentTarget, e);
+              setHover({ x: f * e.currentTarget.offsetWidth, t: f * duration });
             }}
             onMouseLeave={() => setHover(null)}
             onPointerDown={(e) => {
               const bar = e.currentTarget;
-              const r = bar.getBoundingClientRect();
-              const at = (cx: number) => (Math.max(0, Math.min(r.width, cx - r.left)) / r.width) * duration;
-              seek(at(e.clientX));
+              if (!duration) return;
+              // arrastando só a barra anda; o vídeo pula uma vez, ao soltar
+              let to = along(bar, e) * duration;
+              const preview = () => {
+                setDrag(to);
+                if (touchRef.current) setHover({ x: (to / duration) * bar.offsetWidth, t: to });
+                if (playing) showControls();
+              };
+              preview();
               bar.setPointerCapture(e.pointerId);
-              const move = (ev: PointerEvent) => seek(at(ev.clientX));
-              const up = () => {
+              const move = (ev: PointerEvent) => { to = along(bar, ev) * duration; preview(); };
+              const stop = (ev: PointerEvent) => {
                 bar.removeEventListener('pointermove', move);
-                bar.removeEventListener('pointerup', up);
+                bar.removeEventListener('pointerup', stop);
+                bar.removeEventListener('pointercancel', stop);
+                if (ev.type === 'pointerup') seek(to);
+                setDrag(null);
+                if (touchRef.current) setHover(null);
               };
               bar.addEventListener('pointermove', move);
-              bar.addEventListener('pointerup', up);
+              bar.addEventListener('pointerup', stop);
+              bar.addEventListener('pointercancel', stop);
             }}
             role="slider"
             aria-label="Posição do vídeo"
             aria-valuemin={0}
             aria-valuemax={Math.round(duration)}
-            aria-valuenow={Math.round(current)}
-            aria-valuetext={`${formatClock(current)} de ${formatClock(duration)}`}
+            aria-valuenow={Math.round(shown)}
+            aria-valuetext={`${formatClock(shown)} de ${formatClock(duration)}`}
           >
             <div className="relative h-[4px] w-full overflow-hidden rounded-full bg-white/25 transition-[height] duration-150 group-hover/seek:h-[6px]">
               <div className="absolute inset-y-0 left-0 bg-white/35" style={{ width: `${buffered * 100}%` }} />
               <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${pct}%`, background: accent }} />
             </div>
             <span
-              className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 scale-0 rounded-full shadow transition-transform duration-150 group-hover/seek:scale-100"
+              className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 scale-0 rounded-full shadow transition-transform duration-150 group-hover/seek:scale-100 [@media(pointer:coarse)]:scale-100"
               style={{ left: `${pct}%`, background: accent }}
             />
             {hover && (
@@ -602,7 +707,9 @@ export function LessonPlayer({
             )}
           </div>
 
-          <div className="mt-1.5 flex items-center gap-0.5 text-white sm:gap-1">
+          <div className="mt-1.5 flex items-center gap-0.5 text-white sm:gap-1 [@media(pointer:coarse)]:mt-0">
+            {/* no celular estes três ficam grandes, no centro do vídeo */}
+            <div className="flex items-center gap-0.5 sm:gap-1 [@media(pointer:coarse)]:hidden">
             <CtrlButton label={playing ? 'Pausar (K)' : 'Assistir (K)'} onClick={toggle}>
               {playing ? <Pause className="h-[22px] w-[22px] fill-white" /> : <Play className="h-[22px] w-[22px] fill-white" />}
             </CtrlButton>
@@ -612,8 +719,9 @@ export function LessonPlayer({
             <CtrlButton label="Avançar 10s (L)" onClick={() => skip(10)}>
               <span className="relative flex items-center justify-center"><RotateCcw className="h-5 w-5 -scale-x-100" /><span className="absolute text-[7px] font-black">10</span></span>
             </CtrlButton>
+            </div>
 
-            <div className="group/vol hidden items-center sm:flex">
+            <div className="group/vol hidden items-center sm:flex [@media(pointer:coarse)]:hidden">
               <CtrlButton label="Som (M)" onClick={toggleMute}><VolIcon className="h-5 w-5" /></CtrlButton>
               <input
                 type="range" min={0} max={100} step={1}
@@ -626,7 +734,7 @@ export function LessonPlayer({
             </div>
 
             <span className="ml-1.5 text-[12px] font-semibold tabular-nums text-white/90 sm:text-[13px]">
-              {formatClock(current)} <span className="text-white/50">/ {formatClock(duration)}</span>
+              {formatClock(shown)} <span className="text-white/50">/ {formatClock(duration)}</span>
             </span>
 
             <div className="relative ml-auto">
@@ -634,10 +742,10 @@ export function LessonPlayer({
                 <span className="flex items-center gap-1 text-[12px] font-extrabold"><Gauge className="h-[18px] w-[18px]" />{rate === 1 ? '1x' : `${rate}x`}</span>
               </CtrlButton>
               {rateOpen && (
-                <div className="absolute bottom-11 right-0 min-w-[112px] overflow-hidden rounded-xl bg-slate-900/95 p-1 shadow-2xl ring-1 ring-white/10 backdrop-blur">
+                <div className="absolute bottom-11 right-0 min-w-[112px] overflow-hidden [@media(pointer:coarse)]:grid [@media(pointer:coarse)]:w-[252px] [@media(pointer:coarse)]:grid-cols-3 rounded-xl bg-slate-900/95 p-1 shadow-2xl ring-1 ring-white/10 backdrop-blur">
                   {RATES.map((r) => (
                     <button key={r} type="button" onClick={() => changeRate(r)}
-                      className={cn('flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-[13px] font-bold transition-colors hover:bg-white/10',
+                      className={cn('flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-[13px] font-bold transition-colors hover:bg-white/10 [@media(pointer:coarse)]:py-2.5',
                         r === rate ? 'text-white' : 'text-white/70')}>
                       {r === 1 ? 'Normal' : `${r}x`}
                       {r === rate && <span className="h-1.5 w-1.5 rounded-full" style={{ background: accent }} />}
@@ -653,13 +761,53 @@ export function LessonPlayer({
         </div>
       )}
 
+      {/* celular: controles grandes no centro */}
+      {started && !ended && !error && !needsTap && (
+        <div
+          className={cn(
+            'pointer-events-none absolute inset-0 z-20 hidden items-center justify-center gap-[clamp(28px,9cqw,72px)] transition-[opacity,visibility] duration-200 [@media(pointer:coarse)]:flex [&>*]:pointer-events-auto',
+            !isFull && 'pb-9',
+            controls && drag === null && !rateOpen ? 'opacity-100' : 'invisible opacity-0',
+          )}
+        >
+          <TouchButton label="Voltar 10 segundos" onClick={() => { skip(-10); showControls(); }}>
+            <RotateCcw className="h-7 w-7" /><span className="absolute text-[9px] font-black">10</span>
+          </TouchButton>
+          <TouchButton big label={playing ? 'Pausar' : 'Assistir'} onClick={toggle}>
+            {state === ST.BUFFERING ? null
+              : playing ? <Pause className="h-7 w-7 fill-white" /> : <Play className="ml-1 h-7 w-7 fill-white" />}
+          </TouchButton>
+          <TouchButton label="Avançar 10 segundos" onClick={() => { skip(10); showControls(); }}>
+            <RotateCcw className="h-7 w-7 -scale-x-100" /><span className="absolute text-[9px] font-black">10</span>
+          </TouchButton>
+        </div>
+      )}
+
+      {/* sair da tela cheia: sempre à mão, inclusive na capa, no fim e no erro */}
+      {isFull && (controls || !playing) && (
+        <button type="button" onClick={toggleFullscreen} aria-label="Sair da tela cheia" title="Sair da tela cheia"
+          className="absolute right-3 top-3 z-50 flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80">
+          <X className="h-5 w-5" />
+        </button>
+      )}
+
       {/* pausado: título discreto em cima (cobre o que sobrar do YouTube) */}
       {started && state === ST.PAUSED && !error && (
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/70 to-transparent px-4 pb-10 pt-3">
+        <div className={cn('pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/70 to-transparent px-4 pb-10 pt-3', isFull && 'pr-16 pt-5')}>
           <p className="line-clamp-1 text-[13px] font-bold text-white/90 sm:text-[15px]">{title}</p>
         </div>
       )}
     </div>
+  );
+}
+
+function TouchButton({ label, onClick, big, children }: { label: string; onClick: () => void; big?: boolean; children: React.ReactNode }) {
+  return (
+    <button type="button" aria-label={label} onClick={onClick}
+      className={cn('relative flex items-center justify-center rounded-full bg-black/45 text-white transition-transform active:scale-90',
+        big ? 'h-[60px] w-[60px]' : 'h-12 w-12')}>
+      {children}
+    </button>
   );
 }
 

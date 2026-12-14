@@ -49,7 +49,8 @@ export function ModuleWatch({ slug, module, number, sectionTitle, backHref, onLe
   const go = useCallback((l: VideoLesson, play = false) => {
     setAutoPlay(play);
     router.replace(`?aula=${l.id}`, { scroll: false });
-    if (window.innerWidth < 1024) window.scrollTo({ top: 0, behavior: 'smooth' });
+    // quem rola é o <main> do portal, não a janela
+    if (window.innerWidth < 1024) document.querySelector('.partner-main')?.scrollTo({ top: 0, behavior: 'smooth' });
   }, [router]);
 
   const onProgress = useCallback(async (pct: number, duration: number) => {
@@ -332,7 +333,7 @@ function LessonTabs({ slug, lesson }: { slug: string; lesson: VideoLesson }) {
               <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2}
                 onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) add(); }}
                 placeholder="Anote o que quiser lembrar desta aula…"
-                className="min-h-[64px] w-full flex-1 resize-y rounded-xl bg-slate-50 px-3 py-2 text-[14px] text-slate-700 outline-none ring-1 ring-slate-200 transition focus:ring-2 focus:ring-[color:var(--brand-primary)] dark:bg-white/5 dark:text-white/85 dark:ring-white/10" />
+                className="min-h-[64px] w-full flex-1 resize-y rounded-xl bg-slate-50 px-3 py-2 text-[16px] text-slate-700 outline-none sm:text-[14px] ring-1 ring-slate-200 transition focus:ring-2 focus:ring-[color:var(--brand-primary)] dark:bg-white/5 dark:text-white/85 dark:ring-white/10" />
               <button type="button" onClick={add} disabled={!draft.trim()}
                 className="shrink-0 rounded-full bg-slate-900 px-4 py-2 text-[13px] font-extrabold text-white transition-opacity disabled:opacity-40 dark:bg-white dark:text-slate-900">
                 Salvar
@@ -344,7 +345,7 @@ function LessonTabs({ slug, lesson }: { slug: string; lesson: VideoLesson }) {
                 <p className="min-w-0 flex-1 whitespace-pre-wrap text-[14px] text-slate-700 dark:text-white/80">{n.text}</p>
                 <button type="button" aria-label="Apagar anotação"
                   onClick={() => persist({ ...notes, [lesson.id]: mine.filter((x) => x.id !== n.id) })}
-                  className="rounded-md p-1 text-slate-400 opacity-0 transition-opacity hover:text-rose-500 group-hover/note:opacity-100 focus:opacity-100">
+                  className="rounded-md p-1 text-slate-400 opacity-0 transition-opacity [@media(pointer:coarse)]:p-2.5 [@media(pointer:coarse)]:opacity-100 hover:text-rose-500 group-hover/note:opacity-100 focus:opacity-100">
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>

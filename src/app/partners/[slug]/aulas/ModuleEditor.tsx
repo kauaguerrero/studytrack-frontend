@@ -8,7 +8,7 @@ import {
   ArrowDown, ArrowUp, Check, Eye, EyeOff, ImagePlus, Link2, Loader2, Pencil, Plus, Trash2, UploadCloud, X,
 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { BrandButton } from '@/components/partners/founder-ui';
 import { ModuleCover } from '@/components/aulas/ModuleCover';
 import { LessonThumb } from '@/components/aulas/LessonThumb';
@@ -38,7 +38,8 @@ export function ModuleEditor({ slug, module, number, sections, demo, uploadEnabl
 }) {
   return (
     <Sheet open={Boolean(module)} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full overflow-y-auto p-0 sm:max-w-[680px]">
+      {/* O X padrão do Sheet ficaria atrás do cabeçalho fixo; o daqui vai dentro dele. */}
+      <SheetContent side="right" className="w-full overflow-y-auto p-0 sm:max-w-[680px] [&>button]:hidden">
         {module && (
           <EditorBody key={module.id} slug={slug} module={module} number={number} sections={sections} demo={demo}
             uploadEnabled={uploadEnabled} uploads={uploads} onUploadsChanged={onUploadsChanged}
@@ -155,9 +156,13 @@ function EditorBody({ slug, module, number, sections, demo, uploadEnabled, uploa
 
   return (
     <div className="flex min-h-full flex-col">
-      <div className="sticky top-0 z-10 border-b border-slate-100 bg-white/95 px-6 py-4 pr-16 backdrop-blur dark:border-white/10 dark:bg-slate-900/95">
+      <div className="sticky top-0 z-10 border-b border-slate-100 bg-white/95 px-6 py-4 pr-20 backdrop-blur dark:border-white/10 dark:bg-slate-900/95">
         <SheetTitle className="font-display text-xl font-black">Editar módulo</SheetTitle>
         <SheetDescription className="text-[13px]">Capa, informações e aulas. O aluno só vê módulos visíveis e com pelo menos uma aula.</SheetDescription>
+        <SheetClose aria-label="Fechar" title="Fechar"
+          className="absolute right-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-slate-100 text-slate-600 outline-none transition-colors hover:bg-slate-200 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] dark:bg-white/10 dark:text-white/70 dark:hover:bg-white/20 dark:hover:text-white">
+          <X className="h-5 w-5" />
+        </SheetClose>
       </div>
 
       <div className="flex-1 space-y-7 px-6 py-6">
