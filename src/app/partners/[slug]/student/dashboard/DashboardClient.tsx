@@ -325,7 +325,7 @@ export function DashboardClient({
   const [effectiveCurrentStreak, setEffectiveCurrentStreak] = useState(currentStreak);
   const [activityFeed, setActivityFeed] = useState<FeedItem[]>([]);
   const [feedLoading, setFeedLoading] = useState(true);
-  const [lastActivity, setLastActivity] = useState<{ type: 'question' | 'simulado' | 'essay' | null; subject: string | null }>({ type: null, subject: null });
+  const [lastActivity, setLastActivity] = useState<{ type: 'question' | 'simulado' | 'essay' | 'video' | null; subject: string | null; moduleId?: string | null; lessonId?: string | null }>({ type: null, subject: null });
   const [kpis, setKpis] = useState<DashboardKpis | null>(null);
   // Cronograma Inteligente: quando o aluno tem plano, o CTA do hero vira
   // "Continuar cronograma" e abre a decisão única (banco × simulado / revisão).
@@ -412,7 +412,7 @@ export function DashboardClient({
         headers: { Authorization: `Bearer ${session.access_token}` },
       })
         .then((r) => r.ok ? r.json() : null)
-        .then((data) => { if (data) setLastActivity({ type: data.type ?? null, subject: data.subject ?? null }); })
+        .then((data) => { if (data) setLastActivity({ type: data.type ?? null, subject: data.subject ?? null, moduleId: data.module_id ?? null, lessonId: data.lesson_id ?? null }); })
         .catch(() => {});
 
       fetch(`${api}/api/student/analytics/dashboard-kpis`, {
@@ -428,9 +428,11 @@ export function DashboardClient({
     ? `/partners/${slug}/student/simulado`
     : lastActivity.type === 'essay'
       ? `/partners/${slug}/student/redacoes`
-      : lastActivity.type === 'question' && lastActivity.subject
-        ? `/partners/${slug}/student/banco-de-questoes?subject=${encodeURIComponent(lastActivity.subject)}`
-        : `/partners/${slug}/student/banco-de-questoes`;
+      : lastActivity.type === 'video' && lastActivity.moduleId
+        ? `/partners/${slug}/student/aulas/${lastActivity.moduleId}${lastActivity.lessonId ? `?aula=${lastActivity.lessonId}` : ''}`
+        : lastActivity.type === 'question' && lastActivity.subject
+          ? `/partners/${slug}/student/banco-de-questoes?subject=${encodeURIComponent(lastActivity.subject)}`
+          : `/partners/${slug}/student/banco-de-questoes`;
 
   // Estágio de evolução do foguinho + progresso até o próximo estágio.
   const streakStage = getStreakStage(effectiveCurrentStreak);

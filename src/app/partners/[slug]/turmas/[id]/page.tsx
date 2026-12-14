@@ -96,7 +96,7 @@ export default function TurmaPage() {
   );
 }
 
-type Tab = 'grade' | 'faltas' | 'boletim';
+type Tab = 'grade' | 'faltas' | 'boletim' | 'modulos';
 
 function TurmaInner() {
   const classesFetch = useClassesApi(productionclassesFetch);
@@ -107,7 +107,7 @@ function TurmaInner() {
   const router = useRouter();
   const fundamental = (org.focus_areas ?? []).includes('fundamental');
   const aba = params.get('aba');
-  const tab: Tab = aba === 'faltas' ? 'faltas' : aba === 'boletim' && fundamental ? 'boletim' : 'grade';
+  const tab: Tab = aba === 'faltas' ? 'faltas' : aba === 'boletim' && fundamental ? 'boletim' : aba === 'modulos' ? 'modulos' : 'grade';
   const [classes, setClasses] = useState<OrgClass[]>([]);
   const klass = classes.find((c) => c.id === id) ?? null;
 
@@ -133,11 +133,14 @@ function TurmaInner() {
                   ? 'As aulas aparecem no calendário e, em roxo, no cronograma dos alunos, puxando a matéria do dia para a frente.'
                   : tab === 'faltas'
                     ? 'Faltas marcadas pelos alunos no cronograma. O alerta aparece para quem falta muito em pouco tempo.'
-                    : 'Disciplinas que aparecem nas notas e no boletim desta turma.'}
+                    : tab === 'modulos'
+                      ? 'Escolha quais módulos ficam disponíveis só para esta turma, dentro do que a escola já libera.'
+                      : 'Disciplinas que aparecem nas notas e no boletim desta turma.'}
               </p>
             </div>
             <Segmented<Tab>
               options={[{ value: 'grade', label: 'Grade de aulas' }, { value: 'faltas', label: 'Faltas' },
+                { value: 'modulos', label: 'Módulos' },
                 ...(fundamental ? [{ value: 'boletim' as const, label: 'Boletim' }] : [])]}
               value={tab}
               onChange={(v) => router.replace(`/partners/${slug}/turmas/${id}?aba=${v}`)}
@@ -147,7 +150,15 @@ function TurmaInner() {
         </RevealItem>
         {tab === 'grade' ? <ScheduleEditor slug={slug} classId={id} classes={classes} hex={org.brand_primary} />
           : tab === 'faltas' ? <AttendanceView slug={slug} classId={id} />
-          : <ClassReportSubjects classId={id} />}
+          : tab === 'modulos' ? (
+            <ClassModulesSettings
+              slug={slug}
+              classId={id}
+              klass={klass}
+              hex={org.brand_primary}
+              onSaved={(enabledModules) => setClasses((cs) => cs.map((c) => (c.id === id ? { ...c, enabled_modules: enabledModules } : c)))}
+            />
+          ) : <ClassReportSubjects classId={id} />}
       </RevealGroup>
     </div>
   );
@@ -497,6 +508,107 @@ function ScheduleEditor({ slug, classId, classes, hex }: { slug: string; classId
         )}
       </RevealItem>
     </>
+  );
+}
+
+// ─── Módulos ─────────────────────────────────────────────────────────────────
+// Gestor desliga um módulo só para esta turma (ex.: turma A tem Aula ao vivo,
+// turma B não) — nunca libera algo que a org inteira não tenha habilitado,
+// só restringe. Chave ausente em enabled_modules = herda o da org.
+
+const MODULE_OPTIONS: { key: string; label: string; help: string }[] = [
+  { key: 'banco_questoes_enabled', label: 'Banco de questões', help: 'Alunos da turma respondem questões no banco.' },
+  { key: 'video_lessons_enabled', label: 'Aulas (vídeo-aulas gravadas)', help: 'Catálogo de vídeo-aulas gravadas.' },
+  { key: 'live_classes_enabled', label: 'Aula ao vivo', help: 'Aulas ao vivo agendadas para a turma.' },
+  { key: 'redacoes_enabled', label: 'Redações', help: 'Envio e correção de redações.' },
+];
+// Mesmo padrão de "ligado por omissão" de cada ModuleGuard espalhado pelo app.
+const MODULE_DEFAULTS: Record<string, boolean> = {
+  banco_questoes_enabled: true,
+  video_lessons_enabled: false,
+  live_classes_enabled: false,
+  redacoes_enabled: true,
+};
+
+function orgHasModule(permissions: Record<string, boolean> | undefined, key: string): boolean {
+  const v = permissions?.[key];
+  return v === undefined ? MODULE_DEFAULTS[key] : Boolean(v);
+}
+
+function ClassModulesSettings({ slug, classId, klass, hex, onSaved }: {
+  slug: string;
+  classId: string;
+  klass: OrgClass | null;
+  hex?: string;
+  onSaved: (enabledModules: Record<string, boolean> | null) => void;
+}) {
+  const classesFetch = useClassesApi(productionclassesFetch);
+  const { org } = useOrg();
+  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { setOverrides({ ...(klass?.enabled_modules ?? {}) }); }, [klass?.id, klass?.enabled_modules]);
+
+  const available = MODULE_OPTIONS.filter((m) => orgHasModule(org.permissions, m.key));
+
+  async function toggle(key: string) {
+    const next = { ...overrides, [key]: !(overrides[key] ?? true) };
+    setBusy(true);
+    try {
+      const d = await classesFetch<{ class: OrgClass }>(slug, `/classes/${classId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled_modules: next }),
+      });
+      setOverrides({ ...(d.class.enabled_modules ?? {}) });
+      onSaved(d.class.enabled_modules ?? null);
+      toast.success('Módulos da turma atualizados.');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Erro ao salvar.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!klass) return <div className="flex items-center gap-2 py-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div>;
+
+  return (
+    <RevealItem>
+      <SectionTitle kicker="Acesso" title="Módulos desta turma" hex={hex} />
+      <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
+        Desligar aqui vale só para os alunos desta turma — não afeta a escola toda, nem libera um módulo que a escola não tenha.
+        Quem já estiver com o app aberto pode levar até recarregar a página para ver a mudança.
+      </p>
+      {available.length === 0 ? (
+        <ElevatedCard className="p-6 text-center text-sm text-slate-500">Nenhum módulo configurável está liberado para a escola.</ElevatedCard>
+      ) : (
+        <ElevatedCard className="divide-y divide-slate-100 dark:divide-slate-800">
+          {available.map((m) => {
+            const on = overrides[m.key] ?? true;
+            return (
+              <div key={m.key} className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{m.label}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{m.help}</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  aria-label={m.label}
+                  disabled={busy}
+                  onClick={() => void toggle(m.key)}
+                  className="relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50"
+                  style={{ background: on ? (hex || '#6366f1') : undefined }}
+                >
+                  {!on && <span className="absolute inset-0 rounded-full bg-slate-200 dark:bg-slate-700" />}
+                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                </button>
+              </div>
+            );
+          })}
+        </ElevatedCard>
+      )}
+    </RevealItem>
   );
 }
 

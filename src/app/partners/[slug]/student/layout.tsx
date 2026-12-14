@@ -69,7 +69,7 @@ export default async function PartnerStudentLayout({ children, params }: Student
   type ProfileRow = { role: string | null; organization_id: string | null; plan_tier: string | null; full_name: string | null; avatar_url: string | null; theme_preference: string | null; must_change_password: boolean | null; username: string | null; birth_date: string | null; bio: string | null };
   // Perfil, org e situação de matrícula não dependem um do outro: saem juntos
   // (antes eram 3 idas ao banco em fila a cada navegação do aluno).
-  const [profileRes, orgRes, billingRes] = await Promise.all([
+  const [profileRes, orgRes, billingRes, classMemberRes] = await Promise.all([
     adminClient
       .from('profiles')
       .select('role, organization_id, plan_tier, full_name, avatar_url, theme_preference, must_change_password, username, birth_date, bio')
@@ -84,8 +84,20 @@ export default async function PartnerStudentLayout({ children, params }: Student
       .from('organization_student_billing')
       .select('org_id, status')
       .eq('student_id', user.id),
+    // Turma ativa do aluno: carrega o override de módulos (enabled_modules) pra
+    // o gestor poder desligar um módulo inteiro só pra essa turma — nunca liga
+    // algo que a org não tenha liberado, só restringe (ver merge abaixo).
+    adminClient
+      .from('class_members')
+      .select('class_id, org_classes(enabled_modules)')
+      .eq('user_id', user.id)
+      .is('left_at', null)
+      .maybeSingle(),
   ]);
   const profile = profileRes.data as ProfileRow | null;
+  const classModuleOverrides = (
+    classMemberRes.data as { org_classes: { enabled_modules: Record<string, boolean> | null } | null } | null
+  )?.org_classes?.enabled_modules ?? null;
 
   if (!profile) {
     redirect(`/partners/${slug}/login?next=/partners/${slug}/student/dashboard`);
@@ -146,6 +158,15 @@ export default async function PartnerStudentLayout({ children, params }: Student
     ? (rawTheme as StudentTheme)
     : 'system';
 
+  // A turma só pode restringir um módulo que a org já liga, nunca conceder
+  // um que a org desligou — por isso o override só atua quando vem `false`.
+  const effectivePermissions: Record<string, boolean> = { ...(org.permissions ?? {}) };
+  if (classModuleOverrides) {
+    for (const [key, value] of Object.entries(classModuleOverrides)) {
+      if (value === false) effectivePermissions[key] = false;
+    }
+  }
+
   const branding: OrgBranding = {
     id:               org.id,
     name:             org.name,
@@ -157,7 +178,7 @@ export default async function PartnerStudentLayout({ children, params }: Student
     plan_tier:        'b2b_student',
     max_students:     0,
     invite_code:      null,
-    permissions:      org.permissions ?? {},
+    permissions:      effectivePermissions,
     focus_areas:      org.focus_areas ?? ['vestibular'],
     typewriter_tagline: normalizeOrgTypewriterTagline(org.typewriter_tagline),
     approved_student_photos: normalizeOrgApprovedPhotos(org.approved_student_photos),
