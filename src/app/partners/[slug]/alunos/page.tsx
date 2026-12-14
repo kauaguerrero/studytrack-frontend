@@ -174,6 +174,7 @@ function MetricChip({ icon: Icon, value, label, accent }: {
 export default function AlunosPage() {
   const { org, userProfile } = useOrg();
   const isAssociate = userProfile.role === 'associate';
+  const canAdd = !isAssociate || userProfile.associatePermissions?.can_add_students === true;
   const [students, setStudents]         = useState<Student[]>([]);
   const [total, setTotal]               = useState(0);
   const [page, setPage]                 = useState(1);
@@ -511,7 +512,7 @@ export default function AlunosPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                {!isAssociate && (
+                {canAdd && (
                   <BrandPill href={`/partners/${org.slug}/alunos/convidar`} hex={org.brand_primary} className="shrink-0 justify-center">
                     <UserPlus className="h-4 w-4" /> Adicionar
                   </BrandPill>
@@ -539,7 +540,7 @@ export default function AlunosPage() {
                   <p className="text-sm font-semibold text-slate-500 dark:text-white/50">
                     {search ? `Nenhum aluno encontrado para "${search}".` : 'Nenhum aluno cadastrado ainda.'}
                   </p>
-                  {!search && !isAssociate && (
+                  {!search && canAdd && (
                     <BrandPill href={`/partners/${org.slug}/alunos/convidar`} hex={org.brand_primary} className="mt-4">
                       <UserPlus className="h-4 w-4" /> Importar alunos
                     </BrandPill>

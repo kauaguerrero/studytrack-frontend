@@ -31,7 +31,9 @@ import { IconBtn, ghostBtn, inputCls, labelCls } from './manage-ui';
 type Tab = 'conteudo' | 'desempenho';
 
 export default function AulasFounderClient({ slug }: { slug: string }) {
-  const { org } = useOrg();
+  const { org, userProfile } = useOrg();
+  // Associado de mídia monta o catálogo; desempenho dos alunos e prévia são da gestão.
+  const isAssociate = userProfile.role === 'associate';
   const enabled = org.permissions?.video_lessons_enabled === true;
   const demo = Boolean(org.is_mock);
   const { classes } = useOrgClasses(slug, { enabled });
@@ -248,10 +250,12 @@ export default function AulasFounderClient({ slug }: { slug: string }) {
         icon={Layers}
         actions={
           <>
-            <Link href={`/partners/${slug}/student/aulas`} target="_blank"
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[13px] font-bold text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 dark:bg-white/5 dark:text-white/80 dark:ring-white/10 dark:hover:bg-white/10">
-              <ExternalLink className="h-4 w-4" /> Ver como aluno
-            </Link>
+            {!isAssociate && (
+              <Link href={`/partners/${slug}/student/aulas`} target="_blank"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[13px] font-bold text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 dark:bg-white/5 dark:text-white/80 dark:ring-white/10 dark:hover:bg-white/10">
+                <ExternalLink className="h-4 w-4" /> Ver como aluno
+              </Link>
+            )}
             {tab === 'conteudo' && (
               <>
                 <button type="button" onClick={() => setNewSection('')}
@@ -268,12 +272,14 @@ export default function AulasFounderClient({ slug }: { slug: string }) {
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative z-30 flex items-center gap-2">
-            <Segmented<Tab>
-              options={[{ value: 'conteudo', label: 'Conteúdo' }, { value: 'desempenho', label: 'Desempenho' }]}
-              value={tab}
-              onChange={setTab}
-              hex={org.brand_primary}
-            />
+            {!isAssociate && (
+              <Segmented<Tab>
+                options={[{ value: 'conteudo', label: 'Conteúdo' }, { value: 'desempenho', label: 'Desempenho' }]}
+                value={tab}
+                onChange={setTab}
+                hex={org.brand_primary}
+              />
+            )}
             {tab === 'conteudo' && catalog && <HowToPopover upload={uploadEnabled} />}
           </div>
           {tab === 'conteudo' && catalog && (

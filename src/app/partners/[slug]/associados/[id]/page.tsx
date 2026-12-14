@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
+import { ASSOCIATE_PERMISSIONS, type AssociatePermissions } from '@/lib/associate-permissions';
 import { Button } from '@/components/ui/button';
 import {
   RevealGroup,
@@ -56,20 +57,13 @@ import {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface AssocPermissions {
-  can_correct: boolean;
-  can_import: boolean;
-  can_view_students: boolean;
-  can_manage_content?: boolean;
-}
-
 interface AssocProfile {
   id: string;
   full_name: string | null;
   email: string | null;
   avatar_url: string | null;
   active: boolean;
-  associate_permissions: AssocPermissions;
+  associate_permissions: Partial<AssociatePermissions>;
   created_at: string;
   /** true quando o corretor é um founder da org — sem controles de gestão. */
   is_founder?: boolean;
@@ -368,14 +362,7 @@ export default function AssociadoDetailPage() {
                           </p>
                         ) : (
                         <div className="mt-2.5 flex flex-wrap gap-1.5">
-                          {(
-                            [
-                              { key: 'can_correct', label: 'Corrigir' },
-                              { key: 'can_import', label: 'Importar' },
-                              { key: 'can_view_students', label: 'Ver Alunos' },
-                              { key: 'can_manage_content', label: 'Simulados e turmas' },
-                            ] as { key: keyof AssocPermissions; label: string }[]
-                          ).map(({ key, label }) => {
+                          {ASSOCIATE_PERMISSIONS.map(({ key, label }) => {
                             const active = profile.associate_permissions[key] === true;
                             return (
                               <span

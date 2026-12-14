@@ -9,6 +9,7 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useOrg } from '@/contexts/OrgContext';
+import { DEFAULT_ASSOCIATE_PERMISSIONS } from '@/lib/associate-permissions';
 import { StudyTimerWidget } from '@/components/timer/StudyTimerWidget';
 import { useMyLinks, whatsappHref } from '@/lib/org-comms';
 import { useEssayNotification } from '@/contexts/EssayNotificationContext';
@@ -455,7 +456,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     ...(perm('calendario_enabled') ? [{ section: 'Comunicação', href: `/partners/${org.slug}/calendario`, icon: CalendarDays, label: 'Calendário', shortLabel: 'Agenda' }] : []),
     ...(perm('links_enabled', false) ? [{ section: 'Comunicação', href: `/partners/${org.slug}/links`, icon: Link2, label: 'Links do menu', shortLabel: 'Links' }] : []),
     // Escola
-    ...(org.hasAssociates ? [{ section: 'Escola', href: `/partners/${org.slug}/associados`, icon: UsersRound, label: 'Associados', shortLabel: 'Equipe' }] : []),
+    { section: 'Escola', href: `/partners/${org.slug}/associados`, icon: UsersRound, label: 'Associados', shortLabel: 'Equipe' },
     ...(perm('integracoes_enabled', false) ? [{ section: 'Escola', href: `/partners/${org.slug}/integracoes`, icon: Plug, label: 'Integrações', shortLabel: 'Integrar' }] : []),
     ...(perm('suporte_enabled') ? [{ section: 'Escola', href: `/partners/${org.slug}/suporte`, icon: LifeBuoy, label: 'Suporte', shortLabel: 'Suporte' }] : []),
     { section: 'Escola', href: `/partners/${org.slug}/configuracoes`, icon: Settings, label: 'Configurações', shortLabel: 'Config' },
@@ -499,10 +500,19 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     { section: 'Conta', quietSection: true, href: `/partners/${org.slug}/student/perfil`, icon: User, label: 'Perfil', shortLabel: 'Perfil' },
   ];
 
-  const associatePerms = userProfile.associatePermissions ?? { can_correct: true, can_import: false, can_view_students: false };
+  const associatePerms = userProfile.associatePermissions ?? DEFAULT_ASSOCIATE_PERMISSIONS;
   const associateNavItems: NavItemDef[] = [
     ...(associatePerms.can_view_students
       ? [{ href: `/partners/${org.slug}/alunos`, icon: Users, label: 'Alunos', shortLabel: 'Alunos' }]
+      : []),
+    ...(associatePerms.can_add_students
+      ? [{ href: `/partners/${org.slug}/alunos/convidar`, icon: UserPlus, label: 'Adicionar alunos', shortLabel: 'Adicionar' }]
+      : []),
+    ...(associatePerms.can_manage_media
+      ? [
+          ...(perm('video_lessons_enabled', false) ? [{ href: `/partners/${org.slug}/aulas`, icon: Video, label: 'Aulas', shortLabel: 'Aulas' }] : []),
+          ...(perm('materiais_enabled', false) ? [{ href: `/partners/${org.slug}/materiais`, icon: FileText, label: 'Material', shortLabel: 'Material' }] : []),
+        ]
       : []),
     ...(associatePerms.can_correct
       ? [{ href: `/partners/${org.slug}/redacoes`, icon: PenLine, label: 'Redações', shortLabel: 'Redações' }]

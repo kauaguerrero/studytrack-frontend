@@ -4,12 +4,13 @@ import { useEffect } from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
 const fetchMock = vi.fn();
+const h = vi.hoisted(() => ({ userProfile: { role: 'founder' } as Record<string, unknown> }));
 vi.mock('@/lib/org-classes', () => ({
   classesFetch: (...a: unknown[]) => fetchMock(...a),
   useOrgClasses: () => ({ classes: [{ id: 't1', name: 'Turma A' }] }),
 }));
 vi.mock('@/contexts/OrgContext', () => ({
-  useOrg: () => ({ org: { id: 'org1', slug: 'cenas', name: 'Cenas', permissions: { materiais_enabled: true } } }),
+  useOrg: () => ({ org: { id: 'org1', slug: 'cenas', name: 'Cenas', permissions: { materiais_enabled: true } }, userProfile: h.userProfile }),
 }));
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ auth: { getSession: async () => ({ data: { session: { access_token: 'tok' } } }) } }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -36,7 +37,7 @@ if (typeof window !== 'undefined' && !('PointerEvent' in window)) {
   window.PointerEvent = PE;
 }
 
-beforeEach(() => { fetchMock.mockReset(); });
+beforeEach(() => { fetchMock.mockReset(); h.userProfile = { role: 'founder' }; });
 
 const mat = (over: Record<string, unknown>) => ({
   id: 'm1', title: 'Apostila', description: null, subject: 'mat', discipline: 'Funções', visible_class_ids: null,
@@ -58,6 +59,17 @@ describe('biblioteca de material', () => {
     expect(within(geral).getByTitle('Páginas com anotação suas')).toHaveTextContent('4');
     expect(screen.queryByRole('button', { name: /Enviar PDF/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Arquivar' })).toBeNull();
+  });
+
+  it('CT-M02b associado só de mídia envia PDF, sem a aba de listas nem a escolha aluno por aluno', async () => {
+    h.userProfile = { role: 'associate', associatePermissions: { can_manage_media: true } };
+    fetchMock.mockImplementation((_s: string, path: string) =>
+      Promise.resolve(path === '/subjects' ? { subjects: [] } : { materials: [] }));
+    render(<MaterialsLibrary manage />);
+    fireEvent.click(await screen.findByRole('button', { name: /Enviar PDF/ }));
+    expect(screen.queryByRole('tab', { name: /Listas de Exercícios/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Por turma' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Só alguns alunos/ })).toBeNull();
   });
 
   it('CT-M02 gestor envia PDF para uma turma (multipart) e recusa arquivo que não é PDF', async () => {

@@ -6,6 +6,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
+import {
+  ASSOCIATE_PERMISSIONS, DEFAULT_ASSOCIATE_PERMISSIONS, hasAnyPermission, type AssociatePermissions,
+} from '@/lib/associate-permissions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -66,13 +69,6 @@ import {
 } from 'recharts';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-
-interface AssociatePermissions {
-  can_correct: boolean;
-  can_import: boolean;
-  can_view_students: boolean;
-  can_manage_content?: boolean;
-}
 
 interface Associate {
   id: string;
@@ -242,6 +238,7 @@ export default function AssociadosPage() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
+  const [newPerms, setNewPerms] = useState<AssociatePermissions>(DEFAULT_ASSOCIATE_PERMISSIONS);
   const [submitting, setSubmitting] = useState(false);
   const [generatedAccess, setGeneratedAccess] = useState<{ fullName: string; email: string; password: string } | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -321,13 +318,14 @@ export default function AssociadosPage() {
     const email = newEmail.trim();
     if (!name) { toast.error('Informe o nome do associado.'); return; }
     if (!email || !email.includes('@')) { toast.error('Informe um e-mail válido.'); return; }
+    if (!hasAnyPermission(newPerms)) { toast.error('Escolha ao menos uma permissão.'); return; }
 
     setSubmitting(true);
     try {
       const res = await fetch(`/api/partners/${org.slug}/associates`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-studytrack-csrf': '1' },
-        body: JSON.stringify({ full_name: name, email, role: 'associate' }),
+        body: JSON.stringify({ full_name: name, email, permissions: newPerms }),
       });
       const data = await res.json().catch(() => ({} as { error?: string; associate?: Associate }));
       if (!res.ok) throw new Error(data.error || 'Não foi possível adicionar o associado.');
@@ -335,6 +333,7 @@ export default function AssociadosPage() {
       toast.success('Associado adicionado!');
       setNewName('');
       setNewEmail('');
+      setNewPerms(DEFAULT_ASSOCIATE_PERMISSIONS);
       setGeneratedAccess(null);
 
       if (data.associate?.id) {
@@ -384,7 +383,7 @@ export default function AssociadosPage() {
 
   async function handleUpdatePermission(member: Associate, key: keyof AssociatePermissions, value: boolean) {
     const next = { ...member.associate_permissions, [key]: value };
-    if (!next.can_correct && !next.can_import && !next.can_view_students && !next.can_manage_content) {
+    if (!hasAnyPermission(next)) {
       toast.error('O associado deve ter ao menos uma permissão ativa.');
       return;
     }
@@ -454,7 +453,7 @@ export default function AssociadosPage() {
   // Associados inativos só aparecem no gráfico quando têm correções no
   // período selecionado (barra cinza) — fora disso, somem do gráfico.
   const barData = associates
-    .filter(a => a.active || (stats[a.id]?.corrections_in_window ?? 0) > 0)
+    .filter(a => (a.active && a.associate_permissions.can_correct) || (stats[a.id]?.corrections_in_window ?? 0) > 0)
     .map(a => ({
       name: (a.full_name ?? a.email ?? '').split(' ')[0],
       fullName: `${a.full_name ?? a.email ?? '—'}${a.is_founder ? ' · Founder' : ''}`,
@@ -482,7 +481,7 @@ export default function AssociadosPage() {
                   Gestão de Associados
                 </h1>
                 <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                  Monitore o time de correctores e gerencie acessos.
+                  Crie as contas da equipe e escolha o que cada pessoa acessa.
                 </p>
               </div>
               <Button
@@ -714,7 +713,7 @@ export default function AssociadosPage() {
                     <div>
                       <p className="font-semibold text-slate-700 dark:text-slate-200">Nenhum associado ainda</p>
                       <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                        Adicione um corrector para começar a delegar redações.
+                        Crie uma conta para quem corrige redações, sobe aulas ou cadastra alunos.
                       </p>
                     </div>
                     <Button
@@ -806,15 +805,14 @@ export default function AssociadosPage() {
                               </p>
                             ) : (
                               <div className="mt-2 flex flex-wrap gap-1">
-                                <PermBadge label="Corrigir" active={perms.can_correct} />
-                                <PermBadge label="Importar" active={perms.can_import} />
-                                <PermBadge label="Ver Alunos" active={perms.can_view_students} />
-                                <PermBadge label="Simulados e turmas" active={perms.can_manage_content === true} />
+                                {ASSOCIATE_PERMISSIONS.filter(({ key }) => perms[key]).map(({ key, label }) => (
+                                  <PermBadge key={key} label={label} active />
+                                ))}
                               </div>
                             )}
 
                             {/* KPI metrics row (always visible) */}
-                            {member.active && (
+                            {member.active && (perms.can_correct || (s?.total_corrections ?? 0) > 0) && (
                               <div className="mt-2.5 grid grid-cols-4 gap-1.5 sm:gap-2">
                                 <StatCell
                                   label={windowLabelShort}
@@ -838,12 +836,7 @@ export default function AssociadosPage() {
                                 {/* Permission toggles */}
                                 {member.active && !member.is_founder && (
                                   <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-4">
-                                    {([
-                                      { key: 'can_correct' as const, label: 'Pode Corrigir' },
-                                      { key: 'can_import' as const, label: 'Pode Importar' },
-                                      { key: 'can_view_students' as const, label: 'Ver Alunos' },
-                                      { key: 'can_manage_content' as const, label: 'Simulados e turmas' },
-                                    ]).map(({ key, label }) => (
+                                    {ASSOCIATE_PERMISSIONS.map(({ key, label, hint }) => (
                                       <div key={key} className="flex items-center gap-2">
                                         <Switch
                                           id={`${member.id}-${key}`}
@@ -852,7 +845,7 @@ export default function AssociadosPage() {
                                           onCheckedChange={v => handleUpdatePermission(member, key, v)}
                                           className="scale-[0.8]"
                                         />
-                                        <Label htmlFor={`${member.id}-${key}`} className="text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+                                        <Label htmlFor={`${member.id}-${key}`} title={hint} className="text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
                                           {label}
                                         </Label>
                                       </div>
@@ -981,7 +974,7 @@ export default function AssociadosPage() {
           {!generatedAccess && (
             <>
               <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                O associado terá acesso restrito ao portal para corrigir redações.
+                Uma conta por pessoa. Ela só abre as telas que você marcar abaixo.
               </p>
               <div className="mt-5 space-y-4">
                 <div className="space-y-1.5">
@@ -1008,10 +1001,26 @@ export default function AssociadosPage() {
                   />
                 </div>
               </div>
-              <div className="mt-4 rounded-lg bg-slate-50 dark:bg-white/5 p-3 text-xs text-slate-500 dark:text-slate-400 flex items-start gap-2">
-                <ShieldCheck className="h-3.5 w-3.5 mt-0.5 shrink-0 text-slate-400" />
-                <span>Permissão padrão: corrigir redações. Configure outras permissões após a criação.</span>
-              </div>
+              <fieldset className="mt-5" disabled={submitting}>
+                <legend className="text-xs font-medium text-slate-900 dark:text-white">O que essa pessoa pode fazer</legend>
+                <div className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/5 dark:border-white/10">
+                  {ASSOCIATE_PERMISSIONS.map(({ key, label, hint }) => (
+                    <div key={key} className="flex items-start gap-3 p-3">
+                      <Switch
+                        id={`new-${key}`}
+                        checked={newPerms[key]}
+                        disabled={submitting}
+                        onCheckedChange={v => setNewPerms(p => ({ ...p, [key]: v }))}
+                        className="mt-0.5 shrink-0 scale-[0.8]"
+                      />
+                      <Label htmlFor={`new-${key}`} className="block cursor-pointer">
+                        <span className="block text-sm font-semibold text-slate-800 dark:text-white/90">{label}</span>
+                        <span className="mt-0.5 block text-xs font-normal leading-snug text-slate-500 dark:text-slate-400">{hint}</span>
+                      </Label>
+                    </div>
+                  ))}
+                </div>
+              </fieldset>
               <Button
                 className="mt-5 w-full gap-2 text-white hover:opacity-90"
                 style={{ backgroundColor: accent }}
