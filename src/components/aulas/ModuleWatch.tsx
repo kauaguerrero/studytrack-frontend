@@ -14,6 +14,7 @@ import {
   type VideoLesson, type VideoModule,
 } from '@/lib/video-lessons';
 import { coverPalette } from './AutoCover';
+import { LessonComplements } from './LessonComplements';
 import { LessonPlayer } from './LessonPlayer';
 import { LessonThumb } from './LessonThumb';
 import { ModuleCover } from './ModuleCover';
@@ -132,6 +133,8 @@ export function ModuleWatch({ slug, module, number, sectionTitle, backHref, onLe
               </NavButton>
             </div>
           </div>
+
+          <LessonComplements slug={slug} lesson={lesson} />
 
           <div className="hidden lg:block">
             <LessonTabs key={lesson.id} slug={slug} lesson={lesson} />

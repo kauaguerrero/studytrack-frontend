@@ -7,7 +7,44 @@
 import { createClient } from '@/lib/supabase/client';
 import { getApiBaseUrl } from '@/lib/api-base';
 
-export interface VideoLesson {
+export interface LessonLink {
+  title: string | null;
+  url: string;
+}
+
+/** PDFs da aba Material e links mostrados embaixo do vídeo. */
+export interface LessonExtras {
+  materials: { id: string; title: string }[];
+  links: LessonLink[];
+}
+
+/** Limite do backend, para materiais e para links. */
+export const EXTRAS_MAX = 10;
+
+export const NO_EXTRAS: LessonExtras = { materials: [], links: [] };
+
+interface ExtrasBody { material_ids?: string[]; links?: LessonLink[] }
+
+/** Corpo da API. Sem a aba Material ligada não manda os ids (senão apagaria os vínculos). */
+export function extrasPayload(x: LessonExtras, materialsEnabled: boolean): ExtrasBody {
+  return {
+    ...(materialsEnabled ? { material_ids: x.materials.map((m) => m.id) } : {}),
+    links: x.links
+      .map((l) => ({ title: l.title?.trim() || null, url: l.url.trim() }))
+      .filter((l) => l.url || l.title),
+  };
+}
+
+/** "https://www.site.com.br/a" → "site.com.br" */
+export function linkHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+export interface VideoLesson extends Partial<LessonExtras> {
   id: string;
   module_id: string;
   title: string;
@@ -116,16 +153,16 @@ export const videosApi = {
   },
   removeCover: (slug: string, id: string) =>
     videosFetch(slug, `/modules/${id}/cover`, { method: 'DELETE' }),
-  createLesson: (slug: string, body: { module_id: string; url: string; title?: string; description?: string }) =>
+  createLesson: (slug: string, body: { module_id: string; url: string; title?: string; description?: string } & ExtrasBody) =>
     videosFetch<{ lesson: VideoLesson }>(slug, '/lessons', { method: 'POST', body: JSON.stringify(body) }),
-  updateLesson: (slug: string, id: string, body: { title?: string; description?: string | null; is_active?: boolean; url?: string }) =>
+  updateLesson: (slug: string, id: string, body: { title?: string; description?: string | null; is_active?: boolean; url?: string } & ExtrasBody) =>
     videosFetch<{ lesson: VideoLesson }>(slug, `/lessons/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteLesson: (slug: string, id: string) =>
     videosFetch(slug, `/lessons/${id}`, { method: 'DELETE' }),
   uploads: (slug: string) => videosFetch<{ uploads: VideoUpload[] }>(slug, '/uploads'),
   createUpload: (slug: string, body: {
     module_id?: string; lesson_id?: string; title: string; description?: string; filename: string; size_bytes: number; mime: string;
-  }) => videosFetch<{ upload: VideoUpload; session_url: string }>(slug, '/uploads', { method: 'POST', body: JSON.stringify(body) }),
+  } & ExtrasBody) => videosFetch<{ upload: VideoUpload; session_url: string }>(slug, '/uploads', { method: 'POST', body: JSON.stringify(body) }),
   pingUpload: (slug: string, id: string) => videosFetch(slug, `/uploads/${id}/ping`, { method: 'POST', body: '{}' }),
   uploadState: (slug: string, id: string, video_id?: string | null) =>
     videosFetch<{ upload: VideoUpload; offset: number; session_url?: string }>(slug, `/uploads/${id}/state`, {

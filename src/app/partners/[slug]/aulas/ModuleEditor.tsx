@@ -16,10 +16,11 @@ import { LessonThumb } from '@/components/aulas/LessonThumb';
 import { cn } from '@/lib/utils';
 import { visibleClassIdsPayload, type OrgClass } from '@/lib/org-classes';
 import {
-  formatLength, parseYouTubeId, videosApi,
-  type VideoLesson, type VideoModule, type VideoSection, type VideoUpload,
+  NO_EXTRAS, extrasPayload, formatLength, parseYouTubeId, videosApi,
+  type LessonExtras, type VideoLesson, type VideoModule, type VideoSection, type VideoUpload,
 } from '@/lib/video-lessons';
 import { enqueueUpload, videoFileProblem } from '@/lib/video-upload';
+import { LessonExtrasFields, extrasLabel } from './LessonExtras';
 import { UploadLesson, UploadList } from './LessonUpload';
 import { IconBtn, ghostBtn, inputCls, labelCls } from './manage-ui';
 
@@ -303,6 +304,7 @@ function AddLesson({ slug, moduleId, demo, onAdded }: {
   const [problem, setProblem] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [extras, setExtras] = useState(NO_EXTRAS);
   const [adding, setAdding] = useState(false);
 
   const links = raw.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean);
@@ -341,6 +343,7 @@ function AddLesson({ slug, moduleId, demo, onAdded }: {
     setRaw('');
     setTitle('');
     setDescription('');
+    setExtras(NO_EXTRAS);
     setPreview(null);
     setProblem(null);
   };
@@ -374,6 +377,7 @@ function AddLesson({ slug, moduleId, demo, onAdded }: {
       } else {
         const res = await videosApi.createLesson(slug, {
           module_id: moduleId, url: links[0], title: title.trim() || undefined, description: description.trim() || undefined,
+          ...extrasPayload(extras, org.permissions?.materiais_enabled === true),
         });
         onAdded(res.lesson);
         toast.success('Aula adicionada.');
@@ -413,6 +417,9 @@ function AddLesson({ slug, moduleId, demo, onAdded }: {
             <textarea value={description} rows={2} maxLength={4000} onChange={(e) => setDescription(e.target.value)}
               placeholder="Descrição (opcional): o que o aluno vai aprender" className={cn(inputCls, 'resize-y')} />
           </div>
+          <div className="sm:col-span-2">
+            <LessonExtrasFields slug={slug} value={extras} onChange={setExtras} />
+          </div>
         </div>
       )}
 
@@ -436,7 +443,7 @@ function LessonRow({ slug, lesson, n, demo, uploadEnabled, canUp, canDown, onMov
   onMove: (dir: -1 | 1) => void; onChange: (patch: Partial<VideoLesson>) => void; onRemoved: () => void;
 }) {
   const { org } = useOrg();
-  const [edit, setEdit] = useState<{ title: string; description: string; url: string } | null>(null);
+  const [edit, setEdit] = useState<({ title: string; description: string; url: string } & LessonExtras) | null>(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -478,14 +485,16 @@ function LessonRow({ slug, lesson, n, demo, uploadEnabled, canUp, canDown, onMov
 
   const save = () => call(async () => {
     if (!edit) return;
-    const body: { title: string; description: string | null; url?: string } = {
+    const body: Parameters<typeof videosApi.updateLesson>[2] = {
       title: edit.title.trim(), description: edit.description.trim() || null,
+      ...extrasPayload(edit, org.permissions?.materiais_enabled === true),
     };
     const newId = edit.url.trim() ? parseYouTubeId(edit.url) : null;
     if (edit.url.trim() && !newId) throw new Error('Link do YouTube inválido.');
     if (newId && newId !== lesson.youtube_id) body.url = edit.url.trim();
     const res = await videosApi.updateLesson(slug, lesson.id, body);
-    onChange({ title: res.lesson.title, description: res.lesson.description, youtube_id: res.lesson.youtube_id, duration_secs: res.lesson.duration_secs });
+    onChange({ title: res.lesson.title, description: res.lesson.description, youtube_id: res.lesson.youtube_id, duration_secs: res.lesson.duration_secs,
+      materials: res.lesson.materials, links: res.lesson.links });
     setEdit(null);
     toast.success('Aula salva.');
   });
@@ -507,6 +516,7 @@ function LessonRow({ slug, lesson, n, demo, uploadEnabled, canUp, canDown, onMov
           <p className="line-clamp-2 text-[13.5px] font-bold leading-snug text-slate-800 dark:text-white/90">{lesson.title}</p>
           <p className="text-[11.5px] text-slate-400 dark:text-white/35">
             {lesson.duration_secs ? formatLength(lesson.duration_secs) : 'Duração aparece depois do 1º play'}
+            {extrasLabel(lesson) && ` · ${extrasLabel(lesson)}`}
             {!lesson.is_active && ' · oculta'}
           </p>
         </div>
@@ -518,7 +528,8 @@ function LessonRow({ slug, lesson, n, demo, uploadEnabled, canUp, canDown, onMov
             {lesson.is_active ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
           </IconBtn>
           <IconBtn label="Editar" disabled={busy} small
-            onClick={() => setEdit(edit ? null : { title: lesson.title, description: lesson.description ?? '', url: '' })}>
+            onClick={() => setEdit(edit ? null : { title: lesson.title, description: lesson.description ?? '', url: '',
+              materials: lesson.materials ?? [], links: lesson.links ?? [] })}>
             <Pencil className="h-3.5 w-3.5" />
           </IconBtn>
           <IconBtn label="Apagar aula" danger disabled={busy} onClick={remove} small><Trash2 className="h-3.5 w-3.5" /></IconBtn>
@@ -529,6 +540,7 @@ function LessonRow({ slug, lesson, n, demo, uploadEnabled, canUp, canDown, onMov
           <input value={edit.title} maxLength={140} onChange={(e) => setEdit({ ...edit, title: e.target.value })} placeholder="Título" className={inputCls} />
           <textarea value={edit.description} rows={2} maxLength={4000} onChange={(e) => setEdit({ ...edit, description: e.target.value })}
             placeholder="Descrição (opcional)" className={cn(inputCls, 'resize-y')} />
+          <LessonExtrasFields slug={slug} value={edit} onChange={(x) => setEdit({ ...edit, ...x })} />
           {uploadEnabled ? (
             <input ref={fileRef} type="file" accept="video/*,.mkv" className="hidden"
               onChange={(e) => { swapVideo(e.target.files?.[0]); e.target.value = ''; }} />

@@ -8,7 +8,7 @@
 // Depois que o arquivo chega inteiro, quem acompanha é o backend.
 
 import { useSyncExternalStore } from 'react';
-import { videosApi, type VideoUpload } from '@/lib/video-lessons';
+import { videosApi, type LessonLink, type VideoUpload } from '@/lib/video-lessons';
 
 // múltiplo de 256 KB (exigência da sessão retomável)
 const CHUNK = 16 * 1024 * 1024;
@@ -33,8 +33,11 @@ export interface SendItem {
   error: string | null;
 }
 
+interface UploadExtras { material_ids?: string[]; links?: LessonLink[] }
+
 interface Job extends SendItem {
   description: string;
+  extras: UploadExtras;
   file: File;
   cancelled: boolean;
   abort: (() => void) | null;
@@ -107,10 +110,11 @@ export function titleFromFile(name: string): string {
 
 export function enqueueUpload(input: {
   slug: string; moduleId: string; lessonId?: string | null; title: string; description?: string; file: File;
+  extras?: UploadExtras;
 }) {
   jobs = [...jobs, {
     key: crypto.randomUUID(), slug: input.slug, moduleId: input.moduleId, lessonId: input.lessonId ?? null,
-    uploadId: null, title: input.title, description: input.description ?? '', file: input.file,
+    uploadId: null, title: input.title, description: input.description ?? '', extras: input.extras ?? {}, file: input.file,
     fileName: input.file.name, size: input.file.size, sent: 0, state: 'queued', error: null,
     cancelled: false, abort: null,
   }];
@@ -126,7 +130,7 @@ export function resumeUpload(slug: string, upload: VideoUpload, file: File): str
   if (jobs.some((j) => j.uploadId === upload.id)) return null;
   jobs = [...jobs, {
     key: crypto.randomUUID(), slug, moduleId: upload.module_id, lessonId: upload.lesson_id, uploadId: upload.id,
-    title: upload.title, description: '', file, fileName: file.name, size: file.size, sent: 0,
+    title: upload.title, description: '', extras: {}, file, fileName: file.name, size: file.size, sent: 0,
     state: 'queued', error: null, cancelled: false, abort: null,
   }];
   emit();
@@ -237,7 +241,7 @@ async function send(job: Job): Promise<void> {
   if (!job.uploadId) {
     const res = await videosApi.createUpload(job.slug, {
       ...(job.lessonId ? { lesson_id: job.lessonId } : { module_id: job.moduleId }),
-      title: job.title, description: job.description || undefined,
+      title: job.title, description: job.description || undefined, ...job.extras,
       filename: job.fileName, size_bytes: job.size, mime: job.file.type,
     });
     if (job.cancelled) {

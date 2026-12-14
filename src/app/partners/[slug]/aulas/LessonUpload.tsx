@@ -8,11 +8,12 @@ import { AlertCircle, Loader2, RotateCcw, UploadCloud, X } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { BrandButton } from '@/components/partners/founder-ui';
 import { cn } from '@/lib/utils';
-import { videosApi, type VideoUpload } from '@/lib/video-lessons';
+import { NO_EXTRAS, extrasPayload, videosApi, type VideoUpload } from '@/lib/video-lessons';
 import {
   cancelUpload, enqueueUpload, formatBytes, resumeUpload, retryUpload, titleFromFile, useSendQueue, videoFileProblem,
   type SendItem,
 } from '@/lib/video-upload';
+import { LessonExtrasFields } from './LessonExtras';
 import { IconBtn, ghostBtn, inputCls } from './manage-ui';
 
 const fail = (e: unknown, fallback: string) => toast.error(e instanceof Error ? e.message : fallback);
@@ -26,6 +27,7 @@ export function UploadLesson({ slug, moduleId, demo }: { slug: string; moduleId:
   const inputRef = useRef<HTMLInputElement>(null);
   const [staged, setStaged] = useState<Staged[]>([]);
   const [description, setDescription] = useState('');
+  const [extras, setExtras] = useState(NO_EXTRAS);
   const [over, setOver] = useState(false);
 
   function pick(list: FileList | null) {
@@ -45,15 +47,25 @@ export function UploadLesson({ slug, moduleId, demo }: { slug: string; moduleId:
     setStaged((s) => [...s, ...next]);
   }
 
+  function clear() {
+    setStaged([]);
+    setDescription('');
+    setExtras(NO_EXTRAS);
+  }
+
   function start() {
+    if (staged.length === 1 && extras.links.some((l) => l.title?.trim() && !l.url.trim())) {
+      toast.error('Cole o endereço do link.');
+      return;
+    }
     for (const s of staged) {
       enqueueUpload({
         slug, moduleId, title: s.title.trim(), file: s.file,
         description: staged.length === 1 ? description.trim() : undefined,
+        extras: staged.length === 1 ? extrasPayload(extras, org.permissions?.materiais_enabled === true) : undefined,
       });
     }
-    setStaged([]);
-    setDescription('');
+    clear();
   }
 
   return (
@@ -97,12 +109,19 @@ export function UploadLesson({ slug, moduleId, demo }: { slug: string; moduleId:
               </IconBtn>
             </div>
           ))}
-          {staged.length === 1 && (
-            <textarea value={description} rows={2} maxLength={4000} onChange={(e) => setDescription(e.target.value)}
-              placeholder="Descrição (opcional): o que o aluno vai aprender" className={cn(inputCls, 'resize-y')} />
+          {staged.length === 1 ? (
+            <>
+              <textarea value={description} rows={2} maxLength={4000} onChange={(e) => setDescription(e.target.value)}
+                placeholder="Descrição (opcional): o que o aluno vai aprender" className={cn(inputCls, 'resize-y')} />
+              <LessonExtrasFields slug={slug} value={extras} onChange={setExtras} />
+            </>
+          ) : (
+            <p className="text-[12.5px] text-slate-500 dark:text-white/50">
+              Para pôr descrição, material e links, edite cada aula depois que o vídeo ficar pronto.
+            </p>
           )}
           <div className="flex justify-end gap-2 pt-1">
-            <button type="button" onClick={() => setStaged([])} className={ghostBtn}>Limpar</button>
+            <button type="button" onClick={clear} className={ghostBtn}>Limpar</button>
             <BrandButton type="submit" hex={org.brand_primary} disabled={staged.some((s) => !s.title.trim())}>
               <UploadCloud className="h-4 w-4" /> {staged.length === 1 ? 'Enviar aula' : `Enviar ${staged.length} aulas`}
             </BrandButton>
