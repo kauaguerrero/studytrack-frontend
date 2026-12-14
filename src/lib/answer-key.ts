@@ -148,7 +148,7 @@ export function answerKeyFetch<T>(slug: string, path: string, init?: RequestInit
   return classesFetch<T>(slug, `/answer-key-simulados${path}`, init);
 }
 
-/** Planilha (CSV `;` ou `,`) → itens, lidos no backend. */
+/** Planilha (Excel ou CSV) → itens, lidos no backend. */
 export async function parseAnswerKeyCsv(slug: string, file: File): Promise<KeyItem[]> {
   const { data: { session } } = await createClient().auth.getSession();
   const form = new FormData();

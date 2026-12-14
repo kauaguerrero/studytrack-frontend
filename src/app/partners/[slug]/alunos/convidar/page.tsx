@@ -19,6 +19,7 @@ import {
 import { toast } from 'sonner';
 import { UnlinkedNotice, type UnlinkedStudent } from '@/components/partners/UnlinkedNotice';
 import { SingleStudentForm } from '@/components/partners/SingleStudentForm';
+import { SHEET_ACCEPT, isSheetFile } from '@/lib/sheet-file';
 
 interface ImportResult {
   imported: number;
@@ -93,8 +94,8 @@ export default function ConvidarAlunosPage() {
     setPreview(null);
     setFileError('');
     setResult(null);
-    if (!/\.(xlsx|xls|csv)$/i.test(next.name)) {
-      setFileError('Envie uma planilha Excel (.xlsx) ou CSV.');
+    if (!isSheetFile(next.name)) {
+      setFileError('Envie uma planilha Excel (.xlsx ou .xls) ou CSV.');
       return;
     }
     setChecking(true);
@@ -298,12 +299,12 @@ export default function ConvidarAlunosPage() {
                   Arraste a planilha aqui ou <span className="underline" style={{ color: 'var(--brand-primary)' }}>clique para selecionar</span>
                 </p>
               )}
-              <p className="text-xs text-slate-400 mt-1">{checking ? 'Conferindo a planilha...' : 'Excel (.xlsx) ou CSV. Nada é gravado antes de você clicar em Importar.'}</p>
+              <p className="text-xs text-slate-400 mt-1">{checking ? 'Conferindo a planilha...' : 'Excel (.xlsx ou .xls) ou CSV. Nada é gravado antes de você clicar em Importar.'}</p>
             </div>
             <input
               ref={fileInputRef}
               type="file"
-              accept=".xlsx,.xls,.csv"
+              accept={SHEET_ACCEPT}
               aria-label="Planilha de alunos"
               className="hidden"
               onChange={(e) => { const next = e.target.files?.[0]; pickFile(next); e.target.value = ''; }}

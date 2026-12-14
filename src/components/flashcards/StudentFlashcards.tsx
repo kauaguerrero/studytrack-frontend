@@ -36,7 +36,7 @@ export function StudentFlashcards() {
   if (studying) return <div className="px-4 py-6 sm:py-8"><StudyDeck slug={slug} deckId={studying} onExit={exitStudy} /></div>;
   if (editing) return (
     <StudentPage kicker="Flashcards" icon={Layers} title={editing === 'new' ? 'Novo baralho' : 'Editar baralho'}
-      description="Frente com a pergunta, verso com a resposta. Dá para colar uma planilha (CSV).">
+      description="Frente com a pergunta, verso com a resposta. Dá para importar uma planilha (Excel ou CSV).">
       <div className={`${pageCard} p-5 sm:p-6`}>
         <OwnDeckEditor slug={slug} deckId={editing === 'new' ? null : editing} onDone={() => { setEditing(null); void load(); }} />
       </div>

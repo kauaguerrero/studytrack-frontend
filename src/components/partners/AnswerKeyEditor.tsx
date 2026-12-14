@@ -10,6 +10,7 @@ import {
   OPTIONS, SUBJECT_SUGGESTIONS, applyLetters, emptyItems, parseAnswerKeyCsv,
   type KeyItemDraft, type Option,
 } from '@/lib/answer-key';
+import { SHEET_ACCEPT } from '@/lib/sheet-file';
 
 const inputCls =
   'w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
@@ -62,10 +63,10 @@ export function AnswerKeyEditor({ slug, items, onChange }: { slug: string; items
           </div>
         </div>
         <div>
-          <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" aria-label="Planilha do gabarito"
+          <input ref={fileRef} type="file" accept={SHEET_ACCEPT} className="hidden" aria-label="Planilha do gabarito"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) void importCsv(f); }} />
           <button type="button" onClick={() => fileRef.current?.click()} disabled={importing}
-            title="Colunas: numero; gabarito; materia; disciplina; anulada"
+            title="Excel ou CSV. Colunas: numero; gabarito; materia; disciplina; anulada"
             className="inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200">
             {importing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5" />} Importar planilha
           </button>
