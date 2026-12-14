@@ -7,9 +7,12 @@ import { useClassesApi } from '@/lib/demo/hooks';
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { materialsFetch as productionmaterialsFetch, type Material } from '@/lib/materials';
+
+const UUID = /^[0-9a-f-]{36}$/i;
 
 const PdfAnnotator = dynamic(() => import('@/components/materials/PdfAnnotator'), {
   ssr: false,
@@ -19,7 +22,13 @@ const PdfAnnotator = dynamic(() => import('@/components/materials/PdfAnnotator')
 export function MaterialViewer({ materialId, manage = false }: { materialId: string; manage?: boolean }) {
   const materialsFetch = useClassesApi(productionmaterialsFetch);
   const { org } = useOrg();
-  const back = manage ? `/partners/${org.slug}/materiais` : `/partners/${org.slug}/student/materiais`;
+  // aberto pela videoaula: voltar devolve o aluno à aula
+  const params = useSearchParams();
+  const modulo = params?.get('modulo') ?? '';
+  const aula = params?.get('aula') ?? '';
+  const fromLesson = !manage && UUID.test(modulo) && UUID.test(aula);
+  const back = fromLesson ? `/partners/${org.slug}/student/aulas/${modulo}?aula=${aula}`
+    : manage ? `/partners/${org.slug}/materiais` : `/partners/${org.slug}/student/materiais`;
   const [state, setState] = useState<{ material: Material; url: string } | { error: string } | null>(null);
 
   useEffect(() => {
@@ -33,7 +42,7 @@ export function MaterialViewer({ materialId, manage = false }: { materialId: str
   return (
     <div className="mx-auto w-full max-w-5xl px-3 py-4 sm:px-4 sm:py-6">
       <Link href={back} className="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-slate-800 dark:text-white/60">
-        <ArrowLeft className="h-4 w-4" /> Material
+        <ArrowLeft className="h-4 w-4" /> {fromLesson ? 'Voltar à aula' : 'Material'}
       </Link>
       {!state ? (
         <div className="mt-4 flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Abrindo…</div>
