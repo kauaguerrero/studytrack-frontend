@@ -27,19 +27,35 @@ interface ImportResult {
   errors: { row: number | null; email: string | null; reason: string }[];
 }
 
-interface CsvRow {
+interface SheetRow {
+  row: number;
   name: string;
   email: string;
+  class_name: string;
   valid: boolean;
 }
+
+/** Conferência do arquivo, feita no servidor sem gravar nada. */
+interface SheetPreview {
+  has_name: boolean;
+  unknown_classes: string[];
+  rows: SheetRow[];
+}
+
+// A lista vai em pedaços: criar conta leva tempo e uma turma cheia estouraria a requisição.
+const IMPORT_BATCH = 20;
 
 export default function ConvidarAlunosPage() {
   const { org, userProfile } = useOrg();
   // Trocar o código derruba o link que a escola já mandou: só a gestão.
   const canRefreshCode = userProfile.role !== 'associate';
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [csvRows, setCsvRows] = useState<CsvRow[]>([]);
-  const [fileName, setFileName] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<SheetPreview | null>(null);
+  const [fileError, setFileError] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const pickSeq = useRef(0);
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [copiedInvite, setCopiedInvite] = useState(false);
@@ -50,65 +66,48 @@ export default function ConvidarAlunosPage() {
 
   const inviteUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/partners/${org.slug}/register?code=${inviteCode}`;
 
-  function parseCsv(text: string): CsvRow[] {
-    const lines = text.split(/\r?\n/).filter((l) => l.trim());
-    if (lines.length < 2) return [];
-
-    // Detecta separador
-    const sep = lines[0].includes(';') ? ';' : ',';
-    const headers = lines[0].split(sep).map((h) => h.trim().toLowerCase().replace(/['"]/g, ''));
-
-    const nameIdx = headers.findIndex((h) => ['nome', 'full_name', 'name'].includes(h));
-    const emailIdx = headers.findIndex((h) => ['email', 'e-mail', 'e_mail'].includes(h));
-
-    if (emailIdx === -1) return [];
-
-    return lines.slice(1).map((line) => {
-      const cols = line.split(sep).map((c) => c.trim().replace(/^["']|["']$/g, ''));
-      const email = cols[emailIdx] ?? '';
-      const name = nameIdx !== -1 ? (cols[nameIdx] ?? '') : '';
-      return {
-        name,
-        email,
-        valid: Boolean(email && email.includes('@')),
-      };
-    }).filter((r) => r.email);
+  async function sendSheet(sheet: File, fields: Record<string, string>) {
+    const { data: { session } } = await createClient().auth.getSession();
+    if (!session) throw new Error('Sua sessão expirou. Entre de novo.');
+    const formData = new FormData();
+    formData.append('file', sheet);
+    Object.entries(fields).forEach(([k, v]) => formData.append(k, v));
+    const api = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
+    const res = await fetch(`${api}/api/partners/${org.slug}/students/import`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session.access_token}` },
+      body: formData,
+    }).catch(() => { throw new Error('Erro de conexão. Confira a internet e tente de novo.'); });
+    if (res.status === 429) throw new Error('Muitas importações seguidas. Aguarde um minuto e tente de novo.');
+    const data = await res.json().catch(() => ({ error: 'Resposta inválida do servidor.' }));
+    if (!res.ok) throw new Error(data.error ?? 'Erro ao ler o arquivo.');
+    return data;
   }
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setFileName(file.name);
+  async function pickFile(next: File | undefined) {
+    if (!next || importing) return;
+    const seq = ++pickSeq.current;
+    setFile(next);
+    setPreview(null);
+    setFileError('');
     setResult(null);
-
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const text = ev.target?.result as string;
-      setCsvRows(parseCsv(text));
-    };
-    reader.readAsText(file, 'utf-8');
-  }
-
-  function handleDrop(e: React.DragEvent<HTMLDivElement>) {
-    e.preventDefault();
-    const file = e.dataTransfer.files[0];
-    if (!file || !file.name.endsWith('.csv')) {
-      toast.error('Apenas arquivos .csv são aceitos.');
+    if (!/\.(xlsx|xls|csv)$/i.test(next.name)) {
+      setFileError('Envie uma planilha Excel (.xlsx) ou CSV.');
       return;
     }
-    const dt = new DataTransfer();
-    dt.items.add(file);
-    if (fileInputRef.current) fileInputRef.current.files = dt.files;
-    setFileName(file.name);
-    setResult(null);
-
-    const reader = new FileReader();
-    reader.onload = (ev) => setCsvRows(parseCsv(ev.target?.result as string));
-    reader.readAsText(file, 'utf-8');
+    setChecking(true);
+    try {
+      const data = await sendSheet(next, { preview: '1' });
+      if (seq === pickSeq.current) setPreview(data);
+    } catch (e) {
+      if (seq === pickSeq.current) setFileError((e as Error).message);
+    } finally {
+      if (seq === pickSeq.current) setChecking(false);
+    }
   }
 
   async function handleImport() {
-    if (!fileInputRef.current?.files?.[0]) return;
+    if (!file || !preview) return;
 
     if (!defaultPassword || defaultPassword.length < 8) {
       toast.error('Defina uma senha padrão de pelo menos 8 caracteres.');
@@ -117,43 +116,38 @@ export default function ConvidarAlunosPage() {
 
     setImporting(true);
     setResult(null);
+    setProgress(0);
 
-    const supabase = createClient();
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return;
-
-    const formData = new FormData();
-    formData.append('file', fileInputRef.current.files[0]);
-    formData.append('default_password', defaultPassword);
-
-    const api = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
+    const sum: ImportResult = { imported: 0, linked: 0, assigned_to_class: 0, cpf_saved: 0, errors: [] };
+    const total = preview.rows.length;
+    let sent = 0;
     try {
-      const res = await fetch(`${api}/api/partners/${org.slug}/students/import`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${session.access_token}` },
-        body: formData,
-      });
-      if (res.status === 429) {
-        toast.error('Muitas importações seguidas. Aguarde um minuto e tente de novo.');
-        return;
+      for (; sent < total; sent += IMPORT_BATCH) {
+        const data: ImportResult = await sendSheet(file, {
+          default_password: defaultPassword, offset: String(sent), limit: String(IMPORT_BATCH),
+        });
+        sum.imported += data.imported;
+        sum.linked += data.linked;
+        sum.assigned_to_class! += data.assigned_to_class ?? 0;
+        sum.cpf_saved! += data.cpf_saved ?? 0;
+        sum.errors.push(...data.errors);
+        setProgress(Math.min(sent + IMPORT_BATCH, total));
       }
-      const data = await res.json().catch(() => ({ error: 'Resposta inválida do servidor.' }));
-      if (res.ok) {
-        setResult(data);
-        // Limpa apenas o arquivo — mantém defaultPassword para exibir credenciais
-        setCsvRows([]);
-        setFileName('');
-        if (fileInputRef.current) fileInputRef.current.value = '';
-        const total = data.imported + data.linked;
-        if (total > 0) {
-          toast.success(`${total} aluno${total !== 1 ? 's' : ''} importado${total !== 1 ? 's' : ''} com sucesso!`);
-        }
-      } else {
-        toast.error(data.error ?? 'Erro ao importar.');
+      // Limpa apenas o arquivo: a senha fica para exibir as credenciais.
+      setPreview(null);
+      setFile(null);
+      const done = sum.imported + sum.linked;
+      if (done > 0) {
+        toast.success(`${done} aluno${done !== 1 ? 's' : ''} importado${done !== 1 ? 's' : ''} com sucesso!`);
       }
-    } catch {
-      toast.error('Erro de conexão ao importar.');
+    } catch (e) {
+      const msg = (e as Error).message;
+      toast.error(msg);
+      if (sent > 0) {
+        sum.errors.push({ row: null, email: null, reason: `A importação parou no meio: ${msg} Clique em Importar de novo para terminar; quem já entrou não é duplicado.` });
+      }
     } finally {
+      if (sent > 0) setResult(sum);
       setImporting(false);
     }
   }
@@ -191,8 +185,11 @@ export default function ConvidarAlunosPage() {
     }
   }
 
-  const validRows = csvRows.filter((r) => r.valid);
-  const invalidRows = csvRows.filter((r) => !r.valid);
+  const sheetRows = preview?.rows ?? [];
+  const validRows = sheetRows.filter((r) => r.valid);
+  const invalidRows = sheetRows.filter((r) => !r.valid);
+  const unknownClasses = preview?.unknown_classes ?? [];
+  const showClass = sheetRows.some((r) => r.class_name);
 
   return (
     <PartnerLayout>
@@ -267,13 +264,13 @@ export default function ConvidarAlunosPage() {
         </ElevatedCard>
         </RevealItem>
 
-        {/* Import CSV */}
+        {/* Importar planilha */}
         <RevealItem>
         <ElevatedCard accentColor="var(--brand-secondary)" className="edificar-major-surface">
           <div className="p-5">
             <SectionTitle
               kicker="Importação"
-              title="Importação em Massa (CSV / Excel)"
+              title="Importação em Massa (Excel ou CSV)"
               hex={org.brand_secondary}
               action={
                 <p className="max-w-[240px] text-right text-[11px] text-slate-400 dark:text-white/40">
@@ -287,29 +284,49 @@ export default function ConvidarAlunosPage() {
             <div
               className="cursor-pointer rounded-xl border-2 border-dashed border-slate-300 p-8 text-center transition-colors hover:border-[var(--brand-primary)] dark:border-slate-700 dark:bg-white/5"
               onDragOver={(e) => e.preventDefault()}
-              onDrop={handleDrop}
+              onDrop={(e) => { e.preventDefault(); pickFile(e.dataTransfer.files[0]); }}
               onClick={() => fileInputRef.current?.click()}
             >
               <Upload className="h-8 w-8 mx-auto text-slate-400 mb-2" />
-              {fileName ? (
-                <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{fileName}</p>
+              {file ? (
+                <p className="break-words text-sm font-medium text-slate-700 dark:text-slate-200">{file.name}</p>
               ) : (
                 <p className="text-sm text-slate-400">
-                  Arraste um arquivo .csv aqui ou <span className="underline" style={{ color: 'var(--brand-primary)' }}>clique para selecionar</span>
+                  Arraste a planilha aqui ou <span className="underline" style={{ color: 'var(--brand-primary)' }}>clique para selecionar</span>
                 </p>
               )}
-              <p className="text-xs text-slate-400 mt-1">Separador vírgula (,) ou ponto-e-vírgula (;) — exportado do Excel</p>
+              <p className="text-xs text-slate-400 mt-1">{checking ? 'Conferindo a planilha...' : 'Excel (.xlsx) ou CSV. Nada é gravado antes de você clicar em Importar.'}</p>
             </div>
             <input
               ref={fileInputRef}
               type="file"
-              accept=".csv"
+              accept=".xlsx,.xls,.csv"
+              aria-label="Planilha de alunos"
               className="hidden"
-              onChange={handleFileChange}
+              onChange={(e) => { const next = e.target.files?.[0]; pickFile(next); e.target.value = ''; }}
             />
 
+            {(fileError || unknownClasses.length > 0) && (
+              <p role="alert" className="flex items-start gap-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  {fileError || (
+                    <>
+                      {unknownClasses.length === 1 ? 'Esta turma não existe na escola: ' : 'Estas turmas não existem na escola: '}
+                      <strong>{unknownClasses.join(', ')}</strong>. Crie em Turmas com o mesmo nome, ou corrija a planilha, e escolha o arquivo de novo.
+                    </>
+                  )}
+                </span>
+              </p>
+            )}
+            {preview && !preview.has_name && (
+              <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+                Não achei a coluna <strong>Nome</strong>. Se importar assim, os alunos entram sem nome.
+              </p>
+            )}
+
             {/* Preview das linhas */}
-            {csvRows.length > 0 && (
+            {sheetRows.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                   <span>{validRows.length} válido{validRows.length !== 1 ? 's' : ''}</span>
@@ -319,20 +336,26 @@ export default function ConvidarAlunosPage() {
                     </span>
                   )}
                 </div>
-                <div className="max-h-52 overflow-y-auto overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+                <div className="max-h-52 overflow-auto rounded-xl border border-slate-200 dark:border-slate-700">
                   <table className="w-full text-xs">
                     <thead className="bg-slate-50 dark:bg-white/5 sticky top-0">
                       <tr>
                         <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-300">Nome</th>
                         <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-300">Email</th>
+                        {showClass && <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-300">Turma</th>}
                         <th className="px-3 py-2 text-center font-medium text-slate-500 dark:text-slate-300">Status</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y dark:divide-slate-700">
-                      {csvRows.slice(0, 50).map((row, i) => (
+                      {sheetRows.slice(0, 50).map((row, i) => (
                         <tr key={i} className={row.valid ? '' : 'bg-rose-50 dark:bg-rose-950/20'}>
                           <td className="px-3 py-1.5 text-slate-700 dark:text-slate-200">{row.name || '—'}</td>
-                          <td className="px-3 py-1.5 font-mono text-slate-700 dark:text-slate-200">{row.email}</td>
+                          <td className="px-3 py-1.5 font-mono text-slate-700 dark:text-slate-200">{row.email || '—'}</td>
+                          {showClass && (
+                            <td className={`px-3 py-1.5 ${unknownClasses.includes(row.class_name) ? 'font-semibold text-rose-500' : 'text-slate-700 dark:text-slate-200'}`}>
+                              {row.class_name || 'Sem turma'}
+                            </td>
+                          )}
                           <td className="px-3 py-1.5 text-center">
                             {row.valid ? (
                               <Badge variant="outline" className="text-xs border-emerald-300 text-emerald-600">OK</Badge>
@@ -342,10 +365,10 @@ export default function ConvidarAlunosPage() {
                           </td>
                         </tr>
                       ))}
-                      {csvRows.length > 50 && (
+                      {sheetRows.length > 50 && (
                         <tr>
-                          <td colSpan={3} className="px-3 py-2 text-center text-slate-400">
-                            + {csvRows.length - 50} linhas adicionais
+                          <td colSpan={showClass ? 4 : 3} className="px-3 py-2 text-center text-slate-400">
+                            + {sheetRows.length - 50} linhas adicionais
                           </td>
                         </tr>
                       )}
@@ -387,11 +410,11 @@ export default function ConvidarAlunosPage() {
               className="w-full justify-center"
               hex={org.brand_primary}
               onClick={handleImport}
-              disabled={validRows.length === 0 || importing}
+              disabled={validRows.length === 0 || unknownClasses.length > 0 || importing}
             >
               <Upload className="h-4 w-4" />
               {importing
-                ? 'Importando...'
+                ? `Importando ${progress} de ${sheetRows.length}...`
                 : `Importar ${validRows.length} aluno${validRows.length !== 1 ? 's' : ''}`}
             </BrandButton>
 
