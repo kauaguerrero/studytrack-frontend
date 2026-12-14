@@ -55,7 +55,7 @@ export type CalendarKind = EventKind | 'aviso';
 
 export interface CalendarItem extends RecurrenceFields {
   id: string;
-  source: 'event' | 'simulado' | 'announcement';
+  source: 'event' | 'simulado' | 'announcement' | 'class';
   kind: CalendarKind;
   title: string;
   description: string | null;
@@ -74,6 +74,10 @@ export interface CalendarItem extends RecurrenceFields {
   image_url?: string | null;
   is_important?: boolean;
   announcement_source?: 'school' | 'platform';
+  /** Aulas do dia (source 'class'): vêm da grade de horários, não são editadas aqui. */
+  lessons?: { starts_at: string; ends_at: string; subject: string; title: string | null; teacher: string | null; changed: boolean }[];
+  /** Turma da aula; null = escola toda. */
+  class_name?: string | null;
 }
 
 export const EVENT_KIND_LABEL: Record<CalendarKind, string> = {

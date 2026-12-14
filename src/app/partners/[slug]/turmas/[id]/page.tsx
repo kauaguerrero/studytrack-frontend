@@ -5,15 +5,19 @@
 // por eles ("vou faltar" / "faltei") e lidas aqui pela coordenação.
 
 import { useClassesApi } from '@/lib/demo/hooks';
+import { useDemoRequest } from '@/components/demo/DemoApiProvider';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { AlertTriangle, CalendarX, ChevronLeft, Loader2, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, CalendarX, ChevronLeft, ChevronRight, Loader2, Plus, Trash2, Upload } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import { BrandButton, ElevatedCard, RevealGroup, RevealItem, SectionTitle, Segmented } from '@/components/partners/founder-ui';
 import { classesFetch as productionclassesFetch, type OrgClass } from '@/lib/org-classes';
+import { ScheduleImportSheet } from '@/components/partners/classes/ScheduleImportSheet';
+import { ImportedSchedules } from '@/components/partners/classes/ImportedSchedules';
+import { happensInWeek, initialWeek, listImports, mondayOf, shortDate, type ScheduleImport } from '@/lib/schedule-import';
 import { ClassReportSubjects } from '@/components/partners/report-card/ClassReportSubjects';
 
 const WEEKDAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
@@ -29,6 +33,9 @@ interface Slot {
   subject: string;
   title: string | null;
   plurall_url: string | null;
+  teacher?: string | null;
+  /** null = aula da escola toda (vale para todas as turmas). */
+  class_id?: string | null;
   valid_from: string | null;
   valid_until: string | null;
 }
@@ -101,14 +108,15 @@ function TurmaInner() {
   const fundamental = (org.focus_areas ?? []).includes('fundamental');
   const aba = params.get('aba');
   const tab: Tab = aba === 'faltas' ? 'faltas' : aba === 'boletim' && fundamental ? 'boletim' : 'grade';
-  const [klass, setKlass] = useState<OrgClass | null>(null);
+  const [classes, setClasses] = useState<OrgClass[]>([]);
+  const klass = classes.find((c) => c.id === id) ?? null;
 
   // Turmas são reais até na escola de demonstração (P16): a grade e as faltas também.
   useEffect(() => {
     classesFetch<{ classes: OrgClass[] }>(slug, '/classes')
-      .then((d) => setKlass(d.classes.find((c) => c.id === id) ?? null))
-      .catch(() => setKlass(null));
-  }, [slug, id, classesFetch]);
+      .then((d) => setClasses(d.classes))
+      .catch(() => setClasses([]));
+  }, [slug, classesFetch]);
 
   return (
     <div className="min-h-full -mx-4 -mt-4 px-4 pt-4 pb-10 md:-mx-8 md:-mt-8 md:px-8 md:pt-8">
@@ -122,7 +130,7 @@ function TurmaInner() {
               <h1 className="text-xl font-bold text-slate-900 dark:text-white sm:text-2xl">{klass?.name ?? 'Turma'}</h1>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 {tab === 'grade'
-                  ? 'As aulas aparecem em roxo no cronograma dos alunos e puxam a matéria do dia para a frente.'
+                  ? 'As aulas aparecem no calendário e, em roxo, no cronograma dos alunos, puxando a matéria do dia para a frente.'
                   : tab === 'faltas'
                     ? 'Faltas marcadas pelos alunos no cronograma. O alerta aparece para quem falta muito em pouco tempo.'
                     : 'Disciplinas que aparecem nas notas e no boletim desta turma.'}
@@ -137,7 +145,7 @@ function TurmaInner() {
             />
           </div>
         </RevealItem>
-        {tab === 'grade' ? <ScheduleEditor slug={slug} classId={id} hex={org.brand_primary} />
+        {tab === 'grade' ? <ScheduleEditor slug={slug} classId={id} classes={classes} hex={org.brand_primary} />
           : tab === 'faltas' ? <AttendanceView slug={slug} classId={id} />
           : <ClassReportSubjects classId={id} />}
       </RevealGroup>
@@ -147,7 +155,7 @@ function TurmaInner() {
 
 // ─── Grade ───────────────────────────────────────────────────────────────────
 
-const EMPTY_SLOT = { weekday: 0, starts_at: '19:00', ends_at: '20:40', subject: '', title: '', plurall_url: '' };
+const EMPTY_SLOT = { weekday: 0, starts_at: '19:00', ends_at: '20:40', subject: '', title: '', plurall_url: '', teacher: '', valid_from: '', valid_until: '' };
 // Lista fechada (bateria Cenas I02.08): texto livre com erro de digitação ("historia")
 // desligava o "aula dada, aula estudada" sem aviso. O servidor também normaliza.
 const ENEM_SUBJECTS = ['Língua Portuguesa', 'Literatura', 'Redação', 'Inglês', 'Espanhol', 'Arte', 'História', 'Geografia',
@@ -163,7 +171,7 @@ function SubjectSelect({ id, value, options, onChange }: { id: string; value: st
   );
 }
 
-function ScheduleEditor({ slug, classId, hex }: { slug: string; classId: string; hex?: string }) {
+function ScheduleEditor({ slug, classId, classes, hex }: { slug: string; classId: string; classes: OrgClass[]; hex?: string }) {
   const classesFetch = useClassesApi(productionclassesFetch);
   const { org } = useOrg();
   // Campo do Plurall só com o módulo "Atividades do Plurall" ligado (o link salvo continua guardado).
@@ -179,6 +187,12 @@ function ScheduleEditor({ slug, classId, hex }: { slug: string; classId: string;
   const [excTimes, setExcTimes] = useState({ starts_at: '', ends_at: '' });
   const [extra, setExtra] = useState<{ date: string; starts_at: string; ends_at: string; subject: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const canImport = !useDemoRequest();
+  const [importing, setImporting] = useState(0);
+  const [importOpen, setImportOpen] = useState(false);
+  const [imports, setImports] = useState<ScheduleImport[]>([]);
+  // Segunda-feira da semana na tela; null = a escolhida sozinha (atual ou a próxima com aula).
+  const [pickedWeek, setPickedWeek] = useState<string | null>(null);
   const [subjects, setSubjects] = useState<string[]>(ENEM_SUBJECTS);
 
   useEffect(() => {
@@ -199,20 +213,24 @@ function ScheduleEditor({ slug, classId, hex }: { slug: string; classId: string;
       toast.error(e instanceof Error ? e.message : 'Erro ao carregar a grade.');
       setSlots([]);
     }
-  }, [slug, classId, classesFetch]);
+    if (canImport) listImports(slug).then((l) => setImports(l.filter((x) => !x.class_ids || x.class_ids.includes(classId)))).catch(() => undefined);
+  }, [slug, classId, classesFetch, canImport]);
   useEffect(() => { void load(); }, [load]);
 
+  const week = pickedWeek ?? initialWeek(slots ?? [], isoToday());
+  const thisWeek = mondayOf(isoToday());
   const byDay = useMemo(() => {
     const m: Slot[][] = Array.from({ length: 7 }, () => []);
-    for (const s of slots ?? []) m[s.weekday]?.push(s);
+    for (const s of slots ?? []) if (happensInWeek(s, week)) m[s.weekday]?.push(s);
     return m;
-  }, [slots]);
+  }, [slots, week]);
 
   async function save() {
     if (!form) return;
     setBusy(true);
     try {
-      const body = JSON.stringify({ ...form, title: form.title || null, plurall_url: form.plurall_url || null });
+      const body = JSON.stringify({ ...form, title: form.title || null, plurall_url: form.plurall_url || null,
+        teacher: form.teacher || null, valid_from: form.valid_from || null, valid_until: form.valid_until || null });
       await classesFetch(slug, editing ? `/classes/schedule/slots/${editing}` : `/classes/${classId}/schedule/slots`,
         { method: editing ? 'PATCH' : 'POST', body });
       toast.success(editing ? 'Aula atualizada' : 'Aula adicionada');
@@ -222,7 +240,7 @@ function ScheduleEditor({ slug, classId, hex }: { slug: string; classId: string;
   }
 
   async function remove(s: Slot) {
-    if (!window.confirm(`Tirar ${s.subject} de ${WEEKDAYS[s.weekday].toLowerCase()} da grade? As faltas já marcadas ficam guardadas.`)) return;
+    if (!window.confirm(`Tirar ${s.subject} de ${WEEKDAYS[s.weekday].toLowerCase()} da grade${s.class_id === null ? ' da escola toda' : ''}${s.valid_from || s.valid_until ? '' : ', em todas as semanas'}? As faltas já marcadas ficam guardadas.`)) return;
     try {
       await classesFetch(slug, `/classes/schedule/slots/${s.id}`, { method: 'DELETE' });
       await load();
@@ -267,17 +285,37 @@ function ScheduleEditor({ slug, classId, hex }: { slug: string; classId: string;
 
   if (slots === null) return <div className="flex items-center gap-2 py-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Carregando grade…</div>;
   const slotName = (id: string | null) => slots.find((s) => s.id === id)?.subject ?? 'Aula';
+  const weekEnd = addDays(week, 6);
+  const empty = byDay.every((l) => !l.length);
   const upcoming = exceptions.filter((x) => x.date >= addDays(isoToday(), -1));
 
   return (
     <>
       <RevealItem>
-        <SectionTitle kicker="Semana" title="Aulas fixas" hex={hex}
+        {canImport && <ScheduleImportSheet key={importing} open={importOpen} onOpenChange={setImportOpen} slug={slug} classes={classes.filter((c) => !c.archived_at)}
+          classId={classId} hex={hex} onImported={() => { setPickedWeek(null); void load(); }} />}
+        <SectionTitle kicker="Semana" title="Aulas da semana" hex={hex}
           action={!form ? (
-            <BrandButton hex={hex} onClick={() => { setForm({ ...EMPTY_SLOT }); setEditing(null); }}>
-              <Plus className="h-4 w-4" /> Adicionar aula
-            </BrandButton>
+            <span className="flex flex-wrap justify-end gap-2">
+              {canImport && (
+                <button type="button" onClick={() => { setImporting((n) => n + 1); setImportOpen(true); }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-[13px] font-bold text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:bg-transparent dark:text-white/80 dark:hover:bg-white/5">
+                  <Upload className="h-4 w-4" /> Importar grade
+                </button>
+              )}
+              <BrandButton hex={hex} onClick={() => { setForm({ ...EMPTY_SLOT }); setEditing(null); }}>
+                <Plus className="h-4 w-4" /> Adicionar aula
+              </BrandButton>
+            </span>
           ) : undefined} />
+        {slots.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <button type="button" aria-label="Semana anterior" onClick={() => setPickedWeek(addDays(week, -7))} className="rounded-full border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/10"><ChevronLeft className="h-4 w-4" /></button>
+            <p className="min-w-[150px] text-center text-sm font-bold text-slate-900 dark:text-white" data-testid="week-label">{shortDate(week)} a {shortDate(weekEnd)}</p>
+            <button type="button" aria-label="Próxima semana" onClick={() => setPickedWeek(addDays(week, 7))} className="rounded-full border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/10"><ChevronRight className="h-4 w-4" /></button>
+            {week !== thisWeek && <button type="button" onClick={() => setPickedWeek(thisWeek)} className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/10">Semana atual</button>}
+          </div>
+        )}
         {form && (
           <ElevatedCard className="mb-3 p-4">
             <div className="grid gap-3 sm:grid-cols-[150px_110px_110px_1fr]">
@@ -301,8 +339,20 @@ function ScheduleEditor({ slug, classId, hex }: { slug: string; classId: string;
               </div>
               <div className="sm:col-span-2">
                 <label className={labelCls} htmlFor="slot-title">Título (opcional)</label>
-                <input id="slot-title" className={inputCls} value={form.title} maxLength={80} placeholder="Ex: Funções — prof. Ana"
+                <input id="slot-title" className={inputCls} value={form.title} maxLength={80} placeholder="Ex.: Funções"
                   onChange={(e) => setForm({ ...form, title: e.target.value })} />
+              </div>
+              <div className="sm:col-span-2">
+                <label className={labelCls} htmlFor="slot-teacher">Professor (opcional)</label>
+                <input id="slot-teacher" className={inputCls} value={form.teacher} maxLength={80} placeholder="Ex.: Ana"
+                  onChange={(e) => setForm({ ...form, teacher: e.target.value })} />
+              </div>
+              <div className="grid gap-3 sm:col-span-4 sm:grid-cols-[150px_150px_1fr] sm:items-end">
+                <div><label className={labelCls} htmlFor="slot-from">Vale de (opcional)</label>
+                  <input id="slot-from" type="date" className={inputCls} value={form.valid_from} onChange={(e) => setForm({ ...form, valid_from: e.target.value })} /></div>
+                <div><label className={labelCls} htmlFor="slot-until">Até (opcional)</label>
+                  <input id="slot-until" type="date" className={inputCls} value={form.valid_until} onChange={(e) => setForm({ ...form, valid_until: e.target.value })} /></div>
+                <p className="pb-2 text-xs text-slate-500 dark:text-slate-400">Sem datas, a aula acontece toda semana.</p>
               </div>
               {plurallOn && (
                 <div className="sm:col-span-2">
@@ -322,27 +372,37 @@ function ScheduleEditor({ slug, classId, hex }: { slug: string; classId: string;
           </ElevatedCard>
         )}
         {slots.length === 0 && !form ? (
-          <ElevatedCard className="p-6 text-center text-sm text-slate-500">Nenhuma aula na grade ainda.</ElevatedCard>
+          <ElevatedCard className="p-6 text-center text-sm text-slate-500">Nenhuma aula na grade ainda.{canImport ? ' Importe a planilha ou adicione aula por aula.' : ''}</ElevatedCard>
+        ) : empty ? (
+          <ElevatedCard className="p-6 text-center text-sm text-slate-500">Nenhuma aula nesta semana.</ElevatedCard>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {byDay.map((list, wd) => list.length > 0 && (
               <ElevatedCard key={wd} className="p-3">
-                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">{WEEKDAYS[wd]}</p>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">{WEEKDAYS[wd]} · {fmt(addDays(week, wd))}</p>
                 <ul className="space-y-1.5">
                   {list.map((s) => (
                     <li key={s.id} className="rounded-xl border border-violet-200 bg-violet-50/70 p-2 dark:border-violet-400/25 dark:bg-violet-500/10">
                       <div className="flex items-start justify-between gap-2">
                         <button type="button" className="min-w-0 text-left" onClick={() => {
                           setEditing(s.id);
-                          setForm({ weekday: s.weekday, starts_at: hm(s.starts_at), ends_at: hm(s.ends_at), subject: s.subject, title: s.title ?? '', plurall_url: s.plurall_url ?? '' });
+                          setForm({ weekday: s.weekday, starts_at: hm(s.starts_at), ends_at: hm(s.ends_at), subject: s.subject, title: s.title ?? '', plurall_url: s.plurall_url ?? '',
+                            teacher: s.teacher ?? '', valid_from: s.valid_from ?? '', valid_until: s.valid_until ?? '' });
                         }}>
                           <span className="block text-[11px] font-bold text-violet-700 dark:text-violet-300">{hm(s.starts_at)}–{hm(s.ends_at)}</span>
                           <span className="block truncate text-[13px] font-semibold text-slate-800 dark:text-white">{s.title || s.subject}</span>
                           {s.title && <span className="block text-[11px] text-slate-500">{s.subject}</span>}
+                          {s.teacher && <span className="block truncate text-[11.5px] text-slate-600 dark:text-white/60">{s.teacher}</span>}
+                          {s.class_id === null && <span className="mt-1 inline-block rounded-full bg-violet-100 px-2 py-0.5 text-[10.5px] font-bold text-violet-700 dark:bg-violet-500/20 dark:text-violet-200">Escola toda</span>}
+                          {exceptions.some((x) => x.slot_id === s.id && x.date === addDays(week, wd)) && (
+                            <span className="mt-1 block text-[11px] font-bold text-rose-600 dark:text-rose-300">
+                              {exceptions.some((x) => x.slot_id === s.id && x.date === addDays(week, wd) && x.kind === 'cancel') ? 'Cancelada neste dia' : 'Horário trocado neste dia'}
+                            </span>
+                          )}
                         </button>
                         <div className="flex shrink-0 gap-0.5">
                           <button type="button" aria-label="Mudar numa data" title="Cancelar ou trocar o horário numa data"
-                            onClick={() => { setCancelFor(s); setCancelDate(''); setExcMode('cancel'); setExcTimes({ starts_at: hm(s.starts_at), ends_at: hm(s.ends_at) }); }}
+                            onClick={() => { setCancelFor(s); setCancelDate(addDays(week, wd) >= isoToday() ? addDays(week, wd) : ''); setExcMode('cancel'); setExcTimes({ starts_at: hm(s.starts_at), ends_at: hm(s.ends_at) }); }}
                             className="rounded-full p-1.5 text-slate-500 hover:bg-white dark:hover:bg-slate-800"><CalendarX className="h-3.5 w-3.5" /></button>
                           <button type="button" aria-label="Remover da grade" title="Remover da grade" onClick={() => void remove(s)}
                             className="rounded-full p-1.5 text-slate-500 hover:bg-white dark:hover:bg-slate-800"><Trash2 className="h-3.5 w-3.5" /></button>
@@ -385,6 +445,12 @@ function ScheduleEditor({ slug, classId, hex }: { slug: string; classId: string;
           </div>
         )}
       </RevealItem>
+      {imports.length > 0 && (
+        <RevealItem>
+          <SectionTitle kicker="Planilhas" title="Grades importadas" hex={hex} />
+          <ImportedSchedules slug={slug} imports={imports} classes={classes} onChanged={() => void load()} />
+        </RevealItem>
+      )}
       <RevealItem>
         <SectionTitle kicker="Exceções" title="Mudanças na grade" hex={hex}
           action={!extra ? (

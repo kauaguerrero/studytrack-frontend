@@ -6,14 +6,18 @@
 // nela está no plano dela (a antiga tela Planos virou Alunos › Mensalidades).
 
 import { useClassesApi } from '@/lib/demo/hooks';
+import { useDemoRequest } from '@/components/demo/DemoApiProvider';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import Link from 'next/link';
-import { Archive, ArchiveRestore, CalendarClock, Coins, Loader2, Pencil, Plus, Search, UserX, Users, WalletCards, X } from 'lucide-react';
+import { Archive, ArchiveRestore, CalendarClock, Coins, Loader2, Pencil, Plus, Search, Upload, UserX, Users, WalletCards, X } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import { RevealGroup, RevealItem, ElevatedCard, SectionTitle, BrandButton } from '@/components/partners/founder-ui';
 import { ClassFormSheet, type ClassFormValues } from '@/components/partners/classes/ClassFormSheet';
+import { ScheduleImportSheet } from '@/components/partners/classes/ScheduleImportSheet';
+import { ImportedSchedules } from '@/components/partners/classes/ImportedSchedules';
+import { listImports, type ScheduleImport } from '@/lib/schedule-import';
 import {
   CLASS_GOAL_LABELS,
   classesFetch as productionclassesFetch,
@@ -71,6 +75,14 @@ export default function TurmasPage() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<OrgClass | null>(null);
   const [sheetKey, setSheetKey] = useState(0);
+  // Grade de horários por planilha (grava de verdade: fora da escola de demonstração).
+  const canImport = !useDemoRequest();
+  const [importOpen, setImportOpen] = useState(false);
+  const [imports, setImports] = useState<ScheduleImport[]>([]);
+  const loadImports = useCallback(() => {
+    if (canImport) listImports(slug).then(setImports).catch(() => undefined);
+  }, [slug, canImport]);
+  useEffect(() => { loadImports(); }, [loadImports]);
 
   function openSheet(c: OrgClass | null) {
     setEditing(c);
@@ -177,6 +189,8 @@ export default function TurmasPage() {
   return (
     <PartnerLayout variant="founder">
       <div className="min-h-full -mx-4 -mt-4 px-4 pt-4 pb-10 md:-mx-8 md:-mt-8 md:px-8 md:pt-8">
+        <ScheduleImportSheet key={`grade-${sheetKey}`} open={importOpen} onOpenChange={setImportOpen} slug={slug}
+          classes={activeClasses} hex={org.brand_primary} onImported={loadImports} />
         <RevealGroup className="mx-auto max-w-5xl space-y-5">
           <RevealItem>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -188,9 +202,17 @@ export default function TurmasPage() {
                     : 'Separe os alunos por turma para mandar simulados, avisos e materiais só para quem precisa.'}
                 </p>
               </div>
-              <BrandButton hex={org.brand_primary} onClick={() => openSheet(null)}>
-                <Plus className="h-4 w-4" /> Nova turma
-              </BrandButton>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                {canImport && (
+                  <button type="button" onClick={() => { setSheetKey((k) => k + 1); setImportOpen(true); }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-[13px] font-bold text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:bg-transparent dark:text-white/80 dark:hover:bg-white/5">
+                    <Upload className="h-4 w-4" /> Importar grade
+                  </button>
+                )}
+                <BrandButton hex={org.brand_primary} onClick={() => openSheet(null)}>
+                  <Plus className="h-4 w-4" /> Nova turma
+                </BrandButton>
+              </div>
             </div>
           </RevealItem>
 
@@ -289,6 +311,13 @@ export default function TurmasPage() {
               </div>
             )}
           </RevealItem>
+
+          {imports.length > 0 && (
+            <RevealItem>
+              <SectionTitle kicker="Horários" title="Grades importadas" hex={org.brand_primary} />
+              <ImportedSchedules slug={slug} imports={imports} classes={classes} onChanged={loadImports} />
+            </RevealItem>
+          )}
 
           {activeClasses.length > 0 && (
             <RevealItem>

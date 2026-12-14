@@ -244,20 +244,29 @@ export default function AulasFounderClient({ slug }: { slug: string }) {
               <ExternalLink className="h-4 w-4" /> Ver como aluno
             </Link>
             {tab === 'conteudo' && (
-              <BrandButton hex={org.brand_primary} onClick={() => setNewModule({ title: '', section_id: sections[0]?.id ?? '' })}>
-                <Plus className="h-4 w-4" /> Novo módulo
-              </BrandButton>
+              <>
+                <button type="button" onClick={() => setNewSection('')}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[13px] font-bold text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 dark:bg-white/5 dark:text-white/80 dark:ring-white/10 dark:hover:bg-white/10">
+                  <FolderPlus className="h-4 w-4" /> Nova seção
+                </button>
+                <BrandButton hex={org.brand_primary} onClick={() => setNewModule({ title: '', section_id: sections[0]?.id ?? '' })}>
+                  <Plus className="h-4 w-4" /> Novo módulo
+                </BrandButton>
+              </>
             )}
           </>
         }
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Segmented<Tab>
-            options={[{ value: 'conteudo', label: 'Conteúdo' }, { value: 'desempenho', label: 'Desempenho' }]}
-            value={tab}
-            onChange={setTab}
-            hex={org.brand_primary}
-          />
+          <div className="relative z-30 flex items-center gap-2">
+            <Segmented<Tab>
+              options={[{ value: 'conteudo', label: 'Conteúdo' }, { value: 'desempenho', label: 'Desempenho' }]}
+              value={tab}
+              onChange={setTab}
+              hex={org.brand_primary}
+            />
+            {tab === 'conteudo' && catalog && <HowToPopover upload={uploadEnabled} />}
+          </div>
           {tab === 'conteudo' && catalog && (
             <p className="text-[12px] font-semibold text-slate-500 dark:text-white/45">
               {sections.length} {sections.length === 1 ? 'seção' : 'seções'} · {modules.length} {modules.length === 1 ? 'módulo' : 'módulos'} · {lessonsLabel(totalLessons)}
@@ -281,8 +290,6 @@ export default function AulasFounderClient({ slug }: { slug: string }) {
           </div>
         ) : (
           <div className="space-y-4">
-            <HowToCard defaultOpen={totalLessons === 0} upload={uploadEnabled} />
-
             {groups.map(({ section, modules: gm }, gi) => (
               <SectionBlock
                 key={section?.id ?? 'loose'}
@@ -315,27 +322,36 @@ export default function AulasFounderClient({ slug }: { slug: string }) {
               </SectionBlock>
             ))}
 
-            {newSection === null ? (
-              <button type="button" onClick={() => setNewSection('')}
-                className="flex w-full items-center justify-center gap-2 rounded-[20px] border-2 border-dashed border-slate-200 py-5 text-[13px] font-bold text-slate-500 transition-colors hover:border-slate-300 hover:text-slate-700 dark:border-white/10 dark:text-white/45 dark:hover:border-white/25">
-                <FolderPlus className="h-4 w-4" /> Nova seção (uma linha do catálogo, ex.: &quot;Boas-vindas&quot;, &quot;Ciclo 1&quot;)
-              </button>
-            ) : (
-              <ElevatedCard>
-                <form className="flex flex-col gap-2 p-4 sm:flex-row" onSubmit={(e) => { e.preventDefault(); void createSection(); }}>
-                  <input autoFocus value={newSection} maxLength={80} onChange={(e) => setNewSection(e.target.value)}
-                    placeholder="Nome da seção (ex.: Ciclo 1 — O seu primeiro cronograma)"
-                    className={inputCls} />
-                  <div className="flex gap-2">
-                    <BrandButton type="submit" hex={org.brand_primary} disabled={busy || !newSection.trim()}>Criar seção</BrandButton>
-                    <button type="button" onClick={() => setNewSection(null)} className={ghostBtn}>Cancelar</button>
-                  </div>
-                </form>
-              </ElevatedCard>
-            )}
+            <button type="button" onClick={() => setNewSection('')}
+              className="flex w-full items-center justify-center gap-2 rounded-[20px] border-2 border-dashed border-slate-200 py-5 text-[13px] font-bold text-slate-500 transition-colors hover:border-slate-300 hover:text-slate-700 dark:border-white/10 dark:text-white/45 dark:hover:border-white/25">
+              <FolderPlus className="h-4 w-4" /> Nova seção (uma linha do catálogo, ex.: &quot;Boas-vindas&quot;, &quot;Ciclo 1&quot;)
+            </button>
           </div>
         )}
       </FounderPage>
+
+      {/* nova seção */}
+      {newSection !== null && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm sm:items-center" onClick={() => setNewSection(null)}>
+          <form onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void createSection(); }}
+            className="w-full max-w-md rounded-[22px] bg-white p-5 shadow-2xl dark:bg-slate-900">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-display text-lg font-black text-slate-900 dark:text-white">Nova seção</h2>
+              <button type="button" aria-label="Fechar" onClick={() => setNewSection(null)} className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"><X className="h-4 w-4" /></button>
+            </div>
+            <label htmlFor="nova-secao" className={labelCls}>Nome</label>
+            <input id="nova-secao" autoFocus value={newSection} maxLength={80} onChange={(e) => setNewSection(e.target.value)}
+              placeholder="Ex.: Ciclo 1 — O seu primeiro cronograma" className={inputCls} />
+            <p className="mt-3 text-[12px] text-slate-500 dark:text-white/45">Cada seção é uma linha do catálogo. Ela aparece para os alunos quando tiver módulos.</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setNewSection(null)} className={ghostBtn}>Cancelar</button>
+              <BrandButton type="submit" hex={org.brand_primary} disabled={busy || !newSection.trim()}>
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Criar seção
+              </BrandButton>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* novo módulo */}
       {newModule && (
@@ -398,29 +414,48 @@ const HOW_TO_LINK = [
   ['Cole o link aqui', 'Abra um módulo, cole o link do vídeo e pronto: o aluno assiste no player da escola, sem a cara do YouTube.'],
 ];
 
-function HowToCard({ defaultOpen, upload }: { defaultOpen: boolean; upload: boolean }) {
-  const [open, setOpen] = useState(defaultOpen);
+/** Ícone ao lado das abas que abre o passo a passo por cima da página. */
+function HowToPopover({ upload }: { upload: boolean }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  // sem `relative` aqui: o painel se alinha às abas, para caber no celular
   return (
-    <div className="rounded-[20px] bg-sky-50 ring-1 ring-sky-100 dark:bg-sky-500/[0.07] dark:ring-sky-400/15">
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2.5 px-4 py-3 text-left">
-        <Info className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-300" />
-        <span className="flex-1 text-[13px] font-bold text-sky-900 dark:text-sky-100">Como publicar uma aula</span>
-        <span className="text-[12px] font-semibold text-sky-700/70 dark:text-sky-200/60">{open ? 'Fechar' : 'Ver passo a passo'}</span>
+    <div ref={ref}>
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+        aria-label="Como publicar uma aula" title="Como publicar uma aula"
+        className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-50 text-sky-600 ring-1 ring-sky-100 transition-colors hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-400/20 dark:hover:bg-sky-500/20">
+        <Info className="h-4 w-4" />
       </button>
       {open && (
-        <ol className="grid gap-3 px-4 pb-4 text-[13px] text-sky-950/80 sm:grid-cols-3 dark:text-sky-50/75">
-          {(upload ? HOW_TO_UPLOAD : HOW_TO_LINK).map(([t, d], i) => (
-            <li key={t} className="rounded-xl bg-white/70 p-3 dark:bg-white/[0.04]">
-              <p className="font-bold text-sky-950 dark:text-white"><span className="mr-1.5 text-sky-500">{i + 1}.</span>{t}</p>
-              <p className="mt-1 text-[12.5px] leading-relaxed">{d}</p>
-            </li>
-          ))}
+        <div className="absolute left-0 top-full mt-2 w-[min(400px,calc(100vw-2rem))] rounded-[20px] bg-white p-4 shadow-2xl ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-white/10">
+          <p className="text-[13px] font-bold text-slate-900 dark:text-white">Como publicar uma aula</p>
+          <ol className="mt-3 space-y-3 text-[12.5px] leading-relaxed text-slate-600 dark:text-white/60">
+            {(upload ? HOW_TO_UPLOAD : HOW_TO_LINK).map(([t, d], i) => (
+              <li key={t}>
+                <p className="text-[13px] font-bold text-slate-900 dark:text-white"><span className="mr-1.5 text-sky-500">{i + 1}.</span>{t}</p>
+                <p>{d}</p>
+              </li>
+            ))}
+          </ol>
           {!upload && (
-            <li className="text-[12px] sm:col-span-3">
+            <p className="mt-3 text-[12px] text-slate-500 dark:text-white/45">
               Dica: use um canal sem monetização, senão o YouTube pode mostrar anúncios dentro da aula.
-            </li>
+            </p>
           )}
-        </ol>
+        </div>
       )}
     </div>
   );
