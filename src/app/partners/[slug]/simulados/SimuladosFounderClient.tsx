@@ -511,6 +511,33 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
     }
   }
 
+  const PRINTED_SINGLE_FILES = {
+    prova: { path: 'prova.pdf', filename: 'prova.pdf' },
+    gabarito: { path: 'gabarito.pdf', filename: 'gabarito_em_branco.pdf' },
+    'gabarito-oficial': { path: 'gabarito-oficial.pdf', filename: 'gabarito_oficial.pdf' },
+  } as const;
+
+  // PDF avulso (13/12/2026): cada clique no menu já é o gesto do usuário, então
+  // baixar um PDF por vez não esbarra no bloqueio do Chrome descrito acima em
+  // downloadPrintedBundle — só o .zip precisava desse cuidado.
+  async function downloadPrintedSingle(examId: string | undefined, kind: keyof typeof PRINTED_SINGLE_FILES) {
+    if (!examId) return;
+    setDownloadingPrint(examId);
+    try {
+      const { path, filename } = PRINTED_SINGLE_FILES[kind];
+      const res = await fetchWithAuth(`/api/partners/${slug}/printed-exams/${examId}/${path}`);
+      if (!res.ok) {
+        toast.error('Erro ao gerar o PDF');
+        return;
+      }
+      await downloadBlobResponse(res, filename);
+    } catch {
+      toast.error('Erro ao baixar o PDF');
+    } finally {
+      setDownloadingPrint(null);
+    }
+  }
+
   function resolveScheduledQuestionIds(sim: ScheduledSimulado): string[] {
     if (Array.isArray(sim.fixed_question_ids) && sim.fixed_question_ids.length > 0) {
       return sim.fixed_question_ids.map(String).filter(Boolean);
@@ -585,6 +612,25 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
       void loadSimulados();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível imprimir o simulado.');
+    } finally {
+      setPrintingSimuladoId(null);
+    }
+  }
+
+  // PDF avulso pro simulado online/híbrido: mesmo fluxo do bundle (cria a
+  // prova impressa se ainda não existir), mas baixa só o arquivo escolhido —
+  // um clique, um download, sem risco do bloqueio de pop-up do Chrome.
+  async function handleDownloadSingleScheduledSimulado(sim: ScheduledSimulado, kind: keyof typeof PRINTED_SINGLE_FILES) {
+    setPrintingSimuladoId(sim.id);
+    try {
+      const printedId = await createPrintedExamFor(sim);
+      const { path, filename } = PRINTED_SINGLE_FILES[kind];
+      const res = await fetchWithAuth(`/api/partners/${slug}/printed-exams/${printedId}/${path}`);
+      if (!res.ok) throw new Error('Erro ao gerar o PDF da prova.');
+      await downloadBlobResponse(res, `${filename.replace('.pdf', '')}_${sim.title}.pdf`);
+      void loadSimulados();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível baixar o PDF.');
     } finally {
       setPrintingSimuladoId(null);
     }
@@ -1796,6 +1842,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                       <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                         <PrintedExamMenu
                           onDownload={() => void downloadPrintedBundle(exam.id)}
+                          onDownloadSingle={(kind) => void downloadPrintedSingle(exam.id, kind)}
                           onNamedSheets={() => setNamedSheetsExam({ id: exam.id, title: exam.title })}
                           downloading={downloadingPrint === exam.id}
                           disabled={downloadingPrint !== null}
@@ -1922,6 +1969,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                               return (
                                 <PrintedExamMenu
                                   onDownload={() => void downloadPrintedBundle(exam?.id)}
+                                  onDownloadSingle={(kind) => void downloadPrintedSingle(exam?.id, kind)}
                                   onNamedSheets={() => { if (exam) setNamedSheetsExam({ id: exam.id, title: sim.title }); }}
                                   downloading={!!exam && downloadingPrint === exam.id}
                                   disabled={!exam || downloadingPrint !== null}
@@ -1930,6 +1978,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                             })() : (
                               <PrintedExamMenu
                                 onDownload={() => void handlePrintScheduledSimulado(sim)}
+                                onDownloadSingle={(kind) => void handleDownloadSingleScheduledSimulado(sim, kind)}
                                 onNamedSheets={() => void openNamedSheetsForScheduled(sim)}
                                 downloading={printingSimuladoId === sim.id}
                                 disabled={printingSimuladoId === sim.id}
