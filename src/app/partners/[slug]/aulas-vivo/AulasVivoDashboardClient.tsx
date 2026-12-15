@@ -28,8 +28,9 @@ interface FocusClass {
   description: string | null;
   starts_at: string;
   duration_minutes: number;
-  status: 'scheduled' | 'provisioning' | 'live' | 'ended' | 'failed' | 'cancelled';
+  status: 'scheduled' | 'provisioning' | 'live' | 'exporting' | 'ended' | 'failed' | 'cancelled';
   creator_name?: string | null;
+  auto_start_recording?: boolean;
 }
 
 interface ReferenceClass {
@@ -233,6 +234,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
       description: focusClass.description,
       starts_at: focusClass.starts_at,
       duration_minutes: focusClass.duration_minutes,
+      auto_start_recording: focusClass.auto_start_recording,
     });
     setScheduleDialogOpen(true);
   }
@@ -315,13 +317,15 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                     </BrandButton>
                   ) : (
                     <BrandButton
-                      onClick={() => focusClass && handleJoin(focusClass)}
+                      onClick={() => focusClass && handleJoin({
+                        ...focusClass, recordingMayHappen: Boolean(org?.permissions?.video_lessons_enabled),
+                      })}
                       disabled={!canJoin || joiningId === focusClass?.id}
                       color={HERO_ACCENT_COLOR}
                       className="w-full !justify-center"
                     >
                       {joiningId === focusClass?.id && <Loader2 className="h-4 w-4 animate-spin" />}
-                      Entrar na aula
+                      {focusClass?.status === 'exporting' ? 'Aula encerrada' : 'Entrar na aula'}
                     </BrandButton>
                   )}
                   {secondsUntilStart != null && (

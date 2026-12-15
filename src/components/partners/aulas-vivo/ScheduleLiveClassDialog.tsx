@@ -9,7 +9,8 @@ import {
 } from '@/components/ui/dialog';
 import { BrandButton } from '@/components/partners/founder-ui';
 import { LiveClassDateTimePicker } from '@/components/partners/aulas-vivo/LiveClassDateTimePicker';
-import { Loader2 } from 'lucide-react';
+import { useOrg } from '@/contexts/OrgContext';
+import { Loader2, Video } from 'lucide-react';
 
 // Criar/editar/cancelar aula ao vivo — antes vivia na página separada
 // `aulas-vivo/gerenciar` (lista completa); virou popup porque o dashboard
@@ -21,6 +22,7 @@ export interface SchedulableLiveClass {
   description: string | null;
   starts_at: string;
   duration_minutes: number;
+  auto_start_recording?: boolean;
 }
 
 interface ScheduleLiveClassDialogProps {
@@ -37,9 +39,12 @@ interface FormState {
   description: string;
   startsAtLocal: string;
   durationMinutes: string;
+  autoStartRecording: boolean;
 }
 
-const EMPTY_FORM: FormState = { title: '', description: '', startsAtLocal: '', durationMinutes: '90' };
+const EMPTY_FORM: FormState = {
+  title: '', description: '', startsAtLocal: '', durationMinutes: '90', autoStartRecording: false,
+};
 
 // Mesmo valor de MIN_SCHEDULE_LEAD_MINUTES no backend
 // (live_class_orchestration_service.py) — a sala (servidor BBB efêmero)
@@ -71,6 +76,7 @@ async function getAuthHeader(): Promise<Record<string, string>> {
 
 export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass, onSaved }: ScheduleLiveClassDialogProps) {
   const fetch = useOrgFetch();
+  const { org } = useOrg();
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -78,6 +84,10 @@ export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass
 
   const api = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:5000';
   const isEditing = Boolean(editingClass);
+  // Gravar só é possível quando a org também tem o catálogo de vídeo-aulas
+  // pra publicar o resultado — mesmo gate que o backend aplica na hora de
+  // criar a sala (ver live_class_orchestration_service._recording_enabled_for_org).
+  const recordingAvailable = Boolean(org?.permissions?.video_lessons_enabled);
 
   useEffect(() => {
     if (!open) return;
@@ -89,6 +99,7 @@ export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass
             description: editingClass.description ?? '',
             startsAtLocal: toDatetimeLocalValue(editingClass.starts_at),
             durationMinutes: String(editingClass.duration_minutes ?? 90),
+            autoStartRecording: Boolean(editingClass.auto_start_recording),
           }
         : EMPTY_FORM,
     );
@@ -123,6 +134,7 @@ export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass
       description: form.description.trim() || null,
       starts_at: startsAt.toISOString(),
       duration_minutes: durationMinutes,
+      auto_start_recording: recordingAvailable && form.autoStartRecording,
     };
 
     setSubmitting(true);
@@ -231,6 +243,24 @@ export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass
               className="w-full rounded-lg bg-white px-3 py-2 text-sm text-slate-700 outline-none ring-1 ring-slate-200 transition focus:ring-2 focus:ring-[color:var(--brand-primary)] dark:bg-slate-900 dark:text-white/80 dark:ring-white/10"
             />
           </div>
+
+          {recordingAvailable && (
+            <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-white/5 dark:text-white/60">
+              <input
+                type="checkbox"
+                checked={form.autoStartRecording}
+                onChange={(e) => setForm((f) => ({ ...f, autoStartRecording: e.target.checked }))}
+                className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-[color:var(--brand-primary)] focus:ring-[color:var(--brand-primary)] dark:border-white/20"
+              />
+              <span>
+                <span className="flex items-center gap-1 font-bold text-slate-700 dark:text-white/80">
+                  <Video className="h-3.5 w-3.5" /> Iniciar gravação automaticamente
+                </span>
+                Você (ou quem estiver moderando) sempre pode ligar/desligar a gravação de dentro da
+                aula, independente desta opção. Só vale dali pra frente — não grava o que já passou.
+              </span>
+            </label>
+          )}
 
           {error && <p className="text-sm font-semibold text-red-600 dark:text-red-400">{error}</p>}
 

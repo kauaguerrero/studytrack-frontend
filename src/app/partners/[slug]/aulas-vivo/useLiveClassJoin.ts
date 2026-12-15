@@ -2,6 +2,7 @@
 
 import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
 
 // Lógica de "entrar na sala" (poll até a sala ficar pronta, ou devolver a
@@ -21,6 +22,14 @@ import { createClient } from '@/lib/supabase/client';
 export interface JoinableLiveClass {
   id: string;
   title: string;
+  /**
+   * Org tem os módulos que tornam gravação possível nesta sala (não
+   * necessariamente que ELA vai ser gravada — isso é decidido na hora,
+   * pelo botão nativo do BBB). Só controla se mostramos o aviso de
+   * transparência abaixo; não existe gravação retroativa no BBB, então o
+   * aviso é sempre "dali pra frente".
+   */
+  recordingMayHappen?: boolean;
 }
 
 interface JoinReadyResponse {
@@ -139,6 +148,13 @@ export function useLiveClassJoin(slug: string) {
   }, [api, slug, fetch]);
 
   const handleJoin = useCallback((liveClass: JoinableLiveClass) => {
+    if (liveClass.recordingMayHappen) {
+      // Aviso de transparência, não bloqueante — nunca existe gravação
+      // retroativa no BBB, então quem entra precisa saber que, se a
+      // gravação for ligada (automática ou pelo moderador), só vale dali
+      // pra frente.
+      toast.info('Esta aula pode ser gravada. A gravação só capta a partir do momento em que for ligada.');
+    }
     clearPoll();
     setJoinError(null);
     setJoiningId(liveClass.id);

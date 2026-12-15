@@ -210,7 +210,9 @@ function StudentAulasVivoContent() {
                   </div>
                 )}
                 <BrandButton
-                  onClick={() => nextClass && handleJoin(nextClass)}
+                  onClick={() => nextClass && handleJoin({
+                    ...nextClass, recordingMayHappen: Boolean(org?.permissions?.video_lessons_enabled),
+                  })}
                   disabled={!canJoin}
                   color={HERO_ACCENT_COLOR}
                 >

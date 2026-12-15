@@ -150,6 +150,21 @@ export type QueuePopup =
       difficultyLabel: string;
       chancePct: number;
       slug: string;
+    })
+  | (QueuePopupBase & {
+      /**
+       * Gravação de aula ao vivo esperando o founder publicar (escolher
+       * módulo) ou descartar — nunca corte/edição, só essa decisão; não
+       * sai sem uma das duas ações, igual ao important_announcement.
+       * Usado numa SEGUNDA instância de `PopupQueueProvider`, montada no
+       * layout do founder (`src/app/partners/[slug]/layout.tsx`) — esta
+       * aqui é só a área do aluno. Ver `FounderPopupHost.tsx`.
+       */
+      kind: 'live_recording_pending_decision';
+      uploadId: string;
+      liveClassTitle: string;
+      startsAt: string;
+      slug: string;
     });
 
 type EnqueuePopupInput = DistributiveOmit<QueuePopup, 'id' | 'priority' | 'createdAt'> & {
@@ -168,6 +183,7 @@ interface PopupQueueContextValue {
 const POPUP_PRIORITIES: Record<QueuePopup['kind'], number> = {
   onboarding: 10,
   important_announcement: 12,
+  live_recording_pending_decision: 14,
   month_end: 15,
   streak_broken: 20,
   shield_popup: 30,
