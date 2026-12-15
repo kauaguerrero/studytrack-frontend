@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, CalendarRange, Check, ChevronRight, ClipboardCheck, ClipboardList, FileText, LayoutGrid,
+  AlertTriangle, CalendarRange, Check, ChevronRight, ClipboardCheck, ClipboardList, Copy, FileText, LayoutGrid,
   Loader2, Lock, LockOpen, MonitorCheck, NotebookPen, Pencil, Plus, Save, School, Trash2, Users, X,
 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
@@ -21,6 +21,7 @@ import { classesFetch as productionClassesFetch, useOrgClasses } from '@/lib/org
 import { PageShell, pageCard, EmptyState, secondaryBtn } from '@/components/partners/PageShell';
 import { Segmented } from '@/components/partners/founder-ui';
 import { ReportCardsView } from '@/components/partners/report-card/ReportCardsView';
+import { CopyAssessmentsDialog } from '@/components/partners/report-card/CopyAssessmentsDialog';
 import { onBrandText } from '@/lib/brand-color';
 import {
   brDate, fmtGrade, fmtNum, parseGrade, termAverage, termStatusLabel,
@@ -133,7 +134,7 @@ export function GradesDashboard() {
         </div>
       )}
       {term && classId && (tab === 'notas'
-        ? <GradeSheetView key={`${classId}-${term.id}`} classId={classId} term={term} />
+        ? <GradeSheetView key={`${classId}-${term.id}`} classId={classId} term={term} terms={conf.terms} classes={active} />
         : <ReportCardsView key={classId} classId={classId} className={currentClass?.name ?? 'Turma'} />)}
     </>,
     <>
@@ -153,7 +154,7 @@ export function GradesDashboard() {
 
 type Summary = { subject: string; assessments: number; average: number | null; below: number; missing: number };
 
-function GradeSheetView({ classId, term }: { classId: string; term: Term }) {
+function GradeSheetView({ classId, term, terms, classes }: { classId: string; term: Term; terms: Term[]; classes: { id: string; name: string }[] }) {
   const classesFetch = useClassesApi(productionClassesFetch);
   const { org } = useOrg();
   const slug = org.slug;
@@ -167,6 +168,7 @@ function GradeSheetView({ classId, term }: { classId: string; term: Term }) {
   const [formBusy, setFormBusy] = useState(false);
   const [simulados, setSimulados] = useState<LinkableSimulado[] | null>(null);
   const [mobileAid, setMobileAid] = useState<string | null>(null);
+  const [copyOpen, setCopyOpen] = useState(false);
   const pending = useRef(0);
 
   const load = useCallback(async () => {
@@ -374,6 +376,17 @@ function GradeSheetView({ classId, term }: { classId: string; term: Term }) {
             ))}
           </select>
         </label>
+        {!term.closed && sheet.assessments.length > 0 && (
+          <div className="flex justify-end">
+            <button type="button" onClick={() => setCopyOpen(true)} className={cn(secondaryBtn, 'text-[13px]')}>
+              <Copy className="h-4 w-4" /> Copiar avaliações para outros bimestres ou turmas
+            </button>
+            {copyOpen && (
+              <CopyAssessmentsDialog open={copyOpen} onOpenChange={setCopyOpen} slug={slug} classId={classId} term={term}
+                classes={classes} terms={terms} count={sheet.assessments.filter((a) => a.source !== 'simulado').length} onDone={() => void load()} />
+            )}
+          </div>
+        )}
         {current === OVERVIEW
           ? <Overview sheet={sheet} summaries={summaries} avgOf={avgOf} onOpen={pickView} />
           : <SubjectPanel subject={current} sheet={sheet} summary={summaries.find((s) => s.subject === current)!}
@@ -638,7 +651,7 @@ function SubjectPanel(props: {
                     <th key={a.id} className="px-2 py-2.5 text-center font-bold">
                       <div className="group mx-auto flex max-w-[150px] flex-col items-center gap-0.5">
                         <span className="max-w-full truncate normal-case text-[12.5px] font-extrabold tracking-normal text-slate-800 dark:text-white" title={a.name}>{a.name}</span>
-                        <span className="normal-case tracking-normal">{soma ? `vale ${fmtNum(a.weight)}` : `peso ${fmtNum(a.weight)}`}</span>
+                        <span className="normal-case tracking-normal">{soma ? `Vale ${fmtNum(a.weight)}` : `Peso ${fmtNum(a.weight)}`}</span>
                         {simBadge(a)}
                         <span className="opacity-50 transition group-hover:opacity-100">{actions(a)}</span>
                       </div>
@@ -682,7 +695,7 @@ function SubjectPanel(props: {
             {mobileA && (
               <>
                 <div className="flex items-center justify-between gap-2 px-4 py-2 text-[12px] text-slate-500 dark:text-white/55">
-                  <span className="flex min-w-0 items-center gap-1.5">{soma ? `vale ${fmtNum(mobileA.weight)}` : `peso ${fmtNum(mobileA.weight)}`} {simBadge(mobileA)}</span>
+                  <span className="flex min-w-0 items-center gap-1.5">{soma ? `Vale ${fmtNum(mobileA.weight)}` : `Peso ${fmtNum(mobileA.weight)}`} {simBadge(mobileA)}</span>
                   {actions(mobileA)}
                 </div>
                 <ul className="divide-y divide-slate-100 dark:divide-white/5">

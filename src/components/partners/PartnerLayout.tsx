@@ -561,6 +561,15 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     `/partners/${org.slug}/configuracoes`,
   ]);
 
+  // Associado: só os 4 mais usados na barra de baixo; o resto fica no menu (☰) do topo.
+  const associateBottomOrder = ['chamada', 'notas', 'alunos', 'simulados', 'redacoes', 'turmas', 'aulas', 'materiais',
+    'alunos/convidar', 'redacoes/importar', 'redacoes/minhas-importacoes', 'plurall', 'resultados-externos', 'suporte', 'perfil']
+    .map((p) => `/partners/${org.slug}/${p}`);
+  const associateBottomItems = associateBottomOrder
+    .map((href) => navItems.find((item) => item.href === href))
+    .filter((item): item is NavItemDef => Boolean(item))
+    .slice(0, 4);
+
   const mobileBottomNavItems = isPartnerStudent
     ? studentNavItems.filter((item) => (
       item.href === `/partners/${org.slug}/student/dashboard`
@@ -570,7 +579,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
       || item.href === `/partners/${org.slug}/student/redacoes`
     ))
     : isAssociate
-      ? navItems
+      ? associateBottomItems
       : navItems.filter((item) => founderBottomHrefs.has(item.href));
 
   // Nudge "Complete seu perfil" — só faz sentido pro aluno, e some sozinho
@@ -877,7 +886,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
               </span>
             </div>
 
-            {(isPartnerStudent || !isAssociate) ? (
+            {(isPartnerStudent || !isAssociate || associateBottomItems.length < navItems.length) ? (
               <div className="flex h-full shrink-0 items-center gap-0.5">
                 {org.slug === 'ave-palavra'
                   ? <MobileAveBirdHeader />
@@ -981,7 +990,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
           </div>
         </nav>
 
-      {(isPartnerStudent || !isAssociate || compactSidebar) && (
+      {(isPartnerStudent || !isAssociate || compactSidebar || associateBottomItems.length < navItems.length) && (
         <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
           <SheetContent
             side={drawerFromLeft ? 'left' : 'right'}
