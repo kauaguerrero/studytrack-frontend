@@ -102,6 +102,23 @@ export interface VideoUpload {
   created_at: string;
 }
 
+/**
+ * Gravação de aula ao vivo (origin='live_class' do lado do backend) — nunca
+ * publica sozinha: 'awaiting_decision' espera o founder escolher o módulo
+ * (publish) ou descartar (discard). `module_id` continua ausente até lá.
+ */
+export interface LiveRecording {
+  id: string;
+  live_class_id: string | null;
+  title: string;
+  size_bytes: number;
+  status: 'uploading' | 'processing' | 'awaiting_decision' | 'ready' | 'failed' | 'discarded';
+  error: string | null;
+  duration_secs: number | null;
+  created_at: string;
+  live_class: { title: string; starts_at: string } | null;
+}
+
 export const COMPLETION_PCT = 80;
 
 // ── HTTP ──────────────────────────────────────────────────────────────────────
@@ -173,6 +190,11 @@ export const videosApi = {
     videosFetch<{ watched_pct: number; completed: boolean; saved: boolean }>(slug, `/lessons/${id}/progress`, {
       method: 'PATCH', body: JSON.stringify({ watched_pct, duration_secs }),
     }),
+  liveRecordings: (slug: string) => videosFetch<{ recordings: LiveRecording[] }>(slug, '/live-recordings'),
+  publishLiveRecording: (slug: string, id: string, body: { module_id: string; title?: string; description?: string } & ExtrasBody) =>
+    videosFetch(slug, `/live-recordings/${id}/publish`, { method: 'POST', body: JSON.stringify(body) }),
+  discardLiveRecording: (slug: string, id: string) =>
+    videosFetch(slug, `/live-recordings/${id}/discard`, { method: 'POST', body: '{}' }),
 };
 
 // ── YouTube ───────────────────────────────────────────────────────────────────

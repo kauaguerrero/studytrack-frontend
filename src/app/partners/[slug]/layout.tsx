@@ -16,6 +16,8 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getPartnerOrgBySlug } from '@/lib/partner-org';
 import { OrgProvider } from '@/contexts/OrgContext';
+import { PopupQueueProvider } from '@/components/partners/gamification/PopupQueueContext';
+import { FounderPopupHost } from '@/components/partners/aulas-vivo/FounderPopupHost';
 import {
   associateCanOpen, associateHome, readAssociatePermissions, type RawAssociatePermissions,
 } from '@/lib/associate-permissions';
@@ -246,7 +248,15 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
         }
       `}</style>
       <div className="partner-founder-scope" data-partner-slug={slug}>
-        {children}
+        {/* Fila de popups bloqueantes DO FOUNDER — segunda instância de
+            PopupQueueProvider (a outra é só da área do aluno, em
+            StudentThemeShell.tsx). Hoje só hospeda a revisão obrigatória de
+            gravação de aula ao vivo (FounderPopupHost); novos popups de
+            founder entram aqui do mesmo jeito. */}
+        <PopupQueueProvider>
+          <FounderPopupHost slug={slug} />
+          {children}
+        </PopupQueueProvider>
       </div>
     </OrgProvider>
   );

@@ -26,6 +26,7 @@ import { onArrival } from '@/lib/video-upload';
 import { MOCK_VIDEO_CATALOG } from '../../../../../studytrack-tutorial-mock';
 import { ModuleEditor } from './ModuleEditor';
 import { VideoKpiPanel } from './VideoKpiPanel';
+import { LiveRecordingsPanel } from '@/components/partners/aulas-vivo/LiveRecordingsPanel';
 import { IconBtn, ghostBtn, inputCls, labelCls } from './manage-ui';
 
 type Tab = 'conteudo' | 'desempenho';
@@ -270,6 +271,8 @@ export default function AulasFounderClient({ slug }: { slug: string }) {
           </>
         }
       >
+        {org.permissions?.live_classes_enabled && <LiveRecordingsPanel slug={slug} />}
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative z-30 flex items-center gap-2">
             {!isAssociate && (

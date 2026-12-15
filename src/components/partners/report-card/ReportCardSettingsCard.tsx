@@ -14,6 +14,7 @@ import { useClassesApi } from '@/lib/demo/hooks';
 import { classesFetch as productionClassesFetch } from '@/lib/org-classes';
 import { BrandButton, ElevatedCard, SectionTitle, Segmented } from '@/components/partners/founder-ui';
 import { SubjectPicker } from '@/components/partners/report-card/SubjectPicker';
+import { TeacherSubjects } from '@/components/partners/report-card/TeacherSubjects';
 import { fmtNum, type GradingMode, type ReportCardSettings, type SettingsResponse } from '@/lib/report-card';
 import { cn } from '@/lib/utils';
 
@@ -202,6 +203,8 @@ export function ReportCardSettingsCard() {
           </div>
           <p className="mt-2 text-[11px] text-slate-500">O bimestre fecha sozinho depois da data de fim: as notas travam e o boletim passa a mostrar “Bimestre fechado”. Precisa de mais prazo? Estenda a data de fim.</p>
         </div>
+
+        {data.can_configure && <TeacherSubjects key={data.settings.subjects.join('|')} />}
       </div>
     </ElevatedCard>
   );
