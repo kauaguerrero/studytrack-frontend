@@ -4,19 +4,23 @@
 // atalho "Planejamentos", com todas as matérias separadas por semana.
 
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BookOpenText, X } from 'lucide-react';
 import type { LessonPlan } from '@/lib/org-comms';
 import { currentWeekKey, groupByWeek, weekTitle, type TeachingPlan } from '@/lib/teaching-plans';
 import { cn } from '@/lib/utils';
 
+// Portal no body: dentro da página (que tem animação/transform) o z-index não passa da
+// barra de navegação de baixo do celular, que cobria o fim da janela.
 function Modal({ label, onClose, children, wide = false }: { label: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+  return createPortal(
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}
         className={cn('flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-xl sm:rounded-3xl dark:bg-slate-900', wide ? 'sm:max-w-2xl' : 'sm:max-w-lg')}>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
