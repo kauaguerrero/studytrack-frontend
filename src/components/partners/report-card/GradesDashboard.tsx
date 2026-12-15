@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 
 const CLASS_KEY = 'st-notas-turma';
 const VIEW_KEY = 'st-notas-materia';
+const ALL_KEY = 'st-notas-todas';
 const OVERVIEW = '__geral';
 type AssessmentForm = {
   id?: string; name: string; weight: string;
@@ -52,6 +53,11 @@ export function GradesDashboard() {
   const [pickedClass, setPickedClass] = useState('');
   const [termId, setTermId] = useState('');
   const [tab, setTab] = useState<Tab>('notas');
+  const [showAll, setShowAllState] = useState(() => typeof window !== 'undefined' && window.localStorage.getItem(ALL_KEY) === '1');
+  function setShowAll(v: boolean) {
+    setShowAllState(v);
+    window.localStorage.setItem(ALL_KEY, v ? '1' : '0');
+  }
 
   useEffect(() => {
     let alive = true;
@@ -134,7 +140,8 @@ export function GradesDashboard() {
         </div>
       )}
       {term && classId && (tab === 'notas'
-        ? <GradeSheetView key={`${classId}-${term.id}`} classId={classId} term={term} terms={conf.terms} classes={active} />
+        ? <GradeSheetView key={`${classId}-${term.id}-${showAll}`} classId={classId} term={term} terms={conf.terms} classes={active}
+            showAll={showAll} setShowAll={setShowAll} />
         : <ReportCardsView key={classId} classId={classId} className={currentClass?.name ?? 'Turma'} />)}
     </>,
     <>
@@ -154,7 +161,10 @@ export function GradesDashboard() {
 
 type Summary = { subject: string; assessments: number; average: number | null; below: number; missing: number };
 
-function GradeSheetView({ classId, term, terms, classes }: { classId: string; term: Term; terms: Term[]; classes: { id: string; name: string }[] }) {
+function GradeSheetView({ classId, term, terms, classes, showAll, setShowAll }: {
+  classId: string; term: Term; terms: Term[]; classes: { id: string; name: string }[];
+  showAll: boolean; setShowAll: (v: boolean) => void;
+}) {
   const classesFetch = useClassesApi(productionClassesFetch);
   const { org } = useOrg();
   const slug = org.slug;
@@ -173,13 +183,13 @@ function GradeSheetView({ classId, term, terms, classes }: { classId: string; te
 
   const load = useCallback(async () => {
     try {
-      const d = await classesFetch<GradeSheet>(slug, `/classes/${classId}/grades?term_id=${term.id}`);
+      const d = await classesFetch<GradeSheet>(slug, `/classes/${classId}/grades?term_id=${term.id}${showAll ? '&all=1' : ''}`);
       setSheet(d);
       setLoadError(null);
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : 'Erro ao carregar as notas.');
     }
-  }, [slug, classId, term.id, classesFetch]);
+  }, [slug, classId, term.id, showAll, classesFetch]);
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
@@ -339,6 +349,24 @@ function GradeSheetView({ classId, term, terms, classes }: { classId: string; te
   if (!sheet || !st) {
     return <div className={cn(pageCard, 'flex items-center gap-2 p-6 text-sm text-slate-500')}><Loader2 className="h-4 w-4 animate-spin" /> Carregando as notas…</div>;
   }
+  const mine = sheet.my_subjects ?? null;
+  const scopeBar = mine && mine.length > 0 ? (
+    <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-slate-500 dark:text-white/60" data-testid="subject-scope">
+      {sheet.can_see_all ? (
+        <Segmented<'mine' | 'all'> options={[{ value: 'mine', label: 'Minhas disciplinas' }, { value: 'all', label: 'Todas' }]}
+          value={showAll ? 'all' : 'mine'} onChange={(v) => setShowAll(v === 'all')} hex={org.brand_primary} />
+      ) : <span className="font-semibold">Suas disciplinas: {mine.join(', ')}</span>}
+    </div>
+  ) : null;
+  if (!subjects.length && mine && !sheet.showing_all) {
+    return (
+      <div className="space-y-3">
+        {scopeBar}
+        <EmptyState icon={ClipboardList} title="Nenhuma das suas disciplinas está no boletim desta turma"
+          description={`Você dá aula de ${mine.join(', ')}. Escolha outra turma${sheet.can_see_all ? ' ou veja todas as disciplinas' : ''}.`} />
+      </div>
+    );
+  }
   if (!subjects.length) {
     return (
       <EmptyState icon={ClipboardList} title="Esta turma não tem disciplinas no boletim"
@@ -366,6 +394,7 @@ function GradeSheetView({ classId, term, terms, classes }: { classId: string; te
         ))}
       </nav>
       <div className="min-w-0 space-y-3">
+        {scopeBar}
         <label className="block lg:hidden">
           <span className="sr-only">Disciplina</span>
           <select aria-label="Disciplina" value={current} onChange={(e) => pickView(e.target.value)}

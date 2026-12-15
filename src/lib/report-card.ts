@@ -36,6 +36,8 @@ export interface SettingsResponse {
   current_term_id: string | null;
   today: string;
   can_configure: boolean;
+  /** Disciplinas que a pessoa dá aula (Configurações → Boletim); null = não definido. */
+  my_subjects?: string[] | null;
 }
 
 export interface ClassSubjects {
@@ -103,6 +105,10 @@ export interface GradeSheet {
   class_subjects: ClassSubjects;
   assessments: Assessment[];
   students: SheetStudent[];
+  my_subjects?: string[] | null;
+  /** A direção pediu para ver todas as disciplinas (?all=1). */
+  showing_all?: boolean;
+  can_see_all?: boolean;
 }
 
 export interface TermFrequency { present: number; absent: number; total: number; rate: number | null }
