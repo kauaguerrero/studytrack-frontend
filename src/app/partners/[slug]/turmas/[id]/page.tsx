@@ -10,7 +10,12 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { AlertTriangle, CalendarX, ChevronLeft, ChevronRight, Loader2, Plus, Trash2, Upload } from 'lucide-react';
+import {
+  AlertTriangle, CalendarX, ChevronLeft, ChevronRight, Library, Loader2, PenLine, Plus, Radio, Trash2, Upload, Video,
+  type LucideIcon,
+} from 'lucide-react';
+import { onBrandText } from '@/lib/brand-color';
+import { cn } from '@/lib/utils';
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import { BrandButton, ElevatedCard, RevealGroup, RevealItem, SectionTitle, Segmented } from '@/components/partners/founder-ui';
@@ -516,11 +521,11 @@ function ScheduleEditor({ slug, classId, classes, hex }: { slug: string; classId
 // turma B não) — nunca libera algo que a org inteira não tenha habilitado,
 // só restringe. Chave ausente em enabled_modules = herda o da org.
 
-const MODULE_OPTIONS: { key: string; label: string; help: string }[] = [
-  { key: 'banco_questoes_enabled', label: 'Banco de questões', help: 'Alunos da turma respondem questões no banco.' },
-  { key: 'video_lessons_enabled', label: 'Aulas (vídeo-aulas gravadas)', help: 'Catálogo de vídeo-aulas gravadas.' },
-  { key: 'live_classes_enabled', label: 'Aula ao vivo', help: 'Aulas ao vivo agendadas para a turma.' },
-  { key: 'redacoes_enabled', label: 'Redações', help: 'Envio e correção de redações.' },
+const MODULE_OPTIONS: { key: string; label: string; help: string; icon: LucideIcon }[] = [
+  { key: 'banco_questoes_enabled', label: 'Banco de questões', help: 'Os alunos respondem questões do banco.', icon: Library },
+  { key: 'video_lessons_enabled', label: 'Videoaulas', help: 'Catálogo de aulas gravadas.', icon: Video },
+  { key: 'live_classes_enabled', label: 'Aula ao vivo', help: 'Aulas ao vivo agendadas para a turma.', icon: Radio },
+  { key: 'redacoes_enabled', label: 'Redações', help: 'Envio e correção de redações.', icon: PenLine },
 ];
 // Mesmo padrão de "ligado por omissão" de cada ModuleGuard espalhado pelo app.
 const MODULE_DEFAULTS: Record<string, boolean> = {
@@ -571,42 +576,53 @@ function ClassModulesSettings({ slug, classId, klass, hex, onSaved }: {
 
   if (!klass) return <div className="flex items-center gap-2 py-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div>;
 
+  const brand = hex || '#6366f1';
+  const ink = onBrandText(brand);
+  const offCount = available.filter((m) => !(overrides[m.key] ?? true)).length;
   return (
     <RevealItem>
       <SectionTitle kicker="Acesso" title="Módulos desta turma" hex={hex} />
-      <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
-        Desligar aqui vale só para os alunos desta turma — não afeta a escola toda, nem libera um módulo que a escola não tenha.
-        Quem já estiver com o app aberto pode levar até recarregar a página para ver a mudança.
+      <p className="mb-4 max-w-2xl text-sm text-slate-500 dark:text-slate-400">
+        Desligue o que esta turma não deve ver. Vale só para os alunos dela e nunca libera um módulo que a escola não tenha.
       </p>
       {available.length === 0 ? (
         <ElevatedCard className="p-6 text-center text-sm text-slate-500">Nenhum módulo configurável está liberado para a escola.</ElevatedCard>
       ) : (
-        <ElevatedCard className="divide-y divide-slate-100 dark:divide-slate-800">
-          {available.map((m) => {
-            const on = overrides[m.key] ?? true;
-            return (
-              <div key={m.key} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{m.label}</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{m.help}</p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={on}
-                  aria-label={m.label}
-                  disabled={busy}
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {available.map((m) => {
+              const on = overrides[m.key] ?? true;
+              const Icon = m.icon;
+              return (
+                <button key={m.key} type="button" role="switch" aria-checked={on} aria-label={m.label} disabled={busy}
                   onClick={() => void toggle(m.key)}
-                  className="relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50"
-                  style={{ background: on ? (hex || '#6366f1') : undefined }}
-                >
-                  {!on && <span className="absolute inset-0 rounded-full bg-slate-200 dark:bg-slate-700" />}
-                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                  className={cn('group flex items-center gap-3 rounded-2xl border bg-white p-4 text-left shadow-sm transition hover:shadow-md disabled:opacity-60 dark:bg-slate-900',
+                    on ? 'border-slate-200 dark:border-slate-700' : 'border-dashed border-slate-300 dark:border-slate-700')}>
+                  <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition', !on && 'bg-slate-100 text-slate-400 dark:bg-slate-800')}
+                    style={on ? { background: brand, color: ink } : undefined}>
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={cn('block text-sm font-bold', on ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400')}>{m.label}</span>
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">{m.help}</span>
+                    <span className={cn('mt-1.5 inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold',
+                      on ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400')}>
+                      {on ? 'Liberado para a turma' : 'Desligado nesta turma'}
+                    </span>
+                  </span>
+                  <span aria-hidden className={cn('relative h-6 w-11 shrink-0 rounded-full transition-colors', !on && 'bg-slate-200 dark:bg-slate-700')}
+                    style={on ? { background: brand } : undefined}>
+                    <span className={cn('absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform', on && 'translate-x-5')} />
+                  </span>
                 </button>
-              </div>
-            );
-          })}
-        </ElevatedCard>
+              );
+            })}
+          </div>
+          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+            {offCount ? `${offCount} ${offCount === 1 ? 'módulo desligado' : 'módulos desligados'} nesta turma.` : 'Todos os módulos da escola estão liberados para esta turma.'}
+            {' '}Quem já estiver com o app aberto vê a mudança ao recarregar a página.
+          </p>
+        </>
       )}
     </RevealItem>
   );
