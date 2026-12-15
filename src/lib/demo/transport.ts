@@ -175,6 +175,7 @@ export function createDemoTransport(org: Pick<OrgBranding, 'id' | 'slug'>, now =
     }
     if (path === '/subjects') return json({ subjects: f.subjects });
     if (path === '/classes/assignments') return json({ assignments: Object.fromEntries(f.students.map((s, i) => [s.id, f.classes[i % 3].id])) });
+    if (path === '/classes/plans') return mutating ? unsupported() : json({ plans: [] });
     if (parts[0] === 'classes') {
       if (parts[2] === 'schedule') {
         if (method !== 'GET') return unsupported();

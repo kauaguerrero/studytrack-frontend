@@ -97,7 +97,7 @@ describe('calendário e links', () => {
     expect(within(day).getByText('Simulado ENEM')).toBeInTheDocument();
     expect(within(day).getByText('Auditório')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Novo evento/ })).toBeNull(); // aluno não edita
-    expect(fetchMock.mock.calls[0][1]).toMatch(/^\/calendar\?from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}$/);
+    expect(fetchMock.mock.calls.find((c) => String(c[1]).startsWith('/calendar'))?.[1]).toMatch(/^\/calendar\?from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}$/);
   });
 
   it('CT-L01 link que aceita iframe abre dentro; o que não aceita só em nova aba', async () => {

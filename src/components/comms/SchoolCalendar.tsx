@@ -9,13 +9,15 @@ import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { CalendarCheck2, CalendarDays, ChevronLeft, ChevronRight, ExternalLink, Loader2, MapPin, Megaphone, Plus, Repeat, Trash2, X } from 'lucide-react';
+import { BookOpenText, CalendarCheck2, CalendarDays, ChevronLeft, ChevronRight, ExternalLink, Loader2, MapPin, Megaphone, Plus, Repeat, Trash2, X } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
-import { useOrgClasses } from '@/lib/org-classes';
+import { classesFetch as productionClassesFetch, useOrgClasses } from '@/lib/org-classes';
+import type { TeachingPlan } from '@/lib/teaching-plans';
+import { AllPlansDialog, LessonPlanDialog } from '@/components/comms/LessonPlans';
 import { PageShell, pageCard } from '@/components/partners/PageShell';
 import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
 import { CalendarFields, EMPTY_CALENDAR, calendarFrom, recurrencePayload, type CalendarValue } from '@/components/comms/CalendarFields';
-import { EVENT_KINDS, EVENT_KIND_COLOR, EVENT_KIND_LABEL, commsFetch as productioncommsFetch, type CalendarItem, type EventKind } from '@/lib/org-comms';
+import { EVENT_KINDS, EVENT_KIND_COLOR, EVENT_KIND_LABEL, commsFetch as productioncommsFetch, type CalendarItem, type EventKind, type LessonPlan } from '@/lib/org-comms';
 
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const WD = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -60,6 +62,14 @@ export function SchoolCalendar({ manage = false }: { manage?: boolean }) {
   const [removing, setRemoving] = useState<CalendarItem | null>(null);
   const [editing, setEditing] = useState<CalendarItem | null>(null);
   const [busy, setBusy] = useState(false);
+  // Planejamento dos professores: o da aula tocada e o atalho com todas as matérias.
+  const classesFetch = useClassesApi(productionClassesFetch);
+  const [plans, setPlans] = useState<TeachingPlan[]>([]);
+  const [lessonPlan, setLessonPlan] = useState<{ subject: string; plan: LessonPlan } | null>(null);
+  const [allPlans, setAllPlans] = useState<string | null>(null);
+  useEffect(() => {
+    classesFetch<{ plans: TeachingPlan[] }>(slug, '/classes/plans').then((r) => setPlans(r.plans ?? [])).catch(() => setPlans([]));
+  }, [slug, classesFetch]);
 
   const grid = useMemo(() => monthGrid(cursor.y, cursor.m), [cursor]);
   const visibleGrid = useMemo(() => {
@@ -200,11 +210,21 @@ export function SchoolCalendar({ manage = false }: { manage?: boolean }) {
       description={manage
         ? 'Aulas, eventos, avisos e simulados da escola. Cada turma vê só o que for dela.'
         : 'Aulas, eventos, avisos e provas da sua escola.'}
-      actions={manage ? (
-        <button type="button" onClick={newEvent}
-          className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-extrabold text-white shadow-sm transition-transform hover:scale-[1.02]" style={{ background: 'var(--brand-primary)' }}>
-          <Plus className="h-4 w-4" /> Novo evento
-        </button>
+      actions={(manage || plans.length > 0) ? (
+        <span className="flex flex-wrap gap-2">
+          {plans.length > 0 && (
+            <button type="button" onClick={() => setAllPlans(selected)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-[13px] font-extrabold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-white/85 dark:hover:bg-white/10">
+              <BookOpenText className="h-4 w-4" /> Planejamentos
+            </button>
+          )}
+          {manage && (
+            <button type="button" onClick={newEvent}
+              className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-extrabold text-white shadow-sm transition-transform hover:scale-[1.02]" style={{ background: 'var(--brand-primary)' }}>
+              <Plus className="h-4 w-4" /> Novo evento
+            </button>
+          )}
+        </span>
       ) : undefined}
     >
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
@@ -309,10 +329,17 @@ export function SchoolCalendar({ manage = false }: { manage?: boolean }) {
                       {it.lessons.map((l) => (
                         <li key={`${l.starts_at}-${l.subject}`} className="flex items-baseline gap-3 py-1.5 text-[13px]">
                           <span className="w-[78px] shrink-0 text-xs tabular-nums text-slate-500 dark:text-white/55">{l.starts_at}–{l.ends_at}</span>
-                          <span className="min-w-0">
+                          <span className="min-w-0 flex-1">
                             <span className="font-semibold text-slate-900 dark:text-white">{l.title || l.subject}</span>
                             {l.teacher && <span className="text-slate-500 dark:text-white/55"> · {l.teacher}</span>}
                             {l.changed && <span className="block text-[11px] font-semibold text-violet-600 dark:text-violet-300">horário alterado</span>}
+                            {l.plan && (
+                              <button type="button" onClick={() => setLessonPlan({ subject: l.subject, plan: l.plan! })}
+                                aria-label={`Ver planejamento de ${l.subject}`}
+                                className="mt-0.5 flex items-center gap-1 text-[11.5px] font-bold" style={{ color: 'var(--brand-ink, var(--brand-primary))' }}>
+                                <BookOpenText className="h-3 w-3" /> Ver planejamento
+                              </button>
+                            )}
                           </span>
                         </li>
                       ))}
@@ -366,6 +393,12 @@ export function SchoolCalendar({ manage = false }: { manage?: boolean }) {
         </section>
         </aside>
       </div>
+
+      {lessonPlan && (
+        <LessonPlanDialog subject={lessonPlan.subject} plan={lessonPlan.plan} onClose={() => setLessonPlan(null)}
+          onAll={plans.length > 0 ? () => { setAllPlans(lessonPlan.plan.starts_on); setLessonPlan(null); } : undefined} />
+      )}
+      {allPlans !== null && <AllPlansDialog plans={plans} manage={manage} initialWeek={allPlans} onClose={() => setAllPlans(null)} />}
 
       {editing && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setEditing(null)}>
