@@ -53,6 +53,16 @@ export interface AnnouncementReads {
 export type EventKind = 'evento' | 'prova' | 'feriado' | 'prazo' | 'aula';
 export type CalendarKind = EventKind | 'aviso';
 
+/** Planejamento da semana anexado a uma aula do calendário. */
+export interface LessonPlan {
+  id: string;
+  teacher: string | null;
+  label: string | null;
+  starts_on: string;
+  ends_on: string;
+  content: string;
+}
+
 export interface CalendarItem extends RecurrenceFields {
   id: string;
   source: 'event' | 'simulado' | 'announcement' | 'class';
@@ -75,7 +85,9 @@ export interface CalendarItem extends RecurrenceFields {
   is_important?: boolean;
   announcement_source?: 'school' | 'platform';
   /** Aulas do dia (source 'class'): vêm da grade de horários, não são editadas aqui. */
-  lessons?: { starts_at: string; ends_at: string; subject: string; title: string | null; teacher: string | null; changed: boolean }[];
+  lessons?: { starts_at: string; ends_at: string; subject: string; title: string | null; teacher: string | null; changed: boolean;
+    /** Planejamento do professor para esta matéria na semana (null = sem planejamento). */
+    plan?: LessonPlan | null }[];
   /** Turma da aula; null = escola toda. */
   class_name?: string | null;
 }

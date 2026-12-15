@@ -18,6 +18,9 @@ import { ClassFormSheet, type ClassFormValues } from '@/components/partners/clas
 import { ScheduleImportSheet } from '@/components/partners/classes/ScheduleImportSheet';
 import { ImportedSchedules } from '@/components/partners/classes/ImportedSchedules';
 import { listImports, type ScheduleImport } from '@/lib/schedule-import';
+import { PlanImportSheet } from '@/components/partners/classes/PlanImportSheet';
+import { TeachingPlansManager } from '@/components/partners/classes/TeachingPlansManager';
+import { listPlans, type TeachingPlan } from '@/lib/teaching-plans';
 import {
   CLASS_GOAL_LABELS,
   classesFetch as productionclassesFetch,
@@ -83,6 +86,13 @@ export default function TurmasPage() {
     if (canImport) listImports(slug).then(setImports).catch(() => undefined);
   }, [slug, canImport]);
   useEffect(() => { loadImports(); }, [loadImports]);
+  // Planejamento dos professores (conteúdo por semana), mesmo fluxo da grade.
+  const [planImportOpen, setPlanImportOpen] = useState(false);
+  const [plans, setPlans] = useState<TeachingPlan[]>([]);
+  const loadPlans = useCallback(() => {
+    if (canImport) listPlans(slug).then(setPlans).catch(() => undefined);
+  }, [slug, canImport]);
+  useEffect(() => { loadPlans(); }, [loadPlans]);
 
   function openSheet(c: OrgClass | null) {
     setEditing(c);
@@ -191,6 +201,8 @@ export default function TurmasPage() {
       <div className="min-h-full -mx-4 -mt-4 px-4 pt-4 pb-10 md:-mx-8 md:-mt-8 md:px-8 md:pt-8">
         <ScheduleImportSheet key={`grade-${sheetKey}`} open={importOpen} onOpenChange={setImportOpen} slug={slug}
           classes={activeClasses} hex={org.brand_primary} onImported={loadImports} />
+        <PlanImportSheet key={`plano-${sheetKey}`} open={planImportOpen} onOpenChange={setPlanImportOpen} slug={slug}
+          classes={activeClasses} hex={org.brand_primary} onImported={loadPlans} />
         <RevealGroup className="mx-auto max-w-5xl space-y-5">
           <RevealItem>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -316,6 +328,14 @@ export default function TurmasPage() {
             <RevealItem>
               <SectionTitle kicker="Horários" title="Grades importadas" hex={org.brand_primary} />
               <ImportedSchedules slug={slug} imports={imports} classes={classes} onChanged={loadImports} />
+            </RevealItem>
+          )}
+
+          {canImport && (
+            <RevealItem>
+              <SectionTitle kicker="Professores" title="Planejamento das aulas" hex={org.brand_primary} />
+              <TeachingPlansManager slug={slug} classes={activeClasses} hex={org.brand_primary} plans={plans}
+                onChanged={loadPlans} onImport={() => { setSheetKey((k) => k + 1); setPlanImportOpen(true); }} />
             </RevealItem>
           )}
 

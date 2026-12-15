@@ -14,7 +14,7 @@ import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPick
 import { CardsEditor } from '@/components/flashcards/CardsEditor';
 import { cleanDrafts, draftsProblem, fcFetch as productionfcFetch, type Card, type CardDraft, type Deck } from '@/lib/flashcards';
 import { EmptyState, PageShell, pageCard } from '@/components/partners/PageShell';
-import { FLASHCARDS_TEMPLATE, downloadCsvTemplate } from '@/lib/csv-template';
+import { downloadFlashcardsTemplate } from '@/lib/csv-template';
 
 const inputCls =
   'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
@@ -60,7 +60,7 @@ export function SchoolFlashcards() {
       title="Flashcards"
       description="Cartões de pergunta e resposta que o aluno revisa no portal. O app traz de volta mais cedo o que ele erra e espaça o que já sabe."
       actions={<>
-        <button type="button" onClick={() => downloadCsvTemplate('modelo-flashcards.csv', FLASHCARDS_TEMPLATE)}
+        <button type="button" onClick={() => void downloadFlashcardsTemplate(slug)}
           className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[13px] font-bold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-white/5 dark:text-white/80 dark:ring-white/10">
           <Download className="h-4 w-4" /> Planilha modelo
         </button>
@@ -90,7 +90,7 @@ export function SchoolFlashcards() {
             <span key="3" className="inline-flex items-center gap-1.5"><Repeat className="h-4 w-4 shrink-0 text-sky-500" /> O aluno marca se lembrou; o que ele erra volta antes</span>,
           ]}
           action={<button type="button" onClick={() => setEditing('new')} className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-bold text-white shadow-sm" style={{ background: 'var(--brand-primary)' }}><Plus className="h-4 w-4" /> Criar baralho</button>}
-          secondary={<button type="button" onClick={() => downloadCsvTemplate('modelo-flashcards.csv', FLASHCARDS_TEMPLATE)} className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-600 underline-offset-2 hover:underline dark:text-white/70"><Download className="h-4 w-4" /> Baixar planilha modelo</button>}
+          secondary={<button type="button" onClick={() => void downloadFlashcardsTemplate(slug)} className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-600 underline-offset-2 hover:underline dark:text-white/70"><Download className="h-4 w-4" /> Baixar planilha modelo</button>}
           preview={<FlashcardPreview />} />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
