@@ -18,6 +18,7 @@ import { BRAZIL_TIMEZONES, DEFAULT_BRAZIL_TIMEZONE } from '@/lib/brazil-timezone
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { RevenueViewersCard } from '@/components/partners/RevenueViewersCard';
+import { CadernoVisualCard } from '@/components/materials/CadernoVisualCard';
 import { ReportCardSettingsCard } from '@/components/partners/report-card/ReportCardSettingsCard';
 import { onBrandText } from '@/lib/brand-color';
 import {
@@ -1260,6 +1261,9 @@ export default function ConfiguracoesPage() {
           </div>
         </ElevatedCard>
         </RevealItem>
+
+        {/* Visual do caderno de questões (PDF): só com Materiais liberado */}
+        {org.permissions?.materiais_enabled === true && <CadernoVisualCard slug={org.slug} />}
 
         {/* Boletim e notas: só escola com Ensino Fundamental */}
         {(org.focus_areas ?? []).includes('fundamental') && (
