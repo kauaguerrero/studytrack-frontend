@@ -17,6 +17,7 @@ import { audienceFromRow, audiencePayload, EMPTY_AUDIENCE, type Audience } from 
 import { MAX_PDF_BYTES, formatBytes, materialsFetch as productionmaterialsFetch, uploadMaterial, type Material } from '@/lib/materials';
 import { EmptyState, PageShell, pageCard } from '@/components/partners/PageShell';
 import { QuestionListsLibrary } from '@/components/materials/QuestionListsLibrary';
+import { CadernoVisualCard } from '@/components/materials/CadernoVisualCard';
 
 const input = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
 
@@ -137,9 +138,11 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
       </div>
       )}
 
-      {tab === 'listas' ? (
+      {tab === 'listas' ? (<>
         <QuestionListsLibrary manage={manage} />
-      ) : (<>
+        {/* Visual do PDF do caderno (faixa, destaque e logo do cabeçalho): só a gestão */}
+        {manage && <CadernoVisualCard slug={slug} />}
+      </>) : (<>
 
       {usedSubjects.length > 1 && (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por matéria">
