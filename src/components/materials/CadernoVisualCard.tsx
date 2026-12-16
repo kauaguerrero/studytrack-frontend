@@ -1,6 +1,6 @@
 'use client';
 
-// Configurações → Visual do caderno (PDF do Caderno de Questões).
+// Materiais → Listas de Exercícios → Visual do caderno (PDF do Caderno de Questões).
 // Pedido do Cenas (16/12/2026): deixar o "cenas" do topo das páginas internas
 // branco e amarelo, como na capa da apostila. Logo branca em folha branca some,
 // então o cabeçalho ganha uma faixa colorida; a escola escolhe a cor da faixa,
