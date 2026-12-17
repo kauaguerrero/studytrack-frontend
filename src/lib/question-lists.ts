@@ -24,11 +24,22 @@ export interface QuestionList {
   visible_user_ids?: string[] | null;
   release_at?: string | null;
   pdf_layout?: 'enem' | 'lista';
+  /** Capa/contracapa/sumário personalizados (15/12/2026) — URL assinada
+   * (900s) se a escola já subiu uma arte própria para essa peça, senão
+   * null (usa o padrão gerado pelo sistema). Só se aplica com pdf_layout
+   * "enem" — o layout "lista" não tem capa/sumário próprios. */
+  cover_url?: string | null;
+  back_cover_url?: string | null;
+  toc_url?: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
   archived_at: string | null;
 }
+
+/** Peça personalizável do Caderno de Questões — espelha o slug aceito pelas
+ * rotas `/question-lists/<id>/<cover|back-cover|toc>` no backend. */
+export type CoverPiece = 'cover' | 'back-cover' | 'toc';
 
 export interface QuestionListAlternative {
   letter: string;
@@ -92,6 +103,51 @@ export function updateQuestionList(slug: string, id: string, fields: Partial<Que
 
 export function archiveQuestionList(slug: string, id: string) {
   return questionListsFetch<{ ok: boolean }>(slug, `/question-lists/${id}`, { method: 'DELETE' });
+}
+
+/** `partnerFetch` sempre força `Content-Type: application/json`, o que
+ * corrompe um upload multipart (o browser precisa definir o próprio
+ * boundary) — mesmo problema resolvido em `video-lessons.ts::videosFetch`,
+ * replicado aqui em vez de mexer no fetcher compartilhado. */
+async function coverAssetFetch<T = unknown>(slug: string, path: string, init: RequestInit = {}): Promise<T> {
+  const isForm = typeof FormData !== 'undefined' && init.body instanceof FormData;
+  const { data: { session } } = await createClient().auth.getSession();
+  const res = await fetch(`${getApiBaseUrl()}/api/partners/${slug}/question-lists${path}`, {
+    ...init,
+    headers: {
+      ...(isForm ? {} : { 'Content-Type': 'application/json' }),
+      Authorization: `Bearer ${session?.access_token ?? ''}`,
+      ...(init.headers ?? {}),
+    },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((body as { error?: string })?.error || 'Não foi possível concluir a operação.');
+  return body as T;
+}
+
+export function uploadCoverAsset(slug: string, id: string, piece: CoverPiece, file: File) {
+  const fd = new FormData();
+  fd.append('file', file);
+  return coverAssetFetch<{ question_list: QuestionList }>(slug, `/${id}/${piece}`, { method: 'POST', body: fd });
+}
+
+export function removeCoverAsset(slug: string, id: string, piece: CoverPiece) {
+  return coverAssetFetch<{ question_list: QuestionList }>(slug, `/${id}/${piece}`, { method: 'DELETE' });
+}
+
+/** PNG da capa/contracapa/sumário (customizado ou padrão) pra preview
+ * instantâneo no wizard — devolve uma blob: URL (o chamador deve revogar
+ * com `URL.revokeObjectURL` ao trocar/desmontar). */
+export async function fetchPreviewBlobUrl(slug: string, id: string, piece: CoverPiece, variant: 'default' | 'current'): Promise<string> {
+  const { data: { session } } = await createClient().auth.getSession();
+  const res = await fetch(`${getApiBaseUrl()}/api/partners/${slug}/question-lists/${id}/preview/${piece}?variant=${variant}`, {
+    headers: { Authorization: `Bearer ${session?.access_token ?? ''}` },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error((body as { error?: string }).error || 'Não foi possível gerar a pré-visualização.');
+  }
+  return URL.createObjectURL(await res.blob());
 }
 
 export async function downloadQuestionListPdf(slug: string, id: string, title: string) {
