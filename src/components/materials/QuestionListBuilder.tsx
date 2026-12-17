@@ -12,8 +12,9 @@ import { ArrowLeft, ChevronDown, ChevronUp, Download, Layers, Loader2, Search, T
 import { useOrg } from '@/contexts/OrgContext';
 import { QuestionBankExplorer } from '@/components/assessments/QuestionBankExplorer';
 import { QuestionListQuotaBuilder } from '@/components/materials/QuestionListQuotaBuilder';
+import { CoverAssetsWizard, CoverAssetsWizardTrigger } from '@/components/materials/CoverAssetsWizard';
 import { useQuestionPool } from '@/hooks/useQuestionPool';
-import type { QuestionListQuestion } from '@/lib/question-lists';
+import type { CoverPiece, QuestionListQuestion } from '@/lib/question-lists';
 import { AudiencePicker } from '@/components/partners/AudiencePicker';
 import { PdfLayoutPicker, type PdfLayout } from '@/components/partners/PdfLayoutPicker';
 import { useOrgClasses } from '@/lib/org-classes';
@@ -38,7 +39,10 @@ function toRawPreview(q: QuestionListQuestion) {
 }
 
 export function QuestionListBuilder({ listId }: { listId: string }) {
-  const { createQuestionList, updateQuestionList, getQuestionList, downloadQuestionListPdf } = useQuestionListsApi();
+  const {
+    createQuestionList, updateQuestionList, getQuestionList, downloadQuestionListPdf,
+    uploadCoverAsset, removeCoverAsset, fetchPreviewBlobUrl,
+  } = useQuestionListsApi();
   const { org } = useOrg();
   const slug = org.slug;
   const router = useRouter();
@@ -57,6 +61,8 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [customAssets, setCustomAssets] = useState<Record<CoverPiece, boolean>>({ cover: false, 'back-cover': false, toc: false });
 
   useEffect(() => {
     if (isNew) return;
@@ -71,6 +77,11 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
         const layout = r.question_list.pdf_layout === 'lista' ? 'lista' : 'enem';
         setPdfLayout(layout);
         setSavedLayout(layout);
+        setCustomAssets({
+          cover: !!r.question_list.cover_url,
+          'back-cover': !!r.question_list.back_cover_url,
+          toc: !!r.question_list.toc_url,
+        });
         addManyToPool(r.questions.map(toRawPreview));
       } catch (e) {
         toast.error(e instanceof Error ? e.message : 'Não foi possível carregar a lista.');
@@ -161,7 +172,12 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <AudiencePicker slug={slug} classes={classes} value={audience} onChange={setAudience} hiddenLabel="Rascunho (só a gestão vê)" />
-          <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa, sumário e miolo em duas colunas, com gabarito no fim." />
+          <div className="space-y-2">
+            <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa, sumário e miolo em duas colunas, com gabarito no fim." />
+            {pdfLayout === 'enem' && (
+              <CoverAssetsWizardTrigger disabled={isNew} onClick={() => setWizardOpen(true)} />
+            )}
+          </div>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
@@ -228,6 +244,18 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
           </div>
         </aside>
       </div>
+
+      {!isNew && (
+        <CoverAssetsWizard
+          open={wizardOpen}
+          onOpenChange={setWizardOpen}
+          slug={slug}
+          listId={listId}
+          initialCustom={customAssets}
+          api={{ uploadCoverAsset, removeCoverAsset, fetchPreviewBlobUrl }}
+          onChanged={(piece, hasCustom) => setCustomAssets((prev) => ({ ...prev, [piece]: hasCustom }))}
+        />
+      )}
     </div>
   );
 }
