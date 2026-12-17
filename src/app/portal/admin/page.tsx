@@ -870,22 +870,25 @@ export default function SuperAdminDashboard() {
         {/* Totais consolidados */}
         {b2bStats && (() => {
           const hasPrev = !!STATS_PERIOD_MAP[orgPeriod];
+          // Renda = soma das mensalidades dos parceiros ativos (mesmo filtro da lista "ativos").
+          const monthlyRevenue = activeOrgs.reduce((sum, o) => sum + (Number(o.monthly_value) || 0), 0);
+          const cards = [
+            { label: 'Questões',  value: b2bStats.questions_period.toLocaleString('pt-BR'),  delta: hasPrev ? b2bStats.questions_period - b2bStats.prev_questions_period : null, icon: BookOpen,       accentColor: '#2563eb' },
+            { label: 'Simulados', value: b2bStats.simulados_period.toLocaleString('pt-BR'),  delta: hasPrev ? b2bStats.simulados_period - b2bStats.prev_simulados_period : null, icon: ClipboardCheck, accentColor: '#7c3aed' },
+            { label: 'Renda / mês', value: monthlyRevenue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }), delta: null, icon: WalletCards, accentColor: '#059669' },
+            { label: 'Redações',  value: b2bStats.essays_period.toLocaleString('pt-BR'),     delta: hasPrev ? b2bStats.essays_period - b2bStats.prev_essays_period : null,       icon: PenLine,        accentColor: '#d97706' },
+          ];
           return (
             <div className={`grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4 transition-opacity ${loadingMetrics ? 'opacity-40' : 'opacity-100'}`}>
-              {([
-                { label: 'Questões',  value: b2bStats.questions_period,  prev: b2bStats.prev_questions_period,  icon: BookOpen,       accentColor: '#2563eb' },
-                { label: 'Simulados', value: b2bStats.simulados_period,  prev: b2bStats.prev_simulados_period,  icon: ClipboardCheck, accentColor: '#7c3aed' },
-                { label: 'Ativos',    value: b2bStats.active_period,     prev: b2bStats.prev_active_period,     icon: Activity,       accentColor: '#059669' },
-                { label: 'Redações',  value: b2bStats.essays_period,     prev: b2bStats.prev_essays_period,     icon: PenLine,        accentColor: '#d97706' },
-              ] as const).map(({ label, value, prev, icon, accentColor }) => (
+              {cards.map(({ label, value, delta, icon, accentColor }) => (
                 <KpiCard
                   key={label}
                   title={label}
-                  value={value.toLocaleString('pt-BR')}
+                  value={value}
                   icon={icon}
                   accentColor={accentColor}
                   accentHex={accentColor}
-                  delta={hasPrev ? value - prev : null}
+                  delta={delta}
                 />
               ))}
             </div>
