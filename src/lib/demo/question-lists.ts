@@ -4,7 +4,6 @@ import { useMemo } from 'react';
 import { useDemoRequest } from '@/components/demo/DemoApiProvider';
 import { useClassesApi } from './hooks';
 import * as production from '@/lib/question-lists';
-import { downloadBlobResponse } from '@/lib/download-blob';
 import { demoPdf } from './pdf';
 
 export function useQuestionListsApi() {
@@ -16,14 +15,27 @@ export function useQuestionListsApi() {
     createQuestionList: (slug: string, fields: production.QuestionListFields) => request<{ question_list: production.QuestionList }>(slug, '/question-lists', { method: 'POST', body: JSON.stringify(fields) }),
     updateQuestionList: (slug: string, id: string, fields: Partial<production.QuestionListFields>) => request<{ question_list: production.QuestionList }>(slug, `/question-lists/${id}`, { method: 'PATCH', body: JSON.stringify(fields) }),
     archiveQuestionList: (slug: string, id: string) => request<{ ok: boolean }>(slug, `/question-lists/${id}`, { method: 'DELETE' }),
-    downloadQuestionListPdf: async (slug: string, id: string, title: string) => {
-      if (!demo) return production.downloadQuestionListPdf(slug, id, title);
+    // Modo demo não tem worker/ReportLab de verdade por trás — não há o
+    // que ficar "processando", então o job já nasce `completed` com um PDF
+    // local (mesmo texto simplificado de sempre), só pra UI de progresso
+    // não ficar presa esperando algo que nunca muda de status.
+    createQuestionListPdfJob: async (slug: string, id: string) => {
+      if (!demo) return production.createQuestionListPdfJob(slug, id);
+      const data = await request<{ questions: production.QuestionListQuestion[] }>(slug, `/question-lists/${id}`);
+      return { job_id: 'demo', status: 'completed', total_items: data.questions.length };
+    },
+    getQuestionListPdfJob: async (slug: string, id: string, jobId: string, title: string): Promise<production.QuestionListPdfJob> => {
+      if (!demo) return production.getQuestionListPdfJob(slug, id, jobId, title);
       const data = await request<{ questions: production.QuestionListQuestion[] }>(slug, `/question-lists/${id}`);
       const paragraphs = data.questions.flatMap((q, i) => [
         `${i + 1}. ${q.statement ?? ''}`,
         ...(q.alternatives ?? []).map((a) => `${a.letter}) ${a.text}`),
       ]);
-      await downloadBlobResponse(new Response(demoPdf(title, paragraphs), { headers: { 'Content-Type': 'application/pdf' } }), `${title}.pdf`);
+      const blob = await new Response(demoPdf(title, paragraphs), { headers: { 'Content-Type': 'application/pdf' } }).blob();
+      return {
+        job_id: jobId, status: 'completed', total_items: data.questions.length, completed_items: data.questions.length,
+        download_url: URL.createObjectURL(blob), error_message: null, created_at: new Date().toISOString(),
+      };
     },
     // Personalização de capa/contracapa/sumário (15/12/2026): no modo demo
     // não há R2/ReportLab de verdade por trás, então simulamos só o

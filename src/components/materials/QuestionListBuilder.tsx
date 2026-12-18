@@ -19,6 +19,7 @@ import { AudiencePicker } from '@/components/partners/AudiencePicker';
 import { PdfLayoutPicker, type PdfLayout } from '@/components/partners/PdfLayoutPicker';
 import { useOrgClasses } from '@/lib/org-classes';
 import { audienceFromRow, type Audience } from '@/lib/audience';
+import { QuestionListPdfProgressModal } from './QuestionListPdfProgressModal';
 
 const input = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
 
@@ -40,7 +41,7 @@ function toRawPreview(q: QuestionListQuestion) {
 
 export function QuestionListBuilder({ listId }: { listId: string }) {
   const {
-    createQuestionList, updateQuestionList, getQuestionList, downloadQuestionListPdf,
+    createQuestionList, updateQuestionList, getQuestionList, createQuestionListPdfJob,
     uploadCoverAsset, removeCoverAsset, fetchPreviewBlobUrl,
   } = useQuestionListsApi();
   const { org } = useOrg();
@@ -63,6 +64,7 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
   const [downloading, setDownloading] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [customAssets, setCustomAssets] = useState<Record<CoverPiece, boolean>>({ cover: false, 'back-cover': false, toc: false });
+  const [pdfJob, setPdfJob] = useState<{ jobId: string; totalItems: number } | null>(null);
 
   useEffect(() => {
     if (isNew) return;
@@ -139,7 +141,8 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
         await updateQuestionList(slug, listId, { pdf_layout: pdfLayout });
         setSavedLayout(pdfLayout);
       }
-      await downloadQuestionListPdf(slug, listId, title);
+      const job = await createQuestionListPdfJob(slug, listId);
+      setPdfJob({ jobId: job.job_id, totalItems: job.total_items || pool.length });
     }
     catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao gerar PDF.'); }
     finally { setDownloading(false); }
@@ -254,6 +257,14 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
           initialCustom={customAssets}
           api={{ uploadCoverAsset, removeCoverAsset, fetchPreviewBlobUrl }}
           onChanged={(piece, hasCustom) => setCustomAssets((prev) => ({ ...prev, [piece]: hasCustom }))}
+        />
+      )}
+
+      {pdfJob && (
+        <QuestionListPdfProgressModal
+          slug={slug} listId={listId} title={title}
+          jobId={pdfJob.jobId} totalItemsInitial={pdfJob.totalItems}
+          onClose={() => setPdfJob(null)}
         />
       )}
     </div>
