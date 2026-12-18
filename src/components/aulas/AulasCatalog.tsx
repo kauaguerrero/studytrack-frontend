@@ -117,24 +117,29 @@ function Hero({ module, lessonId, mode, number, kicker, basePath }: {
   const length = formatLength(module.total_secs);
 
   return (
-    <section className="relative isolate overflow-hidden rounded-[26px] shadow-[0_30px_60px_-30px_rgba(15,23,42,.7)] md:rounded-[30px]"
+    // [container-type] para o celular medir a cena em cqw: lá ela fica inteira (16:9) no topo
+    // e o texto desce para o fundo liso; do md para cima, cena à direita e texto por cima.
+    <section className="relative isolate overflow-hidden rounded-[26px] shadow-[0_30px_60px_-30px_rgba(15,23,42,.7)] [container-type:inline-size] md:rounded-[30px]"
       style={{ background: pal.deep }}>
       {/* fundo: cena da aula à direita, dissolvendo na cor da escola */}
       {lesson && (
-        <div className="absolute inset-y-0 right-0 w-full md:w-[68%]">
+        <div className="absolute inset-x-0 top-0 aspect-video md:inset-y-0 md:left-auto md:aspect-auto md:w-[68%]">
           <LessonThumb youtubeId={lesson.youtube_id} seed={lesson.id} quality="maxres" className="h-full !aspect-auto" />
         </div>
       )}
       {!lesson && (
-        <div className="absolute inset-y-0 right-0 w-full opacity-60 md:w-[60%]">
+        <div className="absolute inset-x-0 top-0 aspect-video opacity-60 md:inset-y-0 md:left-auto md:aspect-auto md:w-[60%]">
           <ModuleCover module={module} bare className="!aspect-auto h-full" />
         </div>
       )}
-      <div className="absolute inset-0" style={{ background: `linear-gradient(90deg, ${pal.deep} 0%, ${pal.deep} 28%, color-mix(in srgb, ${pal.deep} 70%, transparent) 52%, transparent 82%)` }} />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent md:from-black/30" />
+      {/* celular: a cena dissolve para baixo */}
+      <div className="absolute inset-x-0 top-0 h-[calc(56.25cqw+2px)] md:hidden"
+        style={{ background: `linear-gradient(180deg, transparent 0%, transparent 40%, color-mix(in srgb, ${pal.deep} 75%, transparent) 78%, ${pal.deep} 100%)` }} />
+      <div className="absolute inset-0 hidden md:block" style={{ background: `linear-gradient(90deg, ${pal.deep} 0%, ${pal.deep} 28%, color-mix(in srgb, ${pal.deep} 70%, transparent) 52%, transparent 82%)` }} />
+      <div className="absolute inset-0 hidden bg-gradient-to-t from-black/30 via-transparent to-transparent md:block" />
       <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full opacity-40 blur-3xl" style={{ background: pal.accentSoft }} />
 
-      <div className="relative flex min-h-[320px] items-end gap-8 p-6 sm:p-8 md:min-h-[360px] md:items-center md:p-10 lg:min-h-[400px]">
+      <div className="relative flex items-end gap-8 p-6 pt-[calc(56.25cqw-36px)] sm:p-8 sm:pt-[calc(56.25cqw-44px)] md:min-h-[360px] md:items-center md:p-10 lg:min-h-[400px]">
         <div className="max-w-xl">
           <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/85 ring-1 ring-white/15 backdrop-blur">
             <span className="h-1.5 w-1.5 rounded-full" style={{ background: pal.accent }} />
