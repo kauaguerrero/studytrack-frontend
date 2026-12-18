@@ -10,6 +10,9 @@
 //   * capa, tela de fim e controles são nossos (cor da escola).
 // No celular: um toque mostra/esconde os controles, dois toques nas laterais
 // saltam 10s, e virar o aparelho entra/sai da tela cheia.
+// iPhone: o Safari não tem tela cheia de elemento e não esconde a própria barra, então o
+// botão de tela cheia recria o player sem playsinline: ao tocar, o vídeo abre no player
+// nativo do iOS (tela inteira de verdade, deitado). O X volta ao player normal.
 // Não é proteção: o ID do vídeo continua na página. É acabamento.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -63,6 +66,10 @@ const CROP = 60; // px escondidos em cima e embaixo
 /** Celular deitado (tablet deitado tem altura de sobra e fica de fora). */
 const PHONE_LANDSCAPE = '(orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
 const PHONE_PORTRAIT = '(orientation: portrait) and (max-width: 500px) and (pointer: coarse)';
+
+function isIPhone(): boolean {
+  return typeof navigator !== 'undefined' && /iPhone|iPod/.test(navigator.userAgent);
+}
 
 function readNum(key: string, fallback: number): number {
   try {
@@ -126,6 +133,12 @@ export function LessonPlayer({
   const [fullscreen, setFullscreen] = useState(false);
   const [pseudoFull, setPseudoFull] = useState(false);
   const [portrait, setPortrait] = useState(false);
+  // iPhone: player recriado sem playsinline (o toque abre o vídeo no player nativo do iOS)
+  const [nativeFs, setNativeFs] = useState(false);
+  // de onde o player recriado continua (entrar/sair da tela cheia do iPhone)
+  const [resumeFrom, setResumeFrom] = useState<number | null>(null);
+  const resumeRef = useRef<number | null>(null);
+  resumeRef.current = resumeFrom;
   const [drag, setDrag] = useState<number | null>(null);
   const [controls, setControls] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -162,10 +175,11 @@ export function LessonPlayer({
   // ── cria/destrói o player a cada vídeo ──
   useEffect(() => {
     let cancelled = false;
+    const from = resumeRef.current ?? startAt;
     setReady(false);
     setState(ST.UNSTARTED);
     setStarted(false);
-    setCurrent(startAt || 0);
+    setCurrent(from || 0);
     setDuration(0);
     setBuffered(0);
     setError(null);
@@ -193,12 +207,13 @@ export function LessonPlayer({
           rel: 0,
           iv_load_policy: 3,
           disablekb: 1,
-          playsinline: 1,
+          playsinline: nativeFs ? 0 : 1,
           fs: 0,
           modestbranding: 1,
           cc_load_policy: 0,
-          autoplay: autoPlay ? 1 : 0,
-          start: startAt > 0 ? Math.floor(startAt) : undefined,
+          // tela cheia do iPhone: o play tem de vir de um toque no próprio vídeo
+          autoplay: autoPlay && !nativeFs && resumeRef.current === null ? 1 : 0,
+          start: from > 0 ? Math.floor(from) : undefined,
           origin: window.location.origin,
         },
         events: {
@@ -216,6 +231,7 @@ export function LessonPlayer({
             const d = e.target.getDuration?.() || 0;
             if (d) setDuration(d);
             setReady(true);
+            if (nativeFs) setNeedsTap(true);
           },
           onStateChange: (e: any) => {
             if (cancelled) return;
@@ -254,7 +270,7 @@ export function LessonPlayer({
     };
     // startAt/autoPlay só valem na criação do player
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [youtubeId]);
+  }, [youtubeId, nativeFs]);
 
   // relógio enquanto toca
   useEffect(() => {
@@ -374,6 +390,12 @@ export function LessonPlayer({
       setPseudoFull(false);
       return;
     }
+    if (nativeFs || isIPhone()) {
+      const t = playerRef.current?.getCurrentTime?.() || 0;
+      setResumeFrom(t > 1 ? t : null);
+      setNativeFs(!nativeFs);
+      return;
+    }
     if (el.requestFullscreen) {
       el.requestFullscreen().then(() => {
         // Android: já abre deitado; onde não dá para travar (desktop), segue como está
@@ -383,7 +405,7 @@ export function LessonPlayer({
     } else {
       setPseudoFull(true);
     }
-  }, [pseudoFull]);
+  }, [pseudoFull, nativeFs]);
 
   useEffect(() => {
     if (!pseudoFull) return;
@@ -423,7 +445,7 @@ export function LessonPlayer({
     const land = window.matchMedia(PHONE_LANDSCAPE);
     const port = window.matchMedia(PHONE_PORTRAIT);
     const enter = () => {
-      if (land.matches && started && !document.fullscreenElement) setPseudoFull(true);
+      if (land.matches && started && !nativeFs && !document.fullscreenElement) setPseudoFull(true);
     };
     const onLand = () => {
       if (land.matches) enter();
@@ -438,7 +460,7 @@ export function LessonPlayer({
       land.removeEventListener('change', onLand);
       port.removeEventListener('change', onPort);
     };
-  }, [started]);
+  }, [started, nativeFs]);
 
   // iPhone em pé não tem tela cheia nativa: gira o player para o vídeo ocupar a tela
   const rotated = pseudoFull && portrait;
@@ -515,7 +537,8 @@ export function LessonPlayer({
   const pct = duration ? (shown / duration) * 100 : 0;
   const posterSrc = poster ?? (youtubeId ? ytThumb(youtubeId, 'hq') : '');
   const VolIcon = muted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
-  const isFull = fullscreen || pseudoFull;
+  const isFull = fullscreen || pseudoFull || nativeFs;
+  const coverFrom = resumeFrom ?? startAt;
 
   return (
     <div
@@ -581,9 +604,9 @@ export function LessonPlayer({
               ? <Play className="ml-1 h-[38%] w-[38%] fill-white text-white" />
               : <Loader2 className="h-[34%] w-[34%] animate-spin text-white" />}
           </span>
-          {startAt > 5 && ready && (
+          {coverFrom > 5 && ready && (
             <span className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-[12px] font-bold text-white backdrop-blur">
-              Continuar de {formatClock(startAt)}
+              Continuar de {formatClock(coverFrom)}
             </span>
           )}
         </button>
@@ -591,7 +614,7 @@ export function LessonPlayer({
 
       {needsTap && (
         <p className="pointer-events-none absolute inset-x-0 top-3 z-40 text-center text-[12px] font-bold text-white/90 [text-shadow:0_1px_6px_rgba(0,0,0,.8)]">
-          Toque no vídeo para começar
+          {nativeFs ? 'Toque no vídeo para assistir em tela cheia' : 'Toque no vídeo para começar'}
         </p>
       )}
 
