@@ -13,15 +13,17 @@ import { EmptyState } from '@/components/partners/PageShell';
 import { useOrg } from '@/contexts/OrgContext';
 import type { QuestionList } from '@/lib/question-lists';
 import { AudienceBadges } from '@/components/partners/AudiencePicker';
+import { QuestionListPdfProgressModal } from './QuestionListPdfProgressModal';
 
 export function QuestionListsLibrary({ manage = false }: { manage?: boolean }) {
-  const { listQuestionLists, archiveQuestionList, downloadQuestionListPdf } = useQuestionListsApi();
+  const { listQuestionLists, archiveQuestionList, createQuestionListPdfJob } = useQuestionListsApi();
   const { org } = useOrg();
   const slug = org.slug;
   const base = manage ? `/partners/${slug}/materiais/caderno` : `/partners/${slug}/student/materiais/caderno`;
   const [items, setItems] = useState<QuestionList[] | null>(null);
   const [filter, setFilter] = useState('');
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [pdfJob, setPdfJob] = useState<{ listId: string; title: string; jobId: string; totalItems: number } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -51,8 +53,10 @@ export function QuestionListsLibrary({ manage = false }: { manage?: boolean }) {
 
   async function download(l: QuestionList) {
     setDownloadingId(l.id);
-    try { await downloadQuestionListPdf(slug, l.id, l.title); }
-    catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao gerar PDF.'); }
+    try {
+      const job = await createQuestionListPdfJob(slug, l.id);
+      setPdfJob({ listId: l.id, title: l.title, jobId: job.job_id, totalItems: job.total_items || l.question_count });
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao gerar PDF.'); }
     finally { setDownloadingId(null); }
   }
 
@@ -140,6 +144,17 @@ export function QuestionListsLibrary({ manage = false }: { manage?: boolean }) {
           </section>
         ))}
       </div>
+
+      {pdfJob && (
+        <QuestionListPdfProgressModal
+          slug={slug}
+          listId={pdfJob.listId}
+          title={pdfJob.title}
+          jobId={pdfJob.jobId}
+          totalItemsInitial={pdfJob.totalItems}
+          onClose={() => setPdfJob(null)}
+        />
+      )}
     </div>
   );
 }

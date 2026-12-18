@@ -14,9 +14,10 @@ import { useOrg } from '@/contexts/OrgContext';
 import { createClient } from '@/lib/supabase/client';
 import { QuestionCard } from '@/components/questions/QuestionCard';
 import {   type QuestionList, type QuestionListQuestion } from '@/lib/question-lists';
+import { QuestionListPdfProgressModal } from './QuestionListPdfProgressModal';
 
 export function QuestionListViewer({ listId }: { listId: string }) {
-  const { getQuestionList, downloadQuestionListPdf } = useQuestionListsApi();
+  const { getQuestionList, createQuestionListPdfJob } = useQuestionListsApi();
   const { org } = useOrg();
   const slug = org.slug;
   const router = useRouter();
@@ -25,6 +26,7 @@ export function QuestionListViewer({ listId }: { listId: string }) {
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
+  const [pdfJob, setPdfJob] = useState<{ jobId: string; totalItems: number } | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -46,8 +48,10 @@ export function QuestionListViewer({ listId }: { listId: string }) {
   async function handleDownload() {
     if (!list) return;
     setDownloading(true);
-    try { await downloadQuestionListPdf(slug, listId, list.title); }
-    catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao gerar PDF.'); }
+    try {
+      const job = await createQuestionListPdfJob(slug, listId);
+      setPdfJob({ jobId: job.job_id, totalItems: job.total_items || questions.length });
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao gerar PDF.'); }
     finally { setDownloading(false); }
   }
 
@@ -106,6 +110,14 @@ export function QuestionListViewer({ listId }: { listId: string }) {
           </div>
         ))}
       </div>
+
+      {pdfJob && list && (
+        <QuestionListPdfProgressModal
+          slug={slug} listId={listId} title={list.title}
+          jobId={pdfJob.jobId} totalItemsInitial={pdfJob.totalItems}
+          onClose={() => setPdfJob(null)}
+        />
+      )}
     </div>
   );
 }

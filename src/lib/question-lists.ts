@@ -6,7 +6,6 @@
 import { createClient } from '@/lib/supabase/client';
 import { getApiBaseUrl } from '@/lib/api-base';
 import { partnerFetch } from '@/lib/partner-api';
-import { downloadBlobResponse } from '@/lib/download-blob';
 
 export const questionListsFetch = partnerFetch;
 
@@ -150,15 +149,27 @@ export async function fetchPreviewBlobUrl(slug: string, id: string, piece: Cover
   return URL.createObjectURL(await res.blob());
 }
 
-export async function downloadQuestionListPdf(slug: string, id: string, title: string) {
-  const { data: { session } } = await createClient().auth.getSession();
-  const res = await fetch(`${getApiBaseUrl()}/api/partners/${slug}/question-lists/${id}/pdf`, {
-    headers: { Authorization: `Bearer ${session?.access_token ?? ''}` },
-  });
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error((body as { error?: string }).error || 'Não foi possível gerar o PDF.');
-  }
-  const safeName = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'caderno';
-  await downloadBlobResponse(res, `${safeName}.pdf`);
+/** Status do job assíncrono de PDF (ver run_pdf_job no backend) — listas
+ * grandes (200+ questões) passam do timeout síncrono, então a geração roda
+ * em background e o frontend faz polling aqui até `completed`/`failed`. */
+export interface QuestionListPdfJob {
+  job_id: string;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  total_items: number;
+  completed_items: number;
+  download_url: string | null;
+  error_message: string | null;
+  created_at: string | null;
+}
+
+export function createQuestionListPdfJob(slug: string, id: string) {
+  return questionListsFetch<{ job_id: string; status: string; total_items: number }>(
+    slug, `/question-lists/${id}/pdf`, { method: 'POST' },
+  );
+}
+
+export function getQuestionListPdfJob(slug: string, id: string, jobId: string, title: string) {
+  return questionListsFetch<QuestionListPdfJob>(
+    slug, `/question-lists/${id}/pdf/${jobId}?title=${encodeURIComponent(title)}`,
+  );
 }
