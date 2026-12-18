@@ -2,8 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LessonPlayer } from '@/components/aulas/LessonPlayer';
 
-// Tela cheia no iPhone: o Safari não tem tela cheia de elemento, então o botão recria o
-// player sem playsinline (o toque no vídeo abre o player nativo do iOS) e o X volta.
+// iPhone: o Safari não tem tela cheia de elemento, então o player já nasce sem playsinline:
+// o toque no vídeo abre direto o player nativo do iOS, e ao sair dele volta a capa.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Created = { vars: any; events: any; time: number; player?: FakePlayer };
@@ -25,7 +25,7 @@ class FakePlayer {
   getPlayerState() { return 1; }
   loadModule = vi.fn();
   unloadModule = vi.fn();
-  playVideo() {}
+  playVideo = vi.fn();
   pauseVideo() {}
   destroy() {}
 }
@@ -57,34 +57,31 @@ async function flush() {
   await act(async () => { await Promise.resolve(); });
 }
 
+const TAP = 'Toque no vídeo para assistir em tela cheia';
+
 describe('LessonPlayer — tela cheia no iPhone', () => {
-  it('recria sem playsinline, do ponto atual, e o X volta ao player normal', async () => {
+  it('nasce no player nativo: um toque no vídeo, sem botão de tela cheia, capa ao sair', async () => {
     setUA('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1');
-    render(<LessonPlayer youtubeId="abc123" title="Aula" accent="#f60" startAt={30} />);
+    render(<LessonPlayer youtubeId="abc123" title="Aula" accent="#f60" startAt={30} autoPlay />);
     await flush();
     expect(created).toHaveLength(1);
-    expect(created[0].vars.playsinline).toBe(1);
+    expect(created[0].vars.playsinline).toBe(0);
+    expect(created[0].vars.autoplay).toBe(0);
+    expect(created[0].vars.start).toBe(30);
 
     fire(0, 'onReady');
-    fire(0, 'onStateChange', 1); // tocando
+    expect(screen.getByText(TAP)).toBeTruthy();
+
+    fire(0, 'onStateChange', 1); // tocando no player nativo
+    expect(screen.queryByText(TAP)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tela cheia (F)' })).toBeNull();
+
     created[0].time = 353;
-
-    fireEvent.click(screen.getByRole('button', { name: 'Tela cheia (F)' }));
-    await flush();
-    expect(created).toHaveLength(2);
-    expect(created[1].vars.playsinline).toBe(0);
-    expect(created[1].vars.start).toBe(353);
-    expect(created[1].vars.autoplay).toBe(0);
-
-    fire(1, 'onReady');
-    expect(screen.getByText('Toque no vídeo para assistir em tela cheia')).toBeTruthy();
-
-    created[1].time = 400;
-    fireEvent.click(screen.getByRole('button', { name: 'Sair da tela cheia' }));
-    await flush();
-    expect(created).toHaveLength(3);
-    expect(created[2].vars.playsinline).toBe(1);
-    expect(created[2].vars.start).toBe(400);
+    fire(0, 'onStateChange', 2); // saiu do nativo
+    expect(screen.getByText(TAP)).toBeTruthy();
+    expect(screen.getByText(/Continuar de/)).toBeTruthy();
+    expect(created).toHaveLength(1); // nunca recria o player
+    expect(created[0].player!.playVideo).not.toHaveBeenCalled();
   });
 
   it('fora do iPhone o botão não recria o player', async () => {
