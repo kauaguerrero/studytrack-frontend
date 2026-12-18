@@ -391,15 +391,30 @@ export function LessonPlayer({
     document.body.style.overflow = 'hidden';
     // O player não pode mudar de lugar no DOM (o iframe recarregaria), então quem sobe são os
     // ancestrais com z-index: senão o topo e a barra inferior do portal ficam por cima do vídeo.
-    const lifted: [HTMLElement, string][] = [];
+    // E o Safari do iPhone recorta o fixed pela caixa do ancestral que rola (o <main> do
+    // portal): o vídeo ficava entre o header e a barra de baixo. Enquanto durar, os ancestrais
+    // não recortam nem viram bloco de contenção (transform/filter/contain); a rolagem volta depois.
+    const touched: [HTMLElement, string, number][] = [];
     for (let el = rootRef.current?.parentElement; el && el !== document.body; el = el.parentElement) {
-      if (getComputedStyle(el).zIndex === 'auto') continue;
-      lifted.push([el, el.style.zIndex]);
-      el.style.zIndex = '200';
+      const cs = getComputedStyle(el);
+      const css: Record<string, string> = {};
+      if (cs.zIndex !== 'auto') css.zIndex = '200';
+      if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') css.overflow = 'visible';
+      if (cs.transform !== 'none') css.transform = 'none';
+      if (cs.filter !== 'none') css.filter = 'none';
+      if (cs.contain !== 'none' && cs.contain !== '') css.contain = 'none';
+      if (cs.containerType && cs.containerType !== 'normal') css.containerType = 'normal';
+      if (/transform|filter/.test(cs.willChange)) css.willChange = 'auto';
+      if (!Object.keys(css).length) continue;
+      touched.push([el, el.style.cssText, el.scrollTop]);
+      Object.assign(el.style, css);
     }
     return () => {
       document.body.style.overflow = prev;
-      lifted.forEach(([el, z]) => { el.style.zIndex = z; });
+      touched.forEach(([el, cssText, top]) => {
+        el.style.cssText = cssText;
+        if (top) el.scrollTop = top;
+      });
     };
   }, [pseudoFull]);
 
@@ -534,9 +549,11 @@ export function LessonPlayer({
         className={cn('absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden', needsTap ? 'z-30' : 'pointer-events-none')}
         style={{ width: 'min(100cqw, 177.78cqh)', height: 'min(100cqh, 56.25cqw)' }}
       >
+        {/* invisível até o 1º play: a prévia do YouTube (logo, título) nunca aparece,
+            nem no instante antes de a capa carregar */}
         <div
           ref={mountRef}
-          className="absolute inset-x-0 [&_iframe]:h-full [&_iframe]:w-full"
+          className={cn('absolute inset-x-0 [&_iframe]:h-full [&_iframe]:w-full', !started && !needsTap && 'opacity-0')}
           style={{ top: -CROP, height: `calc(100% + ${CROP * 2}px)` }}
         />
       </div>
@@ -550,7 +567,7 @@ export function LessonPlayer({
           type="button"
           onClick={play}
           disabled={!ready}
-          className="absolute inset-0 z-20 flex items-center justify-center overflow-hidden"
+          className="absolute inset-0 z-20 flex items-center justify-center overflow-hidden bg-black"
           aria-label={`Assistir: ${title}`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}

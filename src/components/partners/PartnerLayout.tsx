@@ -138,13 +138,15 @@ function MobileApprovedPhotosHeaderCluster({ photos }: { photos: OrgApprovedPhot
   const activePhoto = photos[activeIndex % photos.length];
 
   return (
-    <div className="relative h-14 w-12 shrink-0 overflow-hidden md:hidden" aria-hidden>
+    // Do tamanho dos ícones vizinhos (sino, menu): ocupando a altura toda do header, a foto
+    // encostava na borda e desalinhava a barra no celular.
+    <div className="relative mx-1 h-9 w-9 shrink-0 overflow-hidden rounded-full bg-slate-100 ring-1 ring-slate-200 md:hidden dark:bg-slate-800 dark:ring-white/10" aria-hidden>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         key={activePhoto.path}
-          src={activePhoto.url}
-          alt=""
-        className="mobile-approved-photo-cutout h-full w-full object-cover object-top drop-shadow-[0_8px_8px_rgba(0,0,0,0.28)]"
+        src={activePhoto.url}
+        alt=""
+        className="h-full w-full object-cover object-top"
       />
     </div>
   );
