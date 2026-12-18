@@ -220,17 +220,6 @@
   }
 }
 
-.mobile-approved-photo-cutout {
-  -webkit-mask-image:
-    linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%),
-    linear-gradient(to bottom, black 0%, black 82%, rgba(0, 0, 0, 0.72) 94%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%),
-    linear-gradient(to bottom, black 0%, black 82%, rgba(0, 0, 0, 0.72) 94%, transparent 100%);
-  mask-composite: intersect;
-}
-
 /*
  * Texto/superfície de cor de marca que se adapta ao tema sem precisar de JS
  * sabendo qual está ativo agora. O componente injeta os dois valores prontos
