@@ -6,13 +6,14 @@ import { LessonPlayer } from '@/components/aulas/LessonPlayer';
 // player sem playsinline (o toque no vídeo abre o player nativo do iOS) e o X volta.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Created = { vars: any; events: any; time: number };
+type Created = { vars: any; events: any; time: number; player?: FakePlayer };
 let created: Created[] = [];
 
 class FakePlayer {
   c: Created;
   constructor(_host: unknown, opts: any) {
     this.c = { vars: opts.playerVars, events: opts.events, time: opts.playerVars.start ?? 0 };
+    this.c.player = this;
     created.push(this.c);
   }
   setVolume() {}
@@ -22,6 +23,8 @@ class FakePlayer {
   getCurrentTime() { return this.c.time; }
   getVideoLoadedFraction() { return 0; }
   getPlayerState() { return 1; }
+  loadModule = vi.fn();
+  unloadModule = vi.fn();
   playVideo() {}
   pauseVideo() {}
   destroy() {}
@@ -93,5 +96,29 @@ describe('LessonPlayer — tela cheia no iPhone', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tela cheia (F)' }));
     await flush();
     expect(created).toHaveLength(1);
+  });
+});
+
+describe('LessonPlayer — legendas', () => {
+  it('vêm desligadas, o botão liga (sem recorte) e a escolha fica salva', async () => {
+    window.localStorage.removeItem('studytrack:aulas:legendas');
+    const { container } = render(<LessonPlayer youtubeId="abc123" title="Aula" accent="#f60" />);
+    await flush();
+    fire(0, 'onReady');
+    fire(0, 'onStateChange', 1);
+    const p = created[0].player!;
+    expect(p.unloadModule).toHaveBeenCalledWith('captions');
+    expect(p.loadModule).not.toHaveBeenCalled();
+    const mount = () => container.querySelector('[data-crop]') as HTMLElement;
+    expect(mount().dataset.crop).toBe('60');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ligar legendas (C)' }));
+    expect(p.loadModule).toHaveBeenCalledWith('captions');
+    expect(window.localStorage.getItem('studytrack:aulas:legendas')).toBe('1');
+    expect(mount().dataset.crop).toBe('0');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Desligar legendas (C)' }));
+    expect(window.localStorage.getItem('studytrack:aulas:legendas')).toBe('0');
+    expect(mount().dataset.crop).toBe('60');
   });
 });

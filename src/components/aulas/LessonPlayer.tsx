@@ -17,7 +17,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  FastForward, Gauge, Loader2, Maximize, Minimize, Pause, Play, RotateCcw, Rewind,
+  Captions, CaptionsOff, FastForward, Gauge, Loader2, Maximize, Minimize, Pause, Play, RotateCcw, Rewind,
   SkipForward, Volume1, Volume2, VolumeX, AlertTriangle, X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -62,7 +62,10 @@ const ST = { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED:
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const VOL_KEY = 'studytrack:aulas:volume';
 const RATE_KEY = 'studytrack:aulas:rate';
-const CROP = 60; // px escondidos em cima e embaixo
+const CC_KEY = 'studytrack:aulas:legendas';
+// px escondidos em cima e embaixo. Com legenda ligada não há recorte: o YouTube desenha a
+// legenda na faixa de baixo do iframe, e recortada ela aparecia pela metade sob o vídeo.
+const CROP = 60;
 /** Celular deitado (tablet deitado tem altura de sobra e fica de fora). */
 const PHONE_LANDSCAPE = '(orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
 const PHONE_PORTRAIT = '(orientation: portrait) and (max-width: 500px) and (pointer: coarse)';
@@ -129,6 +132,10 @@ export function LessonPlayer({
   const [volume, setVolume] = useState(100);
   const [muted, setMuted] = useState(false);
   const [rate, setRate] = useState(1);
+  // legenda desligada por padrão (o YouTube liga a automática sozinho); a escolha fica salva
+  const [captions, setCaptions] = useState(false);
+  const captionsRef = useRef(false);
+  captionsRef.current = captions;
   const [rateOpen, setRateOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [pseudoFull, setPseudoFull] = useState(false);
@@ -171,6 +178,25 @@ export function LessonPlayer({
     setBuffered(p.getVideoLoadedFraction?.() || 0);
     report();
   }, [report]);
+
+  /** Liga/desliga o módulo de legendas do YouTube conforme a escolha do aluno. */
+  const applyCaptions = useCallback(() => {
+    const p = playerRef.current;
+    if (!p) return;
+    try {
+      if (captionsRef.current) p.loadModule?.('captions');
+      else {
+        p.unloadModule?.('captions');
+        p.unloadModule?.('cc'); // nome antigo do módulo
+      }
+    } catch {
+      // player ainda montando
+    }
+  }, []);
+
+  useEffect(() => {
+    setCaptions(readNum(CC_KEY, 0) === 1);
+  }, []);
 
   // ── cria/destrói o player a cada vídeo ──
   useEffect(() => {
@@ -233,12 +259,15 @@ export function LessonPlayer({
             setReady(true);
             if (nativeFs) setNeedsTap(true);
           },
+          // o módulo de legendas carrega quando o vídeo começa: é aí que se desliga
+          onApiChange: () => !cancelled && applyCaptions(),
           onStateChange: (e: any) => {
             if (cancelled) return;
             setState(e.data);
             if (e.data === ST.PLAYING) {
               setStarted(true);
               setNeedsTap(false);
+              applyCaptions();
             }
             if (e.data === ST.PAUSED) report(true);
             if (e.data === ST.ENDED) {
@@ -364,6 +393,14 @@ export function LessonPlayer({
     }
   }, [muted, volume, setVol]);
 
+  const toggleCaptions = useCallback(() => {
+    const on = !captionsRef.current;
+    captionsRef.current = on;
+    setCaptions(on);
+    applyCaptions();
+    try { window.localStorage.setItem(CC_KEY, on ? '1' : '0'); } catch { /* sem storage */ }
+  }, [applyCaptions]);
+
   const changeRate = useCallback((r: number) => {
     playerRef.current?.setPlaybackRate?.(r);
     setRate(r);
@@ -485,6 +522,7 @@ export function LessonPlayer({
     else if (k === 'arrowup') setVol(volume + 10);
     else if (k === 'arrowdown') setVol(volume - 10);
     else if (k === 'm') toggleMute();
+    else if (k === 'c') toggleCaptions();
     else if (k === 'f') toggleFullscreen();
     else if (k === 'escape' && pseudoFull) setPseudoFull(false);
     else if (/^[0-9]$/.test(k) && duration) seek((Number(k) / 10) * duration);
@@ -538,6 +576,7 @@ export function LessonPlayer({
   const posterSrc = poster ?? (youtubeId ? ytThumb(youtubeId, 'hq') : '');
   const VolIcon = muted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
   const isFull = fullscreen || pseudoFull || nativeFs;
+  const crop = captions ? 0 : CROP;
   const coverFrom = resumeFrom ?? startAt;
 
   return (
@@ -577,7 +616,8 @@ export function LessonPlayer({
         <div
           ref={mountRef}
           className={cn('absolute inset-x-0 [&_iframe]:h-full [&_iframe]:w-full', !started && !needsTap && 'opacity-0')}
-          style={{ top: -CROP, height: `calc(100% + ${CROP * 2}px)` }}
+          data-crop={crop}
+          style={{ top: -crop, height: `calc(100% + ${crop * 2}px)` }}
         />
       </div>
 
@@ -777,7 +817,14 @@ export function LessonPlayer({
               {formatClock(shown)} <span className="text-white/50">/ {formatClock(duration)}</span>
             </span>
 
-            <div className="relative ml-auto">
+            <div className="ml-auto">
+              <CtrlButton label={captions ? 'Desligar legendas (C)' : 'Ligar legendas (C)'} onClick={toggleCaptions}>
+                {captions
+                  ? <Captions className="h-5 w-5" style={{ color: accent }} />
+                  : <CaptionsOff className="h-5 w-5 text-white/70" />}
+              </CtrlButton>
+            </div>
+            <div className="relative">
               <CtrlButton label="Velocidade" onClick={() => setRateOpen((v) => !v)}>
                 <span className="flex items-center gap-1 text-[12px] font-extrabold"><Gauge className="h-[18px] w-[18px]" />{rate === 1 ? '1x' : `${rate}x`}</span>
               </CtrlButton>
@@ -833,7 +880,9 @@ export function LessonPlayer({
 
       {/* pausado: título discreto em cima (cobre o que sobrar do YouTube) */}
       {started && state === ST.PAUSED && !error && (
-        <div className={cn('pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/70 to-transparent px-4 pb-10 pt-3', isFull && 'pr-16 pt-5')}>
+        <div className={cn('pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b to-transparent px-4 pb-10 pt-3',
+          // sem recorte (legenda ligada) o título do YouTube aparece no topo ao pausar: cobre mais
+          crop ? 'from-black/70' : 'from-black via-black/85 pb-14', isFull && 'pr-16 pt-5')}>
           <p className="line-clamp-1 text-[13px] font-bold text-white/90 sm:text-[15px]">{title}</p>
         </div>
       )}
