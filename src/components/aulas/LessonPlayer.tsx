@@ -13,6 +13,8 @@
 // iPhone: o Safari não tem tela cheia de elemento e não esconde a própria barra, então o
 // botão de tela cheia recria o player sem playsinline: ao tocar, o vídeo abre no player
 // nativo do iOS (tela inteira de verdade, deitado). O X volta ao player normal.
+// Quando o toque tem de ir direto ao iframe, a nossa capa fica por cima com
+// pointer-events-none: o dedo atravessa, mas a prévia do YouTube não aparece.
 // Não é proteção: o ID do vídeo continua na página. É acabamento.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -650,6 +652,22 @@ export function LessonPlayer({
             </span>
           )}
         </button>
+      )}
+
+      {/* toque direto no iframe: nossa capa por cima, mas transparente ao toque (o dedo
+          atravessa e chega ao YouTube). Sem ela aparecia a prévia com o botão vermelho. */}
+      {needsTap && !error && (
+        <div className="pointer-events-none absolute inset-0 z-[35] flex items-center justify-center overflow-hidden bg-black" aria-hidden>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={posterSrc} alt="" className="absolute inset-0 h-full w-full scale-105 object-cover" draggable={false} />
+          <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/10" />
+          <span
+            className="relative flex h-[clamp(56px,9vw,84px)] w-[clamp(56px,9vw,84px)] items-center justify-center rounded-full shadow-[0_18px_40px_-10px_rgba(0,0,0,.6)]"
+            style={{ background: accent }}
+          >
+            <Play className="ml-1 h-[38%] w-[38%] fill-white text-white" />
+          </span>
+        </div>
       )}
 
       {needsTap && (
