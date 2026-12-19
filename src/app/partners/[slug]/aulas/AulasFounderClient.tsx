@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import {
   AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ExternalLink, EyeOff,
-  FolderPlus, Info, Layers, Loader2, Pencil, Plus, Trash2, Users, X,
+  FolderPlus, Info, Layers, Lock, Loader2, Pencil, Plus, Trash2, Users, X,
 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
@@ -554,12 +554,19 @@ function ManagerModuleCard({ module, number, kicker, audience, onOpen, onMove, c
             <EyeOff className="h-3 w-3" /> Oculto
           </span>
         )}
+        {module.is_active && !module.lessons.length && module.show_as_teaser && (
+          <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-slate-900/85 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
+            <Lock className="h-3 w-3" /> Em breve
+          </span>
+        )}
       </button>
       <div className="mt-2 flex items-start gap-1">
         <div className="min-w-0 flex-1">
           <p className="line-clamp-1 text-[13px] font-bold text-slate-800 dark:text-white/90">{module.title}</p>
           <p className={cn('text-[11.5px]', module.lessons.length ? 'text-slate-500 dark:text-white/45' : 'font-semibold text-amber-600 dark:text-amber-300')}>
-            {module.lessons.length ? `${lessonsLabel(module.lessons.length)}${length ? ` · ${length}` : ''}` : 'Sem aulas (não aparece)'}
+            {module.lessons.length
+              ? `${lessonsLabel(module.lessons.length)}${length ? ` · ${length}` : ''}`
+              : module.show_as_teaser ? 'Sem aulas (capa aparece como "Em breve")' : 'Sem aulas (não aparece)'}
             {hidden > 0 && ` · ${hidden} oculta${hidden > 1 ? 's' : ''}`}
           </p>
           {audience && (
