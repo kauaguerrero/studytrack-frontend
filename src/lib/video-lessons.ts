@@ -68,6 +68,8 @@ export interface VideoModule {
   is_active: boolean;
   /** Só na visão da gestão. null = a escola toda. */
   visible_class_ids?: string[] | null;
+  /** Mostra a capa travada ("Em breve") pro aluno mesmo sem aula nenhuma. */
+  show_as_teaser: boolean;
   created_at?: string;
   lessons: VideoLesson[];
   total_secs: number;
@@ -157,9 +159,9 @@ export const videosApi = {
     videosFetch(slug, `/sections/${id}`, { method: 'DELETE' }),
   reorder: (slug: string, kind: 'sections' | 'modules' | 'lessons', ids: string[]) =>
     videosFetch(slug, '/reorder', { method: 'POST', body: JSON.stringify({ kind, ids }) }),
-  createModule: (slug: string, body: { title: string; description?: string; section_id?: string | null }) =>
+  createModule: (slug: string, body: { title: string; description?: string; section_id?: string | null; show_as_teaser?: boolean }) =>
     videosFetch<{ module: VideoModule }>(slug, '/modules', { method: 'POST', body: JSON.stringify(body) }),
-  updateModule: (slug: string, id: string, body: Partial<Pick<VideoModule, 'title' | 'description' | 'is_active' | 'section_id' | 'visible_class_ids'>>) =>
+  updateModule: (slug: string, id: string, body: Partial<Pick<VideoModule, 'title' | 'description' | 'is_active' | 'section_id' | 'visible_class_ids' | 'show_as_teaser'>>) =>
     videosFetch<{ module: VideoModule }>(slug, `/modules/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteModule: (slug: string, id: string) =>
     videosFetch(slug, `/modules/${id}`, { method: 'DELETE' }),
@@ -308,17 +310,19 @@ export function nextLessonOf(module: VideoModule): VideoLesson | null {
  * em que o aluno parou entre aulas; senão o primeiro módulo.
  */
 export function featured(modules: VideoModule[]): { module: VideoModule; lesson: VideoLesson | null; mode: 'continue' | 'next' | 'start' } | null {
-  if (!modules.length) return null;
-  const cont = continueWatching(modules, 1)[0];
+  // Módulo "em breve" (sem aula) nunca vira destaque — não tem pra onde mandar o clique.
+  const withLessons = modules.filter((m) => m.progress.total > 0);
+  if (!withLessons.length) return null;
+  const cont = continueWatching(withLessons, 1)[0];
   if (cont) return { module: cont.module, lesson: cont.lesson, mode: 'continue' };
   let best: { module: VideoModule; at: number } | null = null;
-  for (const m of modules) {
+  for (const m of withLessons) {
     if (m.progress.completed === 0 || m.progress.completed === m.progress.total) continue;
     const at = Math.max(0, ...m.lessons.map((l) => (l.last_watched_at ? Date.parse(l.last_watched_at) || 0 : 0)));
     if (!best || at > best.at) best = { module: m, at };
   }
   if (best) return { module: best.module, lesson: nextLessonOf(best.module), mode: 'next' };
-  const first = modules.find((m) => m.progress.completed < m.progress.total) ?? modules[0];
+  const first = withLessons.find((m) => m.progress.completed < m.progress.total) ?? withLessons[0];
   return { module: first, lesson: nextLessonOf(first), mode: 'start' };
 }
 

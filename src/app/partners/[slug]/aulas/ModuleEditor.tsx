@@ -74,6 +74,7 @@ function EditorBody({ slug, module, number, sections, classes, demo, uploadEnabl
     description: module.description ?? '',
     section_id: module.section_id ?? '',
     is_active: module.is_active,
+    show_as_teaser: module.show_as_teaser,
     visible_class_ids: module.visible_class_ids ?? [],
   });
   const [saving, setSaving] = useState(false);
@@ -82,7 +83,8 @@ function EditorBody({ slug, module, number, sections, classes, demo, uploadEnabl
   const kicker = sections.find((s) => s.id === form.section_id)?.title ?? null;
   const classesChanged = [...form.visible_class_ids].sort().join() !== [...(module.visible_class_ids ?? [])].sort().join();
   const dirty = classesChanged || form.title !== module.title || form.description !== (module.description ?? '')
-    || form.section_id !== (module.section_id ?? '') || form.is_active !== module.is_active;
+    || form.section_id !== (module.section_id ?? '') || form.is_active !== module.is_active
+    || form.show_as_teaser !== module.show_as_teaser;
 
   const guard = () => {
     if (demo) toast.info('Na demonstração não dá para editar as aulas.');
@@ -98,6 +100,7 @@ function EditorBody({ slug, module, number, sections, classes, demo, uploadEnabl
         description: form.description.trim(),
         section_id: form.section_id || null,
         is_active: form.is_active,
+        show_as_teaser: form.show_as_teaser,
         // só quando mudou: turma arquivada que já estava no módulo não trava o salvar
         ...(classesChanged ? { visible_class_ids: visibleClassIdsPayload(form.visible_class_ids) } : {}),
       };
@@ -167,7 +170,7 @@ function EditorBody({ slug, module, number, sections, classes, demo, uploadEnabl
     <div className="flex min-h-full flex-col">
       <div className="sticky top-0 z-10 border-b border-slate-100 bg-white/95 px-6 py-4 pr-20 backdrop-blur dark:border-white/10 dark:bg-slate-900/95">
         <SheetTitle className="font-display text-xl font-black">Editar módulo</SheetTitle>
-        <SheetDescription className="text-[13px]">Capa, informações e aulas. O aluno só vê módulos visíveis e com pelo menos uma aula.</SheetDescription>
+        <SheetDescription className="text-[13px]">Capa, informações e aulas. O aluno só vê módulos visíveis — sem aula nenhuma, só aparece se a capa estiver marcada como &quot;Em breve&quot;.</SheetDescription>
         <SheetClose aria-label="Fechar" title="Fechar"
           className="absolute right-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-slate-100 text-slate-600 outline-none transition-colors hover:bg-slate-200 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] dark:bg-white/10 dark:text-white/70 dark:hover:bg-white/20 dark:hover:text-white">
           <X className="h-5 w-5" />
@@ -225,6 +228,14 @@ function EditorBody({ slug, module, number, sections, classes, demo, uploadEnabl
                 {form.is_active ? 'Visível para os alunos' : 'Oculto dos alunos'}
               </span>
             </label>
+            {module.lessons.length === 0 && (
+              <label className="flex cursor-pointer items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/5">
+                <Toggle checked={form.show_as_teaser} onChange={(v) => setForm({ ...form, show_as_teaser: v })} />
+                <span className="text-[13px] font-semibold text-slate-700 dark:text-white/80">
+                  Mostrar a capa como &quot;Em breve&quot; (ainda sem aula)
+                </span>
+              </label>
+            )}
             <ClassVisibilityPicker classes={classes} value={form.visible_class_ids}
               onChange={(ids) => setForm({ ...form, visible_class_ids: ids })} />
             <div className="flex justify-end">
