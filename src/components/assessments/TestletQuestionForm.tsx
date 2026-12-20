@@ -51,7 +51,7 @@ function emptyItem(): SubItem {
 export function TestletQuestionForm({ slug, onSuccess }: Props) {
   const [subject, setSubject] = useState('Língua Portuguesa');
   const [discipline, setDiscipline] = useState('');
-  const [difficulty, setDifficulty] = useState('Médio');
+  const [difficulty, setDifficulty] = useState('Média');
   const [context, setContext] = useState('');
   const [contextImageUrl, setContextImageUrl] = useState('');
   const [items, setItems] = useState<SubItem[]>([emptyItem(), emptyItem()]);
@@ -146,7 +146,7 @@ export function TestletQuestionForm({ slug, onSuccess }: Props) {
         </select>
         <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="h-11 rounded-2xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-[var(--brand-primary)] dark:bg-slate-900 dark:border-white/15">
           <option value="Fácil">Fácil</option>
-          <option value="Médio">Médio</option>
+          <option value="Média">Média</option>
           <option value="Difícil">Difícil</option>
         </select>
       </div>

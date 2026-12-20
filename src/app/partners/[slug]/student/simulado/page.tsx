@@ -175,7 +175,7 @@ const SIMULADO_MAX_QTY = 180
 
 const DIFFICULTY_LABELS: Record<string, string> = {
   facil: 'Fácil',
-  medio: 'Médio',
+  medio: 'Média',
   dificil: 'Difícil',
   misto: 'Misto',
 }
@@ -194,7 +194,7 @@ function formatDateTimeBR(value: string): string {
 const DIFFICULTIES = [
   { value: 'misto',   label: 'Misto'   },
   { value: 'facil',   label: 'Fácil'   },
-  { value: 'medio',   label: 'Médio'   },
+  { value: 'medio',   label: 'Média'   },
   { value: 'dificil', label: 'Difícil' },
 ]
 

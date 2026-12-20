@@ -2,6 +2,7 @@ import React, { ReactNode, useMemo } from 'react';
 import { ArrowUp, BookOpen, CheckCircle2, Flag, XCircle } from 'lucide-react';
 import { AlternativeImages, QuestionContentBlocks, QuestionSupportImages } from '@/components/questions/QuestionMedia';
 import { QuestionRichText } from '@/components/questions/QuestionRichText';
+import { canonicalQuestionDifficulty } from '@/lib/questionDifficulty';
 import {
   extractAlternativeImageUrls,
   extractDetachedQuestionImageUrls,
@@ -247,7 +248,7 @@ export function QuestionDisplay({
             </button>
           )}
           <span className="text-muted-foreground text-xs font-bold">
-            {[question.year, question.difficulty].filter(Boolean).join(' • ')}
+            {[question.year, canonicalQuestionDifficulty(question.difficulty)].filter(Boolean).join(' • ')}
           </span>
         </div>
       </div>

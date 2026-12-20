@@ -30,6 +30,7 @@ import { getStreakStage, crossedStageBoundary } from '@/components/partners/gami
 import { toast } from 'sonner';
 import { ModuleGuard } from '@/components/partners/ModuleGuard';
 import { StudyProgressBar } from '@/components/cronograma/StudyProgressBar';
+import { canonicalQuestionDifficulty } from '@/lib/questionDifficulty';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -351,7 +352,7 @@ export default function BancoDeQuestoes() {
         if (!filterYears.includes(String(row.exam_year ?? '').trim())) return false;
       }
       if (exclude !== 'difficulty' && filterDifficulties.length > 0) {
-        if (!filterDifficulties.includes(String(row.difficulty || '').trim())) return false;
+        if (!filterDifficulties.includes(canonicalQuestionDifficulty(row.difficulty))) return false;
       }
       return true;
     },
@@ -376,7 +377,7 @@ export default function BancoDeQuestoes() {
         true
       ),
       difficulties: uniqueSorted(
-        allQuestionMeta.filter((r) => matchesOtherFilters(r, 'difficulty')).map((r) => r.difficulty)
+        allQuestionMeta.filter((r) => matchesOtherFilters(r, 'difficulty')).map((r) => canonicalQuestionDifficulty(r.difficulty))
       ),
     };
   }, [allQuestionMeta, matchesOtherFilters]);
@@ -421,7 +422,7 @@ export default function BancoDeQuestoes() {
           year: Number(q.exam_year ?? 0),
           bank: inferQuestionBank({ external_id: String(q.external_id ?? ''), bank: null, metadata: q.metadata }),
           subject: String(q.subject ?? ''),
-          difficulty: String(q.difficulty ?? 'media'),
+          difficulty: canonicalQuestionDifficulty(String(q.difficulty ?? '')) || 'Média',
           context: String(q.context ?? ''),
           statement: String(q.alternatives_intro ?? ''),
           alternatives: Array.isArray(q.alternatives) ? q.alternatives : [],
@@ -896,7 +897,7 @@ export default function BancoDeQuestoes() {
                           year: questionInGroup.exam_year,
                           bank: questionInGroup.bank,
                           subject: capitalizeQuestionLabel(questionInGroup.subject || ''),
-                          difficulty: capitalizeQuestionLabel(questionInGroup.difficulty || 'Médio'),
+                          difficulty: canonicalQuestionDifficulty(questionInGroup.difficulty) || 'Média',
                           context: questionInGroup.context || currentTestletQuestions.find(q => q.context)?.context || '',
                           statement: questionInGroup.statement,
                           alternatives: questionInGroup.alternatives,

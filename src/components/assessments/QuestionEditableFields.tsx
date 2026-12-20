@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2, Trash2, Upload } from 'lucide-react';
 import { getSubjects, getTopics } from '@/constants/taxonomy';
+import { canonicalQuestionDifficulty } from '@/lib/questionDifficulty';
 
 export interface EditableAlternative {
   letter: string;
@@ -28,7 +29,6 @@ export function emptyEditableQuestion(overrides: Partial<EditableQuestionValue> 
   return {
     subject: 'Matemática',
     discipline: '',
-    difficulty: 'Médio',
     context: '',
     statement: '',
     alternatives: ALTERNATIVE_LETTERS.map((letter) => ({ letter, text: '' })),
@@ -36,6 +36,7 @@ export function emptyEditableQuestion(overrides: Partial<EditableQuestionValue> 
     explanation: '',
     images: [],
     ...overrides,
+    difficulty: canonicalQuestionDifficulty(overrides.difficulty) || 'Média',
   };
 }
 
@@ -128,7 +129,7 @@ export function QuestionEditableFields({ value, onChange, slug, storageHint }: P
           className="h-11 rounded-2xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-[var(--brand-primary)] dark:bg-slate-900 dark:border-white/15"
         >
           <option value="Fácil">Fácil</option>
-          <option value="Médio">Médio</option>
+          <option value="Média">Média</option>
           <option value="Difícil">Difícil</option>
         </select>
       </div>

@@ -48,7 +48,7 @@ const QUANTITY_OPTIONS = [1, 3, 5, 10];
 // uma vez só, cada uma abrindo editável antes de ir pro pool).
 export function AiQuestionChat({ onQuestionSaved, slug }: Props) {
   const [prompt, setPrompt] = useState('');
-  const [difficulty, setDifficulty] = useState('Médio');
+  const [difficulty, setDifficulty] = useState('Média');
   const [subjectHint, setSubjectHint] = useState('');
   const [disciplineHint, setDisciplineHint] = useState('');
   const [count, setCount] = useState(1);
@@ -287,7 +287,7 @@ export function AiQuestionChat({ onQuestionSaved, slug }: Props) {
             className="h-9 rounded-xl border border-slate-300 bg-white px-2.5 text-xs outline-none focus:border-[var(--brand-primary)] dark:bg-slate-900 dark:border-white/15"
           >
             <option value="Fácil">Fácil</option>
-            <option value="Médio">Médio</option>
+            <option value="Média">Média</option>
             <option value="Difícil">Difícil</option>
           </select>
           <div className="flex items-center gap-1">
