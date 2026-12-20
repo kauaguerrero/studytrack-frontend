@@ -147,7 +147,7 @@ function parseMarkdownTable(block: string): {
   if (headers.length === 0 || headers.length !== separators.length) return null
 
   const aligns = separators.map((separator) => {
-    if (!/^:?-{3,}:?$/.test(separator)) return null
+    if (!/^:?-+:?$/.test(separator)) return null
     const startsWithColon = separator.startsWith(':')
     const endsWithColon = separator.endsWith(':')
     if (startsWithColon && endsWithColon) return 'center'

@@ -1,4 +1,4 @@
-import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
+import { QuestionRichText } from '@/components/questions/QuestionRichText';
 import { AlternativeImages, QuestionContentBlocks, QuestionSupportImages } from '@/components/questions/QuestionMedia';
 import { notFound } from 'next/navigation';
 import { formatScientificText } from '@/lib/scientific-text';
@@ -146,7 +146,7 @@ export default async function AuditQuestionPreview({
           <>
             {data.context && (
               <div className="prose prose-slate mb-6 max-w-none border-l-4 border-slate-200 pl-4 text-sm text-slate-600">
-                <SafeMarkdown>{formatScientificText(data.context)}</SafeMarkdown>
+                <QuestionRichText text={data.context} />
               </div>
             )}
 
@@ -157,7 +157,7 @@ export default async function AuditQuestionPreview({
         )}
 
         <div className="prose prose-slate mb-8 max-w-none text-lg">
-          <SafeMarkdown>{formatScientificText(data.alternatives_intro || data.statement || data.title || '')}</SafeMarkdown>
+          <QuestionRichText text={data.alternatives_intro || data.statement || data.title || ''} />
         </div>
 
         <div className="space-y-3">
