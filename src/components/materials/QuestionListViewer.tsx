@@ -96,7 +96,7 @@ export function QuestionListViewer({ listId }: { listId: string }) {
                 year: q.exam_year,
                 bank: q.bank,
                 subject: q.subject,
-                difficulty: q.difficulty || 'Médio',
+                difficulty: q.difficulty || 'Média',
                 context: q.context,
                 statement: q.statement,
                 alternatives: q.alternatives,

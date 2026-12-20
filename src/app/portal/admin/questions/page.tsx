@@ -5,6 +5,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { reportError } from '@/lib/reportError';
+import { canonicalQuestionDifficulty } from '@/lib/questionDifficulty';
 import {
   extractAlternativeImageUrls,
 } from '@/components/questions/rendering';
@@ -353,7 +354,7 @@ function applyQuestionFilters(questions: AdminQuestion[], filters: QuestionFilte
     if (filters.source !== 'all' && source !== filters.source) return false;
     if (filters.subject !== 'all' && question.subject !== filters.subject) return false;
     if (filters.discipline !== 'all' && (question.discipline || '') !== filters.discipline) return false;
-    if (filters.difficulty !== 'all' && question.difficulty !== filters.difficulty) return false;
+    if (filters.difficulty !== 'all' && canonicalQuestionDifficulty(question.difficulty) !== filters.difficulty) return false;
     if (filters.year !== 'all' && String(question.exam_year) !== filters.year) return false;
     if (filters.status !== 'all' && (question.status || '') !== filters.status) return false;
     if (filters.tipo !== 'all' && tipo !== filters.tipo) return false;
@@ -1118,7 +1119,7 @@ export default function AdminQuestionApproval() {
       year: activeQuestion.exam_year,
       bank: activeQuestion.bank,
       subject: activeQuestion.subject,
-      difficulty: activeQuestion.difficulty || 'Médio',
+      difficulty: canonicalQuestionDifficulty(activeQuestion.difficulty) || 'Média',
       context: activeQuestion.context || '',
       statement: activeQuestion.alternatives_intro || '',
       alternatives: activeQuestion.alternatives || [],
@@ -1525,7 +1526,7 @@ export default function AdminQuestionApproval() {
                   className="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm outline-none focus:border-slate-500"
                 >
                   <option value="Fácil">Fácil</option>
-                  <option value="Médio">Médio</option>
+                  <option value="Média">Média</option>
                   <option value="Difícil">Difícil</option>
                 </select>
               </div>
@@ -1829,7 +1830,7 @@ export default function AdminQuestionApproval() {
                     <><span>·</span><span>{activeSource}</span></>
                   )}
                   {activeQuestion.exam_year && <><span>·</span><span>{activeQuestion.exam_year}</span></>}
-                  {activeQuestion.difficulty && <><span>·</span><span>{activeQuestion.difficulty}</span></>}
+                  {activeQuestion.difficulty && <><span>·</span><span>{canonicalQuestionDifficulty(activeQuestion.difficulty)}</span></>}
                   {activeQuestion.is_ai_generated && (
                     <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-semibold text-purple-700">
                       <Bot size={11} /> IA gerada
@@ -1982,7 +1983,7 @@ export default function AdminQuestionApproval() {
                     <SelectContent>
                       <SelectItem value="all">Dificuldade</SelectItem>
                       <SelectItem value="Fácil">Fácil</SelectItem>
-                      <SelectItem value="Médio">Médio</SelectItem>
+                      <SelectItem value="Média">Média</SelectItem>
                       <SelectItem value="Difícil">Difícil</SelectItem>
                     </SelectContent>
                   </Select>

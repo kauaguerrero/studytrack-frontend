@@ -12,7 +12,7 @@ export function formatCargoLabel(value: string): string {
 }
 
 export const DIFFICULTY_LABELS: Record<string, string> = {
-  facil: 'Fácil', medio: 'Médio', dificil: 'Difícil', misto: 'Misto',
+  facil: 'Fácil', medio: 'Média', dificil: 'Difícil', misto: 'Misto',
 };
 
 const FORMAT_LABELS: Record<string, string> = {

@@ -4,6 +4,7 @@ import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { reportError } from '@/lib/reportError';
+import { canonicalQuestionDifficulty } from '@/lib/questionDifficulty';
 import { QuestionRichText } from '@/components/questions/QuestionRichText';
 import { useOrg } from '@/contexts/OrgContext';
 import { CheckCircle2, ChevronLeft, ChevronRight, Flame, Loader2, PlusCircle, Search, Sparkles, Star } from 'lucide-react';
@@ -173,7 +174,7 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
         },
         body: JSON.stringify({
           topic: question.discipline || question.subject,
-          difficulty: question.difficulty || 'Médio',
+          difficulty: canonicalQuestionDifficulty(question.difficulty) || 'Média',
           source_question: question,
         }),
       });
@@ -267,7 +268,7 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
           <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="h-11 rounded-2xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-[var(--brand-primary)] dark:bg-slate-900 dark:border-white/15">
             <option value="all">Qualquer dificuldade</option>
             <option value="Fácil">Fácil</option>
-            <option value="Médio">Médio</option>
+            <option value="Média">Média</option>
             <option value="Difícil">Difícil</option>
           </select>
         </div>
@@ -307,7 +308,7 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
             <div className="flex flex-wrap gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
               <span className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-white/10">{preview.subject}</span>
               {preview.discipline && <span className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-white/10">{preview.discipline}</span>}
-              {preview.difficulty && <span className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-white/10">{preview.difficulty}</span>}
+              {preview.difficulty && <span className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-white/10">{canonicalQuestionDifficulty(preview.difficulty)}</span>}
             </div>
             {preview.context && <QuestionRichText text={preview.context} className="text-sm text-slate-600 dark:text-slate-300" />}
             <QuestionRichText text={preview.alternatives_intro || ''} className="text-sm font-medium text-slate-900 dark:text-white" />
@@ -362,7 +363,7 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
               <div className="flex flex-wrap gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
                 <span className="rounded-full bg-slate-900 px-2.5 py-1 text-white dark:bg-white/15">{current.subject}</span>
                 {current.discipline && <span className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-white/10">{current.discipline}</span>}
-                {current.difficulty && <span className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-white/10">{current.difficulty}</span>}
+                {current.difficulty && <span className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-white/10">{canonicalQuestionDifficulty(current.difficulty)}</span>}
                 {current.is_frequent && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"><Flame className="h-3 w-3" /> Aparece frequentemente</span>}
                 {current.is_high_relevance && <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300"><Star className="h-3 w-3" /> Conteúdo relevante</span>}
               </div>
