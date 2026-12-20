@@ -1,15 +1,25 @@
-export const CUSTOM_SUBJECTS = [
-  { value: 'Todas',             label: 'Todas as Matérias', qty: null },
-  { value: 'Matemática',        label: 'Matemática',        qty: 673  },
-  { value: 'Língua Portuguesa', label: 'Língua Portuguesa', qty: 664  },
-  { value: 'Biologia',          label: 'Biologia',          qty: 237  },
-  { value: 'Geografia',         label: 'Geografia',         qty: 226  },
-  { value: 'Física',            label: 'Física',            qty: 216  },
-  { value: 'História',          label: 'História',          qty: 201  },
-  { value: 'Química',           label: 'Química',           qty: 196  },
-  { value: 'Sociologia',        label: 'Sociologia',        qty: 119  },
-  { value: 'Filosofia',         label: 'Filosofia',         qty: 83   },
-  { value: 'Espanhol',          label: 'Espanhol',          qty: 64   },
-  { value: 'Inglês',            label: 'Inglês',            qty: 42   },
-  { value: 'Francês',           label: 'Francês',           qty: null },
-]
+import { VESTIBULAR_SUBJECTS } from '@/constants/taxonomy';
+
+// Contagens de apresentação legadas; a lista de matérias vem do catálogo oficial.
+const SUBJECT_QUANTITIES: Record<string, number | null> = {
+  Matemática: 673,
+  'Língua Portuguesa': 664,
+  Biologia: 237,
+  Geografia: 226,
+  Física: 216,
+  História: 201,
+  Química: 196,
+  Sociologia: 119,
+  Filosofia: 83,
+  Espanhol: 64,
+  Inglês: 42,
+};
+
+export const CUSTOM_SUBJECTS: { value: string; label: string; qty: number | null }[] = [
+  { value: 'Todas', label: 'Todas as Matérias', qty: null },
+  ...VESTIBULAR_SUBJECTS.map((subject) => ({
+    value: subject,
+    label: subject,
+    qty: SUBJECT_QUANTITIES[subject] ?? null,
+  })),
+];
