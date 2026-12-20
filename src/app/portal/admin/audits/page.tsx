@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
+import { QuestionRichText } from '@/components/questions/QuestionRichText';
 import { createClient } from '@/lib/supabase/client';
 import { reportError } from '@/lib/reportError';
 import { formatScientificText } from '@/lib/scientific-text';
@@ -602,7 +603,7 @@ function QuestionPreview({ question }: { question?: QuestionFull | null }) {
       {question.context ? (
         <div className="relative border-l-4 border-slate-200 py-1 pl-5">
           <div className="prose prose-slate max-w-none text-sm italic leading-relaxed text-slate-600">
-            <SafeMarkdown>{formatScientificText(question.context)}</SafeMarkdown>
+            <QuestionRichText text={question.context} />
           </div>
         </div>
       ) : null}
@@ -610,7 +611,7 @@ function QuestionPreview({ question }: { question?: QuestionFull | null }) {
       {question.title || question.statement || question.alternatives_intro ? (
         <div className="prose prose-slate max-w-none text-sm leading-relaxed text-slate-800">
           {question.title ? <h3 className="mb-2 text-base font-bold">{question.title}</h3> : null}
-          <SafeMarkdown>{formatScientificText(question.statement || question.alternatives_intro || '')}</SafeMarkdown>
+          <QuestionRichText text={question.statement || question.alternatives_intro || ''} />
         </div>
       ) : null}
 

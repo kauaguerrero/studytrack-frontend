@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
+import { QuestionRichText } from '@/components/questions/QuestionRichText';
 import { formatScientificText } from '@/lib/scientific-text';
 import { createClient } from '@/lib/supabase/client';
 import { reportError } from '@/lib/reportError';
@@ -524,14 +524,14 @@ export default function AdminReportsPage() {
                           {q.context && (
                             <div className="relative pl-5 border-l-4 border-slate-200 py-1">
                               <div className="prose prose-slate max-w-none text-slate-600 italic text-sm leading-relaxed">
-                                <SafeMarkdown>{formatScientificText(q.context)}</SafeMarkdown>
+                                <QuestionRichText text={q.context} />
                               </div>
                             </div>
                           )}
                           {(q.title || q.alternatives_intro) && (
                             <div className="prose prose-slate max-w-none text-slate-800 text-sm font-medium leading-relaxed">
                               {q.title && <h5 className="text-base font-bold mb-2">{q.title}</h5>}
-                              <SafeMarkdown>{formatScientificText(q.alternatives_intro ?? '')}</SafeMarkdown>
+                              <QuestionRichText text={q.alternatives_intro ?? ''} />
                             </div>
                           )}
                           {q.images && q.images.length > 0 && (
