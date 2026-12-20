@@ -1,6 +1,6 @@
 export const QUESTION_DIFFICULTIES = ['Fácil', 'Média', 'Difícil'] as const;
 
-/** Rótulos antigos ainda aparecem em questões reservadas para simulados futuros. */
+/** Aceita entradas legadas e apresenta sempre o rótulo oficial. */
 export function canonicalQuestionDifficulty(value: string | null | undefined): string {
   const key = (value || '').trim().toLocaleLowerCase('pt-BR');
   if (key === 'medio' || key === 'médio' || key === 'media' || key === 'média') return 'Média';
