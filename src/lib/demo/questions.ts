@@ -17,7 +17,7 @@ const exercises = [
 export function demoQuestions() {
   return exercises.map(([subject, discipline, statement, options, correct_option, explanation], i) => ({
     id: demoId(3000 + i), external_id: `demo-${i + 1}`, exam_year: new Date().getFullYear() - 1, bank: 'Autoral',
-    subject, discipline, difficulty: 'medio', context: '', statement, title: statement, explanation, correct_option,
+    subject, discipline, difficulty: 'Média', context: '', statement, title: statement, explanation, correct_option,
     alternatives_intro: statement, correct_alternative: correct_option, alternatives: options.map((text, n) => ({ letter: String.fromCharCode(65 + n), text })),
     images: [], metadata: {}, is_frequent: false, is_high_relevance: true,
   }));
