@@ -1,5 +1,5 @@
 // Gerado por studytrack-backend/scripts/sync_taxonomy.py. Não edite.
-// Fonte: studytrack-backend/taxonomy/catalog.json (2026-11-13).
+// Fonte: studytrack-backend/taxonomy/catalog.json (2026-12-20).
 export const TAXONOMY = {
   "Matemática": [
     "Matemática Básica",
@@ -149,7 +149,7 @@ export const TAXONOMY = {
     "Crimes Militares contra a Pessoa e o Patrimônio"
   ],
   "Direitos Humanos": [
-    "Fundamentos e Instrumentos Internacionais",
+    "Fundamentos e Instrumentos de Proteção dos Direitos Humanos",
     "Sistema Interamericano de Direitos Humanos",
     "Direitos Humanos na Constituição Federal",
     "Direitos Humanos e Uso da Força na Atividade Policial"
@@ -161,7 +161,8 @@ export const TAXONOMY = {
     "Lei de Drogas",
     "Código de Trânsito Brasileiro",
     "Estatuto da Criança e do Adolescente",
-    "Lei Maria da Penha"
+    "Lei Maria da Penha",
+    "Lei de Introdução às Normas do Direito Brasileiro (LINDB)"
   ],
   "Raciocínio Lógico-Matemático": [
     "Estruturas Lógicas e Proposições",
