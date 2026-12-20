@@ -20,7 +20,7 @@ export const IBGE_CODES: Record<string, number> = {
 export const METRIC_LAYERS: { key: MetricLayer; label: string; shortLabel: string }[] = [
   { key: 'leads',    label: 'Densidade de leads',    shortLabel: 'Leads' },
   { key: 'conversao', label: 'Taxa de conversão',    shortLabel: 'Conversão' },
-  { key: 'ticket',   label: 'Ticket médio potencial', shortLabel: 'Ticket' },
+  { key: 'ticket',   label: 'Ticket médio dos parceiros', shortLabel: 'Ticket' },
   { key: 'esfriando', label: 'Leads esfriando',     shortLabel: 'Esfriando' },
 ];
 

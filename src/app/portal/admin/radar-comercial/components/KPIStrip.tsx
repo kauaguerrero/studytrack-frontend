@@ -68,7 +68,7 @@ export function KPIStrip({ totals, loading, regionName }: {
   const fmt = (v: number) => v.toLocaleString('pt-BR');
   const fmtPct = (v: number) => `${v.toFixed(1)}%`;
   const fmtBRL = (v: number) =>
-    v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+    v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   return (
     <div className="space-y-1">
@@ -94,7 +94,7 @@ export function KPIStrip({ totals, loading, regionName }: {
         />
         <KPICard
           icon={DollarSign}
-          label="Ticket médio potencial"
+          label="Ticket médio dos parceiros"
           value={totals?.ticket_medio ?? null}
           format={fmtBRL}
           color="bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400"
