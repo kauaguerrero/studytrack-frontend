@@ -111,7 +111,11 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
     .eq('id', id)
     .single();
 
-  if (lead?.org_id) {
+  const { data: linkedOrg } = lead?.org_id
+    ? await db.from('organizations').select('is_mock').eq('id', lead.org_id).maybeSingle()
+    : { data: null };
+
+  if (lead?.org_id && linkedOrg?.is_mock) {
     const mockIds: string[] = lead.mock_student_ids ?? [];
 
     // Deleta mock users via Supabase Admin Auth
@@ -119,7 +123,7 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
       await auth.supabaseAdmin.auth.admin.deleteUser(uid).catch(() => null);
     }
 
-    // Remove a org mock (ON DELETE CASCADE cuida dos profiles restantes)
+    // Remove apenas a org mock; um lead fechado pode apontar para um parceiro real.
     await db.from('organizations').delete().eq('id', lead.org_id);
   }
 

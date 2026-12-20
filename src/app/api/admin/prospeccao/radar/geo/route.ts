@@ -31,12 +31,42 @@ export async function GET(req: NextRequest) {
   // ── Buscar leads ─────────────────────────────────────────────────────────────
   let leadsQuery = db
     .from('leads')
-    .select('id, uf, municipio, status_crm, valor_proposta_mensal, created_at');
+    .select('id, uf, municipio, status_crm, org_id, created_at');
 
   if (level === 'state') leadsQuery = leadsQuery.eq('uf', uf);
 
   const { data: leads, error: leadsErr } = await leadsQuery;
   if (leadsErr) return NextResponse.json({ error: leadsErr.message }, { status: 500 });
+
+  // A mesma base da "Renda / mês" do painel admin: organizações reais,
+  // ativas e com faturamento habilitado. O valor da proposta do lead pode
+  // estar desatualizado depois do fechamento.
+  const { data: orgs, error: orgsErr } = await db
+    .from('organizations')
+    .select('id, monthly_value, is_mock, is_active, billing_enabled');
+  if (orgsErr) return NextResponse.json({ error: orgsErr.message }, { status: 500 });
+
+  const billableOrgs = (orgs ?? []).filter((org: {
+    is_mock: boolean; is_active: boolean; billing_enabled: boolean;
+  }) => !org.is_mock && org.is_active !== false && org.billing_enabled);
+  const orgPriceById = new Map<string, number>();
+  for (const org of billableOrgs) {
+    if (org.monthly_value == null) continue;
+    const price = Number(org.monthly_value);
+    if (Number.isFinite(price)) orgPriceById.set(org.id, price);
+  }
+
+  const averagePrice = (orgIds: Iterable<string>): number | null => {
+    let sum = 0;
+    let count = 0;
+    for (const id of orgIds) {
+      const price = orgPriceById.get(id);
+      if (price === undefined) continue;
+      sum += price;
+      count++;
+    }
+    return count > 0 ? Math.round((sum / count) * 100) / 100 : null;
+  };
 
   // ── IDs de leads ativos com contato recente (para "esfriando") ───────────────
   const coolingCutoff = new Date(Date.now() - COOLING_DAYS * 24 * 60 * 60 * 1000).toISOString();
@@ -57,18 +87,22 @@ export async function GET(req: NextRequest) {
   type Region = {
     key: string; name: string;
     total_leads: number; novos: number; fechados: number; decididos: number;
-    ticket_sum: number; ticket_count: number;
+    org_ids: Set<string>;
     leads_esfriando: number;
   };
 
   const regionMap = new Map<string, Region>();
+  const selectedOrgIds = new Set<string>();
 
   for (const l of (leads ?? [])) {
+    if (l.status_crm === 'fechado' && l.org_id && orgPriceById.has(l.org_id)) {
+      selectedOrgIds.add(l.org_id);
+    }
     const key: string | null = level === 'national' ? l.uf : l.municipio;
     if (!key) continue;
 
     if (!regionMap.has(key)) {
-      regionMap.set(key, { key, name: key, total_leads: 0, novos: 0, fechados: 0, decididos: 0, ticket_sum: 0, ticket_count: 0, leads_esfriando: 0 });
+      regionMap.set(key, { key, name: key, total_leads: 0, novos: 0, fechados: 0, decididos: 0, org_ids: new Set<string>(), leads_esfriando: 0 });
     }
     const r = regionMap.get(key)!;
     r.total_leads++;
@@ -77,9 +111,8 @@ export async function GET(req: NextRequest) {
     if (l.status_crm === 'fechado') r.fechados++;
     if (STATUS_DECIDIDO.includes(l.status_crm)) r.decididos++;
 
-    if (l.valor_proposta_mensal != null) {
-      r.ticket_sum += Number(l.valor_proposta_mensal);
-      r.ticket_count++;
+    if (l.status_crm === 'fechado' && l.org_id && orgPriceById.has(l.org_id)) {
+      r.org_ids.add(l.org_id);
     }
 
     const isAtivo = STATUS_ATIVO.includes(l.status_crm);
@@ -97,7 +130,7 @@ export async function GET(req: NextRequest) {
     fechados: r.fechados,
     decididos: r.decididos,
     taxa_conversao: taxa(r.fechados, r.decididos),
-    ticket_medio: r.ticket_count > 0 ? Math.round((r.ticket_sum / r.ticket_count) * 100) / 100 : null,
+    ticket_medio: averagePrice(r.org_ids),
     leads_esfriando: r.leads_esfriando,
   }));
 
@@ -105,10 +138,9 @@ export async function GET(req: NextRequest) {
   const total_leads = regions.reduce((s, r) => s + r.total_leads, 0);
   const total_fechados = regions.reduce((s, r) => s + r.fechados, 0);
   const total_decididos = regions.reduce((s, r) => s + r.decididos, 0);
-  const ticket_vals = regions.filter(r => r.ticket_medio !== null).map(r => r.ticket_medio as number);
-  const ticket_medio = ticket_vals.length > 0
-    ? Math.round(ticket_vals.reduce((s, v) => s + v, 0) / ticket_vals.length * 100) / 100
-    : null;
+  // No mapa nacional, inclui todos os parceiros do KPI admin, mesmo quando
+  // ainda não existe um lead vinculado ou sua localização está vazia.
+  const ticket_medio = averagePrice(level === 'national' ? orgPriceById.keys() : selectedOrgIds);
   const leads_esfriando = regions.reduce((s, r) => s + r.leads_esfriando, 0);
 
   return NextResponse.json({
