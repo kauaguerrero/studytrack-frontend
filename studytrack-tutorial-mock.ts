@@ -199,6 +199,7 @@ const _vl = (id: string, module_id: string, title: string, duration_secs: number
   watched_pct = 0, last_watched_at: string | null = null) => ({
   id, module_id, title, description: null, youtube_id: '', duration_secs, display_order, is_active: true,
   watched_pct, completed: watched_pct >= 80, last_watched_at,
+  materials: [] as { id: string; title: string }[], links: [] as { title: string | null; url: string }[],
 });
 const _vm = (id: string, title: string, section_id: string, display_order: number, description: string,
   lessons: ReturnType<typeof _vl>[]) => {
@@ -239,7 +240,12 @@ const _MOCK_VIDEO_CATALOG = {
       _vl('1e000010-0000-4000-8000-000000000010', _M3, 'Competências III, IV e V', 3241, 3),
     ]),
     _vm(_M4, 'Ciências da Natureza', _VS2, 3, 'Física, Química e Biologia do zero.', [
-      _vl('1e000011-0000-4000-8000-000000000011', _M4, 'Cinemática', 2050, 0),
+      {
+        ..._vl('1e000011-0000-4000-8000-000000000011', _M4, 'Cinemática', 2050, 0),
+        // id do material correspondente em src/lib/demo/fixtures.ts (demoId(901))
+        materials: [{ id: '00000385-0000-4000-8000-000000000385', title: 'Dinâmica em mapas mentais' }],
+        links: [{ title: 'Simulador de movimento', url: 'https://phet.colorado.edu/pt_BR/simulations/moving-man' }],
+      },
       _vl('1e000012-0000-4000-8000-000000000012', _M4, 'Estequiometria', 2280, 1),
       _vl('1e000013-0000-4000-8000-000000000013', _M4, 'Ecologia', 1990, 2),
     ]),
