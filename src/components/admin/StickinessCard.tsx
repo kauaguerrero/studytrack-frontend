@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { createClient } from "@/lib/supabase/client";
 import { reportError } from "@/lib/reportError";
 import { Badge } from "@/components/ui/badge";
+import { MC, McCard, McNum } from "@/components/admin/mc-ui";
 import { Activity, AlertTriangle, Zap, Flame, CheckCircle2, XCircle, RotateCcw, Target, Trophy, ChevronRight } from "lucide-react";
 import { getAchievementIcon, getDifficultyStyle } from "@/lib/achievement-icons";
 import AchievementsDetailModal from "./achievements/AchievementsDetailModal";
@@ -97,25 +99,26 @@ function StudentAvatar({ name, avatarUrl }: { name: string; avatarUrl: string | 
 }
 
 // Cartão de métrica principal (DAU / MAU / Retenção) — padrão visual do dashboard de founder.
-function StatTile({ label, value, valueClassName, accentColor }: {
+function StatTile({ label, value, valueClassName, accentColor, suffix }: {
   label: string;
-  value: string | number;
+  value: number;
   valueClassName?: string;
   accentColor: string;
+  suffix?: string;
 }) {
   return (
     <div
       className="relative overflow-hidden rounded-2xl p-4"
-      style={{ background: `color-mix(in srgb, ${accentColor} 7%, transparent)` }}
+      style={{ background: `color-mix(in srgb, ${accentColor} 10%, transparent)`, border: `1px solid color-mix(in srgb, ${accentColor} 18%, transparent)` }}
     >
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
-        style={{ background: `linear-gradient(90deg, ${accentColor}, color-mix(in srgb, ${accentColor} 40%, white))` }}
+        className="pointer-events-none absolute inset-x-0 top-0 h-px"
+        style={{ background: `linear-gradient(90deg, transparent, ${accentColor}, transparent)` }}
       />
-      <p className={`font-display text-[26px] font-black tabular-nums ${valueClassName ?? 'text-slate-900 dark:text-white'}`}>
-        {value}
+      <p className={`font-mono text-[26px] font-bold tabular-nums ${valueClassName ?? 'text-[var(--mc-text-primary)]'}`}>
+        <McNum value={value} decimals={suffix ? 1 : 0} format={suffix ? n => `${n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}${suffix}` : undefined} />
       </p>
-      <p className="mt-1 text-[10.5px] font-bold uppercase tracking-[0.1em] text-slate-500 dark:text-white/50">{label}</p>
+      <p className="mt-1 text-[10.5px] font-bold uppercase tracking-[0.1em] text-[var(--mc-text-secondary)]">{label}</p>
     </div>
   );
 }
@@ -162,34 +165,30 @@ export default function StickinessCard({ health, apiUrl }: Props) {
     : 0;
 
   return (
-    <div className="relative overflow-hidden rounded-[20px] bg-white p-5 dark:bg-slate-900 partner-elevated-card lg:p-6">
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
-        style={{ background: 'linear-gradient(90deg, #F59E0B, color-mix(in srgb, #F59E0B 40%, white))' }}
-      />
-
+    <McCard accent="amber" padding="p-5 lg:p-6">
       <div className="mb-5 flex items-center gap-2">
         <div
           className="flex h-9 w-9 items-center justify-center rounded-xl"
-          style={{ background: 'color-mix(in srgb, #F59E0B 16%, white)' }}
+          style={{ background: 'color-mix(in srgb, var(--mc-amber) 16%, transparent)' }}
         >
-          <Zap className="h-[18px] w-[18px]" style={{ color: '#B45309' }} />
+          <Zap className="h-[18px] w-[18px]" style={{ color: MC.amber }} />
         </div>
         <div>
-          <h3 className="font-display text-base font-black text-slate-900 dark:text-white">Fidelidade de Uso (Stickiness)</h3>
-          <p className="text-[11.5px] text-slate-400 dark:text-white/40">DAU/MAU por último dia com atividade</p>
+          <h3 className="font-display text-base font-bold text-[var(--mc-text-primary)]">Fidelidade de Uso (Stickiness)</h3>
+          <p className="text-[11.5px] text-[var(--mc-text-muted)]">DAU/MAU por último dia com atividade</p>
         </div>
       </div>
 
       {/* MÉTRICAS PRINCIPAIS */}
       <div className="grid grid-cols-3 gap-3">
-        <StatTile label="DAU (24h)" value={health.dau} accentColor="#2563eb" />
-        <StatTile label="MAU (30d)" value={health.mau} accentColor="#4f46e5" />
+        <StatTile label="DAU (24h)" value={health.dau} accentColor={MC.teal} />
+        <StatTile label="MAU (30d)" value={health.mau} accentColor={MC.indigo} />
         <StatTile
           label="Retenção DAU/MAU"
-          value={`${health.stickiness}%`}
+          value={health.stickiness}
+          suffix="%"
           valueClassName={stickinessColor(health.stickiness)}
-          accentColor="#059669"
+          accentColor="var(--mc-emerald)"
         />
       </div>
 
@@ -199,14 +198,14 @@ export default function StickinessCard({ health, apiUrl }: Props) {
           <AlertTriangle className="h-4 w-4 shrink-0 text-red-500" />
           <div className="min-w-0">
             <p className="text-[11px] font-medium text-red-700 dark:text-red-300">Inativos 7d (B2B)</p>
-            <p className="text-lg font-black tabular-nums text-red-800 dark:text-red-200">{health.expired_trials ?? 0}</p>
+            <p className="text-lg font-black tabular-nums text-red-800 dark:text-red-200"><McNum value={health.expired_trials ?? 0} /></p>
           </div>
         </div>
         <div className="flex items-center gap-2.5 rounded-2xl border border-orange-100 bg-orange-50 p-3 dark:border-orange-900/40 dark:bg-orange-950/30">
           <Activity className="h-4 w-4 shrink-0 text-orange-500" />
           <div className="min-w-0">
             <p className="text-[11px] font-medium text-orange-700 dark:text-orange-300">Inativos 30d (B2B)</p>
-            <p className="text-lg font-black tabular-nums text-orange-800 dark:text-orange-200">{health.churn_risk_users ?? 0}</p>
+            <p className="text-lg font-black tabular-nums text-orange-800 dark:text-orange-200"><McNum value={health.churn_risk_users ?? 0} /></p>
           </div>
         </div>
       </div>
@@ -345,9 +344,10 @@ export default function StickinessCard({ health, apiUrl }: Props) {
         </button>
       </div>
 
-      {achievementsModalOpen && (
-        <AchievementsDetailModal apiUrl={apiUrl} onClose={() => setAchievementsModalOpen(false)} />
+      {achievementsModalOpen && createPortal(
+        <AchievementsDetailModal apiUrl={apiUrl} onClose={() => setAchievementsModalOpen(false)} />,
+        document.body
       )}
-    </div>
+    </McCard>
   );
 }

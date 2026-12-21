@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { reportError } from '@/lib/reportError';
+import { MC, McCard, McNum } from "@/components/admin/mc-ui";
 import { Timer, Users2, BarChart2, ListOrdered, TrendingUp, Layers } from "lucide-react";
 import {
   BarChart,
@@ -73,9 +74,9 @@ interface UsageTimeCardProps {
 }
 
 const MODE_BADGE: Record<Mode, { label: string; cls: string }> = {
-  real:      { label: "Dado real",     cls: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300" },
-  estimated: { label: "Estimado",      cls: "bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-300" },
-  mixed:     { label: "Misto",         cls: "bg-sky-50 text-sky-700 dark:bg-sky-950/30 dark:text-sky-300" },
+  real:      { label: "Dado real",     cls: "bg-[rgba(45,217,192,0.14)] text-[var(--mc-teal)]" },
+  estimated: { label: "Estimado",      cls: "bg-[rgba(242,169,59,0.14)] text-[var(--mc-amber)]" },
+  mixed:     { label: "Misto",         cls: "bg-[rgba(99,102,241,0.14)] text-[var(--mc-indigo)]" },
 };
 
 const MODE_TITLE: Record<Mode, string> = {
@@ -85,9 +86,9 @@ const MODE_TITLE: Record<Mode, string> = {
 };
 
 const MODE_BAR_COLOR: Record<Mode, string> = {
-  real: "#0D9488",
-  estimated: "#f59e0b",
-  mixed: "#0EA5E9",
+  real: "var(--mc-teal)",
+  estimated: "var(--mc-amber)",
+  mixed: "var(--mc-indigo)",
 };
 
 function formatDuration(seconds: number): string {
@@ -107,11 +108,11 @@ function OrgTooltip({ active, payload }: TooltipProps) {
   if (!active || !payload?.length) return null;
   const d = payload[0].payload;
   return (
-    <div className="bg-white border border-slate-200 rounded-lg shadow-lg p-3 text-sm">
-      <p className="font-bold text-slate-800 mb-1">{d.org_name}</p>
-      <p className="text-slate-600">Total: <span className="font-semibold text-slate-900">{formatDuration(d.total_seconds)}</span></p>
-      <p className="text-slate-500">Alunos ativos: {d.active_users}</p>
-      <p className="text-slate-500">Média: {formatDuration(d.avg_seconds_per_user)}</p>
+    <div className="rounded-lg border p-3 text-sm font-mono" style={{ background: MC.surfaceRaised, borderColor: MC.border }}>
+      <p className="mb-1 font-bold text-[var(--mc-text-primary)]">{d.org_name}</p>
+      <p className="text-[var(--mc-text-secondary)]">Total: <span className="font-semibold text-[var(--mc-text-primary)]">{formatDuration(d.total_seconds)}</span></p>
+      <p className="text-[var(--mc-text-muted)]">Alunos ativos: {d.active_users}</p>
+      <p className="text-[var(--mc-text-muted)]">Média: {formatDuration(d.avg_seconds_per_user)}</p>
       <p className={`text-[11px] font-bold mt-1 ${MODE_BADGE[d.mode].cls} inline-block rounded-full px-2 py-0.5`}>{MODE_BADGE[d.mode].label}</p>
     </div>
   );
@@ -131,11 +132,11 @@ function DailyTooltip({ active, payload }: DailyTooltipProps) {
   if (!active || !payload?.length) return null;
   const d = payload[0].payload;
   return (
-    <div className="bg-white border border-slate-200 rounded-lg shadow-lg p-3 text-sm">
-      <p className="font-bold text-slate-800 mb-1">{formatDateLabel(d.date)}</p>
-      <p className="text-slate-600">Total: <span className="font-semibold text-slate-900">{formatDuration(d.total_seconds)}</span></p>
-      {d.real_seconds > 0 && <p className="text-slate-500">Real: {formatDuration(d.real_seconds)}</p>}
-      {d.estimated_seconds > 0 && <p className="text-slate-500">Estimado: {formatDuration(d.estimated_seconds)}</p>}
+    <div className="rounded-lg border p-3 text-sm font-mono" style={{ background: MC.surfaceRaised, borderColor: MC.border }}>
+      <p className="mb-1 font-bold text-[var(--mc-text-primary)]">{formatDateLabel(d.date)}</p>
+      <p className="text-[var(--mc-text-secondary)]">Total: <span className="font-semibold text-[var(--mc-text-primary)]">{formatDuration(d.total_seconds)}</span></p>
+      {d.real_seconds > 0 && <p className="text-[var(--mc-text-muted)]">Real: {formatDuration(d.real_seconds)}</p>}
+      {d.estimated_seconds > 0 && <p className="text-[var(--mc-text-muted)]">Estimado: {formatDuration(d.estimated_seconds)}</p>}
       <p className={`text-[11px] font-bold mt-1 ${MODE_BADGE[d.mode].cls} inline-block rounded-full px-2 py-0.5`}>{MODE_BADGE[d.mode].label}</p>
     </div>
   );
@@ -183,29 +184,24 @@ export default function UsageTimeCard({ orgs }: UsageTimeCardProps) {
   const maxOrgTotal = Math.max(1, ...byOrg.map((o) => o.total_seconds));
 
   const sharedAxisProps = {
-    tick: { fontSize: 10, fill: "#94a3b8" },
+    tick: { fontSize: 10, fill: "var(--mc-text-muted)" },
     tickLine: false,
     axisLine: false,
   };
 
   return (
-    <div className="relative overflow-hidden rounded-[20px] bg-white p-5 dark:bg-slate-900 partner-elevated-card lg:p-6">
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
-        style={{ background: 'linear-gradient(90deg, #0D9488, color-mix(in srgb, #0D9488 40%, white))' }}
-      />
-
+    <McCard accent="teal" padding="p-5 lg:p-6" className="flex h-full flex-col">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-2">
           <div
             className="flex h-9 w-9 items-center justify-center rounded-xl"
-            style={{ background: 'color-mix(in srgb, #0D9488 16%, white)' }}
+            style={{ background: 'color-mix(in srgb, var(--mc-teal) 16%, transparent)' }}
           >
-            <Timer className="h-[18px] w-[18px]" style={{ color: '#0F766E' }} />
+            <Timer className="h-[18px] w-[18px]" style={{ color: MC.teal }} />
           </div>
           <div>
-            <h3 className="font-display text-base font-black text-slate-900 dark:text-white">Tempo de Uso da Plataforma</h3>
-            <p className="text-[11.5px] text-slate-400 dark:text-white/40">
+            <h3 className="font-display text-base font-bold text-[var(--mc-text-primary)]">Tempo de Uso da Plataforma</h3>
+            <p className="text-[11.5px] text-[var(--mc-text-muted)]">
               Individual e por organização
               {data?.mode && (
                 <span
@@ -234,16 +230,13 @@ export default function UsageTimeCard({ orgs }: UsageTimeCardProps) {
           </Select>
 
           {/* Seletor de período */}
-          <div className="inline-flex items-center gap-0.5 rounded-full bg-slate-100 p-1 dark:bg-slate-800">
+          <div className="inline-flex items-center gap-0.5 rounded-full p-1" style={{ background: 'rgb(var(--mc-wash-rgb) / 0.04)' }}>
             {([7, 30, 90] as const).map((d) => (
               <button
                 key={d}
                 onClick={() => setDays(d)}
-                className={`rounded-full px-3 py-1 text-xs font-bold transition-all ${
-                  days === d
-                    ? "bg-white text-teal-600 shadow-sm dark:bg-slate-900"
-                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
-                }`}
+                className="rounded-full px-3 py-1 text-xs font-bold transition-all"
+                style={days === d ? { background: `color-mix(in srgb, ${MC.teal} 16%, transparent)`, color: MC.teal } : { color: 'var(--mc-text-secondary)' }}
               >
                 {d}d
               </button>
@@ -251,26 +244,20 @@ export default function UsageTimeCard({ orgs }: UsageTimeCardProps) {
           </div>
 
           {/* Escopo: coletivo vs individual */}
-          <div className="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-800 rounded-md p-0.5">
+          <div className="flex items-center gap-0.5 rounded-md p-0.5" style={{ background: 'rgb(var(--mc-wash-rgb) / 0.04)' }}>
             <button
               onClick={() => setScope("collective")}
               title="Visão por organização"
-              className={`p-1.5 rounded transition-colors ${
-                scope === "collective"
-                  ? "bg-white dark:bg-slate-900 shadow-sm text-teal-600"
-                  : "text-slate-400 hover:text-slate-600"
-              }`}
+              className="rounded p-1.5 transition-colors"
+              style={scope === "collective" ? { background: MC.surfaceRaised, color: MC.teal } : { color: 'var(--mc-text-muted)' }}
             >
               <Layers className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => setScope("individual")}
               title="Ranking individual"
-              className={`p-1.5 rounded transition-colors ${
-                scope === "individual"
-                  ? "bg-white dark:bg-slate-900 shadow-sm text-teal-600"
-                  : "text-slate-400 hover:text-slate-600"
-              }`}
+              className="rounded p-1.5 transition-colors"
+              style={scope === "individual" ? { background: MC.surfaceRaised, color: MC.teal } : { color: 'var(--mc-text-muted)' }}
             >
               <ListOrdered className="w-3.5 h-3.5" />
             </button>
@@ -278,26 +265,20 @@ export default function UsageTimeCard({ orgs }: UsageTimeCardProps) {
 
           {/* Tipo de gráfico — só relevante na visão coletiva */}
           {scope === "collective" && (
-            <div className="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-800 rounded-md p-0.5">
+            <div className="flex items-center gap-0.5 rounded-md p-0.5" style={{ background: 'rgb(var(--mc-wash-rgb) / 0.04)' }}>
               <button
                 onClick={() => setChartType("bar")}
                 title="Gráfico de barras"
-                className={`p-1.5 rounded transition-colors ${
-                  chartType === "bar"
-                    ? "bg-white dark:bg-slate-900 shadow-sm text-teal-600"
-                    : "text-slate-400 hover:text-slate-600"
-                }`}
+                className="rounded p-1.5 transition-colors"
+                style={chartType === "bar" ? { background: MC.surfaceRaised, color: MC.teal } : { color: 'var(--mc-text-muted)' }}
               >
                 <BarChart2 className="w-3.5 h-3.5" />
               </button>
               <button
                 onClick={() => setChartType("line")}
                 title="Gráfico de linhas"
-                className={`p-1.5 rounded transition-colors ${
-                  chartType === "line"
-                    ? "bg-white dark:bg-slate-900 shadow-sm text-teal-600"
-                    : "text-slate-400 hover:text-slate-600"
-                }`}
+                className="rounded p-1.5 transition-colors"
+                style={chartType === "line" ? { background: MC.surfaceRaised, color: MC.teal } : { color: 'var(--mc-text-muted)' }}
               >
                 <TrendingUp className="w-3.5 h-3.5" />
               </button>
@@ -309,100 +290,108 @@ export default function UsageTimeCard({ orgs }: UsageTimeCardProps) {
       {/* Resumo coletivo */}
       {collective && (
         <div className="mt-4 grid grid-cols-3 gap-2">
-          <div className="bg-slate-50 dark:bg-slate-800 rounded-lg px-2.5 py-2 text-center">
-            <p className="font-bold text-sm text-teal-600 dark:text-teal-400">{formatDuration(collective.total_seconds)}</p>
-            <p className="text-slate-400 text-[10px] leading-tight mt-0.5">Total coletivo</p>
-          </div>
-          <div className="bg-slate-50 dark:bg-slate-800 rounded-lg px-2.5 py-2 text-center">
-            <p className="font-bold text-sm text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1">
-              <Users2 className="w-3 h-3 text-slate-400" /> {collective.active_users}
+          <div className="rounded-lg px-2.5 py-2 text-center" style={{ background: 'rgb(var(--mc-wash-rgb) / 0.03)' }}>
+            <p className="font-mono font-bold text-sm" style={{ color: MC.teal }}>
+              <McNum value={collective.total_seconds} format={formatDuration} />
             </p>
-            <p className="text-slate-400 text-[10px] leading-tight mt-0.5">Alunos ativos</p>
+            <p className="text-[var(--mc-text-muted)] text-[10px] leading-tight mt-0.5">Total coletivo</p>
           </div>
-          <div className="bg-slate-50 dark:bg-slate-800 rounded-lg px-2.5 py-2 text-center">
-            <p className="font-bold text-sm text-slate-700 dark:text-slate-200">{formatDuration(collective.avg_seconds_per_user)}</p>
-            <p className="text-slate-400 text-[10px] leading-tight mt-0.5">Média por aluno</p>
+          <div className="rounded-lg px-2.5 py-2 text-center" style={{ background: 'rgb(var(--mc-wash-rgb) / 0.03)' }}>
+            <p className="font-mono font-bold text-sm text-[var(--mc-text-high)] flex items-center justify-center gap-1">
+              <Users2 className="w-3 h-3 text-[var(--mc-text-muted)]" /> <McNum value={collective.active_users} />
+            </p>
+            <p className="text-[var(--mc-text-muted)] text-[10px] leading-tight mt-0.5">Alunos ativos</p>
+          </div>
+          <div className="rounded-lg px-2.5 py-2 text-center" style={{ background: 'rgb(var(--mc-wash-rgb) / 0.03)' }}>
+            <p className="font-mono font-bold text-sm text-[var(--mc-text-high)]">
+              <McNum value={collective.avg_seconds_per_user} format={formatDuration} />
+            </p>
+            <p className="text-[var(--mc-text-muted)] text-[10px] leading-tight mt-0.5">Média por aluno</p>
           </div>
         </div>
       )}
 
-      <div className="mt-4">
+      <div className="mt-4 flex min-h-0 flex-1 flex-col">
         {loading ? (
-          <div className="h-48 flex items-center justify-center">
-            <div className="animate-pulse text-slate-400 text-sm">Carregando...</div>
+          <div className="flex min-h-[12rem] flex-1 items-center justify-center">
+            <div className="animate-pulse text-sm text-[var(--mc-text-muted)]">Carregando...</div>
           </div>
         ) : scope === "collective" ? (
           chartType === "bar" ? (
             byOrg.length === 0 ? (
-              <div className="h-48 flex items-center justify-center text-slate-400 text-sm">
+              <div className="flex min-h-[12rem] flex-1 items-center justify-center text-sm text-[var(--mc-text-muted)]">
                 Nenhum dado encontrado
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height={Math.max(160, byOrg.length * 34)}>
-                <BarChart data={byOrg} layout="vertical" margin={{ top: 4, right: 24, left: 4, bottom: 0 }}>
-                  <XAxis type="number" {...sharedAxisProps} tickFormatter={(v) => formatDuration(Number(v))} />
-                  <YAxis
-                    type="category"
-                    dataKey="org_name"
-                    width={110}
-                    {...sharedAxisProps}
-                  />
-                  <Tooltip cursor={{ fill: "rgba(13,148,136,0.08)" }} content={<OrgTooltip />} />
-                  <Bar dataKey="total_seconds" radius={[0, 3, 3, 0]}>
-                    {byOrg.map((entry) => (
-                      <Cell key={entry.org_id} fill={MODE_BAR_COLOR[entry.mode]} fillOpacity={entry.total_seconds / maxOrgTotal * 0.6 + 0.4} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+              <div className="min-h-[12rem] flex-1">
+                <ResponsiveContainer width="100%" height="100%" minHeight={Math.max(160, byOrg.length * 34)}>
+                  <BarChart data={byOrg} layout="vertical" margin={{ top: 4, right: 24, left: 4, bottom: 0 }}>
+                    <XAxis type="number" {...sharedAxisProps} tickFormatter={(v) => formatDuration(Number(v))} />
+                    <YAxis
+                      type="category"
+                      dataKey="org_name"
+                      width={110}
+                      {...sharedAxisProps}
+                    />
+                    <Tooltip cursor={{ fill: "rgba(45,217,192,0.1)" }} content={<OrgTooltip />} />
+                    <Bar dataKey="total_seconds" radius={[0, 3, 3, 0]}>
+                      {byOrg.map((entry) => (
+                        <Cell key={entry.org_id} fill={MODE_BAR_COLOR[entry.mode]} fillOpacity={entry.total_seconds / maxOrgTotal * 0.6 + 0.4} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             )
           ) : daily.every((d) => d.total_seconds === 0) ? (
-            <div className="h-48 flex items-center justify-center text-slate-400 text-sm">
+            <div className="flex min-h-[12rem] flex-1 items-center justify-center text-sm text-[var(--mc-text-muted)]">
               Nenhum dado encontrado
             </div>
           ) : (
-            <ResponsiveContainer width="100%" height={224}>
-              <LineChart data={daily} margin={{ top: 4, right: 12, left: -12, bottom: 0 }}>
-                <XAxis
-                  dataKey="date"
-                  tickFormatter={formatDateLabel}
-                  interval={days > 30 ? Math.ceil(days / 10) : days > 7 ? 3 : 0}
-                  {...sharedAxisProps}
-                />
-                <YAxis {...sharedAxisProps} tickFormatter={(v) => formatDuration(Number(v))} />
-                <Tooltip cursor={{ stroke: "rgba(13,148,136,0.2)", strokeWidth: 1 }} content={<DailyTooltip />} />
-                <Line
-                  type="monotone"
-                  dataKey="total_seconds"
-                  stroke="#0D9488"
-                  strokeWidth={2}
-                  dot={daily.length <= 31 ? { r: 3, fill: "#0D9488", strokeWidth: 0 } : false}
-                  activeDot={{ r: 4, fill: "#0D9488", stroke: "#fff", strokeWidth: 2 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+            <div className="min-h-[14rem] flex-1">
+              <ResponsiveContainer width="100%" height="100%" minHeight={224}>
+                <LineChart data={daily} margin={{ top: 4, right: 12, left: -12, bottom: 0 }}>
+                  <XAxis
+                    dataKey="date"
+                    tickFormatter={formatDateLabel}
+                    interval={days > 30 ? Math.ceil(days / 10) : days > 7 ? 3 : 0}
+                    {...sharedAxisProps}
+                  />
+                  <YAxis {...sharedAxisProps} tickFormatter={(v) => formatDuration(Number(v))} />
+                  <Tooltip cursor={{ stroke: "rgba(45,217,192,0.25)", strokeWidth: 1 }} content={<DailyTooltip />} />
+                  <Line
+                    type="monotone"
+                    dataKey="total_seconds"
+                    stroke="var(--mc-teal)"
+                    strokeWidth={2}
+                    dot={daily.length <= 31 ? { r: 3, fill: "var(--mc-teal)", strokeWidth: 0 } : false}
+                    activeDot={{ r: 4, fill: "var(--mc-teal)", stroke: MC.surface, strokeWidth: 2 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
           )
         ) : individual.length === 0 ? (
-          <div className="h-48 flex items-center justify-center text-slate-400 text-sm">
+          <div className="flex min-h-[12rem] flex-1 items-center justify-center text-sm text-[var(--mc-text-muted)]">
             Nenhum dado encontrado
           </div>
         ) : (
-          <div className="max-h-72 overflow-y-auto pr-1 space-y-1">
+          <div className="min-h-0 flex-1 max-h-[28rem] overflow-y-auto pr-1 space-y-1 custom-scrollbar">
             {individual.map((u, idx) => (
               <div
                 key={u.user_id}
-                className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+                className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-[rgb(var(--mc-wash-rgb)/0.04)]"
               >
-                <span className="w-5 shrink-0 text-[11px] font-bold text-slate-300 dark:text-slate-600 text-right">{idx + 1}</span>
+                <span className="w-5 shrink-0 text-[11px] font-bold text-[var(--mc-text-faint)] text-right">{idx + 1}</span>
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">{u.name}</p>
-                  <p className="text-[10.5px] text-slate-400 dark:text-slate-500 truncate">{u.org_name}</p>
+                  <p className="text-xs font-semibold text-[var(--mc-text-high)] truncate">{u.name}</p>
+                  <p className="text-[10.5px] text-[var(--mc-text-muted)] truncate">{u.org_name}</p>
                 </div>
                 <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-bold ${MODE_BADGE[u.mode].cls}`}>
                   {MODE_BADGE[u.mode].label}
                 </span>
-                <span className="shrink-0 text-xs font-bold text-teal-600 dark:text-teal-400 w-14 text-right">
-                  {formatDuration(u.total_seconds)}
+                <span className="shrink-0 font-mono text-xs font-bold w-14 text-right" style={{ color: MC.teal }}>
+                  <McNum value={u.total_seconds} format={formatDuration} />
                 </span>
               </div>
             ))}
@@ -411,10 +400,10 @@ export default function UsageTimeCard({ orgs }: UsageTimeCardProps) {
       </div>
 
       {data?.accurate_since && (
-        <p className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-[10.5px] text-slate-400 dark:text-slate-500">
+        <p className="mt-3 pt-3 border-t text-[10.5px] text-[var(--mc-text-muted)]" style={{ borderColor: MC.border }}>
           Coleta de dados reais iniciada em {new Date(data.accurate_since).toLocaleDateString("pt-BR")}. Períodos anteriores usam estimativa por atividade.
         </p>
       )}
-    </div>
+    </McCard>
   );
 }

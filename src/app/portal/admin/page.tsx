@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { reportError } from '@/lib/reportError';
@@ -8,20 +8,21 @@ import { toast } from 'sonner';
 import PeakHoursCard from "@/components/admin/PeakHoursCard";
 import UsageTimeCard from "@/components/admin/UsageTimeCard";
 import StickinessCard, { type HealthData } from "@/components/admin/StickinessCard";
-import AIUsageRecentCard from "@/components/admin/AIUsageRecentCard";
-import InfraCostCards from "@/components/admin/InfraCostCards";
-import { KpiCard, ElevatedCard } from "@/components/partners/founder-ui";
-import { SmokeBackground } from "@/components/ui/spooky-smoke-animation";
-import { ExpandingIconButton } from "@/components/ui/expanding-icon-button";
-import { ORG_FOCUS_LABELS, type OrgFocus } from "@/lib/org-classes";
-import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Users, Brain, Database, GraduationCap, BarChart3,
-  Calculator, ListChecks, Flag, ClipboardList, Plus, X,
+  MC, type McTone, McGridBackdrop, McCard, McKpiTile, McKpiHero, McBadge,
+  McButton, McSegmented, McSectionHeading, McLabel, McInput, McSelect, McToggle, McModal,
+  McModalHeader, McModalFooter, ArrowUpRight, McBar, McNum, useAnimatedWidth,
+} from "@/components/admin/mc-ui";
+import { SmokeBackground } from "@/components/ui/spooky-smoke-animation";
+import LanyardBadge from "@/components/ui/lanyard-badge";
+import { ORG_FOCUS_LABELS, type OrgFocus } from "@/lib/org-classes";
+import {
+  Users, Brain, GraduationCap, BarChart3,
+  ListChecks, Flag, ClipboardList, Plus,
   ExternalLink, Target, Activity, Github, TrendingUp, TrendingDown,
   Settings, Puzzle, Trophy, WalletCards, PenLine, ClipboardCheck,
   Video, LifeBuoy, BookOpen, BadgeCheck, ChevronRight, ChevronDown, Trash2, AlertTriangle,
-  EyeOff, UserPlus, Eye, Loader2, Sparkles, Radio,
+  EyeOff, UserPlus, Eye, Loader2, Sparkles, Radio, Terminal,
 } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -171,13 +172,20 @@ const ORG_PERIODS: { key: OrgPeriod; label: string }[] = [
   { key: 'all',      label: 'Total'    },
 ];
 
+// Não existe coluna "tipo de exame" em questions — classificação por nome de
+// banca, mantida aqui (não no backend: fora do escopo desta tela). Banca nova
+// que não apareça aqui cai em "Outras" em vez de quebrar.
+const BANK_EXAM_TYPE: Record<string, 'vestibular' | 'concurso'> = {
+  ENEM: 'vestibular', UFG: 'vestibular', UFU: 'vestibular', UEG: 'vestibular',
+  UNESP: 'vestibular', UEMG: 'vestibular',
+  PMMG: 'concurso',
+};
+
 const PLAN_LABELS: Record<string, { label: string; cls: string }> = {
   b2b_basic:      { label: 'Basic',      cls: 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300' },
   b2b_pro:        { label: 'Pro',        cls: 'bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300' },
   b2b_enterprise: { label: 'Enterprise', cls: 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300' },
 };
-
-const SUPABASE_FREE_LIMIT = 500 * 1024 * 1024;
 
 type DistVerifiedFilter = 'all' | 'public' | 'review';
 const DIST_VERIFIED_OPTIONS: { key: DistVerifiedFilter; label: string }[] = [
@@ -185,10 +193,6 @@ const DIST_VERIFIED_OPTIONS: { key: DistVerifiedFilter; label: string }[] = [
   { key: 'public', label: 'Públicas'   },
   { key: 'review', label: 'Em análise' },
 ];
-
-// Cores da própria marca StudyTrack (não confundir com brand_primary/accent dos parceiros)
-const STUDYTRACK_PRIMARY = '#6366F1';
-const STUDYTRACK_ACCENT = '#3B82F6';
 
 // Maps the orgPeriod selector to the stats API period param
 const STATS_PERIOD_MAP: Partial<Record<OrgPeriod, string>> = {
@@ -211,14 +215,8 @@ function DeltaBadge({ current, prev }: { current: number; prev: number }) {
   if (delta === 0) return null;
   const positive = delta > 0;
   return (
-    <span className={`inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-      positive
-        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400'
-        : 'bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400'
-    }`}>
-      {positive
-        ? <TrendingUp className="w-2.5 h-2.5" />
-        : <TrendingDown className="w-2.5 h-2.5" />}
+    <span className={`inline-flex items-center gap-0.5 font-mono text-[9.5px] font-bold tabular-nums ${positive ? 'text-emerald-400' : 'text-rose-400'}`}>
+      {positive ? <TrendingUp className="w-2.5 h-2.5" /> : <TrendingDown className="w-2.5 h-2.5" />}
       {positive ? '+' : ''}{delta.toLocaleString('pt-BR')}
     </span>
   );
@@ -232,121 +230,136 @@ function OrgCard({ org, perOrgStats, hasPrev, loadingMetrics, onOpenSettings, on
   onOpenSettings: (org: Org) => void;
   onCreateUser: (org: Org) => void;
 }) {
-  const plan = PLAN_LABELS[org.plan_tier] ?? { label: org.plan_tier, cls: 'bg-slate-100 text-slate-600' };
+  const plan = PLAN_LABELS[org.plan_tier] ?? { label: org.plan_tier, cls: '' };
+  const planTone: McTone = org.plan_tier === 'b2b_enterprise' ? 'amber' : org.plan_tier === 'b2b_pro' ? 'indigo' : 'slate';
   const fillPct = Math.round((org.student_count / org.max_students) * 100);
   const p = perOrgStats;
-  const accentColor = org.is_mock ? '#F59E0B' : (org.is_active === false ? '#94A3B8' : org.brand_primary);
+  const accentColor = org.is_mock ? MC.amber : (org.is_active === false ? 'var(--mc-text-faint)' : org.brand_primary);
+  const TICKS = 12;
+  const animatedFillPct = useAnimatedWidth(Math.min(fillPct, 100));
+  const filledTicks = Math.round((animatedFillPct / 100) * TICKS);
+
   return (
-    <ElevatedCard accentColor={accentColor}>
-      <CardContent className="p-4">
-        {/* Cabeçalho */}
-        <div className="flex items-start gap-3 mb-3">
-          {org.logo_url ? (
-            // eslint-disable-next-line @next/next/no-img-element -- logo_url é uma URL externa arbitrária colada pelo admin, fora dos remotePatterns do next/image
-            <img src={org.logo_url} alt={org.name} className="w-10 h-10 rounded-lg object-contain border border-slate-100 dark:border-zinc-700 bg-white shrink-0" />
-          ) : (
-            <div className="w-10 h-10 rounded-lg flex items-center justify-center text-white text-sm font-bold shrink-0" style={{ backgroundColor: org.brand_primary }}>
-              {org.name[0]}
-            </div>
-          )}
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{org.name}</p>
-            <p className="text-xs text-slate-400 dark:text-zinc-500">/{org.slug}</p>
-          </div>
-          {org.is_mock && (
-            <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">Demo</span>
-          )}
-          {org.is_active === false && (
-            <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-600 dark:bg-zinc-700 dark:text-zinc-300">Inativo</span>
-          )}
-          {org.is_active !== false && !org.billing_enabled && (
-            <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">Sem faturamento</span>
-          )}
-          <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold ${plan.cls}`}>{plan.label}</span>
-          <ExpandingIconButton
-            icon={UserPlus}
-            label="Criar usuário"
-            title="Criar usuário manualmente"
-            onClick={() => onCreateUser(org)}
-          />
-          <button
-            onClick={() => onOpenSettings(org)}
-            title="Configurações da instituição"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-zinc-700 transition-colors"
+    <McCard accent={accentColor} padding="p-4">
+      {/* Cabeçalho */}
+      <div className="mb-3 flex items-start gap-3">
+        {org.logo_url ? (
+          // eslint-disable-next-line @next/next/no-img-element -- logo_url é uma URL externa arbitrária colada pelo admin, fora dos remotePatterns do next/image
+          <img src={org.logo_url} alt={org.name} className="h-10 w-10 shrink-0 rounded-xl border object-contain bg-white" style={{ borderColor: MC.border }} />
+        ) : (
+          <div
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-display text-sm font-bold text-white ring-2"
+            style={{ backgroundColor: org.brand_primary, boxShadow: `0 0 0 2px ${MC.surface}, 0 0 0 3.5px color-mix(in srgb, ${accentColor} 55%, transparent)` }}
           >
-            <Settings className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        {/* Capacidade + Mensalidade */}
-        <div className={`grid gap-2 mb-3 text-xs ${org.billing_enabled ? 'grid-cols-2' : 'grid-cols-1'}`}>
-          <div className="bg-slate-50 dark:bg-zinc-800 rounded-lg px-2.5 py-1.5">
-            <p className="text-slate-400 font-medium">Alunos</p>
-            <p className="font-bold text-slate-700 dark:text-slate-200">{org.student_count} / {org.max_students}</p>
-            <div className="mt-1 h-1 bg-slate-200 dark:bg-zinc-700 rounded-full overflow-hidden">
-              <div className={`h-full rounded-full ${fillPct > 90 ? 'bg-red-500' : 'bg-indigo-500'}`} style={{ width: `${Math.min(fillPct, 100)}%` }} />
-            </div>
+            {org.name[0]}
           </div>
-          {org.billing_enabled && (
-            <div className="bg-slate-50 dark:bg-zinc-800 rounded-lg px-2.5 py-1.5">
-              <p className="text-slate-400 font-medium">Mensalidade</p>
-              <p className="font-bold text-slate-700 dark:text-slate-200">
-                {org.monthly_value ? `R$ ${Number(org.monthly_value).toFixed(0)}` : '—'}
-              </p>
-            </div>
-          )}
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-bold text-[var(--mc-text-primary)]">{org.name}</p>
+          <p className="truncate font-mono text-[10.5px] text-[var(--mc-text-muted)]">/{org.slug}</p>
         </div>
+        <button
+          onClick={() => onCreateUser(org)}
+          title="Criar usuário manualmente"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--mc-text-secondary)] transition-colors hover:bg-[rgb(var(--mc-wash-rgb)/0.06)] hover:text-[var(--mc-text-primary)]"
+        >
+          <UserPlus className="h-[15px] w-[15px]" />
+        </button>
+        <button
+          onClick={() => onOpenSettings(org)}
+          title="Configurações da instituição"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--mc-text-secondary)] transition-colors hover:bg-[rgb(var(--mc-wash-rgb)/0.06)] hover:text-[var(--mc-text-primary)]"
+        >
+          <Settings className="h-[15px] w-[15px]" />
+        </button>
+      </div>
 
-        {/* Métricas do período */}
-        <div className={`grid grid-cols-2 lg:grid-cols-4 gap-1.5 mb-3 text-xs transition-opacity ${loadingMetrics ? 'opacity-40' : 'opacity-100'}`}>
-          {[
-            { label: 'Questões',  value: p?.questions_period,  prev: p?.prev_questions_period,  color: 'text-blue-600 dark:text-blue-400'     },
-            { label: 'Simulados', value: p?.simulados_period,  prev: p?.prev_simulados_period,  color: 'text-violet-600 dark:text-violet-400' },
-            { label: 'Ativos',    value: p?.active_period,     prev: p?.prev_active_period,     color: 'text-emerald-600 dark:text-emerald-400'},
-            { label: 'Redações',  value: p?.essays_period,     prev: p?.prev_essays_period,     color: 'text-amber-600 dark:text-amber-400'   },
-          ].map(({ label, value, prev, color }) => (
-            <div key={label} className="bg-slate-50 dark:bg-zinc-800 rounded-lg px-1.5 py-1.5 text-center">
-              <p className={`font-bold text-sm ${color}`}>{value ?? '—'}</p>
-              <p className="text-slate-400 text-[10px] leading-tight mt-0.5">{label}</p>
-              {hasPrev && value != null && prev != null && (
-                <div className="flex justify-center mt-0.5">
-                  <DeltaBadge current={value} prev={prev} />
-                </div>
-              )}
-            </div>
+      {/* Tags de status */}
+      <div className="mb-3 flex flex-wrap gap-1.5">
+        {org.is_mock && <McBadge tone="amber">Demo</McBadge>}
+        {org.is_active === false && <McBadge tone="slate">Inativo</McBadge>}
+        {org.is_active !== false && !org.billing_enabled && <McBadge tone="rose">Sem faturamento</McBadge>}
+        <McBadge tone={planTone}>{plan.label}</McBadge>
+      </div>
+
+      {/* Capacidade (ticks) + Mensalidade */}
+      <div className="mb-3 rounded-xl p-2.5" style={{ background: 'rgb(var(--mc-wash-rgb) / 0.03)', border: `1px solid ${MC.border}` }}>
+        <div className="flex items-center justify-between font-mono text-[10px] text-[var(--mc-text-secondary)]">
+          <span>ALUNOS</span>
+          <span className="tabular-nums text-[var(--mc-text-primary)]"><McNum value={org.student_count} />/{org.max_students}</span>
+        </div>
+        <div className="mt-1.5 flex gap-[3px]">
+          {Array.from({ length: TICKS }).map((_, i) => (
+            <div
+              key={i}
+              className="h-1.5 flex-1 rounded-[2px]"
+              style={{ background: i < filledTicks ? (fillPct > 90 ? MC.rose : accentColor) : 'rgb(var(--mc-wash-rgb) / 0.08)' }}
+            />
           ))}
         </div>
-
-        {org.founder && (
-          <p className="text-[11px] text-slate-400 dark:text-zinc-500 mb-1 truncate">
-            {org.founder.full_name ?? org.founder.email}
-          </p>
+        {org.billing_enabled && (
+          <div className="mt-2 flex items-center justify-between border-t pt-1.5 font-mono text-[10px]" style={{ borderColor: MC.border }}>
+            <span className="text-[var(--mc-text-secondary)]">MENSALIDADE</span>
+            <span className="tabular-nums font-bold text-[var(--mc-text-primary)]">
+              {org.monthly_value ? `R$ ${Number(org.monthly_value).toFixed(0)}` : '—'}
+            </span>
+          </div>
         )}
+      </div>
 
-        {org.is_mock && (
-          <p className="text-[11px] text-slate-400 dark:text-zinc-500 mb-3">
-            {org.demo_first_accessed_at ? (
-              <>
-                Acesso demo: <span className="font-semibold text-slate-600 dark:text-zinc-300">{formatShortDateTime(org.demo_first_accessed_at)}</span>
-                {org.demo_last_accessed_at && org.demo_last_accessed_at !== org.demo_first_accessed_at && (
-                  <> · últ. <span className="font-semibold text-slate-600 dark:text-zinc-300">{formatShortDateTime(org.demo_last_accessed_at)}</span></>
-                )}
-              </>
-            ) : (
-              <span className="text-amber-600 dark:text-amber-400">Credenciais demo ainda não acessadas</span>
+      {/* Métricas do período */}
+      <div className={`mb-3 grid grid-cols-2 gap-1.5 transition-opacity lg:grid-cols-4 ${loadingMetrics ? 'opacity-70' : 'opacity-100'}`}>
+        {[
+          { label: 'Questões',  value: p?.questions_period,  prev: p?.prev_questions_period,  hex: MC.teal   },
+          { label: 'Simulados', value: p?.simulados_period,  prev: p?.prev_simulados_period,  hex: MC.indigo },
+          { label: 'Ativos',    value: p?.active_period,     prev: p?.prev_active_period,     hex: 'var(--mc-emerald)' },
+          { label: 'Redações',  value: p?.essays_period,     prev: p?.prev_essays_period,     hex: MC.amber  },
+        ].map(({ label, value, prev, hex }) => (
+          <div key={label} className="rounded-lg px-1.5 py-1.5 text-center" style={{ background: 'rgb(var(--mc-wash-rgb) / 0.03)' }}>
+            <p className="font-mono text-sm font-bold tabular-nums" style={{ color: hex }}>
+              {value != null ? <McNum value={value} /> : '—'}
+            </p>
+            <p className="mt-0.5 text-[9.5px] leading-tight text-[var(--mc-text-muted)]">{label}</p>
+            {hasPrev && value != null && prev != null && (
+              <div className="mt-0.5 flex justify-center">
+                <DeltaBadge current={value} prev={prev} />
+              </div>
             )}
-          </p>
-        )}
+          </div>
+        ))}
+      </div>
 
-        <Link
-          href={`/partners/${encodeURIComponent(org.slug)}/dashboard`}
-          target="_blank"
-          className="flex items-center justify-center gap-1.5 w-full rounded-lg border border-indigo-200 dark:border-indigo-500/30 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition-colors"
-        >
-          <ExternalLink className="w-3.5 h-3.5" /> Ver portal
-        </Link>
-      </CardContent>
-    </ElevatedCard>
+      {org.founder && (
+        <p className="mb-1 truncate text-[11px] text-[var(--mc-text-muted)]">
+          {org.founder.full_name ?? org.founder.email}
+        </p>
+      )}
+
+      {org.is_mock && (
+        <p className="mb-3 text-[11px] text-[var(--mc-text-muted)]">
+          {org.demo_first_accessed_at ? (
+            <>
+              Acesso demo: <span className="font-semibold text-[var(--mc-text-secondary)]">{formatShortDateTime(org.demo_first_accessed_at)}</span>
+              {org.demo_last_accessed_at && org.demo_last_accessed_at !== org.demo_first_accessed_at && (
+                <> · últ. <span className="font-semibold text-[var(--mc-text-secondary)]">{formatShortDateTime(org.demo_last_accessed_at)}</span></>
+              )}
+            </>
+          ) : (
+            <span style={{ color: MC.amber }}>Credenciais demo ainda não acessadas</span>
+          )}
+        </p>
+      )}
+
+      <Link
+        href={`/partners/${encodeURIComponent(org.slug)}/dashboard`}
+        target="_blank"
+        className="group/link flex w-full items-center justify-center gap-1.5 rounded-lg border py-1.5 text-xs font-semibold transition-colors"
+        style={{ borderColor: MC.border, color: MC.teal }}
+      >
+        <ExternalLink className="h-3.5 w-3.5" /> Ver portal
+        <ArrowUpRight className="h-3 w-3 opacity-0 transition-opacity group-hover/link:opacity-100" />
+      </Link>
+    </McCard>
   );
 }
 
@@ -398,7 +411,7 @@ export default function SuperAdminDashboard() {
   });
   const [createUserShowPassword, setCreateUserShowPassword] = useState(false);
   const [creatingUser, setCreatingUser] = useState(false);
-  const [orgPeriod, setOrgPeriod]         = useState<OrgPeriod>('month');
+  const [orgPeriod, setOrgPeriod]         = useState<OrgPeriod>('all');
   const [activeOrgsOpen, setActiveOrgsOpen]     = useState(true);
   const [inactiveOrgsOpen, setInactiveOrgsOpen] = useState(true);
   const [loadingMetrics, setLoadingMetrics] = useState(false);
@@ -407,12 +420,34 @@ export default function SuperAdminDashboard() {
   const [loadingDist, setLoadingDist] = useState(false);
   const supabaseRef = useState(() => createClient())[0];
   const apiUrl = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000").replace(/\/$/, "");
+  const [adminProfile, setAdminProfile] = useState<{ full_name: string | null; avatar_url: string | null } | null>(null);
+  // Crachá precisa de um rig bem menor no mobile (hero mais estreito, sem
+  // espaço pra pendurar um cartão de 90px) — detectado via matchMedia pra
+  // não disparar hidratação divergente (default desktop, corrige no efeito).
+  const [badgeCompact, setBadgeCompact] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const update = () => setBadgeCompact(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  // Cache por período — ao reselecionar um período já visitado na sessão, a
+  // UI mostra o último valor conhecido na hora (sem esmaecer/"piscar"
+  // carregando) e revalida em segundo plano. Só o PRIMEIRO acesso a um
+  // período (sem nada em cache ainda) paga o custo real da rede.
+  const b2bStatsCacheRef = useRef<Partial<Record<OrgPeriod, B2BStats>>>({});
 
   const fetchB2bStats = useCallback(async (period: OrgPeriod) => {
     const statsPeriod = STATS_PERIOD_MAP[period] ?? 'month';
     try {
       const res = await fetch(`/api/admin/b2b/stats?period=${statsPeriod}`);
-      if (res.ok) setB2bStats(await res.json());
+      if (res.ok) {
+        const data: B2BStats = await res.json();
+        b2bStatsCacheRef.current[period] = data;
+        setB2bStats(data);
+      }
     } catch (e) {
       console.error("Erro ao buscar b2b-stats:", e);
     }
@@ -454,11 +489,25 @@ export default function SuperAdminDashboard() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    (async () => {
+      const { data: { user } } = await supabaseRef.auth.getUser();
+      if (!user) return;
+      const { data } = await supabaseRef.from('profiles').select('full_name, avatar_url').eq('id', user.id).single();
+      if (data) setAdminProfile(data);
+    })();
+  }, [supabaseRef]);
   useEffect(() => { fetchData(); }, [fetchData]);
   useEffect(() => { fetchDist(distVerifiedFilter); }, [distVerifiedFilter, fetchDist]);
   useEffect(() => {
-    setLoadingMetrics(true);
-    fetchB2bStats(orgPeriod).finally(() => setLoadingMetrics(false));
+    const cached = b2bStatsCacheRef.current[orgPeriod];
+    if (cached) {
+      setB2bStats(cached);
+      fetchB2bStats(orgPeriod); // revalida sem travar a tela — já tem o que mostrar
+    } else {
+      setLoadingMetrics(true);
+      fetchB2bStats(orgPeriod).finally(() => setLoadingMetrics(false));
+    }
   }, [orgPeriod, fetchB2bStats]);
 
   function openCreate() {
@@ -707,187 +756,307 @@ export default function SuperAdminDashboard() {
   }
 
   if (loading) return (
-    <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-slate-900">
-      <div className="flex flex-col items-center gap-4 animate-pulse">
-        <div className="h-12 w-12 bg-indigo-200 rounded-full" />
-        <p className="text-indigo-600 font-medium">Carregando Master Control...</p>
+    <div className="mc-scope relative flex h-screen items-center justify-center" style={{ background: MC.ink }}>
+      <McGridBackdrop />
+      <div className="relative z-10 flex flex-col items-center gap-4">
+        <Loader2 className="h-9 w-9 animate-spin" style={{ color: MC.indigo }} />
+        <p className="font-mono text-xs font-bold uppercase tracking-[0.2em]" style={{ color: MC.textSecondary }}>Inicializando Master Control…</p>
       </div>
     </div>
   );
 
-  const { health, financial, infrastructure } = stats || {};
-  const dbUsagePercent = infrastructure?.db_size_bytes ? (infrastructure.db_size_bytes / SUPABASE_FREE_LIMIT) * 100 : 0;
-  const dbSizeMB = infrastructure?.db_size_bytes ? (infrastructure.db_size_bytes / 1024 / 1024).toFixed(1) : "0";
+  const { health, financial } = stats || {};
   // "Parceiros" (KPI) e a lista "ativa" só devem contar orgs reais, ativas
   // e com faturamento habilitado — mesmo critério do backend (_get_real_org_ids).
   const activeOrgs = orgs.filter(o => !o.is_mock && o.is_active !== false && o.billing_enabled);
   const inactiveOrgs = orgs.filter(o => o.is_mock || o.is_active === false || !o.billing_enabled);
 
-  return (
-    <div className="p-4 md:p-8 space-y-6 md:space-y-8 bg-slate-50/50 dark:bg-slate-900/50 min-h-screen font-sans text-slate-900 dark:text-slate-100 overflow-x-hidden">
+  // MRR real do negócio B2B: soma das mensalidades dos parceiros ativos e
+  // faturando — vem do Supabase (via /api/admin/b2b/organizations), não do
+  // financial.mrr_brl do Flask (esse é uma estimativa legada da era B2C,
+  // baseada em assinaturas pro/elite individuais que não refletem o negócio
+  // atual). Lucro líquido é calculado aqui em cima do MRR real; só fica
+  // disponível quando o custo de IA do Flask também está (período offline
+  // mostra "—" em vez de inventar um número).
+  const monthlyRevenue = activeOrgs.reduce((sum, o) => sum + (Number(o.monthly_value) || 0), 0);
+  const netProfit = financial?.ai_cost_brl != null ? monthlyRevenue - financial.ai_cost_brl : null;
+  const margin = netProfit != null && monthlyRevenue > 0 ? Math.round((netProfit / monthlyRevenue) * 100) : null;
 
-      {/* ── Header ─────────────────────────────────────────────────────────── */}
+  return (
+    <div
+      className="mc-scope relative overflow-x-hidden font-sans"
+      style={{ background: MC.ink, color: MC.textPrimary }}
+    >
+      <McGridBackdrop />
+      <div className="relative z-10 space-y-6 md:space-y-8">
+
+      {/* ── Header ───────────────────────────────────────────────────────────
+          Hero sempre escuro, com movimento (fumaça sutil) — um padrão novo
+          que a StudyTrack está adotando, não troca com o tema claro/escuro
+          da página. Paleta azul/ciano (da logo), não mais âmbar. Sem logo
+          aqui dentro: já tem na sidebar, duplicar ficava redundante — o
+          ícone abstrato cumpre o mesmo papel de "marca" sem repetir. */}
+      <div className="relative">
       <div
-        className="relative overflow-hidden rounded-[22px] p-5 md:p-7"
+        className="relative overflow-hidden rounded-[18px] p-4 md:p-6"
         style={{
-          background: `radial-gradient(120% 140% at 15% 0%, color-mix(in srgb, ${STUDYTRACK_PRIMARY} 45%, #101E45) 0%, color-mix(in srgb, ${STUDYTRACK_PRIMARY} 16%, #060E27) 62%)`,
-          boxShadow: `0 20px 48px -20px color-mix(in srgb, ${STUDYTRACK_PRIMARY} 35%, rgba(6,14,39,0.6))`,
+          background: 'linear-gradient(145deg, #121A33 0%, #080B16 75%)',
+          boxShadow: '0 16px 36px -22px rgba(0,0,0,0.5)',
         }}
       >
-        <div
-          className="pointer-events-none absolute -top-12 -right-12 h-48 w-48 rounded-full blur-3xl opacity-25"
-          style={{ background: STUDYTRACK_ACCENT }}
-        />
-        <div className="pointer-events-none absolute inset-0 opacity-[0.22] mix-blend-screen">
-          <SmokeBackground smokeColor={STUDYTRACK_PRIMARY} />
+        <div className="pointer-events-none absolute -top-16 -right-16 h-56 w-56 rounded-full blur-3xl opacity-[0.26]" style={{ background: '#2F6FED' }} />
+        <div className="pointer-events-none absolute -bottom-20 left-1/3 h-48 w-48 rounded-full blur-3xl opacity-[0.16]" style={{ background: '#2FD6D0' }} />
+        <div className="pointer-events-none absolute inset-0 opacity-[0.14] mix-blend-screen">
+          <SmokeBackground smokeColor="#2F6FED" />
         </div>
-
-        <div className="relative z-10 flex flex-col gap-4">
-          <div>
-            <h1 className="font-display text-3xl font-black tracking-tight text-white">Master Control</h1>
-            <p className="mt-1 text-white/60">Visão holística B2B — negócio, produto e conteúdo.</p>
+        <div className="relative z-10 flex flex-col gap-4 pr-[132px]">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style={{ background: 'rgba(79,184,255,0.16)' }}>
+              <Terminal className="h-4 w-4" style={{ color: '#4FB8FF' }} />
+            </div>
+            <div>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.24em]" style={{ color: '#4FB8FF' }}>StudyTrack · Console interno</p>
+              <h1 className="font-display text-[22px] font-black leading-none tracking-tight text-white md:text-[26px]">Master Control</h1>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {[
-              { href: '/portal/admin/tasks',       icon: ClipboardList, color: 'text-indigo-500',  label: 'Tasks' },
-              { href: '/portal/admin/prospeccao',  icon: Target,        color: 'text-violet-500',  label: 'Prospecção' },
-              { href: '/portal/admin/reports',     icon: Flag,          color: 'text-amber-500',   label: 'Reports' },
-              { href: '/portal/admin/questions',   icon: ListChecks,    color: 'text-emerald-500', label: 'Curadoria' },
-              { href: '/portal/admin/github',      icon: Github,        color: 'text-slate-700',   label: 'GitHub' },
-            ].map(({ href, icon: Icon, color, label }) => (
-              <Link key={href} href={href} prefetch={false} className="group relative inline-block select-none rounded-xl">
-                <span
-                  className="absolute inset-0 rounded-xl bg-slate-300 transition-transform duration-100 ease-out"
-                  style={{ transform: 'translateY(3px)' }}
-                />
-                <span className="relative flex items-center gap-2 rounded-xl bg-white px-3.5 py-2.5 text-sm font-bold text-slate-700 shadow-sm transition-transform duration-100 ease-out group-hover:-translate-y-0.5 group-active:translate-y-[3px]">
-                  <Icon className={`h-4 w-4 ${color}`} /> {label}
-                </span>
+              { href: '/portal/admin/tasks',       icon: ClipboardList, label: 'Tasks' },
+              { href: '/portal/admin/prospeccao',  icon: Target,        label: 'Prospecção' },
+              { href: '/portal/admin/reports',     icon: Flag,          label: 'Reports' },
+              { href: '/portal/admin/questions',   icon: ListChecks,    label: 'Curadoria' },
+              { href: '/portal/admin/github',      icon: Github,        label: 'GitHub' },
+            ].map(({ href, icon: Icon, label }) => (
+              <Link
+                key={href}
+                href={href}
+                prefetch={false}
+                className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wide text-white/70 transition-colors hover:border-[rgba(79,184,255,0.4)] hover:text-white"
+                style={{ background: 'rgba(255,255,255,0.04)', borderColor: 'rgba(255,255,255,0.08)' }}
+              >
+                <Icon className="h-3.5 w-3.5" style={{ color: '#4FB8FF' }} /> {label}
               </Link>
             ))}
-            <span className="relative inline-flex items-center gap-2 rounded-xl bg-white px-3.5 py-2.5 text-sm font-bold text-emerald-700 shadow-sm">
-              <span className="relative flex h-2.5 w-2.5">
+            <span
+              className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wide text-emerald-400"
+              style={{ background: 'rgba(52,211,153,0.1)', borderColor: 'rgba(52,211,153,0.3)' }}
+            >
+              <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
               </span>
-              Sistema Operacional
+              Sistema operacional
             </span>
           </div>
         </div>
       </div>
 
+      {/* Crachá "Founder" — o clipe/anel ficam dentro do hero escuro (como se
+          estivesse preso ali), mas o cartão em si sai pra fora e pendura por
+          cima da página, como um crachá de verdade saindo do bolso. Por isso
+          fica fora do hero (que tem overflow-hidden pro fundo) e não dentro
+          dele. Vira sozinho de tempos em tempos; passar o mouse só dá um
+          pouco mais de vida ao balanço. */}
+      <div
+        className="pointer-events-none absolute top-0 z-20 block"
+        style={
+          badgeCompact
+            ? { right: 6, width: 120, height: 165 }
+            : { right: 40, width: 190, height: 205 }
+        }
+      >
+        <LanyardBadge
+          cardWidth={badgeCompact ? 58 : 90}
+          height={badgeCompact ? '165px' : '205px'}
+          flipButton={false}
+          autoFlipMs={6500}
+          strapColor="#0B1226"
+          inkColor="#4FB8FF"
+          glowColor="rgba(79,184,255,0.5)"
+          strapText="studytrack"
+          strapLabel="FOUNDER"
+          front={
+            <div
+              className={`flex h-full w-full flex-col items-center justify-center ${badgeCompact ? 'gap-1 px-1.5' : 'gap-2 px-2.5'}`}
+              style={{ background: 'linear-gradient(160deg,#121A33,#080B16)' }}
+            >
+              {adminProfile?.avatar_url ? (
+                // eslint-disable-next-line @next/next/no-img-element -- avatar_url pode vir de fora do Supabase Storage (ex: provider OAuth)
+                <img src={adminProfile.avatar_url} alt="" className={`rounded-full border-2 object-cover ${badgeCompact ? 'h-10 w-10' : 'h-16 w-16'}`} style={{ borderColor: '#4FB8FF' }} />
+              ) : (
+                <div
+                  className={`flex items-center justify-center rounded-full border-2 font-display font-black ${badgeCompact ? 'h-10 w-10 text-[14px]' : 'h-16 w-16 text-[22px]'}`}
+                  style={{ borderColor: '#4FB8FF', background: 'rgba(79,184,255,0.12)', color: '#9FD4FF' }}
+                >
+                  {(adminProfile?.full_name?.trim()?.[0] ?? 'S').toUpperCase()}
+                </div>
+              )}
+              <span className={`font-display font-black uppercase leading-none tracking-normal ${badgeCompact ? 'text-[9px]' : 'text-[13px]'}`} style={{ color: '#F4E7C9' }}>
+                {adminProfile?.full_name?.trim()?.split(/\s+/)[0] ?? 'StudyTrack'}
+              </span>
+              <span className={`font-mono font-bold uppercase tracking-[0.1em] ${badgeCompact ? 'text-[6px]' : 'text-[8px]'}`} style={{ color: '#9FD4FF' }}>
+                StudyTrack
+              </span>
+            </div>
+          }
+          back={
+            <div
+              className={`flex h-full w-full flex-col items-center justify-center text-center ${badgeCompact ? 'gap-1 px-1.5' : 'gap-1.5 px-2.5'}`}
+              style={{ background: 'linear-gradient(160deg,#1C1708,#0A0802)' }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logost-mark.png" alt="" className={`object-contain ${badgeCompact ? 'h-7 w-7' : 'h-11 w-11'}`} />
+              <span className={`font-mono font-bold uppercase tracking-[0.14em] ${badgeCompact ? 'text-[6px]' : 'text-[8px]'}`} style={{ color: '#D4AF6A' }}>
+                Acesso master
+              </span>
+              <span className={`font-display font-black uppercase leading-none tracking-normal ${badgeCompact ? 'text-[10px]' : 'text-[15px]'}`} style={{ color: '#F4E7C9' }}>
+                Founder
+              </span>
+              <span className={`font-mono font-bold uppercase tracking-[0.1em] ${badgeCompact ? 'text-[6px]' : 'text-[8px]'}`} style={{ color: '#D4AF6A' }}>
+                StudyTrack
+              </span>
+            </div>
+          }
+        />
+      </div>
+      </div>
+
       {/* ── API Warning ────────────────────────────────────────────────────── */}
       {!stats && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 px-4 py-3 text-sm text-amber-800 dark:text-amber-300 flex items-center gap-2">
-          <span className="font-semibold">⚠ Flask offline ou reiniciando</span>
-          <span className="text-amber-600 dark:text-amber-400">— dados do painel indisponíveis. Os cards de parceiros e financeiro permanecem funcionais.</span>
+        <div className="flex items-center gap-2 rounded-xl border px-4 py-3 text-sm" style={{ borderColor: 'rgba(173,92,10,0.25)', background: 'color-mix(in srgb, var(--mc-amber) 8%, transparent)', color: 'var(--mc-amber)' }}>
+          <AlertTriangle className="h-4 w-4 shrink-0" style={{ color: MC.amber }} />
+          <span className="font-semibold">Flask offline ou reiniciando</span>
+          <span className="opacity-80">— dados de produto/IA indisponíveis. Receita, parceiros e conteúdo continuam funcionando (vêm do Supabase).</span>
         </div>
       )}
 
-      {/* ── KPI Strip B2B ──────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 md:gap-4">
-        {([
-          { label: 'Alunos B2B', value: b2bStats?.total_students ?? 0, prev: null,                                 icon: Users,         accentColor: '#2563eb' },
-          { label: 'Parceiros',  value: activeOrgs.length,               prev: null,                                 icon: GraduationCap, accentColor: '#4f46e5' },
-          { label: 'Ativos',     value: b2bStats?.active_period ?? 0,   prev: b2bStats?.prev_active_period ?? null, icon: Activity,      accentColor: '#059669' },
-        ] as const).map(({ label, value, prev, icon: Icon, accentColor }) => {
-          const hasPrev = prev !== null && !!STATS_PERIOD_MAP[orgPeriod];
-          return (
-            <KpiCard
-              key={label}
-              title={label}
-              value={value}
-              icon={Icon}
-              accentColor={accentColor}
-              accentHex={accentColor}
-              delta={hasPrev ? value - (prev as number) : null}
-              loading={loadingMetrics}
+      {/* ── Visão do Negócio ───────────────────────────────────────────────────
+          Bloco novo: a MRR real (soma das mensalidades, não a estimativa
+          legada do Flask) vira a métrica-manchete, com lucro líquido como
+          apoio — exatamente os dois números que faltavam no painel antigo
+          (existiam na API e nunca eram mostrados em lugar nenhum). ───────── */}
+      <div>
+        <McSectionHeading kicker="Visão geral" title="Negócio" tone="indigo" icon={WalletCards} />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
+          <div className="lg:col-span-2">
+            <McKpiHero
+              kicker="Receita recorrente (MRR)"
+              value={monthlyRevenue}
+              format={(n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}
+              icon={WalletCards}
+              support={{
+                label: 'Lucro líquido' + (margin !== null ? ` · ${margin}%` : ''),
+                value: netProfit ?? '—',
+                format: (n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }),
+                tone: netProfit === null ? 'slate' : netProfit >= 0 ? 'emerald' : 'rose',
+              }}
+              footer={
+                <p className="text-[11px]" style={{ color: 'var(--mc-text-muted)' }}>
+                  {activeOrgs.length} parceiro{activeOrgs.length === 1 ? '' : 's'} faturando · custo de IA {financial?.ai_cost_brl != null ? `R$ ${financial.ai_cost_brl.toFixed(0)}` : '—'} nos últimos 30 dias
+                </p>
+              }
             />
-          );
-        })}
+          </div>
+          <McKpiTile
+            title="Alunos ativos"
+            value={b2bStats?.active_period ?? 0}
+            icon={Activity}
+            tone="teal"
+            delta={!!STATS_PERIOD_MAP[orgPeriod] ? (b2bStats?.active_period ?? 0) - (b2bStats?.prev_active_period ?? 0) : null}
+            loading={loadingMetrics}
+          />
+          <McKpiTile title="Parceiros" value={activeOrgs.length} icon={GraduationCap} tone="indigo" />
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <McKpiTile title="Alunos B2B" value={b2bStats?.total_students ?? 0} icon={Users} tone="violet" loading={loadingMetrics} />
+          <McKpiTile
+            title="Custo IA (30d)"
+            value={financial?.ai_cost_brl ?? '—'}
+            format={(n) => `R$ ${n.toFixed(2)}`}
+            subtitle={financial?.ai_total_tokens ? `${financial.ai_total_tokens.toLocaleString('pt-BR')} tokens` : undefined}
+            icon={Brain}
+            tone="violet"
+          />
+          <McKpiTile
+            title="Ticket médio"
+            value={activeOrgs.length > 0 ? monthlyRevenue / activeOrgs.length : '—'}
+            format={(n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}
+            subtitle="receita média por parceiro"
+            icon={WalletCards}
+            tone="amber"
+          />
+        </div>
       </div>
 
-      {/* ── Custo de infra (GCP / Mathpix / Fly) ───────────────────────────── */}
-      <InfraCostCards />
-
       {/* ── Engajamento ────────────────────────────────────────────────────── */}
-      {health && (
+      {health ? (
         <StickinessCard
           health={health}
           apiUrl={(process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000").replace(/\/$/, "")}
         />
+      ) : (
+        <McCard padding="p-5" hover={false} className="flex items-center justify-center">
+          <p className="text-center text-sm" style={{ color: 'var(--mc-text-muted)' }}>
+            Fidelidade de uso (DAU/MAU) volta quando o Flask estiver online.
+          </p>
+        </McCard>
       )}
 
-      {/* ── Tempo de Uso da Plataforma ─────────────────────────────────────── */}
-      <UsageTimeCard orgs={activeOrgs.map((o) => ({ id: o.id, name: o.name }))} />
-
-      {/* ── Horários de Pico ───────────────────────────────────────────────── */}
-      <PeakHoursCard />
+      {/* ── Uso da Plataforma ──────────────────────────────────────────────────
+          Tempo de uso e horários de pico respondem perguntas parecidas
+          ("quando/quanto") — lado a lado em telas grandes em vez de duas
+          seções cheias empilhadas. */}
+      <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-2">
+        <UsageTimeCard orgs={activeOrgs.map((o) => ({ id: o.id, name: o.name }))} />
+        <PeakHoursCard />
+      </div>
 
       {/* ── Gestão de Parceiros ────────────────────────────────────────────── */}
       <div className="pt-2">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <button
-            onClick={() => setActiveOrgsOpen(v => !v)}
-            className="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-slate-100 hover:opacity-80 transition-opacity"
-          >
-            <GraduationCap className="w-5 h-5 text-indigo-500" /> Parceiros ({activeOrgs.length})
-            <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${activeOrgsOpen ? 'rotate-180' : ''}`} />
-          </button>
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Seletor de período */}
-            <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-xl p-0.5 gap-0.5">
-              {ORG_PERIODS.map(({ key, label }) => (
-                <button
-                  key={key}
-                  onClick={() => setOrgPeriod(key)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                    orgPeriod === key
-                      ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+        <McSectionHeading
+          kicker="Gestão"
+          tone="indigo"
+          icon={GraduationCap}
+          title={
+            <button onClick={() => setActiveOrgsOpen(v => !v)} className="flex items-center gap-2 hover:opacity-80 transition-opacity">
+              Parceiros <span className="font-mono text-[15px] text-[var(--mc-text-muted)]">({activeOrgs.length})</span>
+              <ChevronDown className={`w-4 h-4 text-[var(--mc-text-muted)] transition-transform ${activeOrgsOpen ? 'rotate-180' : ''}`} />
+            </button>
+          }
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <McSegmented options={ORG_PERIODS.map(p => ({ key: p.key, label: p.label }))} value={orgPeriod} onChange={setOrgPeriod} />
+              <McButton variant="primary" onClick={openCreate}>
+                <Plus className="w-4 h-4" /> Nova Instituição
+              </McButton>
+              <McButton
+                variant="ghost"
+                onClick={openCreateDemo}
+                className="border-[rgba(173,92,10,0.3)] text-[var(--mc-amber)] hover:bg-[rgba(173,92,10,0.08)]"
+              >
+                <Sparkles className="w-4 h-4" /> Criar org demo
+              </McButton>
             </div>
-            <button
-              onClick={openCreate}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white rounded-xl bg-gradient-to-r from-violet-500 to-indigo-600 hover:from-violet-600 hover:to-indigo-700 transition-all shadow-sm"
-            >
-              <Plus className="w-4 h-4" /> Nova Instituição
-            </button>
-            <button
-              onClick={openCreateDemo}
-              title="Cria uma org com stats já mockadas, sem alunos reais — pra reuniões de prospecção"
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-amber-700 dark:text-amber-400 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-all"
-            >
-              <Sparkles className="w-4 h-4" /> Criar org demo
-            </button>
-          </div>
-        </div>
+          }
+        />
 
-        {/* Totais consolidados */}
+        {/* Totais consolidados — Renda já está na Visão do Negócio lá em cima, aqui é só atividade de conteúdo */}
         {b2bStats && (() => {
           const hasPrev = !!STATS_PERIOD_MAP[orgPeriod];
-          // Renda = soma das mensalidades dos parceiros ativos (mesmo filtro da lista "ativos").
-          const monthlyRevenue = activeOrgs.reduce((sum, o) => sum + (Number(o.monthly_value) || 0), 0);
           const cards = [
-            { label: 'Questões',  value: b2bStats.questions_period.toLocaleString('pt-BR'),  delta: hasPrev ? b2bStats.questions_period - b2bStats.prev_questions_period : null, icon: BookOpen,       accentColor: '#2563eb' },
-            { label: 'Simulados', value: b2bStats.simulados_period.toLocaleString('pt-BR'),  delta: hasPrev ? b2bStats.simulados_period - b2bStats.prev_simulados_period : null, icon: ClipboardCheck, accentColor: '#7c3aed' },
-            { label: 'Renda / mês', value: monthlyRevenue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }), delta: null, icon: WalletCards, accentColor: '#059669' },
-            { label: 'Redações',  value: b2bStats.essays_period.toLocaleString('pt-BR'),     delta: hasPrev ? b2bStats.essays_period - b2bStats.prev_essays_period : null,       icon: PenLine,        accentColor: '#d97706' },
+            { label: 'Questões',  value: b2bStats.questions_period,  delta: hasPrev ? b2bStats.questions_period - b2bStats.prev_questions_period : null, icon: BookOpen,       tone: 'teal' as McTone   },
+            { label: 'Simulados', value: b2bStats.simulados_period,  delta: hasPrev ? b2bStats.simulados_period - b2bStats.prev_simulados_period : null, icon: ClipboardCheck, tone: 'indigo' as McTone },
+            { label: 'Redações',  value: b2bStats.essays_period,     delta: hasPrev ? b2bStats.essays_period - b2bStats.prev_essays_period : null,       icon: PenLine,        tone: 'violet' as McTone },
           ];
           return (
-            <div className={`grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4 transition-opacity ${loadingMetrics ? 'opacity-40' : 'opacity-100'}`}>
-              {cards.map(({ label, value, delta, icon, accentColor }) => (
-                <KpiCard
+            <div className={`grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 transition-opacity ${loadingMetrics ? 'opacity-70' : 'opacity-100'}`}>
+              {cards.map(({ label, value, delta, icon, tone }) => (
+                <McKpiTile
                   key={label}
                   title={label}
                   value={value}
                   icon={icon}
-                  accentColor={accentColor}
-                  accentHex={accentColor}
+                  tone={tone}
                   delta={delta}
                 />
               ))}
@@ -912,16 +1081,16 @@ export default function SuperAdminDashboard() {
         )}
 
         {inactiveOrgs.length > 0 && (
-          <div className="mt-6 pt-4 border-t border-dashed border-slate-200 dark:border-zinc-700">
+          <div className="mt-6 pt-4 border-t border-dashed" style={{ borderColor: MC.border }}>
             <button
               onClick={() => setInactiveOrgsOpen(v => !v)}
-              className="flex items-center gap-2 text-sm font-bold text-slate-400 dark:text-zinc-500 hover:opacity-80 transition-opacity mb-3"
+              className="flex items-center gap-2 mb-3 font-mono text-xs font-bold uppercase tracking-wide text-[var(--mc-text-muted)] hover:text-[var(--mc-text-secondary)] transition-colors"
             >
-              <EyeOff className="w-4 h-4" /> Não ativos/DEMO ({inactiveOrgs.length})
+              <EyeOff className="w-3.5 h-3.5" /> Não ativos/DEMO ({inactiveOrgs.length})
               <ChevronDown className={`w-3.5 h-3.5 transition-transform ${inactiveOrgsOpen ? 'rotate-180' : ''}`} />
             </button>
             {inactiveOrgsOpen && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 opacity-90">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 opacity-80">
               {inactiveOrgs.map((org) => (
                 <OrgCard
                   key={org.id}
@@ -941,68 +1110,73 @@ export default function SuperAdminDashboard() {
 
       {/* ── Raio-X do Conteúdo ─────────────────────────────────────────────── */}
       {dist && (
-        <div className="pt-6 border-t border-slate-200 dark:border-slate-700">
-          <div className="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-2xl font-bold flex items-center gap-2">
-                <BarChart3 className="w-6 h-6 text-slate-600 dark:text-slate-400" /> Raio-X do Conteúdo
+        <div className="border-t pt-6" style={{ borderColor: MC.border }}>
+          <McSectionHeading
+            kicker="Conteúdo"
+            tone="teal"
+            icon={BarChart3}
+            title={
+              <span className="flex items-center gap-2">
+                Raio-X do Conteúdo
                 {loadingDist
-                  ? <Loader2 className="w-4 h-4 text-slate-400 animate-spin" />
-                  : <span className="text-slate-400 font-normal text-lg">({dist.total} questões)</span>
+                  ? <Loader2 className="h-4 w-4 animate-spin text-[var(--mc-text-muted)]" />
+                  : <span className="font-mono text-base font-normal text-[var(--mc-text-muted)]">({dist.total})</span>
                 }
-              </h2>
-              <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-xl p-0.5 gap-0.5">
-                {DIST_VERIFIED_OPTIONS.map(({ key, label }) => (
-                  <button
-                    key={key}
-                    onClick={() => setDistVerifiedFilter(key)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                      distVerifiedFilter === key
-                        ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link href="/portal/admin/reports" prefetch={false}>
-                <button className="flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white font-medium py-2 px-3 md:px-4 text-sm rounded-md transition-all shadow-sm hover:shadow-md active:scale-95">
-                  <Flag className="w-4 h-4" /> Reports de Questões
-                </button>
-              </Link>
-              <Link href="/portal/admin/questions" prefetch={false}>
-                <button className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-3 md:px-4 text-sm rounded-md transition-all shadow-sm hover:shadow-md active:scale-95">
-                  <ListChecks className="w-4 h-4" /> Mesa de Curadoria
-                </button>
-              </Link>
-            </div>
-          </div>
-
-          <div className={`grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 transition-opacity ${loadingDist ? 'opacity-40 pointer-events-none' : 'opacity-100'}`}>
-            {/* Por Matéria */}
-            <ElevatedCard accentColor="#6366F1">
-              <CardHeader className="pb-2 space-y-2">
-                <CardTitle className="text-sm font-bold text-slate-500 uppercase">Por Matéria</CardTitle>
-                <div className="flex flex-wrap gap-1">
-                  {[null, ...(dist.by_bank ?? []).map((b) => b.name)].map((bank) => (
+              </span>
+            }
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-0.5 rounded-xl p-1" style={{ background: 'rgb(var(--mc-wash-rgb) / 0.04)', border: `1px solid ${MC.border}` }}>
+                  {DIST_VERIFIED_OPTIONS.map(({ key, label }) => (
                     <button
-                      key={bank ?? 'all'}
-                      onClick={() => setDistBankFilter(bank)}
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors ${
-                        distBankFilter === bank
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
-                      }`}
+                      key={key}
+                      onClick={() => setDistVerifiedFilter(key)}
+                      className="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
+                      style={distVerifiedFilter === key
+                        ? { background: `color-mix(in srgb, ${MC.teal} 16%, transparent)`, color: MC.teal }
+                        : { color: 'var(--mc-text-secondary)' }}
                     >
-                      {bank ?? 'Todas'}
+                      {label}
                     </button>
                   ))}
                 </div>
-              </CardHeader>
-              <CardContent className="h-60 overflow-y-auto pr-2 custom-scrollbar">
+                <Link href="/portal/admin/reports" prefetch={false}>
+                  <McButton variant="ghost" className="border-[rgba(242,169,59,0.3)] text-[var(--mc-amber)] hover:bg-[rgba(242,169,59,0.08)]">
+                    <Flag className="w-4 h-4" /> Reports
+                  </McButton>
+                </Link>
+                <Link href="/portal/admin/questions" prefetch={false}>
+                  <McButton variant="primary">
+                    <ListChecks className="w-4 h-4" /> Mesa de Curadoria
+                  </McButton>
+                </Link>
+              </div>
+            }
+          />
+
+          <div className={`grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 transition-opacity ${loadingDist ? 'opacity-40 pointer-events-none' : 'opacity-100'}`}>
+            {/* Por Matéria */}
+            <McCard accent="indigo" padding="p-4" className="flex h-full flex-col">
+              <p className="mb-2 font-mono text-[11px] font-bold uppercase tracking-wide text-[var(--mc-text-secondary)]">Por Matéria</p>
+              <div className="mb-3 flex flex-wrap gap-1">
+                {[null, ...(dist.by_bank ?? []).map((b) => b.name)].map((bank) => (
+                  <button
+                    key={bank ?? 'all'}
+                    onClick={() => setDistBankFilter(bank)}
+                    className="rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors"
+                    style={distBankFilter === bank
+                      ? { background: MC.indigo, color: MC.onIndigo }
+                      : { background: 'rgb(var(--mc-wash-rgb) / 0.05)', color: 'var(--mc-text-secondary)' }}
+                  >
+                    {bank ?? 'Todas'}
+                  </button>
+                ))}
+              </div>
+              {/* flex-1 preenche o espaço que o grid já estica (pra casar com
+                 Dificuldade/Anos e Por Banca); max-h evita que, com um banco
+                 de muitas matérias (ex: concursos), essa coluna vire a mais
+                 alta de todas e puxe as outras duas junto. */}
+              <div className="min-h-0 flex-1 max-h-[30rem] overflow-y-auto pr-2 custom-scrollbar">
                 {(() => {
                   const rows: DistItem[] =
                     distBankFilter && dist.by_bank_subject?.[distBankFilter]
@@ -1010,16 +1184,16 @@ export default function SuperAdminDashboard() {
                       : dist.by_subject;
                   const rowTotal = rows.reduce((acc, s) => acc + s.count, 0);
                   return (
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       {rows.map((s) => (
                         <div key={s.name} className="flex items-center gap-2 text-sm">
                           <div className="flex-1 min-w-0">
-                            <div className="flex justify-between items-center mb-0.5">
-                              <span className="font-medium text-slate-700 dark:text-slate-300 truncate">{s.name}</span>
-                              <span className="text-xs text-slate-400 ml-2 shrink-0">{s.count}</span>
+                            <div className="mb-1 flex items-center justify-between">
+                              <span className="truncate font-medium text-[var(--mc-text-high)]">{s.name}</span>
+                              <McNum value={s.count} className="ml-2 shrink-0 font-mono text-xs text-[var(--mc-text-muted)]" />
                             </div>
-                            <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                              <div className="h-full bg-indigo-400 dark:bg-indigo-500 rounded-full" style={{ width: `${rowTotal > 0 ? (s.count / rowTotal) * 100 : 0}%` }} />
+                            <div className="h-1.5 overflow-hidden rounded-full" style={{ background: 'rgb(var(--mc-wash-rgb) / 0.06)' }}>
+                              <McBar pct={rowTotal > 0 ? (s.count / rowTotal) * 100 : 0} color={MC.indigo} />
                             </div>
                           </div>
                         </div>
@@ -1027,397 +1201,346 @@ export default function SuperAdminDashboard() {
                     </div>
                   );
                 })()}
-              </CardContent>
-            </ElevatedCard>
+              </div>
+            </McCard>
 
             {/* Dificuldade + Anos */}
             <div className="space-y-4">
-              <ElevatedCard accentColor="#8B5CF6">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-bold text-slate-500 uppercase">Dificuldade</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex gap-2 flex-wrap">
-                    {dist.by_difficulty.map((d) => (
-                      <div key={d.name} className="flex-1 bg-slate-50 dark:bg-slate-800 p-3 rounded text-center border border-slate-100 dark:border-slate-800">
-                        <div className="text-2xl font-bold text-slate-800 dark:text-slate-200">{d.count}</div>
-                        <div className="text-xs text-slate-500 font-bold uppercase mt-1">{d.name}</div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </ElevatedCard>
+              <McCard accent="rose" padding="p-4">
+                <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-wide text-[var(--mc-text-secondary)]">Dificuldade</p>
+                <div className="flex flex-wrap gap-2">
+                  {dist.by_difficulty.map((d) => (
+                    <div key={d.name} className="flex-1 rounded-lg p-3 text-center" style={{ background: 'rgb(var(--mc-wash-rgb) / 0.04)', border: `1px solid ${MC.border}` }}>
+                      <McNum value={d.count} className="font-mono text-2xl font-bold tabular-nums text-[var(--mc-text-primary)]" />
+                      <div className="mt-1 text-[10.5px] font-bold uppercase text-[var(--mc-text-muted)]">{d.name}</div>
+                    </div>
+                  ))}
+                </div>
+              </McCard>
 
-              <ElevatedCard accentColor="#3B82F6" className="overflow-hidden">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-bold text-slate-500 uppercase">Top 5 Anos</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    {dist.by_year.slice(0, 5).map((y) => (
-                      <div key={y.name} className="flex items-center gap-3">
-                        <span className="text-sm font-bold w-12 text-slate-600 dark:text-slate-400">{y.name}</span>
-                        <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                          <div className="h-full bg-indigo-500" style={{ width: `${(y.count / dist.total) * 100}%` }} />
+              <McCard accent="teal" padding="p-4">
+                <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-wide text-[var(--mc-text-secondary)]">Top 5 Anos</p>
+                <div className="space-y-2.5">
+                  {dist.by_year.slice(0, 5).map((y) => (
+                    <div key={y.name} className="flex items-center gap-3">
+                      <span className="w-12 font-mono text-sm font-bold text-[var(--mc-text-secondary)]">{y.name}</span>
+                      <div className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: 'rgb(var(--mc-wash-rgb) / 0.06)' }}>
+                        <McBar pct={(y.count / dist.total) * 100} color={MC.teal} />
+                      </div>
+                      <McNum value={y.count} className="w-8 text-right font-mono text-xs text-[var(--mc-text-muted)]" />
+                    </div>
+                  ))}
+                </div>
+              </McCard>
+
+              {/* Principais Temas — dado que já existia na API (by_topic,
+                 agrupado por discipline) e nunca tinha sido exibido; a
+                 relação com "Por Matéria" é direta: aqui é o recorte fino
+                 dentro de cada matéria (ex: "Funções" dentro de Matemática). */}
+              {dist.by_topic?.length > 0 && (
+                <McCard accent="violet" padding="p-4">
+                  <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-wide text-[var(--mc-text-secondary)]">Principais Temas</p>
+                  <div className="space-y-2.5">
+                    {dist.by_topic.slice(0, 6).map((t) => (
+                      <div key={t.name} className="flex items-center gap-3">
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--mc-text-high)]">{t.name}</span>
+                        <div className="h-2 w-16 shrink-0 overflow-hidden rounded-full" style={{ background: 'rgb(var(--mc-wash-rgb) / 0.06)' }}>
+                          <McBar pct={(t.count / dist.by_topic[0].count) * 100} color={MC.violet} />
                         </div>
-                        <span className="text-xs text-slate-400 w-8 text-right">{y.count}</span>
+                        <McNum value={t.count} className="w-10 shrink-0 text-right font-mono text-xs text-[var(--mc-text-muted)]" />
                       </div>
                     ))}
                   </div>
-                </CardContent>
-              </ElevatedCard>
+                </McCard>
+              )}
             </div>
 
             {/* Por Banca */}
-            <ElevatedCard accentColor="#0EA5E9">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-bold text-slate-500 uppercase">Por Banca</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {(() => {
-                  const banks: DistItem[] = dist.by_bank ?? [];
-                  const bankTotal = banks.reduce((acc, b) => acc + b.count, 0);
-                  const BANK_COLORS: Record<string, string> = {
-                    ENEM: 'bg-blue-500',
-                    UFU:  'bg-violet-500',
-                    UEG:  'bg-emerald-500',
-                  };
-                  return (
-                    <div className="space-y-4">
-                      {/* Stacked bar */}
-                      <div className="flex h-3 rounded-full overflow-hidden gap-0.5">
-                        {banks.map((b) => (
-                          <div
-                            key={b.name}
-                            className={`${BANK_COLORS[b.name] ?? 'bg-slate-400'} transition-all`}
-                            style={{ width: `${(b.count / bankTotal) * 100}%` }}
-                            title={`${b.name}: ${b.count}`}
-                          />
-                        ))}
-                      </div>
-                      {/* Legenda */}
-                      <div className="space-y-4">
-                        {banks.map((b) => {
-                          const pct = bankTotal > 0 ? (b.count / bankTotal) * 100 : 0;
-                          const pctLabel = pct.toFixed(1);
-                          return (
-                            <div key={b.name} className="space-y-1.5">
-                              <div className="flex justify-between items-baseline">
-                                <div className="flex items-center gap-2">
-                                  <span className={`inline-block w-2.5 h-2.5 rounded-full shrink-0 ${BANK_COLORS[b.name] ?? 'bg-slate-400'}`} />
-                                  <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">{b.name}</span>
-                                </div>
-                                <div className="flex items-baseline gap-1.5">
-                                  <span className="text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100">{pctLabel}%</span>
-                                  <span className="text-xs text-slate-400 tabular-nums">({b.count.toLocaleString('pt-BR')})</span>
-                                </div>
+            <McCard accent="amber" padding="p-4">
+              <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-wide text-[var(--mc-text-secondary)]">Por Banca</p>
+              {(() => {
+                const banks: DistItem[] = dist.by_bank ?? [];
+                const bankTotal = banks.reduce((acc, b) => acc + b.count, 0);
+                // Uma cor própria por banca — nada de cair num cinza apagado
+                // de "não mapeado" pra toda banca fora do trio ENEM/UFU/UEG.
+                const BANK_COLORS: Record<string, string> = {
+                  ENEM:       MC.indigo,
+                  UFG:        MC.teal,
+                  UFU:        MC.violet,
+                  UEG:        MC.amber,
+                  UEMG:       MC.emerald,
+                  UNESP:      MC.rose,
+                  STUDYTRACK: '#0EA5E9',
+                  PMMG:       '#DB2777',
+                };
+                return (
+                  <div className="space-y-4">
+                    {/* Stacked bar */}
+                    <div className="flex h-3 gap-0.5 overflow-hidden rounded-full">
+                      {banks.map((b) => (
+                        <McBar
+                          key={b.name}
+                          pct={(b.count / bankTotal) * 100}
+                          color={BANK_COLORS[b.name] ?? 'var(--mc-text-faint)'}
+                          title={`${b.name}: ${b.count}`}
+                        />
+                      ))}
+                    </div>
+                    {/* Legenda */}
+                    <div className="space-y-3.5">
+                      {banks.map((b) => {
+                        const pct = bankTotal > 0 ? (b.count / bankTotal) * 100 : 0;
+                        const hex = BANK_COLORS[b.name] ?? 'var(--mc-text-faint)';
+                        return (
+                          <div key={b.name} className="space-y-1.5">
+                            <div className="flex items-baseline justify-between">
+                              <div className="flex items-center gap-2">
+                                <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: hex }} />
+                                <span className="text-sm font-semibold text-[var(--mc-text-high)]">{b.name}</span>
                               </div>
-                              <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                                <div className={`h-full ${BANK_COLORS[b.name] ?? 'bg-slate-400'} rounded-full transition-all`} style={{ width: `${pctLabel}%` }} />
+                              <div className="flex items-baseline gap-1.5">
+                                <McNum value={pct} decimals={1} format={(n) => `${n.toFixed(1)}%`} className="font-mono text-lg font-bold tabular-nums text-[var(--mc-text-primary)]" />
+                                <McNum value={b.count} format={(n) => `(${n.toLocaleString('pt-BR')})`} className="font-mono text-xs tabular-nums text-[var(--mc-text-muted)]" />
                               </div>
                             </div>
-                          );
-                        })}
-                      </div>
-                      <p className="text-xs text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
-                        {bankTotal.toLocaleString('pt-BR')} questões com banca definida
-                        {dist.total - bankTotal > 0 && ` · ${dist.total - bankTotal} sem banca`}
-                      </p>
+                            <div className="h-2 overflow-hidden rounded-full" style={{ background: 'rgb(var(--mc-wash-rgb) / 0.06)' }}>
+                              <McBar pct={pct} color={hex} />
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                  );
-                })()}
-              </CardContent>
-            </ElevatedCard>
+
+                    {/* Vestibular x Concurso — classificação por banca (ver
+                       BANK_EXAM_TYPE), já que a tabela de questões não tem
+                       essa coluna direto. */}
+                    {(() => {
+                      const vestibularCount = banks.filter((b) => BANK_EXAM_TYPE[b.name] === 'vestibular').reduce((s, b) => s + b.count, 0);
+                      const concursoCount = banks.filter((b) => BANK_EXAM_TYPE[b.name] === 'concurso').reduce((s, b) => s + b.count, 0);
+                      const outrosCount = bankTotal - vestibularCount - concursoCount;
+                      // Cores de propósito diferentes das de BANK_COLORS acima
+                      // (teal/indigo/amber já identificam bancas específicas
+                      // nesse mesmo card — reusar confundiria as duas escalas).
+                      const segments = [
+                        { label: 'Vestibular', count: vestibularCount, hex: MC.violet },
+                        { label: 'Concurso', count: concursoCount, hex: MC.rose },
+                        ...(outrosCount > 0 ? [{ label: 'Outras', count: outrosCount, hex: 'var(--mc-text-faint)' }] : []),
+                      ];
+                      return (
+                        <div className="space-y-2 border-t pt-3" style={{ borderColor: MC.border }}>
+                          <p className="font-mono text-[10.5px] font-bold uppercase tracking-wide text-[var(--mc-text-secondary)]">Vestibular x Concurso</p>
+                          <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
+                            {segments.map((s) => (
+                              <McBar key={s.label} pct={bankTotal > 0 ? (s.count / bankTotal) * 100 : 0} color={s.hex} title={`${s.label}: ${s.count}`} />
+                            ))}
+                          </div>
+                          <div className="flex flex-wrap gap-x-4 gap-y-1">
+                            {segments.map((s) => (
+                              <div key={s.label} className="flex items-center gap-1.5 text-xs">
+                                <span className="inline-block h-2 w-2 rounded-full" style={{ background: s.hex }} />
+                                <span className="text-[var(--mc-text-secondary)]">{s.label}</span>
+                                <McNum value={s.count} className="font-mono font-bold text-[var(--mc-text-high)]" />
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    <p className="border-t pt-2 font-mono text-[11px] text-[var(--mc-text-muted)]" style={{ borderColor: MC.border }}>
+                      {bankTotal.toLocaleString('pt-BR')} questões com banca definida
+                      {dist.total - bankTotal > 0 && ` · ${dist.total - bankTotal} sem banca`}
+                    </p>
+                  </div>
+                );
+              })()}
+            </McCard>
           </div>
         </div>
       )}
 
-      {/* ── Infra + IA (compacto) ──────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div className="relative overflow-hidden rounded-[20px] bg-slate-900 text-slate-50 partner-elevated-card partner-elevated-card-hover">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px]" style={{ background: 'linear-gradient(90deg, #22D3EE, color-mix(in srgb, #22D3EE 40%, white))' }} />
-          <div className="p-6">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="font-bold text-lg flex items-center gap-2">
-                <Database className="w-5 h-5 text-cyan-400" /> Database
-              </h3>
-              <span className="text-xs text-cyan-200 bg-cyan-900/50 px-2 py-1 rounded">Free Tier</span>
-            </div>
-            <div className="flex justify-between items-end mb-2">
-              <span className="text-2xl font-bold text-cyan-400">{dbSizeMB} MB</span>
-              <span className="text-sm text-slate-400">/ 500 MB</span>
-            </div>
-            <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden mb-2">
-              <div className={`h-full transition-all ${dbUsagePercent > 90 ? 'bg-red-500' : 'bg-cyan-500'}`} style={{ width: `${Math.min(dbUsagePercent, 100)}%` }} />
-            </div>
-            <p className="text-xs text-slate-500 text-right">{dbUsagePercent.toFixed(1)}% utilizado</p>
-          </div>
-        </div>
-
-        <ElevatedCard accentColor="#9333EA">
-          <CardContent className="p-6">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="font-bold text-lg flex items-center gap-2">
-                <Brain className="w-5 h-5 text-purple-600" /> Consumo de IA (30d)
-              </h3>
-              <Calculator className="w-5 h-5 text-slate-300" />
-            </div>
-            <div className="flex justify-between items-end border-b border-slate-200 dark:border-slate-700 pb-3 mb-3">
-              <div>
-                <p className="text-xs font-bold uppercase text-slate-400">Tokens</p>
-                <p className="text-2xl font-mono font-bold text-slate-800 dark:text-slate-200">
-                  {financial?.ai_total_tokens ? financial.ai_total_tokens.toLocaleString('pt-BR') : 0}
-                </p>
-              </div>
-            </div>
-            <div>
-              <p className="text-xs font-bold uppercase text-slate-400">Custo Estimado</p>
-              <p className="text-2xl font-bold text-purple-700">R$ {financial?.ai_cost_brl || "0.00"}</p>
-            </div>
-          </CardContent>
-        </ElevatedCard>
-
-        <AIUsageRecentCard />
-      </div>
 
       {/* ── Modal Configurações da Org ────────────────────────────────────── */}
       {orgSettingsModal.open && orgSettingsModal.org && (() => {
         const org = orgSettingsModal.org;
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-            <div className="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 max-h-[92vh] overflow-y-auto">
-              {/* Header */}
-              <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-zinc-800">
-                <div className="flex items-center gap-3">
-                  {settingsForm.logo_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- logo_url é uma URL externa arbitrária colada pelo admin, fora dos remotePatterns do next/image
-                    <img src={settingsForm.logo_url} alt="" className="w-9 h-9 rounded-lg object-contain border border-slate-100 dark:border-zinc-700 bg-white" />
-                  ) : (
-                    <div className="w-9 h-9 rounded-lg flex items-center justify-center text-white text-sm font-bold" style={{ backgroundColor: settingsForm.brand_primary }}>
-                      {settingsForm.name[0] ?? '?'}
-                    </div>
-                  )}
+          <McModal onClose={() => setOrgSettingsModal({ open: false, org: null })} widthClass="max-w-2xl">
+            <McModalHeader
+              title={org.name}
+              subtitle="Configurações da instituição"
+              tone="indigo"
+              onClose={() => setOrgSettingsModal({ open: false, org: null })}
+            />
+
+            <div className="space-y-6 p-6">
+              {/* Informações Básicas */}
+              <section>
+                <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-widest text-[var(--mc-text-muted)]">Informações Básicas</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <McLabel>Nome</McLabel>
+                    <McInput value={settingsForm.name} onChange={e => setSettingsForm(f => ({ ...f, name: e.target.value }))} />
+                  </div>
                   <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">{org.name}</p>
-                    <p className="text-xs text-slate-400">Configurações da Instituição</p>
+                    <McLabel>Slug</McLabel>
+                    <McInput value={settingsForm.slug} onChange={e => setSettingsForm(f => ({ ...f, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') }))} />
+                  </div>
+                  <div>
+                    <McLabel>Plano</McLabel>
+                    <McSelect value={settingsForm.plan_tier} onChange={e => setSettingsForm(f => ({ ...f, plan_tier: e.target.value }))}>
+                      <option value="b2b_basic">Basic</option>
+                      <option value="b2b_pro">Pro</option>
+                      <option value="b2b_enterprise">Enterprise</option>
+                    </McSelect>
+                  </div>
+                  <div>
+                    <McLabel>Máx. Alunos</McLabel>
+                    <McInput type="number" value={settingsForm.max_students} onChange={e => setSettingsForm(f => ({ ...f, max_students: Number(e.target.value) }))} />
+                  </div>
+                  <div>
+                    <McLabel>Email de Contato</McLabel>
+                    <McInput value={settingsForm.contact_email} onChange={e => setSettingsForm(f => ({ ...f, contact_email: e.target.value }))} placeholder="contato@escola.com" />
+                  </div>
+                  <div>
+                    <McLabel>Mensalidade (R$)</McLabel>
+                    <McInput
+                      type="number"
+                      value={settingsForm.monthly_value}
+                      onChange={e => setSettingsForm(f => ({ ...f, monthly_value: e.target.value }))}
+                      placeholder="0"
+                      disabled={!settingsForm.billing_enabled}
+                      className="disabled:cursor-not-allowed disabled:opacity-40"
+                    />
+                  </div>
+                  <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+                    <label className="flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3" style={{ borderColor: MC.border, background: 'rgb(var(--mc-wash-rgb) / 0.03)' }}>
+                      <McToggle on={settingsForm.billing_enabled} onToggle={() => setSettingsForm(f => ({ ...f, billing_enabled: !f.billing_enabled }))} />
+                      <div>
+                        <p className="text-xs font-semibold text-[var(--mc-text-primary)]">Faturar?</p>
+                        <p className="text-[11px] text-[var(--mc-text-muted)]">Quando desativado, a mensalidade não é cobrada e some do card desta instituição.</p>
+                      </div>
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3" style={{ borderColor: MC.border, background: 'rgb(var(--mc-wash-rgb) / 0.03)' }}>
+                      <McToggle on={settingsForm.is_active} onToggle={() => setSettingsForm(f => ({ ...f, is_active: !f.is_active }))} />
+                      <div>
+                        <p className="text-xs font-semibold text-[var(--mc-text-primary)]">Cliente Ativo?</p>
+                        <p className="text-[11px] text-[var(--mc-text-muted)]">Quando desativado, a instituição sai dos KPIs agregados e passa para a seção &quot;Não ativos/DEMO&quot; abaixo.</p>
+                      </div>
+                    </label>
                   </div>
                 </div>
-                <button onClick={() => setOrgSettingsModal({ open: false, org: null })} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+              </section>
 
-              <div className="p-6 space-y-6">
-                {/* Informações Básicas */}
+              {/* Founder */}
+              {org.founder && (
                 <section>
-                  <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-3">Informações Básicas</p>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="sm:col-span-2">
-                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Nome</label>
-                      <input
-                        value={settingsForm.name}
-                        onChange={e => setSettingsForm(f => ({ ...f, name: e.target.value }))}
-                        className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-400"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Slug</label>
-                      <input
-                        value={settingsForm.slug}
-                        onChange={e => setSettingsForm(f => ({ ...f, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') }))}
-                        className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-400"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Plano</label>
-                      <select
-                        value={settingsForm.plan_tier}
-                        onChange={e => setSettingsForm(f => ({ ...f, plan_tier: e.target.value }))}
-                        className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-400"
-                      >
-                        <option value="b2b_basic">Basic</option>
-                        <option value="b2b_pro">Pro</option>
-                        <option value="b2b_enterprise">Enterprise</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Máx. Alunos</label>
-                      <input
-                        type="number"
-                        value={settingsForm.max_students}
-                        onChange={e => setSettingsForm(f => ({ ...f, max_students: Number(e.target.value) }))}
-                        className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-400"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Email de Contato</label>
-                      <input
-                        value={settingsForm.contact_email}
-                        onChange={e => setSettingsForm(f => ({ ...f, contact_email: e.target.value }))}
-                        placeholder="contato@escola.com"
-                        className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-400"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Mensalidade (R$)</label>
-                      <input
-                        type="number"
-                        value={settingsForm.monthly_value}
-                        onChange={e => setSettingsForm(f => ({ ...f, monthly_value: e.target.value }))}
-                        placeholder="0"
-                        disabled={!settingsForm.billing_enabled}
-                        className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-400 disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-slate-50 dark:disabled:bg-zinc-800"
-                      />
-                    </div>
-                    <div className="sm:col-span-2 grid gap-3 sm:grid-cols-2">
-                      <label className="flex items-center gap-3 rounded-xl border border-slate-100 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/50 px-4 py-3 cursor-pointer">
-                        <div
-                          onClick={() => setSettingsForm(f => ({ ...f, billing_enabled: !f.billing_enabled }))}
-                          className={`w-9 h-5 rounded-full relative transition-colors cursor-pointer shrink-0 ${settingsForm.billing_enabled ? 'bg-indigo-500' : 'bg-slate-300 dark:bg-zinc-600'}`}
-                        >
-                          <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${settingsForm.billing_enabled ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
-                        </div>
-                        <div>
-                          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Faturar?</p>
-                          <p className="text-[11px] text-slate-400">Quando desativado, a mensalidade não é cobrada e some do card desta instituição.</p>
-                        </div>
-                      </label>
-                      <label className="flex items-center gap-3 rounded-xl border border-slate-100 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/50 px-4 py-3 cursor-pointer">
-                        <div
-                          onClick={() => setSettingsForm(f => ({ ...f, is_active: !f.is_active }))}
-                          className={`w-9 h-5 rounded-full relative transition-colors cursor-pointer shrink-0 ${settingsForm.is_active ? 'bg-indigo-500' : 'bg-slate-300 dark:bg-zinc-600'}`}
-                        >
-                          <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${settingsForm.is_active ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
-                        </div>
-                        <div>
-                          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Cliente Ativo?</p>
-                          <p className="text-[11px] text-slate-400">Quando desativado, a instituição sai dos KPIs agregados e passa para a seção &quot;Não ativos/DEMO&quot; abaixo.</p>
-                        </div>
-                      </label>
+                  <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-widest text-[var(--mc-text-muted)]">Founder</p>
+                  <div className="flex items-center gap-3 rounded-xl border px-4 py-3" style={{ borderColor: MC.border, background: 'rgb(var(--mc-wash-rgb) / 0.03)' }}>
+                    {org.founder.avatar_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- avatar_url pode vir de fora do Supabase Storage (ex: provider OAuth), fora dos remotePatterns do next/image
+                      <img src={org.founder.avatar_url} alt="" className="h-9 w-9 rounded-full border object-cover" style={{ borderColor: MC.border }} />
+                    ) : (
+                      <div className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold" style={{ background: 'rgba(99,102,241,0.18)', color: MC.indigo }}>
+                        {(org.founder.full_name ?? org.founder.email ?? '?')[0].toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[var(--mc-text-primary)]">{org.founder.full_name ?? '—'}</p>
+                      <p className="truncate text-xs text-[var(--mc-text-muted)]">{org.founder.email ?? '—'}</p>
                     </div>
                   </div>
                 </section>
+              )}
 
-                {/* Founder */}
-                {org.founder && (
-                  <section>
-                    <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-3">Founder</p>
-                    <div className="flex items-center gap-3 rounded-xl border border-slate-100 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/50 px-4 py-3">
-                      {org.founder.avatar_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- avatar_url pode vir de fora do Supabase Storage (ex: provider OAuth), fora dos remotePatterns do next/image
-                        <img src={org.founder.avatar_url} alt="" className="w-9 h-9 rounded-full object-cover border border-slate-200 dark:border-zinc-600" />
-                      ) : (
-                        <div className="w-9 h-9 rounded-full bg-indigo-100 dark:bg-indigo-900/40 flex items-center justify-center text-indigo-600 font-bold text-sm">
-                          {(org.founder.full_name ?? org.founder.email ?? '?')[0].toUpperCase()}
+              {/* Marca */}
+              <section>
+                <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-widest text-[var(--mc-text-muted)]">Marca</p>
+                <div className="space-y-3">
+                  <div>
+                    <McLabel>URL do Logo</McLabel>
+                    <McInput value={settingsForm.logo_url} onChange={e => setSettingsForm(f => ({ ...f, logo_url: e.target.value }))} placeholder="https://..." />
+                  </div>
+                  <div>
+                    <McLabel>Cores da Marca</McLabel>
+                    <div className="flex gap-3">
+                      {([
+                        ['brand_primary',   'Primária'  ] as const,
+                        ['brand_secondary', 'Secundária'] as const,
+                        ['brand_accent',    'Acento'    ] as const,
+                      ]).map(([key, label]) => (
+                        <div key={key} className="flex-1">
+                          <label className="mb-1 block text-[10px] font-semibold text-[var(--mc-text-muted)]">{label}</label>
+                          <input
+                            type="color"
+                            value={settingsForm[key]}
+                            onChange={e => setSettingsForm(f => ({ ...f, [key]: e.target.value }))}
+                            className="h-9 w-full cursor-pointer rounded-xl border"
+                            style={{ borderColor: MC.border }}
+                          />
+                          <p className="mt-1 text-center font-mono text-[10px] text-[var(--mc-text-muted)]">{settingsForm[key]}</p>
                         </div>
-                      )}
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">{org.founder.full_name ?? '—'}</p>
-                        <p className="text-xs text-slate-400 truncate">{org.founder.email ?? '—'}</p>
-                      </div>
+                      ))}
                     </div>
-                  </section>
-                )}
-
-                {/* Marca */}
-                <section>
-                  <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-3">Marca</p>
-                  <div className="space-y-3">
-                    <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">URL do Logo</label>
-                      <input
-                        value={settingsForm.logo_url}
-                        onChange={e => setSettingsForm(f => ({ ...f, logo_url: e.target.value }))}
-                        placeholder="https://..."
-                        className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-400"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-2">Cores da Marca</label>
-                      <div className="flex gap-3">
-                        {([
-                          ['brand_primary',   'Primária'  ] as const,
-                          ['brand_secondary', 'Secundária'] as const,
-                          ['brand_accent',    'Acento'    ] as const,
-                        ]).map(([key, label]) => (
-                          <div key={key} className="flex-1">
-                            <label className="block text-[10px] font-semibold text-slate-400 mb-1">{label}</label>
-                            <div className="relative">
-                              <input
-                                type="color"
-                                value={settingsForm[key]}
-                                onChange={e => setSettingsForm(f => ({ ...f, [key]: e.target.value }))}
-                                className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 cursor-pointer"
-                              />
-                            </div>
-                            <p className="text-[10px] text-slate-400 mt-1 text-center font-mono">{settingsForm[key]}</p>
-                          </div>
-                        ))}
-                      </div>
-                      {/* Color preview strip */}
-                      <div className="mt-2 h-3 rounded-full overflow-hidden flex gap-0.5">
-                        <div className="flex-1 rounded-l-full" style={{ backgroundColor: settingsForm.brand_primary }} />
-                        <div className="flex-1" style={{ backgroundColor: settingsForm.brand_secondary }} />
-                        <div className="flex-1 rounded-r-full" style={{ backgroundColor: settingsForm.brand_accent }} />
-                      </div>
+                    {/* Color preview strip */}
+                    <div className="mt-2 flex h-3 gap-0.5 overflow-hidden rounded-full">
+                      <div className="flex-1 rounded-l-full" style={{ backgroundColor: settingsForm.brand_primary }} />
+                      <div className="flex-1" style={{ backgroundColor: settingsForm.brand_secondary }} />
+                      <div className="flex-1 rounded-r-full" style={{ backgroundColor: settingsForm.brand_accent }} />
                     </div>
                   </div>
-                </section>
+                </div>
+              </section>
 
-              </div>
-
-              {/* Configurar Módulos */}
-              <div className="px-6 pb-2">
-                <button
-                  onClick={() => { setOrgSettingsModal({ open: false, org: null }); openModules(org); }}
-                  className="w-full flex items-center justify-between gap-3 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 px-4 py-3 hover:bg-indigo-100 dark:hover:bg-indigo-950/70 transition-colors group"
-                >
-                  <div className="flex items-center gap-3">
-                    <Puzzle className="w-5 h-5 text-indigo-500 shrink-0" />
-                    <div className="text-left">
-                      <p className="text-sm font-semibold text-indigo-700 dark:text-indigo-300">Configurar Módulos</p>
-                      <p className="text-xs text-indigo-500/70 dark:text-indigo-400/60">Habilitar ou desabilitar funcionalidades para esta instituição</p>
-                    </div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-indigo-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
-                </button>
-              </div>
-
-              {/* Zona de perigo */}
-              <div className="px-6 pb-2">
-                <button
-                  onClick={() => openDeleteOrg(org)}
-                  className="w-full flex items-center justify-between gap-3 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/20 px-4 py-3 hover:bg-red-100 dark:hover:bg-red-950/40 transition-colors group"
-                >
-                  <div className="flex items-center gap-3">
-                    <Trash2 className="w-5 h-5 text-red-500 shrink-0" />
-                    <div className="text-left">
-                      <p className="text-sm font-semibold text-red-700 dark:text-red-300">Excluir organização</p>
-                      <p className="text-xs text-red-500/70 dark:text-red-400/60">Remove a instituição e todos os dados vinculados — ação irreversível</p>
-                    </div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-red-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
-                </button>
-              </div>
-
-              {/* Footer */}
-              <div className="flex justify-end gap-2 px-6 py-4 border-t border-slate-100 dark:border-zinc-800">
-                <button
-                  onClick={() => setOrgSettingsModal({ open: false, org: null })}
-                  className="px-4 py-2 text-sm text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-white"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={handleSaveSettings}
-                  disabled={savingSettings || !settingsForm.name.trim() || !settingsForm.slug.trim()}
-                  className="px-5 py-2 text-sm font-semibold text-white rounded-xl bg-gradient-to-r from-violet-500 to-indigo-600 hover:from-violet-600 hover:to-indigo-700 disabled:opacity-50 transition-all"
-                >
-                  {savingSettings ? 'Salvando...' : 'Salvar Alterações'}
-                </button>
-              </div>
             </div>
-          </div>
+
+            {/* Configurar Módulos */}
+            <div className="px-6 pb-2">
+              <button
+                onClick={() => { setOrgSettingsModal({ open: false, org: null }); openModules(org); }}
+                className="group flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors hover:bg-[rgb(var(--mc-wash-rgb)/0.04)]"
+                style={{ borderColor: 'rgba(99,102,241,0.3)', background: 'rgba(99,102,241,0.07)' }}
+              >
+                <div className="flex items-center gap-3">
+                  <Puzzle className="h-5 w-5 shrink-0" style={{ color: MC.indigo }} />
+                  <div className="text-left">
+                    <p className="text-sm font-semibold" style={{ color: 'var(--mc-indigo)' }}>Configurar Módulos</p>
+                    <p className="text-xs text-[var(--mc-text-secondary)]">Habilitar ou desabilitar funcionalidades para esta instituição</p>
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" style={{ color: MC.indigo }} />
+              </button>
+            </div>
+
+            {/* Zona de perigo */}
+            <div className="px-6 pb-2">
+              <button
+                onClick={() => openDeleteOrg(org)}
+                className="group flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors hover:bg-[rgb(var(--mc-wash-rgb)/0.04)]"
+                style={{ borderColor: 'rgba(251,94,121,0.3)', background: 'rgba(251,94,121,0.07)' }}
+              >
+                <div className="flex items-center gap-3">
+                  <Trash2 className="h-5 w-5 shrink-0" style={{ color: MC.rose }} />
+                  <div className="text-left">
+                    <p className="text-sm font-semibold" style={{ color: 'var(--mc-rose)' }}>Excluir organização</p>
+                    <p className="text-xs text-[var(--mc-text-secondary)]">Remove a instituição e todos os dados vinculados — ação irreversível</p>
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" style={{ color: MC.rose }} />
+              </button>
+            </div>
+
+            <McModalFooter>
+              <button
+                onClick={() => setOrgSettingsModal({ open: false, org: null })}
+                className="px-4 py-2 text-sm text-[var(--mc-text-secondary)] hover:text-[var(--mc-text-primary)]"
+              >
+                Cancelar
+              </button>
+              <McButton variant="primary" onClick={handleSaveSettings} disabled={savingSettings || !settingsForm.name.trim() || !settingsForm.slug.trim()}>
+                {savingSettings ? 'Salvando...' : 'Salvar Alterações'}
+              </McButton>
+            </McModalFooter>
+          </McModal>
         );
       })()}
 
@@ -1426,109 +1549,77 @@ export default function SuperAdminDashboard() {
         const org = createUserModal.org;
         const isFounder = createUserForm.role === 'founder';
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-            <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900">
-              {/* Header */}
-              <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-zinc-800">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
-                    <UserPlus className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">Criar usuário</p>
-                    <p className="text-xs text-slate-400">Vinculado a {org.name}</p>
-                  </div>
-                </div>
-                <button onClick={() => setCreateUserModal({ open: false, org: null })} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
-                  <X className="w-4 h-4" />
-                </button>
+          <McModal onClose={() => setCreateUserModal({ open: false, org: null })} widthClass="max-w-md">
+            <McModalHeader title="Criar usuário" subtitle={`Vinculado a ${org.name}`} icon={UserPlus} tone="indigo" onClose={() => setCreateUserModal({ open: false, org: null })} />
+
+            <div className="space-y-4 p-6">
+              <div>
+                <McLabel>Tipo de conta</McLabel>
+                <McSelect value={createUserForm.role} onChange={e => setCreateUserForm(f => ({ ...f, role: e.target.value as 'student' | 'founder' }))}>
+                  <option value="student">Aluno</option>
+                  <option value="founder">Gestor (founder)</option>
+                </McSelect>
               </div>
 
-              <div className="p-6 space-y-4">
-                {/* Tipo de conta */}
-                <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Tipo de conta</label>
-                  <select
-                    value={createUserForm.role}
-                    onChange={e => setCreateUserForm(f => ({ ...f, role: e.target.value as 'student' | 'founder' }))}
-                    className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-400"
+              <div>
+                <McLabel>Nome completo</McLabel>
+                <McInput
+                  value={createUserForm.full_name}
+                  onChange={e => setCreateUserForm(f => ({ ...f, full_name: e.target.value }))}
+                  placeholder={isFounder ? 'Ex: Gestor da instituição' : 'Ex: Aluno de teste'}
+                />
+              </div>
+
+              <div>
+                <McLabel>E-mail</McLabel>
+                <McInput
+                  type="email"
+                  value={createUserForm.email}
+                  onChange={e => setCreateUserForm(f => ({ ...f, email: e.target.value.trim() }))}
+                  placeholder="usuario@email.com"
+                />
+              </div>
+
+              <div>
+                <McLabel>Senha</McLabel>
+                <div className="relative">
+                  <McInput
+                    type={createUserShowPassword ? 'text' : 'password'}
+                    value={createUserForm.password}
+                    onChange={e => setCreateUserForm(f => ({ ...f, password: e.target.value }))}
+                    placeholder="Mínimo 8 caracteres"
+                    className="pr-9"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCreateUserShowPassword(v => !v)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--mc-text-muted)] hover:text-[var(--mc-text-high)]"
                   >
-                    <option value="student">Aluno</option>
-                    <option value="founder">Gestor (founder)</option>
-                  </select>
+                    {createUserShowPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
                 </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Nome completo</label>
-                  <input
-                    value={createUserForm.full_name}
-                    onChange={e => setCreateUserForm(f => ({ ...f, full_name: e.target.value }))}
-                    placeholder={isFounder ? 'Ex: Gestor da instituição' : 'Ex: Aluno de teste'}
-                    className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-400"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">E-mail</label>
-                  <input
-                    type="email"
-                    value={createUserForm.email}
-                    onChange={e => setCreateUserForm(f => ({ ...f, email: e.target.value.trim() }))}
-                    placeholder="usuario@email.com"
-                    className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-400"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Senha</label>
-                  <div className="relative">
-                    <input
-                      type={createUserShowPassword ? 'text' : 'password'}
-                      value={createUserForm.password}
-                      onChange={e => setCreateUserForm(f => ({ ...f, password: e.target.value }))}
-                      placeholder="Mínimo 8 caracteres"
-                      className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 pl-3 pr-9 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-400"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setCreateUserShowPassword(v => !v)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-300"
-                    >
-                      {createUserShowPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                </div>
-
-                <p className="text-xs text-slate-400">
-                  A conta já sai vinculada a <strong>{org.name}</strong> (
-                  {isFounder ? 'papel: gestor/founder' : 'papel: aluno'}), com e-mail confirmado — pronta pra login imediato.
-                </p>
               </div>
 
-              {/* Footer */}
-              <div className="flex justify-end gap-2 px-6 py-4 border-t border-slate-100 dark:border-zinc-800">
-                <button
-                  onClick={() => setCreateUserModal({ open: false, org: null })}
-                  className="px-4 py-2 text-sm text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-white"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={handleCreateUser}
-                  disabled={
-                    creatingUser ||
-                    !createUserForm.full_name.trim() ||
-                    !createUserForm.email.trim() ||
-                    createUserForm.password.length < 8
-                  }
-                  className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white rounded-xl bg-gradient-to-r from-violet-500 to-indigo-600 hover:from-violet-600 hover:to-indigo-700 disabled:opacity-50 transition-all"
-                >
-                  {creatingUser && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  {creatingUser ? 'Criando...' : 'Criar usuário'}
-                </button>
-              </div>
+              <p className="text-xs text-[var(--mc-text-muted)]">
+                A conta já sai vinculada a <strong className="text-[var(--mc-text-secondary)]">{org.name}</strong> (
+                {isFounder ? 'papel: gestor/founder' : 'papel: aluno'}), com e-mail confirmado — pronta pra login imediato.
+              </p>
             </div>
-          </div>
+
+            <McModalFooter>
+              <button onClick={() => setCreateUserModal({ open: false, org: null })} className="px-4 py-2 text-sm text-[var(--mc-text-secondary)] hover:text-[var(--mc-text-primary)]">
+                Cancelar
+              </button>
+              <McButton
+                variant="primary"
+                onClick={handleCreateUser}
+                disabled={creatingUser || !createUserForm.full_name.trim() || !createUserForm.email.trim() || createUserForm.password.length < 8}
+              >
+                {creatingUser && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {creatingUser ? 'Criando...' : 'Criar usuário'}
+              </McButton>
+            </McModalFooter>
+          </McModal>
         );
       })()}
 
@@ -1537,52 +1628,46 @@ export default function SuperAdminDashboard() {
         const dOrg = deleteOrgModal.org;
         const confirmed = deleteConfirmName.trim() === dOrg.name;
         return (
-          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
-            <div className="w-full max-w-md rounded-2xl border border-red-200 dark:border-red-900/50 bg-white dark:bg-zinc-900">
-              <div className="flex items-start gap-3 px-6 pt-6">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-950/40">
-                  <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
-                </div>
-                <div>
-                  <p className="text-base font-bold text-slate-900 dark:text-white">Excluir {dOrg.name}?</p>
-                  <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">
-                    Isso apaga a organização e <strong>todos</strong> os dados vinculados no banco — alunos, respostas, redações,
-                    histórico de WhatsApp, gamificação, planos e leads. Não pode ser desfeito.
-                  </p>
-                </div>
+          <McModal onClose={() => setDeleteOrgModal({ open: false, org: null })} widthClass="max-w-md" accent="rose" z={60}>
+            <div className="flex items-start gap-3 px-6 pt-6">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: 'rgba(251,94,121,0.14)' }}>
+                <AlertTriangle className="h-5 w-5" style={{ color: MC.rose }} />
               </div>
-
-              <div className="px-6 pt-4">
-                <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
-                  Digite <span className="font-mono text-red-600 dark:text-red-400">{dOrg.name}</span> para confirmar
-                </label>
-                <input
-                  autoFocus
-                  value={deleteConfirmName}
-                  onChange={(e) => setDeleteConfirmName(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-red-400"
-                  placeholder={dOrg.name}
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 px-6 py-5">
-                <button
-                  onClick={() => setDeleteOrgModal({ open: false, org: null })}
-                  className="px-4 py-2 text-sm text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-white"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={handleDeleteOrg}
-                  disabled={!confirmed || deletingOrg}
-                  className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  {deletingOrg ? 'Excluindo...' : 'Excluir definitivamente'}
-                </button>
+              <div>
+                <p className="text-base font-bold text-[var(--mc-text-primary)]">Excluir {dOrg.name}?</p>
+                <p className="mt-1 text-sm text-[var(--mc-text-secondary)]">
+                  Isso apaga a organização e <strong className="text-[var(--mc-text-high)]">todos</strong> os dados vinculados no banco — alunos, respostas, redações,
+                  histórico de WhatsApp, gamificação, planos e leads. Não pode ser desfeito.
+                </p>
               </div>
             </div>
-          </div>
+
+            <div className="px-6 pt-4">
+              <McLabel>
+                Digite <span className="font-mono normal-case" style={{ color: MC.rose }}>{dOrg.name}</span> para confirmar
+              </McLabel>
+              <McInput
+                autoFocus
+                value={deleteConfirmName}
+                onChange={(e) => setDeleteConfirmName(e.target.value)}
+                placeholder={dOrg.name}
+                className="h-10 focus:border-[var(--mc-rose)]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 px-6 py-5">
+              <button
+                onClick={() => setDeleteOrgModal({ open: false, org: null })}
+                className="px-4 py-2 text-sm text-[var(--mc-text-secondary)] hover:text-[var(--mc-text-primary)]"
+              >
+                Cancelar
+              </button>
+              <McButton variant="danger" onClick={handleDeleteOrg} disabled={!confirmed || deletingOrg}>
+                <Trash2 className="h-4 w-4" />
+                {deletingOrg ? 'Excluindo...' : 'Excluir definitivamente'}
+              </McButton>
+            </div>
+          </McModal>
         );
       })()}
 
@@ -1590,274 +1675,195 @@ export default function SuperAdminDashboard() {
       {modulesModal.open && modulesModal.org && (() => {
         const mOrg = modulesModal.org;
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-            <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 max-h-[92vh] overflow-y-auto">
-              {/* Header */}
-              <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-zinc-800">
-                <div className="flex items-center gap-3">
-                  <Puzzle className="w-5 h-5 text-indigo-500" />
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">{mOrg.name}</p>
-                    <p className="text-xs text-slate-400">Configuração de Módulos</p>
-                  </div>
-                </div>
-                <button onClick={() => setModulesModal({ open: false, org: null })} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+          <McModal onClose={() => setModulesModal({ open: false, org: null })} widthClass="max-w-lg">
+            <McModalHeader title={mOrg.name} subtitle="Configuração de Módulos" icon={Puzzle} tone="indigo" onClose={() => setModulesModal({ open: false, org: null })} />
 
-              <div className="p-6 space-y-3">
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Módulos desativados ficam invisíveis na sidebar e inacessíveis por URL para alunos e gestores desta instituição.
+            <div className="space-y-3 p-6">
+              <p className="text-xs text-[var(--mc-text-secondary)]">
+                Módulos desativados ficam invisíveis na sidebar e inacessíveis por URL para alunos e gestores desta instituição.
+              </p>
+
+              <div className="space-y-2 rounded-xl border p-4" style={{ borderColor: MC.border }}>
+                <p className="text-sm font-semibold text-[var(--mc-text-primary)]">Focos da escola</p>
+                <p className="text-xs text-[var(--mc-text-secondary)]">
+                  Definem os tipos de turma que a gestão pode criar. Concurso aqui não liga o módulo de concursos.
                 </p>
-
-                <div className="rounded-xl border border-slate-200 dark:border-zinc-700 p-4 space-y-2">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">Focos da escola</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Definem os tipos de turma que a gestão pode criar. Concurso aqui não liga o módulo de concursos.
-                  </p>
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {(Object.keys(ORG_FOCUS_LABELS) as OrgFocus[]).map((f) => {
-                      const on = focusForm.includes(f);
-                      return (
-                        <button key={f} type="button" aria-pressed={on}
-                          onClick={() => setFocusForm((cur) => (on ? cur.filter((x) => x !== f) : [...cur, f]))}
-                          className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${on ? 'border-indigo-500 bg-indigo-500 text-white' : 'border-slate-300 text-slate-600 dark:border-zinc-600 dark:text-slate-300'}`}>
-                          {ORG_FOCUS_LABELS[f]}
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {(Object.keys(ORG_FOCUS_LABELS) as OrgFocus[]).map((f) => {
+                    const on = focusForm.includes(f);
+                    return (
+                      <button
+                        key={f} type="button" aria-pressed={on}
+                        onClick={() => setFocusForm((cur) => (on ? cur.filter((x) => x !== f) : [...cur, f]))}
+                        className="rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors"
+                        style={on ? { borderColor: MC.indigo, background: MC.indigo, color: MC.onIndigo } : { borderColor: MC.border, color: 'var(--mc-text-secondary)' }}
+                      >
+                        {ORG_FOCUS_LABELS[f]}
+                      </button>
+                    );
+                  })}
                 </div>
+              </div>
 
-                {MODULE_DEFS.map((mod) => {
-                  const enabled = modulesForm[mod.key as keyof typeof modulesForm] as boolean;
-                  const toggle = () => setModulesForm(f => ({ ...f, [mod.key]: !f[mod.key as keyof typeof f] }));
-                  const Icon = mod.icon;
-                  const badge = (
-                    <span className="flex gap-1">
-                      {mod.affectsFounder && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-violet-100 dark:bg-violet-900/40 text-violet-600 dark:text-violet-400">Gestor</span>}
-                      {mod.affectsStudent && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-900/40 text-sky-600 dark:text-sky-400">Aluno</span>}
-                    </span>
-                  );
-                  return (
-                    <div key={mod.key} className={`rounded-xl border transition-colors ${enabled ? 'border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800/50' : 'border-slate-100 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 opacity-70'}`}>
-                      <label className="flex items-center gap-3 px-4 py-3 cursor-pointer">
-                        <Icon className={`w-4 h-4 shrink-0 ${enabled ? 'text-indigo-500' : 'text-slate-400'}`} />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{mod.label}</p>
-                            {badge}
+              {MODULE_DEFS.map((mod) => {
+                const enabled = modulesForm[mod.key as keyof typeof modulesForm] as boolean;
+                const toggle = () => setModulesForm(f => ({ ...f, [mod.key]: !f[mod.key as keyof typeof f] }));
+                const Icon = mod.icon;
+                const badge = (
+                  <span className="flex gap-1">
+                    {mod.affectsFounder && <McBadge tone="indigo" className="normal-case">Gestor</McBadge>}
+                    {mod.affectsStudent && <McBadge tone="teal" className="normal-case">Aluno</McBadge>}
+                  </span>
+                );
+                return (
+                  <div
+                    key={mod.key}
+                    className="rounded-xl border transition-colors"
+                    style={{ borderColor: enabled ? MC.border : 'rgb(var(--mc-wash-rgb) / 0.04)', background: enabled ? 'rgb(var(--mc-wash-rgb) / 0.03)' : 'transparent', opacity: enabled ? 1 : 0.6 }}
+                  >
+                    <label className="flex cursor-pointer items-center gap-3 px-4 py-3">
+                      <Icon className="h-4 w-4 shrink-0" style={{ color: enabled ? MC.indigo : 'var(--mc-text-faint)' }} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-semibold text-[var(--mc-text-high)]">{mod.label}</p>
+                          {badge}
+                        </div>
+                        <p className="mt-0.5 text-xs text-[var(--mc-text-muted)]">{mod.description}</p>
+                      </div>
+                      <McToggle on={enabled} onToggle={toggle} />
+                    </label>
+
+                    {/* Sub-configs (visíveis apenas quando o módulo está ativo) */}
+                    {enabled && mod.subConfig === 'allow_multiple_pending_essays' && (
+                      <div className="ml-7 border-t px-4 pb-3 pt-3" style={{ borderColor: MC.border }}>
+                        <label className="flex cursor-pointer items-center gap-3">
+                          <McToggle
+                            size="sm"
+                            on={modulesForm.allow_multiple_pending_essays}
+                            onToggle={() => setModulesForm(f => ({ ...f, allow_multiple_pending_essays: !f.allow_multiple_pending_essays }))}
+                          />
+                          <div>
+                            <p className="text-xs font-semibold text-[var(--mc-text-high)]">Múltiplas redações pendentes</p>
+                            <p className="text-[11px] text-[var(--mc-text-muted)]">Alunos podem enviar novas sem aguardar correção.</p>
                           </div>
-                          <p className="text-xs text-slate-400 mt-0.5">{mod.description}</p>
-                        </div>
-                        {/* Toggle */}
-                        <div
-                          onClick={toggle}
-                          className={`w-10 h-6 rounded-full relative transition-colors cursor-pointer shrink-0 ${enabled ? 'bg-indigo-500' : 'bg-slate-300 dark:bg-zinc-600'}`}
-                        >
-                          <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-transform ${enabled ? 'translate-x-5' : 'translate-x-1'}`} />
-                        </div>
-                      </label>
-
-                      {/* Sub-configs (visíveis apenas quando o módulo está ativo) */}
-                      {enabled && mod.subConfig === 'allow_multiple_pending_essays' && (
-                        <div className="px-4 pb-3 border-t border-slate-100 dark:border-zinc-700 pt-3 ml-7">
-                          <label className="flex items-center gap-3 cursor-pointer">
-                            <div
-                              onClick={() => setModulesForm(f => ({ ...f, allow_multiple_pending_essays: !f.allow_multiple_pending_essays }))}
-                              className={`w-9 h-5 rounded-full relative transition-colors cursor-pointer shrink-0 ${modulesForm.allow_multiple_pending_essays ? 'bg-indigo-500' : 'bg-slate-300 dark:bg-zinc-600'}`}
-                            >
-                              <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${modulesForm.allow_multiple_pending_essays ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
-                            </div>
-                            <div>
-                              <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Múltiplas redações pendentes</p>
-                              <p className="text-[11px] text-slate-400">Alunos podem enviar novas sem aguardar correção.</p>
-                            </div>
-                          </label>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Footer */}
-              <div className="flex justify-end gap-2 px-6 py-4 border-t border-slate-100 dark:border-zinc-800">
-                <button
-                  onClick={() => setModulesModal({ open: false, org: null })}
-                  className="px-4 py-2 text-sm text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-white"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={handleSaveModules}
-                  disabled={savingModules}
-                  className="px-5 py-2 text-sm font-semibold text-white rounded-xl bg-gradient-to-r from-violet-500 to-indigo-600 hover:from-violet-600 hover:to-indigo-700 disabled:opacity-50 transition-all"
-                >
-                  {savingModules ? 'Salvando...' : 'Salvar Módulos'}
-                </button>
-              </div>
+                        </label>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          </div>
+
+            <McModalFooter>
+              <button onClick={() => setModulesModal({ open: false, org: null })} className="px-4 py-2 text-sm text-[var(--mc-text-secondary)] hover:text-[var(--mc-text-primary)]">
+                Cancelar
+              </button>
+              <McButton variant="primary" onClick={handleSaveModules} disabled={savingModules}>
+                {savingModules ? 'Salvando...' : 'Salvar Módulos'}
+              </McButton>
+            </McModalFooter>
+          </McModal>
         );
       })()}
 
       {/* ── Modal Nova Instituição ─────────────────────────────────────────── */}
       {orgModal.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <p className="text-base font-bold text-slate-900 dark:text-white">Nova Instituição</p>
-              <button onClick={() => setOrgModal({ open: false, org: null })} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
+        <McModal onClose={() => setOrgModal({ open: false, org: null })} widthClass="max-w-lg">
+          <McModalHeader title="Nova Instituição" onClose={() => setOrgModal({ open: false, org: null })} />
+          <div className="space-y-4 p-6">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Nome *</label>
-                <input
-                  value={orgForm.name}
-                  onChange={e => setOrgForm(f => ({ ...f, name: e.target.value }))}
-                  placeholder="Ex: Cursinho Objetivo"
-                  autoFocus
-                  className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-400"
-                />
+                <McLabel>Nome *</McLabel>
+                <McInput value={orgForm.name} onChange={e => setOrgForm(f => ({ ...f, name: e.target.value }))} placeholder="Ex: Cursinho Objetivo" autoFocus />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Slug *</label>
-                <input
-                  value={orgForm.slug}
-                  onChange={e => setOrgForm(f => ({ ...f, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') }))}
-                  placeholder="cursinho-objetivo"
-                  className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-400"
-                />
+                <McLabel>Slug *</McLabel>
+                <McInput value={orgForm.slug} onChange={e => setOrgForm(f => ({ ...f, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') }))} placeholder="cursinho-objetivo" />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Plano</label>
-                <select
-                  value={orgForm.plan_tier}
-                  onChange={e => setOrgForm(f => ({ ...f, plan_tier: e.target.value }))}
-                  className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-400"
-                >
+                <McLabel>Plano</McLabel>
+                <McSelect value={orgForm.plan_tier} onChange={e => setOrgForm(f => ({ ...f, plan_tier: e.target.value }))}>
                   <option value="b2b_basic">Basic</option>
                   <option value="b2b_pro">Pro</option>
                   <option value="b2b_enterprise">Enterprise</option>
-                </select>
+                </McSelect>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Máx. Alunos</label>
-                <input
-                  type="number"
-                  value={orgForm.max_students}
-                  onChange={e => setOrgForm(f => ({ ...f, max_students: Number(e.target.value) }))}
-                  className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-400"
-                />
+                <McLabel>Máx. Alunos</McLabel>
+                <McInput type="number" value={orgForm.max_students} onChange={e => setOrgForm(f => ({ ...f, max_students: Number(e.target.value) }))} />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Email de contato</label>
-                <input
-                  value={orgForm.contact_email}
-                  onChange={e => setOrgForm(f => ({ ...f, contact_email: e.target.value }))}
-                  placeholder="contato@escola.com"
-                  className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-400"
-                />
+                <McLabel>Email de contato</McLabel>
+                <McInput value={orgForm.contact_email} onChange={e => setOrgForm(f => ({ ...f, contact_email: e.target.value }))} placeholder="contato@escola.com" />
               </div>
-              <div className="sm:col-span-2 flex gap-3">
+              <div className="flex gap-3 sm:col-span-2">
                 {([['brand_primary','Primária'],['brand_secondary','Secundária'],['brand_accent','Acento']] as const).map(([key, label]) => (
                   <div key={key} className="flex-1">
-                    <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">{label}</label>
+                    <McLabel>{label}</McLabel>
                     <input
                       type="color"
                       value={orgForm[key]}
                       onChange={e => setOrgForm(f => ({ ...f, [key]: e.target.value }))}
-                      className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 cursor-pointer"
+                      className="h-9 w-full cursor-pointer rounded-xl border"
+                      style={{ borderColor: MC.border }}
                     />
                   </div>
                 ))}
               </div>
             </div>
-
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                onClick={() => setOrgModal({ open: false, org: null })}
-                className="px-4 py-2 text-sm text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-white"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={handleSaveOrg}
-                disabled={savingOrg || !orgForm.name.trim() || !orgForm.slug.trim()}
-                className="px-5 py-2 text-sm font-semibold text-white rounded-xl bg-gradient-to-r from-violet-500 to-indigo-600 hover:from-violet-600 hover:to-indigo-700 disabled:opacity-50"
-              >
-                {savingOrg ? 'Criando...' : 'Criar Instituição'}
-              </button>
-            </div>
           </div>
-        </div>
+          <McModalFooter>
+            <button onClick={() => setOrgModal({ open: false, org: null })} className="px-4 py-2 text-sm text-[var(--mc-text-secondary)] hover:text-[var(--mc-text-primary)]">
+              Cancelar
+            </button>
+            <McButton variant="primary" onClick={handleSaveOrg} disabled={savingOrg || !orgForm.name.trim() || !orgForm.slug.trim()}>
+              {savingOrg ? 'Criando...' : 'Criar Instituição'}
+            </McButton>
+          </McModalFooter>
+        </McModal>
       )}
 
       {/* ── Modal Criar org demo ────────────────────────────────────────────── */}
       {demoOrgModal.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-amber-200 dark:border-amber-800 bg-white dark:bg-zinc-900 p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <p className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
-                <Sparkles className="w-4 h-4 text-amber-500" /> Criar org demo
-              </p>
-              <button onClick={() => setDemoOrgModal({ open: false })} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-zinc-400">
+        <McModal onClose={() => setDemoOrgModal({ open: false })} widthClass="max-w-lg" accent="amber">
+          <McModalHeader title="Criar org demo" icon={Sparkles} tone="amber" onClose={() => setDemoOrgModal({ open: false })} />
+          <div className="space-y-4 p-6">
+            <p className="text-xs text-[var(--mc-text-secondary)]">
               Cria uma org já com stats mockadas (alunos, questões, simulados, redações) pra reuniões de prospecção — sem criar nenhum aluno real no banco.
             </p>
 
             <div className="grid gap-3">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Nome *</label>
-                <input
-                  value={demoOrgForm.name}
-                  onChange={e => setDemoOrgForm(f => ({ ...f, name: e.target.value }))}
-                  placeholder="Ex: Cursinho Objetivo (demo)"
-                  autoFocus
-                  className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-slate-900 dark:text-white outline-none focus:border-amber-400"
-                />
+                <McLabel>Nome *</McLabel>
+                <McInput value={demoOrgForm.name} onChange={e => setDemoOrgForm(f => ({ ...f, name: e.target.value }))} placeholder="Ex: Cursinho Objetivo (demo)" autoFocus />
               </div>
               <div className="flex gap-3">
                 {([['brand_primary','Primária'],['brand_secondary','Secundária'],['brand_accent','Acento']] as const).map(([key, label]) => (
                   <div key={key} className="flex-1">
-                    <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">{label}</label>
+                    <McLabel>{label}</McLabel>
                     <input
                       type="color"
                       value={demoOrgForm[key]}
                       onChange={e => setDemoOrgForm(f => ({ ...f, [key]: e.target.value }))}
-                      className="h-9 w-full rounded-xl border border-slate-200 dark:border-zinc-700 cursor-pointer"
+                      className="h-9 w-full cursor-pointer rounded-xl border"
+                      style={{ borderColor: MC.border }}
                     />
                   </div>
                 ))}
               </div>
             </div>
-
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                onClick={() => setDemoOrgModal({ open: false })}
-                className="px-4 py-2 text-sm text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-white"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={handleSaveDemoOrg}
-                disabled={savingDemoOrg || !demoOrgForm.name.trim()}
-                className="px-5 py-2 text-sm font-semibold text-white rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50"
-              >
-                {savingDemoOrg ? 'Criando...' : 'Criar org demo'}
-              </button>
-            </div>
           </div>
-        </div>
+          <McModalFooter>
+            <button onClick={() => setDemoOrgModal({ open: false })} className="px-4 py-2 text-sm text-[var(--mc-text-secondary)] hover:text-[var(--mc-text-primary)]">
+              Cancelar
+            </button>
+            <McButton variant="primary" onClick={handleSaveDemoOrg} disabled={savingDemoOrg || !demoOrgForm.name.trim()}>
+              {savingDemoOrg ? 'Criando...' : 'Criar org demo'}
+            </McButton>
+          </McModalFooter>
+        </McModal>
       )}
+      </div>
     </div>
   );
 }
