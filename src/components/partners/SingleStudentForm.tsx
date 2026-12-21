@@ -44,6 +44,8 @@ export function SingleStudentForm({ slug, brandHex }: { slug: string; brandHex?:
   const [result, setResult] = useState<(Result & { password: string }) | null>(null);
   const [copied, setCopied] = useState(false);
 
+  // O aluno cadastrado aqui já tem conta: o acesso aponta para o login, não para o cadastro.
+  const loginUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/partners/${slug}/login`;
   const missing = PASSWORD_RULES.filter(([re]) => !re.test(password)).map(([, label]) => label);
   const canSave = name.trim() && email.trim() && (missing.length === 0) && !saving;
 
@@ -73,7 +75,7 @@ export function SingleStudentForm({ slug, brandHex }: { slug: string; brandHex?:
 
   async function copyAccess() {
     if (!result) return;
-    const text = `Acesso à plataforma\nE-mail: ${result.student.email}\nSenha: ${result.password}\n(troque a senha no primeiro acesso)`;
+    const text = `Acesso à plataforma\nEntre em: ${loginUrl}\nE-mail: ${result.student.email}\nSenha: ${result.password}\n(troque a senha no primeiro acesso)`;
     await navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -129,7 +131,7 @@ export function SingleStudentForm({ slug, brandHex }: { slug: string; brandHex?:
           </p>
           {result.status === 'created' && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-emerald-900 dark:text-emerald-200">
-              <span>E-mail: <b>{result.student.email}</b> · Senha: <b>{result.password}</b></span>
+              <span>Link de entrada: <b className="break-all">{loginUrl}</b> · E-mail: <b>{result.student.email}</b> · Senha: <b>{result.password}</b></span>
               <button type="button" onClick={() => void copyAccess()}
                 className="inline-flex items-center gap-1 rounded-full border border-emerald-300 px-2 py-0.5 font-semibold hover:bg-emerald-100 dark:border-emerald-500/40">
                 {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />} {copied ? 'Copiado' : 'Copiar acesso'}
