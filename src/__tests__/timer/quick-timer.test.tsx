@@ -59,6 +59,17 @@ describe('mini-timer', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(paths()).toEqual(['/timer/pause', '/timer/resume']);
   });
+
+  it('CT-Q05 rolar a lista de matérias não fecha o painel; rolar a página fecha', async () => {
+    render(<QuickTimerButton slug="cenas" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Pausar timer' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Trocar de matéria/ }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.scroll(screen.getByRole('radiogroup', { name: 'Matéria' }).parentElement!);
+    expect(dialog).toBeInTheDocument();
+    fireEvent.scroll(window);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
 });
 
 describe('gráfico por dia', () => {

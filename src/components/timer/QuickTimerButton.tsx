@@ -33,7 +33,13 @@ export function QuickTimerButton({ slug }: { slug: string }) {
   useEffect(() => {
     if (!panel) return;
     const close = () => setPanelState(null);
-    window.addEventListener('scroll', close, true);
+    // Rolar a página fecha (o painel é fixed, preso ao botão); rolar a lista de matérias
+    // dentro do painel, não — antes arrastar a barra dela fechava o painel.
+    const onScroll = (e: Event) => {
+      if (e.target instanceof Node && popRef.current?.contains(e.target)) return;
+      close();
+    };
+    window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', close);
     const onDown = (e: MouseEvent) => {
       const n = e.target as Node;
@@ -44,7 +50,7 @@ export function QuickTimerButton({ slug }: { slug: string }) {
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey);
-      window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', onScroll, true); window.removeEventListener('resize', close);
     };
   }, [panel]);
 
