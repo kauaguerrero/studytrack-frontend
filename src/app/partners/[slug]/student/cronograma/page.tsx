@@ -506,14 +506,6 @@ function CronogramaInner() {
             }}
             hex={org.brand_primary}
           />
-          {/* Secundário de propósito: o único botão forte do topo é o "Começar".
-              Só aparece quando o dia de hoje não está na tela (semana ou mês de hoje). */}
-          {!(mode === 'semana' ? anchor === weekStart(today) : !!anchor && anchor.slice(0, 7) === today.slice(0, 7)) && (
-            <button type="button" onClick={() => { setMode('semana'); setAnchor(weekStart(today)); }}
-              className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-[13px] font-bold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.05] dark:text-white/80 dark:hover:bg-white/10">
-              <CalendarDays className="h-4 w-4" style={{ color: 'var(--brand-ink)' }} />Hoje
-            </button>
-          )}
           <button type="button" onClick={() => setRoutineOpen(true)} disabled={!view}
             aria-label="Minha rotina" title="Minha rotina"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.05] dark:text-white/80 dark:hover:bg-white/10">
@@ -534,7 +526,9 @@ function CronogramaInner() {
             prev={wheel.prev} current={wheel.current} next={wheel.next} detail={wheel.detail} sub={navLabel}
             onPrev={() => (mode === 'semana' ? goWeeks(-1) : goMonths(-1))}
             onNext={() => (mode === 'semana' ? goWeeks(1) : goMonths(1))}
-            compact className="sm:w-[250px] sm:shrink-0"
+            compact className={wheel.current.isNow ? 'sm:w-[250px] sm:shrink-0' : 'sm:w-[310px] sm:shrink-0'}
+            // "Hoje" mora no seletor e só aparece fora do período de hoje (volta para a semana atual).
+            onToday={() => { setMode('semana'); setAnchor(weekStart(today)); }}
           />
         )}
         {view && <div className="min-w-0 sm:w-full sm:max-w-[430px]"><NextStep items={view.items} today={today} onOpen={(i) => setStartTarget(i)} /></div>}

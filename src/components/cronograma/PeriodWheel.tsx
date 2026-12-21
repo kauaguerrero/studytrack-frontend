@@ -24,8 +24,10 @@ export interface WheelEntry {
 }
 
 export function PeriodWheel({
-  prev, current, next, detail, sub, onPrev, onNext, ariaLabel, className = '', compact = false,
+  prev, current, next, detail, sub, onPrev, onNext, ariaLabel, className = '', compact = false, onToday,
 }: {
+  /** Compacto: botão "Hoje" dentro do seletor, só quando o período mostrado não é o de hoje. */
+  onToday?: () => void;
   /** Uma linha só (‹ período ›), sem os vizinhos em cima e embaixo: topo do cronograma. */
   compact?: boolean;
   prev: WheelEntry;
@@ -104,6 +106,12 @@ export function PeriodWheel({
             </motion.div>
           </AnimatePresence>
         </div>
+        {onToday && !current.isNow && (
+          <button type="button" onClick={onToday}
+            className="flex h-7 shrink-0 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-[12px] font-bold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.05] dark:text-white/80 dark:hover:bg-white/10">
+            Hoje
+          </button>
+        )}
         <button type="button" onClick={goNext} disabled={next.disabled} aria-label={`Ir para o período seguinte: ${next.label}`} title={next.label}
           className="flex h-9 w-8 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 disabled:opacity-25 dark:text-white/60 dark:hover:bg-white/10">
           <ChevronRight className="h-4 w-4" />
