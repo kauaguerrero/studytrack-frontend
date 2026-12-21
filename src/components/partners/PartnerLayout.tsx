@@ -1,5 +1,4 @@
 'use client';
-/* eslint-disable react-hooks/static-components */
 
 import { Fragment, ReactNode, useEffect, useState, useRef } from 'react';
 import { motion, useReducedMotion, useAnimation } from 'framer-motion';

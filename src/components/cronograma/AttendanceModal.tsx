@@ -5,7 +5,7 @@
 // - Faltei sem estudar → o backend marca uma reposição da matéria nos próximos dias.
 // Desfazer = "Vou à aula" / "Fui à aula".
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ExternalLink, GraduationCap, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatDayMonth, formatMinutes, hhmm, type ClassOccurrence } from '@/lib/cronograma';
@@ -46,11 +46,16 @@ export function AttendanceModal({
   const [mode, setMode] = useState<'vai_faltar' | 'faltou'>('vai_faltar');
   const [study, setStudy] = useState<boolean | null>(null);
 
-  useEffect(() => {
-    if (!occ) return;
-    setMode(a?.status ?? (past ? 'faltou' : 'vai_faltar'));
-    setStudy(a ? (a.status === 'faltou' ? a.studied_instead : a.will_study) : null);
-  }, [occ, a, past]);
+  // Outra aula (ou a mesma com falta já marcada): o formulário recomeça dela. Feito na
+  // renderização, não num efeito, para não pintar o formulário antigo antes.
+  const [seen, setSeen] = useState<{ occ: typeof occ; past: boolean }>({ occ: null, past });
+  if (seen.occ !== occ || seen.past !== past) {
+    setSeen({ occ, past });
+    if (occ) {
+      setMode(a?.status ?? (past ? 'faltou' : 'vai_faltar'));
+      setStudy(a ? (a.status === 'faltou' ? a.studied_instead : a.will_study) : null);
+    }
+  }
 
   const when = occ?.starts_at ? `${hhmm(occ.starts_at)}–${hhmm(occ.ends_at)}` : '';
   const save = () => {

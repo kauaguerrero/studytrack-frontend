@@ -30,15 +30,20 @@ export function SchoolFlashcards() {
   const [tab, setTab] = useState<'decks' | 'reviews'>('decks');
   const [pending, setPending] = useState(0);
 
+  const fetchDecks = useCallback(
+    () => fcFetch<{ decks: Deck[]; pending_reviews?: number }>(slug, '/flashcard-decks'),
+    [slug, fcFetch]);
+  const apply = (r: { decks: Deck[]; pending_reviews?: number }) => { setDecks(r.decks); setPending(r.pending_reviews ?? 0); };
+  const failed = (e: unknown) => { toast.error(e instanceof Error ? e.message : 'Erro ao carregar.'); setDecks([]); };
   const load = useCallback(async () => {
-    try {
-      const r = await fcFetch<{ decks: Deck[]; pending_reviews?: number }>(slug, '/flashcard-decks');
-      setDecks(r.decks);
-      setPending(r.pending_reviews ?? 0);
-    }
-    catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao carregar.'); setDecks([]); }
-  }, [slug, fcFetch]);
-  useEffect(() => { void load(); }, [load]);
+    try { apply(await fetchDecks()); } catch (e) { failed(e); }
+  }, [fetchDecks]);
+  // Primeira carga: o estado só muda quando a resposta chega (e não depois de sair da tela).
+  useEffect(() => {
+    let alive = true;
+    fetchDecks().then((r) => { if (alive) apply(r); }).catch((e) => { if (alive) failed(e); });
+    return () => { alive = false; };
+  }, [fetchDecks]);
 
   if (editing) {
     return (

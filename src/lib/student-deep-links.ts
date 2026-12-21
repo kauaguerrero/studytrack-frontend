@@ -4,7 +4,7 @@
 // página-mãe está liberada no menu do aluno, e só aparecem quando há texto na busca.
 
 import {
-  BookOpen, ClipboardCheck, Clock, Flame, GraduationCap, History, LifeBuoy, PenLine, Radio,
+  BookOpen, ClipboardCheck, Flame, GraduationCap, History, LifeBuoy, PenLine, Radio,
   Settings, Shield, Timer, Trophy, User, WalletCards,
 } from 'lucide-react';
 import type { SearchableNavItem } from '@/components/partners/NavSearch';

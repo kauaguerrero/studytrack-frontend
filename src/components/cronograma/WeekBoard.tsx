@@ -344,7 +344,7 @@ function DayColumn({
   const [hidden, setHidden] = useState(0);
   useEffect(() => {
     const el = listRef.current;
-    if (!el || !maxH) { setHidden(0); return; }
+    if (!el || !maxH) return; // sem recorte: o aviso nem aparece (ver `maxH !== undefined` abaixo)
     const count = () => {
       // Sem layout (ex.: jsdom), conta pelo número de cards além dos visíveis.
       if (!el.clientHeight) { setHidden(Math.max(0, el.children.length - visibleCards())); return; }
@@ -524,7 +524,7 @@ function DayColumn({
       {/* Mais itens abaixo: degradê no pé da lista + botão que abre o dia inteiro (modo foco).
           Antes era um texto fixo "+N · role para ver" que não mudava ao rolar e confundia com
           a rolagem da página. */}
-      {maxH !== undefined && hidden > 0 && (
+      {!!maxH && hidden > 0 && (
         <div className="relative">
           <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-8 h-8 bg-gradient-to-t from-white to-transparent dark:from-slate-900" />
           {onFocus ? (
