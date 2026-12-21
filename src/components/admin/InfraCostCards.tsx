@@ -12,7 +12,7 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from "recharts";
-import { KpiCard } from "@/components/partners/founder-ui";
+import { MC, McButton, McKpiTile, type McTone } from "@/components/admin/mc-ui";
 import {
   Dialog,
   DialogContent,
@@ -47,10 +47,10 @@ interface InfraCostResponse {
 
 const META: Record<
   ProviderKey,
-  { label: string; icon: typeof Cloud; accent: string }
+  { label: string; icon: typeof Cloud; accent: string; tone: McTone }
 > = {
-  gcp: { label: "Google Cloud", icon: Cloud, accent: "#2563eb" },
-  mathpix: { label: "Mathpix", icon: ScanText, accent: "#16a34a" },
+  gcp: { label: "Google Cloud", icon: Cloud, accent: "var(--mc-indigo)", tone: "indigo" },
+  mathpix: { label: "Mathpix", icon: ScanText, accent: "var(--mc-teal)", tone: "teal" },
 };
 
 const ORDER: ProviderKey[] = ["gcp", "mathpix"];
@@ -103,18 +103,18 @@ function ChartTooltip({
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900">
-      <p className="mb-1.5 font-bold text-slate-800 dark:text-slate-100">
+    <div className="rounded-lg border p-3 text-sm font-mono" style={{ background: MC.surfaceRaised, borderColor: MC.border }}>
+      <p className="mb-1.5 font-bold text-[var(--mc-text-primary)]">
         Dia {label}
       </p>
       {payload.map((e) => (
-        <p key={e.name} className="text-slate-500 dark:text-slate-400">
+        <p key={e.name} className="text-[var(--mc-text-secondary)]">
           <span
             className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle"
             style={{ backgroundColor: e.color }}
           />
           {e.name}:{" "}
-          <span className="font-semibold text-slate-700 dark:text-slate-200">
+          <span className="font-semibold text-[var(--mc-text-primary)]">
             {formatUSD(e.value)}
           </span>
         </p>
@@ -175,14 +175,15 @@ export default function InfraCostCards() {
         {providers.map((p) => {
           const meta = META[p.provider];
           return (
-            <KpiCard
+            <McKpiTile
               key={p.provider}
               title={meta.label}
-              value={p.status === "ok" ? formatUSD(p.mtd_usd) : "—"}
+              value={p.status === "ok" && p.mtd_usd != null ? p.mtd_usd : "—"}
+              format={formatUSD}
+              decimals={2}
               subtitle={subtitleFor(p)}
               icon={meta.icon}
-              accentColor={meta.accent}
-              accentHex={meta.accent}
+              tone={meta.tone}
               delta={null}
               loading={loading}
             />
@@ -191,17 +192,14 @@ export default function InfraCostCards() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-bold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-        >
-          <LineChartIcon className="h-4 w-4 text-indigo-500" />
+        <McButton variant="ghost" onClick={() => setOpen(true)}>
+          <LineChartIcon className="h-4 w-4" style={{ color: MC.indigo }} />
           Ver evolução no mês
-        </button>
+        </McButton>
         {!loading && (
-          <span className="text-xs text-slate-400 dark:text-slate-500">
+          <span className="font-mono text-xs text-[var(--mc-text-muted)]">
             Total {monthLabel(data?.month ?? "").toLowerCase()}:{" "}
-            <span className="font-semibold text-slate-600 dark:text-slate-300">
+            <span className="font-semibold text-[var(--mc-text-secondary)]">
               {formatUSD(totalMtd)}
             </span>
           </span>
@@ -226,16 +224,16 @@ export default function InfraCostCards() {
                   >
                     <CartesianGrid
                       strokeDasharray="3 3"
-                      stroke="rgba(148,163,184,0.2)"
+                      stroke="rgba(148,163,184,0.15)"
                     />
                     <XAxis
                       dataKey="dm"
-                      tick={{ fontSize: 11, fill: "#94a3b8" }}
+                      tick={{ fontSize: 11, fill: "var(--mc-text-muted)" }}
                       tickLine={false}
                       axisLine={false}
                     />
                     <YAxis
-                      tick={{ fontSize: 11, fill: "#94a3b8" }}
+                      tick={{ fontSize: 11, fill: "var(--mc-text-muted)" }}
                       tickLine={false}
                       axisLine={false}
                       tickFormatter={(v) => `$${v}`}
@@ -267,7 +265,7 @@ export default function InfraCostCards() {
                   </LineChart>
                 </ResponsiveContainer>
               </div>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500">
+              <p className="text-[11px] text-[var(--mc-text-muted)]">
                 Custo acumulado do mês, atualizado 1×/dia (~05:30 BRT).
                 {providers.some((p) => p.status !== "ok") &&
                   " Provedores sem dados: " +
@@ -286,10 +284,10 @@ export default function InfraCostCards() {
               </p>
             </>
           ) : (
-            <p className="py-12 text-center text-sm text-slate-400">
+            <p className="py-12 text-center text-sm text-[var(--mc-text-muted)]">
               Ainda não há snapshots deste mês. A primeira coleta roda de manhã
               (~05:30 BRT) — ou dispare o cron{" "}
-              <code className="rounded bg-slate-100 px-1 py-0.5 text-[11px] dark:bg-slate-800">
+              <code className="rounded px-1 py-0.5 text-[11px]" style={{ background: 'rgb(var(--mc-wash-rgb) / 0.06)' }}>
                 infra_cost_snapshot
               </code>{" "}
               manualmente.
