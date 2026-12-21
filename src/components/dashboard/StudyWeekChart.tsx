@@ -9,7 +9,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3 } from 'lucide-react';
 import { useClassesApi } from '@/lib/demo/hooks';
 import { formatDuration, timerFetch as productionTimerFetch, type TimerReport } from '@/lib/timer';
@@ -27,6 +27,14 @@ function parse(iso: string) {
 }
 const dayLabel = (iso: string) => `${WEEKDAY[parse(iso).getDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const tick = (iso: string, last: boolean) => (last ? 'Hoje' : iso.slice(8, 10));
+
+/** Marcas da escala de tempo (em minutos): de 30 em 30 até 2h, de hora em hora até 5h, depois de 2 em 2h. */
+export function timeTicks(maxMinutes: number): number[] {
+  const step = maxMinutes <= 120 ? 30 : maxMinutes <= 300 ? 60 : 120;
+  const top = Math.max(step, Math.ceil(maxMinutes / step) * step);
+  return Array.from({ length: top / step + 1 }, (_, i) => i * step);
+}
+const axisTime = (m: number) => (m === 0 ? '0' : formatDuration(m * 60));
 
 interface Row { date: string; label: string; tick: string; correct: number; wrong: number; questions: number; minutes: number }
 
@@ -86,6 +94,7 @@ export function StudyWeekChart({ slug, daily, loading, timerEnabled, accent }: {
   const totalC = rows.reduce((a, r) => a + r.correct, 0);
   const totalMin = rows.reduce((a, r) => a + r.minutes, 0);
   const tempoLoading = mode === 'tempo' && !report && !timerFailed;
+  const yTicks = timeTicks(Math.max(0, ...rows.map((r) => r.minutes)));
   const empty = mode === 'questoes' ? totalQ === 0 : !tempoLoading && totalMin === 0;
 
   const summary = mode === 'questoes'
@@ -154,6 +163,14 @@ export function StudyWeekChart({ slug, daily, loading, timerEnabled, accent }: {
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={rows} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barCategoryGap="18%">
+              {mode === 'tempo' && (
+                <>
+                  {/* Escala discreta de tempo à esquerda, para dar noção de quanto é cada barra. */}
+                  <CartesianGrid vertical={false} stroke="rgba(148,163,184,0.18)" strokeDasharray="3 4" />
+                  <YAxis width={40} axisLine={false} tickLine={false} ticks={yTicks}
+                    domain={[0, yTicks[yTicks.length - 1]]} tickFormatter={axisTime} tick={{ fontSize: 10, fill: '#94a3b8', fontWeight: 600 }} />
+                </>
+              )}
               <XAxis dataKey="tick" axisLine={false} tickLine={false} interval={0}
                 tick={{ fontSize: 10.5, fill: '#94a3b8', fontWeight: 600 }} />
               <Tooltip cursor={{ fill: 'rgba(148,163,184,0.12)' }} content={<ChartTip mode={mode} />} />

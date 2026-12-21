@@ -70,3 +70,13 @@ describe('KpiCard vazio', () => {
     expect(screen.getByText('Comparado à semana passada')).toBeInTheDocument();
   });
 });
+
+describe('Escala de tempo', () => {
+  it('CT-G08 marcas discretas conforme o maior dia', async () => {
+    const { timeTicks } = await import('@/components/dashboard/StudyWeekChart');
+    expect(timeTicks(0)).toEqual([0, 30]);
+    expect(timeTicks(70)).toEqual([0, 30, 60, 90]);
+    expect(timeTicks(200)).toEqual([0, 60, 120, 180, 240]);
+    expect(timeTicks(400)).toEqual([0, 120, 240, 360, 480]);
+  });
+});
