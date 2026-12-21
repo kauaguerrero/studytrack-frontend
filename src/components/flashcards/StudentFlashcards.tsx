@@ -48,7 +48,7 @@ export function StudentFlashcards() {
   }, [fetchDecks]);
   const exitStudy = useCallback(() => { setStudying(null); void load(); }, [load]);
 
-  if (studying) return <div className="px-4 py-6 sm:py-8"><StudyDeck slug={slug} deckId={studying} onExit={exitStudy} /></div>;
+  if (studying) return <StudyDeck slug={slug} deckId={studying} onExit={exitStudy} />;
   if (editing) return (
     <StudentPage kicker="Flashcards" icon={Layers} title={editing === 'new' ? 'Novo baralho' : 'Editar baralho'}
       description="Frente com a pergunta, verso com a resposta. Dá para importar uma planilha (Excel ou CSV)."

@@ -9,10 +9,10 @@ import { getApiBaseUrl } from '@/lib/api-base';
 
 export type Grade = 'again' | 'hard' | 'good' | 'easy';
 export const GRADES: { grade: Grade; label: string; hint: string }[] = [
-  { grade: 'again', label: 'Errei', hint: 'volta amanhã' },
-  { grade: 'hard', label: 'Difícil', hint: 'volta logo' },
-  { grade: 'good', label: 'Bom', hint: 'volta em alguns dias' },
-  { grade: 'easy', label: 'Fácil', hint: 'demora mais a voltar' },
+  { grade: 'again', label: 'Errei', hint: 'Volta amanhã' },
+  { grade: 'hard', label: 'Difícil', hint: 'Volta logo' },
+  { grade: 'good', label: 'Bom', hint: 'Volta em alguns dias' },
+  { grade: 'easy', label: 'Fácil', hint: 'Demora mais a voltar' },
 ];
 
 export interface CardDraft { front: string; back: string }

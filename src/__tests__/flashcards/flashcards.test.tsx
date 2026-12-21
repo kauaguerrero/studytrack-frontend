@@ -53,7 +53,7 @@ describe('Flashcards', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ver resposta' }));
     fireEvent.click(screen.getByRole('button', { name: /Fácil/ }));
     // volta o que errou, só para fixar
-    expect(await screen.findByText(/de novo, para fixar/)).toBeInTheDocument();
+    expect(await screen.findByText(/De novo, para fixar/)).toBeInTheDocument();
     expect(screen.getByText('Átomo?')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Ver resposta' }));
     fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
