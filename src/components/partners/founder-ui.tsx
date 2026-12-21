@@ -111,6 +111,7 @@ export function KpiCard({
   iconAdornment,
   iconNode,
   footer,
+  empty,
 }: {
   title: string;
   value: number | string;
@@ -133,6 +134,9 @@ export function KpiCard({
   iconNode?: React.ReactNode;
   /** Conteúdo extra abaixo do subtitle (ex: mini barra de progresso de marco). */
   footer?: React.ReactNode;
+  /** Sem dado ainda: no lugar do número (e do subtitle) vai uma frase curta e, se houver,
+   * a ação que preenche o card ("Responder questões →"). Nada de "—" ou "Sem dados" gigante. */
+  empty?: { text: string; cta?: string } | null;
 }) {
   const iconBg = `color-mix(in srgb, ${accentColor} 16%, white)`;
   const iconColor = readableBrandText(accentHex, accentColor, 46);
@@ -200,12 +204,25 @@ export function KpiCard({
         <div className="mt-auto">
           {loading ? (
             <div className="h-8 w-20 bg-slate-200 dark:bg-white/10 rounded-lg animate-pulse" />
+          ) : empty ? (
+            <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-slate-500 dark:text-white/50">{title}</p>
           ) : (
             <div className="font-display text-[26px] font-black text-slate-900 dark:text-white tabular-nums lg:text-[28px]">{value}</div>
           )}
 
+          {empty && !loading ? (
+            <>
+              <p className="mt-1 text-[13px] font-semibold leading-snug text-slate-600 dark:text-white/65">{empty.text}</p>
+              {empty.cta && (
+                <p className="mt-1.5 inline-flex items-center gap-1 text-[12px] font-bold" style={{ color: iconColor }}>
+                  {empty.cta} <span aria-hidden>→</span>
+                </p>
+              )}
+            </>
+          ) : (
           <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-slate-500 dark:text-white/50 mt-1">{title}</p>
-          {subtitle && (
+          )}
+          {subtitle && !(empty && !loading) && (
             <p className="text-[10px] text-slate-400 dark:text-white/30 mt-0.5">{subtitle}</p>
           )}
           {deltaLabel && delta !== null && delta !== undefined && !loading && (

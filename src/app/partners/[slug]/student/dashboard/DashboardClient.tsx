@@ -50,6 +50,7 @@ import { StartStudyModal, type StartTarget } from '@/components/cronograma/Start
 import type { NextItem, NextResponse } from '@/lib/cronograma';
 import type { MonthlyCheckInResult } from '@/types/gamification';
 import { QuickTimerButton } from '@/components/timer/QuickTimerButton';
+import { StudyWeekChart, type DailyQuestions } from '@/components/dashboard/StudyWeekChart';
 
 // ─── Types & helpers ─────────────────────────────────────────────────────────
 
@@ -145,10 +146,8 @@ interface DashboardKpis {
   weakest: { subject: string; accuracy: number; answers: number; errors_pending?: number } | null;
   errors_pending?: number;
   last_simulado: { accuracy: number | null; delta: number | null; tri_score: number | null; total_questions: number } | null;
-}
-
-function signed(n: number, unit: string): string {
-  return `${n >= 0 ? '+' : '−'}${Math.abs(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}${unit}`;
+  /** Questões e acertos de cada um dos últimos 14 dias (gráfico do Início). */
+  daily?: DailyQuestions[];
 }
 
 /** Badge de conquista/liderança pro canto superior direito dos KpiCards — só
@@ -1144,11 +1143,12 @@ export function DashboardClient({
             <KpiCard
               title="Acerto na semana"
               value={kpis?.accuracy_7d != null ? `${kpis.accuracy_7d}%` : '—'}
-              subtitle={kpis
-                ? kpis.accuracy_7d == null
-                  ? 'Responda questões para medir'
-                  : kpis.accuracy_prev_7d != null ? `${signed(kpis.accuracy_7d - kpis.accuracy_prev_7d, ' p.p.')} vs. semana passada` : 'Últimos 7 dias'
+              // Comparação no selo do canto (verde/vermelho); a legenda só diz com o quê.
+              delta={kpis?.accuracy_7d != null && kpis.accuracy_prev_7d != null ? Math.round(kpis.accuracy_7d - kpis.accuracy_prev_7d) : null}
+              subtitle={kpis?.accuracy_7d != null
+                ? kpis.accuracy_prev_7d != null ? 'Comparado à semana passada' : 'Nos últimos 7 dias'
                 : undefined}
+              empty={kpis && kpis.accuracy_7d == null ? { text: 'Aparece quando você responder questões', cta: 'Responder questões' } : null}
               loading={kpis === null && !org.is_mock}
               icon={Target}
               href={`/partners/${slug}/student/desempenho`}
@@ -1159,8 +1159,9 @@ export function DashboardClient({
               title="Questões na semana"
               value={kpis ? kpis.questions_7d : '—'}
               subtitle={kpis
-                ? `${kpis.active_days_7d} de 7 dias estudando${kpis.questions_prev_7d ? ` · ${kpis.questions_prev_7d} na anterior` : ''}`
+                ? `Em ${kpis.active_days_7d} ${kpis.active_days_7d === 1 ? 'dia' : 'dias'} da semana`
                 : `${questionsCount.toLocaleString('pt-BR')} no total`}
+              empty={kpis && kpis.questions_7d === 0 ? { text: 'Nenhuma questão esta semana', cta: 'Ir para o banco de questões' } : null}
               loading={kpis === null && !org.is_mock}
               icon={BookOpen}
               href={`/partners/${slug}/student/banco-de-questoes`}
@@ -1179,11 +1180,15 @@ export function DashboardClient({
             />
             <KpiCard
               title="Ponto fraco"
-              value={kpis?.weakest?.subject ?? (kpis ? 'Sem dados' : '—')}
+              value={kpis?.weakest?.subject ?? '—'}
               subtitle={kpis?.weakest
-                ? `${kpis.weakest.accuracy}% de acerto em 30 dias${kpis.weakest.errors_pending ? ` · ${kpis.weakest.errors_pending} ${kpis.weakest.errors_pending === 1 ? 'erro' : 'erros'} para refazer` : ' · treinar agora'}`
-                : kpis?.errors_pending ? `${kpis.errors_pending} ${kpis.errors_pending === 1 ? 'erro' : 'erros'} para refazer em Meus erros`
-                : kpis ? 'Faça 10+ questões de uma matéria' : undefined}
+                ? `${kpis.weakest.accuracy}% de acerto${kpis.weakest.errors_pending ? ` · ${kpis.weakest.errors_pending} ${kpis.weakest.errors_pending === 1 ? 'erro' : 'erros'} para refazer` : ''}`
+                : undefined}
+              empty={kpis && !kpis.weakest
+                ? kpis.errors_pending
+                  ? { text: `${kpis.errors_pending} ${kpis.errors_pending === 1 ? 'erro' : 'erros'} para refazer`, cta: 'Abrir Meus erros' }
+                  : { text: 'Aparece depois de 10 questões de uma matéria' }
+                : null}
               loading={kpis === null && !org.is_mock}
               icon={Flame}
               href={kpis?.weakest
@@ -1197,12 +1202,12 @@ export function DashboardClient({
             <KpiCard
               title="Último simulado"
               value={kpis?.last_simulado?.accuracy != null ? `${kpis.last_simulado.accuracy}%` : '—'}
+              // Melhora sobre o anterior vira selo verde; piora não ganha destaque.
+              delta={kpis?.last_simulado?.delta != null && kpis.last_simulado.delta > 0 ? Math.round(kpis.last_simulado.delta) : null}
               subtitle={kpis?.last_simulado
-                ? [
-                    kpis.last_simulado.tri_score ? `Nota TRI ${Math.round(kpis.last_simulado.tri_score)}` : `${kpis.last_simulado.total_questions} questões`,
-                    kpis.last_simulado.delta != null ? `${signed(kpis.last_simulado.delta, ' p.p.')} vs. o anterior` : null,
-                  ].filter(Boolean).join(' · ')
-                : simuladosCount > 0 ? `${simuladosCount} feitos` : 'Faça o primeiro simulado'}
+                ? `${kpis.last_simulado.total_questions} questões`
+                : simuladosCount > 0 ? `${simuladosCount} feitos` : undefined}
+              empty={kpis && !kpis.last_simulado && !simuladosCount ? { text: 'Nenhum simulado feito ainda', cta: 'Fazer o primeiro' } : null}
               loading={kpis === null && !org.is_mock}
               icon={FileText}
               href={`/partners/${slug}/student/simulado`}
@@ -1236,15 +1241,13 @@ export function DashboardClient({
             </RevealItem>
           )}
 
-          {/* ── Sequência + missão do dia (esquerda) e avisos da escola (direita).
-               Sem avisos, Sequência e missão dividem a linha (1/3 + 2/3). ── */}
+          {/* ── Sequência (1/3) + gráfico do estudo dos últimos 14 dias (2/3). ── */}
           <RevealItem className="grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4">
-            <div className={avisosVisible ? 'flex flex-col gap-3 lg:gap-4' : 'contents'}>
-            <div className={!avisosVisible && !hasMission ? 'lg:col-span-3' : ''}>
+            <div>
             <KpiCard
               title="Sequência"
-              value={effectiveCurrentStreak}
-              subtitle={`${effectiveCurrentStreak === 1 ? '1 dia seguido' : `${effectiveCurrentStreak} dias seguidos`}${streakStage.id > 0 ? ` · ${streakStage.name}` : ''}${summary ? ` · ${formatStudyTimeToday(summary.study_minutes_today ?? 0)}` : ''}`}
+              value={`${effectiveCurrentStreak} ${effectiveCurrentStreak === 1 ? 'dia' : 'dias'}`}
+              subtitle={[streakStage.id > 0 ? streakStage.name : null, summary ? formatStudyTimeToday(summary.study_minutes_today ?? 0) : null].filter(Boolean).join(' · ') || undefined}
               icon={Flame}
               iconNode={<StreakFlame stage={streakStage.id} size={20} animated={!shouldReduce} />}
               accentColor="var(--brand-primary)"
@@ -1279,8 +1282,19 @@ export function DashboardClient({
               }
             />
             </div>
+            <div className="lg:col-span-2">
+              <StudyWeekChart slug={slug} daily={kpis?.daily} loading={kpis === null && !org.is_mock}
+                timerEnabled={org.permissions?.timer_enabled === true}
+                accent={readableBrandText(org.brand_primary, '#4f46e5', 42)} />
+            </div>
+          </RevealItem>
+
+          {/* ── Missão do dia e avisos da escola. Sem avisos, a missão ocupa a linha;
+               sem missão, os avisos ocupam. O painel de avisos fica montado (é ele que
+               diz se há avisos). ── */}
+          <RevealItem className={`grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4 ${!hasMission && !avisosVisible ? 'hidden' : ''}`}>
             {hasMission && dailyMission?.mission && (
-              <div className={avisosVisible ? 'flex-1' : 'lg:col-span-2'}>
+              <div className={avisosVisible ? '' : 'lg:col-span-3'}>
               <ElevatedCard accentColor="#f59e0b" className="h-full">
                 <div className="p-5">
                   <SectionTitle
@@ -1334,8 +1348,7 @@ export function DashboardClient({
               </ElevatedCard>
               </div>
             )}
-            </div>
-            <div className={avisosVisible ? 'lg:col-span-2' : 'hidden'}>
+            <div className={avisosVisible ? (hasMission ? 'lg:col-span-2' : 'lg:col-span-3') : 'hidden'}>
               <DashboardAnnouncements onVisibleChange={setAvisosVisible} />
             </div>
           </RevealItem>
