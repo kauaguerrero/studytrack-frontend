@@ -11,6 +11,7 @@ import StickinessCard, { type HealthData } from "@/components/admin/StickinessCa
 import { PartnerUsageChart, type PartnerUsageRow } from "@/components/admin/PartnerUsageChart";
 import { RevenueCostChart, type FinanceMonth, type GoogleInvoiceRow } from "@/components/admin/RevenueCostChart";
 import { SupabaseInfraCard, type InfraUsage } from "@/components/admin/SupabaseInfraCard";
+import { ContaPjCard, type PjSummary } from "@/components/admin/ContaPjCard";
 import {
   MC, type McTone, McGridBackdrop, McCard, McKpiTile, McKpiHero, McBadge,
   McButton, McSegmented, McSectionHeading, McLabel, McInput, McSelect, McToggle, McModal,
@@ -158,6 +159,7 @@ interface FinanceData {
   ai_30d: { google_brl: number; anthropic_brl: number; outros_brl: number; total_brl: number; tokens: number };
   ai_by_org: Record<string, number>;
   infra: InfraUsage | null;
+  pj: PjSummary | null;
 }
 
 // ── /api/admin/stats/distribution (Flask) ────────────────────────────────────
@@ -1042,8 +1044,9 @@ export default function SuperAdminDashboard() {
               onChanged={() => fetchFinance(orgPeriod)}
             />
           </div>
-          <div className="flex items-start">
-            <div className="w-full"><SupabaseInfraCard infra={finance?.infra ?? null} loading={loadingFinance} /></div>
+          <div className="flex flex-col gap-4 md:gap-6">
+            <ContaPjCard pj={finance?.pj ?? null} loading={loadingFinance} />
+            <SupabaseInfraCard infra={finance?.infra ?? null} loading={loadingFinance} />
           </div>
         </div>
       </div>

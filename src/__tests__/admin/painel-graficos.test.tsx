@@ -49,3 +49,31 @@ describe('SupabaseInfraCard', () => {
     expect(screen.getByText('34 / 50.000')).toBeInTheDocument();
   });
 });
+
+import { ContaPjCard } from '@/components/admin/ContaPjCard';
+
+describe('ContaPjCard', () => {
+  it('CT-ADM05 sem conexão mostra o aviso', () => {
+    render(<ContaPjCard pj={null} />);
+    expect(screen.getByTestId('pj-empty')).toHaveTextContent('Conta PJ ainda não conectada');
+  });
+  it('CT-ADM06 saldo, movimento do mês e categorias', () => {
+    render(<ContaPjCard pj={{ saldo_brl: 2080, atualizado_em: '2026-12-21T12:00:00Z', mes: '2026-12', entradas_brl: 800, saidas_brl: 170,
+      aportes_brl: 300, retiradas_brl: 0, categorias: [{ nome: 'Infra', total_brl: 120 }, { nome: 'Impostos', total_brl: 50 }] }} />);
+    expect(screen.getByTestId('pj-saldo')).toHaveTextContent('R$ 2.080');
+    expect(screen.getByText('Aportes R$ 300')).toBeInTheDocument();
+    expect(screen.queryByText(/Retiradas/)).toBeNull();
+    expect(screen.getByText('Infra')).toBeInTheDocument();
+  });
+});
+
+describe('RevenueCostChart com conta PJ', () => {
+  it('CT-ADM07 legenda e nota da conta PJ aparecem só quando há mês conectado', () => {
+    const base = { month: '2026-12', revenue_brl: 800, google_brl: 1, google_source: 'estimado' as const, anthropic_brl: 2, anthropic_source: 'estimado' as const, outros_brl: 0, costs_brl: 170, profit_brl: 630 };
+    const { rerender } = render(<RevenueCostChart months={[base]} invoices={[]} fxRate={5.66} onChanged={() => {}} />);
+    expect(screen.queryByText('Demais saídas da PJ')).toBeNull();
+    rerender(<RevenueCostChart months={[{ ...base, revenue_source: 'conta_pj', pj_outros_brl: 167 }]} invoices={[]} fxRate={5.66} onChanged={() => {}} />);
+    expect(screen.getByText('Demais saídas da PJ')).toBeInTheDocument();
+    expect(screen.getByText(/entradas e saídas reais da conta/)).toBeInTheDocument();
+  });
+});

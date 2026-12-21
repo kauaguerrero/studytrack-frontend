@@ -12,6 +12,8 @@ import { MC, McCard } from './mc-ui';
 export interface FinanceMonth {
   month: string;
   revenue_brl: number;
+  revenue_source?: 'conta_pj' | 'estimado';
+  pj_outros_brl?: number;
   google_brl: number;
   google_source: 'fatura' | 'estimado';
   anthropic_brl: number;
@@ -26,7 +28,7 @@ const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', '
 const monthLabel = (m: string) => `${MONTHS[+m.slice(5, 7) - 1]}/${m.slice(2, 4)}`;
 const brl = (v: number, d = 0) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: d, maximumFractionDigits: d });
 const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-const C = { revenue: 'var(--mc-emerald)', google: 'var(--mc-indigo)', anthropic: 'var(--mc-amber)', outros: 'var(--mc-text-faint)', profit: 'var(--mc-teal)' };
+const C = { revenue: 'var(--mc-emerald)', google: 'var(--mc-indigo)', anthropic: 'var(--mc-amber)', outros: 'var(--mc-text-faint)', pj: 'var(--mc-rose)', profit: 'var(--mc-teal)' };
 
 export function RevenueCostChart({ months, invoices, fxRate, loading, onChanged }: {
   months: FinanceMonth[];
@@ -39,6 +41,7 @@ export function RevenueCostChart({ months, invoices, fxRate, loading, onChanged 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const current = months[months.length - 1];
+  const hasPj = months.some((m) => m.revenue_source === 'conta_pj');
 
   async function upload(file: File) {
     setBusy(true); setMsg(null);
@@ -67,7 +70,7 @@ export function RevenueCostChart({ months, invoices, fxRate, loading, onChanged 
   }
 
   return (
-    <McCard accent="emerald" hover={false} padding="p-5" className="h-full">
+    <McCard accent="emerald" hover={false} padding="p-5" className="flex h-full flex-col">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-mono text-[10.5px] font-bold uppercase tracking-[0.16em]" style={{ color: MC.textSecondary }}>Renda − Custos</p>
@@ -91,10 +94,11 @@ export function RevenueCostChart({ months, invoices, fxRate, loading, onChanged 
         <Legend color={C.google} label="Google (Gemini)" />
         <Legend color={C.anthropic} label="Anthropic (Claude)" />
         <Legend color={C.outros} label="Outros" />
+        {hasPj && <Legend color={C.pj} label="Demais saídas da PJ" />}
         <Legend color={C.profit} label="Lucro" line />
       </div>
 
-      <div className="mt-3 h-[240px]">
+      <div className="mt-3 min-h-[240px] flex-1">
         {loading ? (
           <div className="h-full animate-pulse rounded-xl" style={{ background: MC.wash(0.06) }} />
         ) : (
@@ -110,10 +114,11 @@ export function RevenueCostChart({ months, invoices, fxRate, loading, onChanged 
                 return (
                   <div className="rounded-xl border px-3 py-2 text-[12px] shadow-lg" style={{ background: MC.surfaceRaised, borderColor: MC.border, color: MC.textPrimary }}>
                     <p className="font-bold">{monthLabel(r.month)}</p>
-                    <p>Receita {brl(r.revenue_brl)}</p>
+                    <p>Receita {brl(r.revenue_brl)} ({r.revenue_source === 'conta_pj' ? 'conta PJ' : 'estimada'})</p>
                     <p style={{ color: MC.textSecondary }}>Google {brl(r.google_brl, 2)} ({r.google_source === 'fatura' ? 'fatura' : 'estimado'})</p>
                     <p style={{ color: MC.textSecondary }}>Anthropic {brl(r.anthropic_brl, 2)} ({r.anthropic_source === 'api' ? 'real' : 'estimado'})</p>
                     {r.outros_brl > 0.005 && <p style={{ color: MC.textSecondary }}>Outros {brl(r.outros_brl, 2)}</p>}
+                    {(r.pj_outros_brl ?? 0) > 0.005 && <p style={{ color: MC.textSecondary }}>Demais saídas da PJ {brl(r.pj_outros_brl ?? 0, 2)}</p>}
                     <p className="font-bold">Lucro {brl(r.profit_brl)}</p>
                   </div>
                 );
@@ -121,7 +126,8 @@ export function RevenueCostChart({ months, invoices, fxRate, loading, onChanged 
               <Bar dataKey="revenue_brl" fill={C.revenue} radius={[4, 4, 0, 0]} isAnimationActive={false} />
               <Bar dataKey="google_brl" stackId="c" fill={C.google} isAnimationActive={false} />
               <Bar dataKey="anthropic_brl" stackId="c" fill={C.anthropic} isAnimationActive={false} />
-              <Bar dataKey="outros_brl" stackId="c" fill={C.outros} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+              <Bar dataKey="outros_brl" stackId="c" fill={C.outros} radius={hasPj ? undefined : [4, 4, 0, 0]} isAnimationActive={false} />
+              {hasPj && <Bar dataKey="pj_outros_brl" stackId="c" fill={C.pj} radius={[4, 4, 0, 0]} isAnimationActive={false} />}
               <Line dataKey="profit_brl" stroke={C.profit} strokeWidth={2} dot={{ r: 2.5 }} isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer>
@@ -130,7 +136,9 @@ export function RevenueCostChart({ months, invoices, fxRate, loading, onChanged 
 
       <div className="mt-3 space-y-1.5 text-[11.5px]" style={{ color: MC.textMuted }}>
         <p>
-          Receita estimada pelas mensalidades dos parceiros que já existiam em cada mês.
+          {hasPj
+            ? 'Nos meses com a conta PJ conectada, receita e custo são as entradas e saídas reais da conta (Google e Anthropic contam dentro das saídas); nos outros, receita estimada pelas mensalidades dos parceiros.'
+            : 'Receita estimada pelas mensalidades dos parceiros que já existiam em cada mês.'}{' '}
           Custo real quando há fonte (fatura do Google, API da Anthropic); nos outros meses, a estimativa dos registros de IA
           {fxRate ? `, com dólar a ${fxRate.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''}.
         </p>
