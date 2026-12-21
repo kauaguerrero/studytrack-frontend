@@ -21,11 +21,12 @@ interface Deep {
 const STATIC: Deep[] = [
   // Perfil (abas)
   { parent: 'perfil', label: 'Identidade', path: 'perfil?tab=personal', icon: User, keywords: 'nome foto avatar dados pessoais telefone' },
-  { parent: 'perfil', label: 'Conquistas', path: 'perfil?tab=achievements', icon: Trophy, keywords: 'medalhas insignias' },
   { parent: 'perfil', label: 'Meu plano', path: 'perfil?tab=plan', icon: WalletCards, keywords: 'plano beneficios creditos redacoes restantes' },
   { parent: 'perfil', label: 'Jornada acadêmica', path: 'perfil?tab=journey', icon: GraduationCap, keywords: 'curso alvo faculdade instituicao vestibular concurso fase' },
   { parent: 'perfil', label: 'Acesso e segurança', path: 'perfil?tab=security', icon: Shield, keywords: 'senha trocar senha email login sessoes ativas sair dos aparelhos' },
   { parent: 'perfil', label: 'Preferências', path: 'perfil?tab=preferences', icon: Settings, keywords: 'tema escuro claro aparencia notificacoes exportar dados lgpd' },
+  // Conquistas (página própria no menu desde 18/12/2026)
+  { parent: 'conquistas', label: 'Nível e XP', path: 'conquistas', icon: Trophy, keywords: 'medalhas insignias nivel xp pontos' },
   // Simulados
   { parent: 'simulado', label: 'Histórico de simulados', path: 'simulado/historico', icon: History, keywords: 'historico resultados anteriores notas feitos revisar' },
   { parent: 'simulado', label: 'Simulados externos', path: 'simulado/historico?aba=externos', icon: ClipboardCheck, keywords: 'externo fora da plataforma evolucional bernoulli resultado lancado' },

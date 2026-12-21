@@ -1,7 +1,7 @@
 // Flashcards (fase 7): lista com o que há hoje, estudo vira o cartão e manda a
 // nota, "Errei" repete no fim sem nova nota; rascunho sem verso é barrado.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
 const { fetchMock, toast } = vi.hoisted(() => ({
   fetchMock: vi.fn(),
@@ -71,6 +71,31 @@ describe('Flashcards', () => {
 
 import { ReviewQueue } from '@/components/flashcards/ReviewQueue';
 
+describe('Filtro por matéria e tópico', () => {
+  it('CT-F07 filtra os baralhos pela matéria e depois pelo tópico', async () => {
+    const deck = (id: string, title: string, subject: string | null, discipline: string | null) =>
+      ({ id, title, subject, discipline, mine: false, source: 'school', card_count: 2, due: 0, new: 2, today: 2 });
+    fetchMock.mockResolvedValueOnce({ decks: [
+      deck('D1', 'Leis de Newton', 'Física', 'Dinâmica'),
+      deck('D2', 'MRU', 'Física', 'Cinemática'),
+      deck('D3', 'Átomos', 'Química', 'Atomística'),
+    ] });
+    render(<StudentFlashcards />);
+    const list = await screen.findByRole('list');
+    const titles = () => within(list).queryAllByText(/^(Leis de Newton|MRU|Átomos)$/).map((e) => e.textContent);
+    expect(titles()).toEqual(['Leis de Newton', 'MRU', 'Átomos']);
+    const topic = screen.getByRole('combobox', { name: 'Filtrar por tópico' });
+    expect(Array.from((topic as HTMLSelectElement).options).map((o) => o.value)).toEqual(['', 'Atomística', 'Cinemática', 'Dinâmica']);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filtrar por matéria' }), { target: { value: 'Física' } });
+    expect(titles()).toEqual(['Leis de Newton', 'MRU']);
+    expect(Array.from((topic as HTMLSelectElement).options).map((o) => o.value)).toEqual(['', 'Cinemática', 'Dinâmica']);
+    fireEvent.change(topic, { target: { value: 'Cinemática' } });
+    expect(titles()).toEqual(['MRU']);
+    fireEvent.click(screen.getByRole('button', { name: /Limpar/ }));
+    expect(titles()).toEqual(['Leis de Newton', 'MRU', 'Átomos']);
+  });
+});
+
 describe('Aprovação de cartões de aluno', () => {
   const GROUP = {
     deck: { id: 'D9', title: 'Fórmulas', subject: null, shared: false, published_title: null, published_subject: null },
@@ -137,6 +162,6 @@ describe('Aprovação de cartões de aluno', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Editar Fórmulas' }));
     expect(await screen.findByText('Aprovado: sua turma vê')).toBeInTheDocument();
     expect(screen.getByText('Recusado: Resposta errada')).toBeInTheDocument();
-    expect(screen.getByText(/O nome do baralho e os cartões ficam só com você/)).toBeInTheDocument();
+    expect(screen.getByText(/O nome, a matéria, o tópico e os cartões ficam só com você/)).toBeInTheDocument();
   });
 });

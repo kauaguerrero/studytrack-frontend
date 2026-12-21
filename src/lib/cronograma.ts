@@ -122,6 +122,8 @@ export interface DayInfo {
   review_date?: boolean;
   /** Escolha feita no card "Revisão da semana" (null = ainda não fez). */
   weekly_review?: 'top_errors' | 'simulado' | 'redacao' | 'outro' | null;
+  /** "Outro tema": as matérias que o aluno marcou como estudadas. */
+  weekly_review_subjects?: string[] | null;
   /** Simulado/redação reservados neste dia (já descontados de `capacity`). */
   blocks?: DayBlock[];
   /** Aulas da turma neste dia. */

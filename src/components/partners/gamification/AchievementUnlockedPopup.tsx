@@ -77,7 +77,7 @@ export function AchievementUnlockedPopup({
 
   const handleViewAchievements = () => {
     onDismiss();
-    router.push(`/partners/${slug}/student/perfil?tab=achievements`);
+    router.push(`/partners/${slug}/student/conquistas`);
   };
 
   return (

@@ -4,11 +4,12 @@
 // há para hoje; estudar; criar/editar baralho próprio.
 
 import { useClassesApi } from '@/lib/demo/hooks';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Layers, Loader2, Pencil, Play, Plus, Sparkles } from 'lucide-react';
+import { Filter, Layers, Loader2, Pencil, Play, Plus, Sparkles, X } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { CardsEditor } from '@/components/flashcards/CardsEditor';
+import { DeckMetaFields } from '@/components/flashcards/DeckMetaFields';
 import { StudyDeck } from '@/components/flashcards/StudyDeck';
 import { REVIEW_LABELS, cleanDrafts, draftsProblem, fcFetch as productionfcFetch, type Card, type CardDraft, type StudentDeck } from '@/lib/flashcards';
 import { EmptyState, HeroStat, StudentPage, pageCard, primaryBtn } from '@/components/partners/PageShell';
@@ -25,6 +26,12 @@ export function StudentFlashcards() {
   const [decks, setDecks] = useState<StudentDeck[] | null>(null);
   const [studying, setStudying] = useState<string | null>(null);
   const [editing, setEditing] = useState<'new' | string | null>(null);
+  // Filtro simples por matéria e tópico (pedido do Cenas, 18/12/2026).
+  const [fSubject, setFSubject] = useState('');
+  const [fTopic, setFTopic] = useState('');
+  const subjects = useMemo(() => uniqSorted((decks ?? []).map((d) => d.subject)), [decks]);
+  const topics = useMemo(() => uniqSorted((decks ?? []).filter((d) => !fSubject || d.subject === fSubject).map((d) => d.discipline)), [decks, fSubject]);
+  const shown = useMemo(() => (decks ?? []).filter((d) => (!fSubject || d.subject === fSubject) && (!fTopic || d.discipline === fTopic)), [decks, fSubject, fTopic]);
 
   const load = useCallback(async () => {
     try { setDecks((await fcFetch<{ decks: StudentDeck[] }>(slug, '/flashcards')).decks); }
@@ -92,8 +99,32 @@ export function StudentFlashcards() {
               <button type="button" onClick={() => setStudying(firstDue.id)} className={primaryBtn}><Play className="h-4 w-4" fill="currentColor" strokeWidth={0} /> Estudar agora</button>
             </div>
           )}
+          {(subjects.length > 0 || topics.length > 0) && (
+            <div className={`${pageCard} flex flex-col gap-2 p-3 sm:flex-row sm:items-center`}>
+              <span className="flex items-center gap-1.5 px-1 text-[12.5px] font-bold text-slate-600 dark:text-slate-300"><Filter className="h-4 w-4" /> Filtrar</span>
+              <select aria-label="Filtrar por matéria" className={`${inputCls} sm:max-w-[240px]`} value={fSubject}
+                onChange={(e) => { setFSubject(e.target.value); setFTopic(''); }}>
+                <option value="">Todas as matérias</option>
+                {subjects.map((x) => <option key={x} value={x}>{x}</option>)}
+              </select>
+              <select aria-label="Filtrar por tópico" className={`${inputCls} sm:max-w-[260px]`} value={fTopic} disabled={!topics.length}
+                onChange={(e) => setFTopic(e.target.value)}>
+                <option value="">{topics.length ? 'Todos os tópicos' : 'Sem tópicos'}</option>
+                {topics.map((x) => <option key={x} value={x}>{x}</option>)}
+              </select>
+              {(fSubject || fTopic) && (
+                <button type="button" onClick={() => { setFSubject(''); setFTopic(''); }}
+                  className="inline-flex items-center gap-1 self-start rounded-full px-3 py-1.5 text-[12.5px] font-bold text-slate-500 hover:bg-slate-100 sm:self-auto dark:text-slate-300 dark:hover:bg-white/10">
+                  <X className="h-3.5 w-3.5" /> Limpar
+                </button>
+              )}
+            </div>
+          )}
+          {shown.length === 0 && (
+            <p className="rounded-2xl bg-white px-4 py-6 text-center text-[13px] text-slate-500 dark:bg-white/5 dark:text-slate-400">Nenhum baralho com esse filtro.</p>
+          )}
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {decks.map((d) => {
+            {shown.map((d) => {
               const seen = Math.max(0, d.card_count - d.new);
               const pct = d.card_count ? Math.round((seen / d.card_count) * 100) : 0;
               const color = d.mine ? '#8b5cf6' : 'var(--brand-primary)';
@@ -106,7 +137,7 @@ export function StudentFlashcards() {
                       {SOURCE_LABEL[d.source] ?? (d.mine ? 'Meu baralho' : 'Da escola')}
                     </span>
                     <p className="font-display mt-2 line-clamp-2 text-[17px] font-black leading-snug text-slate-900 dark:text-white">{d.title}</p>
-                    <p className="text-[12.5px] text-slate-500 dark:text-slate-400">{d.subject ? `${d.subject} · ` : ''}{d.card_count} {d.card_count === 1 ? 'cartão' : 'cartões'}</p>
+                    <p className="text-[12.5px] text-slate-500 dark:text-slate-400">{d.subject ? `${d.subject} · ` : ''}{d.discipline ? `${d.discipline} · ` : ''}{d.card_count} {d.card_count === 1 ? 'cartão' : 'cartões'}</p>
                   </div>
                   {d.mine && (
                     <button type="button" aria-label={`Editar ${d.title}`} onClick={() => setEditing(d.id)}
@@ -147,6 +178,10 @@ export function StudentFlashcards() {
   );
 }
 
+function uniqSorted(values: (string | null | undefined)[]): string[] {
+  return [...new Set(values.map((v) => (v ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+}
+
 /** Prévia decorativa do estado vazio: um cartão de frente e outro de verso. */
 function FlashcardPreview() {
   return (
@@ -175,14 +210,15 @@ function OwnDeckEditor({ slug, deckId, onDone }: { slug: string; deckId: string 
   const fcFetch = useClassesApi(productionfcFetch);
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('');
+  const [topic, setTopic] = useState('');
   const [existing, setExisting] = useState<Card[]>([]);
   const [drafts, setDrafts] = useState<CardDraft[]>([{ front: '', back: '' }]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!deckId) return;
-    fcFetch<{ deck: { title: string; subject: string | null }; cards: Card[] }>(slug, `/flashcards/decks/${deckId}/cards`)
-      .then((r) => { setTitle(r.deck.title); setSubject(r.deck.subject ?? ''); setExisting(r.cards); setDrafts([]); })
+    fcFetch<{ deck: { title: string; subject: string | null; discipline?: string | null }; cards: Card[] }>(slug, `/flashcards/decks/${deckId}/cards`)
+      .then((r) => { setTitle(r.deck.title); setSubject(r.deck.subject ?? ''); setTopic(r.deck.discipline ?? ''); setExisting(r.cards); setDrafts([]); })
       .catch((e) => toast.error(e instanceof Error ? e.message : 'Erro ao carregar.'));
   }, [slug, deckId, fcFetch]);
 
@@ -193,9 +229,9 @@ function OwnDeckEditor({ slug, deckId, onDone }: { slug: string; deckId: string 
     setSaving(true);
     try {
       if (!deckId) {
-        await fcFetch(slug, '/flashcards/decks', { method: 'POST', body: JSON.stringify({ title, subject, cards }) });
+        await fcFetch(slug, '/flashcards/decks', { method: 'POST', body: JSON.stringify({ title, subject, discipline: topic, cards }) });
       } else {
-        await fcFetch(slug, `/flashcards/decks/${deckId}`, { method: 'PATCH', body: JSON.stringify({ title, subject }) });
+        await fcFetch(slug, `/flashcards/decks/${deckId}`, { method: 'PATCH', body: JSON.stringify({ title, subject, discipline: topic }) });
         if (cards.length) await fcFetch(slug, `/flashcards/decks/${deckId}/cards`, { method: 'POST', body: JSON.stringify({ cards }) });
       }
       toast.success('Baralho salvo.');
@@ -220,13 +256,11 @@ function OwnDeckEditor({ slug, deckId, onDone }: { slug: string; deckId: string 
     <div className="mx-auto w-full max-w-3xl space-y-4">
       <button type="button" onClick={onDone} className="text-xs font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-200">← Voltar aos baralhos</button>
       <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-white/5 dark:text-white/65">
-        O nome do baralho e os cartões ficam só com você até a coordenação aprovar. Aprovados, passam a aparecer para a sua turma.
+        O nome, a matéria, o tópico e os cartões ficam só com você até a coordenação aprovar. Aprovados, passam a aparecer para a sua turma.
         Se você mudar o nome ou o texto de um cartão aprovado, ele volta para aprovação (a turma segue vendo a versão aprovada do nome).
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <input aria-label="Nome do baralho" className={inputCls} placeholder="Nome (ex.: Fórmulas de Física)" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
-        <input aria-label="Matéria" className={inputCls} placeholder="Matéria (opcional)" value={subject} maxLength={80} onChange={(e) => setSubject(e.target.value)} />
-      </div>
+      <DeckMetaFields slug={slug} inputCls={inputCls} title={title} subject={subject} topic={topic}
+        onTitle={setTitle} onSubject={setSubject} onTopic={setTopic} titlePlaceholder="Nome (ex.: Fórmulas de Física)" />
       {existing.length > 0 && (
         <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/10 dark:border-white/10">
           {existing.map((c) => (

@@ -30,6 +30,8 @@ export interface Card extends CardDraft {
 export interface ReviewGroup {
   deck: {
     id: string; title: string; subject: string | null; shared: boolean;
+    /** Tópico (o nome/matéria/tópico vão juntos para aprovação). */
+    discipline?: string | null;
     /** O que a turma vê hoje (null = nunca aprovado). */
     published_title: string | null; published_subject: string | null;
   };

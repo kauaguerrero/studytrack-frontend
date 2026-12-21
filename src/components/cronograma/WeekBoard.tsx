@@ -26,7 +26,7 @@ const VISIBLE_CARDS = 3;
  * monitor alto), para não sobrar tela vazia com "+10 itens" escondidos. */
 function visibleCards(): number {
   if (typeof window === 'undefined') return VISIBLE_CARDS;
-  return Math.max(VISIBLE_CARDS, Math.min(8, Math.floor((window.innerHeight - 500) / 100)));
+  return Math.max(VISIBLE_CARDS, Math.min(8, Math.floor((window.innerHeight - 420) / 100)));
 }
 // Alvos onde o arraste/duplo clique é do próprio elemento (card, botão, link).
 const INTERACTIVE = 'button, a, input, textarea, select, [role="button"]';
@@ -303,8 +303,10 @@ function DayColumn({
   const pct = Math.min(100, Math.round(day.ratio * 100));
   const blocks = day.blocked ? [] : (day.blocks ?? []);
   const classes = day.classes ?? [];
-  // Revisão da semana: só nos dias de revisão da rotina (não na reta final), de hoje em diante.
-  const weekly = !!onWeeklyReview && !!day.review_only && !day.blocked && !isPast && day.capacity > 0;
+  // Revisão da semana: nos dias de revisão da rotina. Dia que já passou continua mostrando o
+  // card (feito ou não), só sem abrir: antes ele sumia e parecia que a revisão tinha acabado.
+  const weekly = !!onWeeklyReview && !!day.review_only && !day.blocked && day.capacity > 0;
+  const weeklyLocked = readOnly || isPast;
   const empty = studies.length === 0 && reviews.length === 0 && blocks.length === 0 && classes.length === 0 && !weekly;
 
   // Contador do dia: estudos + tópicos de revisão (não conta revisões só previstas).
@@ -458,13 +460,15 @@ function DayColumn({
           <ClassCard key={c.key} occ={c} isPast={isPast} onOpen={onOpenClass && !readOnly ? () => onOpenClass(c) : undefined} />
         ))}
         {weekly && (
-          <button type="button" onClick={() => onWeeklyReview!(day.date)} disabled={readOnly}
+          <button type="button" onClick={() => onWeeklyReview!(day.date)} disabled={weeklyLocked}
             className="w-full rounded-xl border p-2 text-left transition hover:shadow-sm disabled:opacity-60 border-violet-300 bg-violet-50 dark:border-violet-400/30 dark:bg-violet-500/10">
             <span className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wide text-violet-700 dark:text-violet-300">
               <Sparkles className="h-3 w-3" /> Revisão da semana
             </span>
             <span className="mt-0.5 block text-[12px] font-semibold text-slate-800 dark:text-white/85">
-              {day.weekly_review ? `Feita: ${WEEKLY_LABEL[day.weekly_review]} ✓` : 'Escolha o que revisar →'}
+              {day.weekly_review
+                ? `Feita: ${day.weekly_review === 'outro' && day.weekly_review_subjects?.length ? day.weekly_review_subjects.join(', ') : WEEKLY_LABEL[day.weekly_review]} ✓`
+                : isPast ? 'Não foi feita' : 'Escolha o que revisar →'}
             </span>
           </button>
         )}

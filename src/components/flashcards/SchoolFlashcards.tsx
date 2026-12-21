@@ -3,6 +3,7 @@
 // Coordenação: baralhos da escola (criar, importar planilha, segmentar por turma,
 // editar e arquivar cartões).
 
+import { DeckMetaFields } from '@/components/flashcards/DeckMetaFields';
 import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -109,7 +110,7 @@ export function SchoolFlashcards() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14.5px] font-bold text-slate-900 dark:text-white">{d.title}</span>
                   <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-white/55">
-                    {d.card_count ?? 0} {(d.card_count ?? 0) === 1 ? 'cartão' : 'cartões'}{d.subject ? ` · ${d.subject}` : ''}
+                    {d.card_count ?? 0} {(d.card_count ?? 0) === 1 ? 'cartão' : 'cartões'}{d.subject ? ` · ${d.subject}` : ''}{d.discipline ? ` · ${d.discipline}` : ''}
                   </span>
                   <span className="mt-1.5 inline-flex max-w-full items-center gap-1 truncate rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-white/60">
                     <Users className="h-3 w-3 shrink-0" /> {className(d.visible_class_ids)}
@@ -131,6 +132,7 @@ function DeckEditor({ slug, deck, classes, onDone }: {
   const fcFetch = useClassesApi(productionfcFetch);
   const [title, setTitle] = useState(deck?.title ?? '');
   const [subject, setSubject] = useState(deck?.subject ?? '');
+  const [topic, setTopic] = useState(deck?.discipline ?? '');
   const [visible, setVisible] = useState<string[]>(deck?.visible_class_ids ?? []);
   const [existing, setExisting] = useState<Card[]>([]);
   const [drafts, setDrafts] = useState<CardDraft[]>(deck ? [] : [{ front: '', back: '' }]);
@@ -151,7 +153,7 @@ function DeckEditor({ slug, deck, classes, onDone }: {
     if (p) { toast.error(p); return; }
     setSaving(true);
     try {
-      const meta = { title, subject, visible_class_ids: visible.length ? visible : null };
+      const meta = { title, subject, discipline: topic, visible_class_ids: visible.length ? visible : null };
       if (!deck) {
         await fcFetch(slug, '/flashcard-decks', { method: 'POST', body: JSON.stringify({ ...meta, cards }) });
       } else {
@@ -189,10 +191,8 @@ function DeckEditor({ slug, deck, classes, onDone }: {
     <div className="mx-auto w-full max-w-3xl space-y-4">
       <button type="button" onClick={onDone} className="text-xs font-semibold text-slate-500 hover:text-slate-700">← Baralhos</button>
       <h1 className="text-xl font-black text-slate-900 dark:text-white">{deck ? 'Editar baralho' : 'Novo baralho'}</h1>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <input aria-label="Nome do baralho" className={inputCls} placeholder="Nome (ex.: Funções orgânicas)" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
-        <input aria-label="Matéria" className={inputCls} placeholder="Matéria (opcional)" value={subject} maxLength={80} onChange={(e) => setSubject(e.target.value)} />
-      </div>
+      <DeckMetaFields slug={slug} inputCls={inputCls} title={title} subject={subject} topic={topic}
+        onTitle={setTitle} onSubject={setSubject} onTopic={setTopic} titlePlaceholder="Nome (ex.: Funções orgânicas)" />
       <ClassVisibilityPicker classes={classes} value={visible} onChange={setVisible} />
       {existing.length > 0 && (
         <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/10 dark:border-white/10">

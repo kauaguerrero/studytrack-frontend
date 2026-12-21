@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CalendarDays, ChevronDown, ChevronUp } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 
 const SLIDE = {
   enter: (d: number) => ({ y: d * 14, opacity: 0 }),
@@ -22,8 +22,10 @@ export interface WheelEntry {
 }
 
 export function PeriodWheel({
-  prev, current, next, detail, sub, onPrev, onNext, ariaLabel, className = '',
+  prev, current, next, detail, sub, onPrev, onNext, ariaLabel, className = '', compact = false,
 }: {
+  /** Uma linha só (‹ período ›), sem os vizinhos em cima e embaixo: topo do cronograma. */
+  compact?: boolean;
   prev: WheelEntry;
   current: WheelEntry;
   next: WheelEntry;
@@ -65,6 +67,47 @@ export function PeriodWheel({
 
   const goPrev = () => { if (!prev.disabled) onPrev(); };
   const goNext = () => { if (!next.disabled) onNext(); };
+
+  if (compact) {
+    return (
+      <div ref={ref} role="group" aria-label={ariaLabel} tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); goPrev(); }
+          if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); goNext(); }
+        }}
+        className={`flex h-12 select-none items-center gap-1 rounded-2xl border border-slate-200/70 bg-white px-1 outline-none shadow-[0_2px_4px_-2px_rgba(15,23,42,0.06),0_12px_24px_-16px_rgba(15,23,42,0.3)] focus-visible:ring-2 focus-visible:ring-[color:var(--brand-ink)] dark:border-white/10 dark:bg-slate-900 ${className}`}>
+        <button type="button" onClick={goPrev} disabled={prev.disabled} aria-label={`Ir para o período anterior: ${prev.label}`} title={prev.label}
+          className="flex h-9 w-8 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 disabled:opacity-25 dark:text-white/60 dark:hover:bg-white/10">
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <div className="relative h-full min-w-0 flex-1 overflow-hidden">
+          <AnimatePresence initial={false} mode="popLayout" custom={dir}>
+            <motion.div key={current.key} aria-current="true"
+              custom={dir} variants={SLIDE} initial="enter" animate="center" exit="exit"
+              transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+              className="absolute inset-0 flex items-center gap-2 px-1">
+              <CalendarDays className="h-4 w-4 shrink-0" style={{ color: 'var(--brand-ink)' }} />
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="truncate text-[13px] font-bold capitalize tabular-nums text-slate-900 dark:text-white">{current.label}</span>
+                  {detail && <span className="shrink-0 text-[11px] font-bold tabular-nums text-slate-600 dark:text-white/60">{detail}</span>}
+                </span>
+                <span className="flex min-w-0 items-center gap-1 text-[10.5px] font-semibold text-slate-500 dark:text-white/50">
+                  {sub && <span className="truncate">{sub}</span>}
+                  {sub && current.hint && <span aria-hidden>·</span>}
+                  {current.hint && <span className="shrink-0" style={{ color: 'var(--brand-ink)' }}>{current.hint}</span>}
+                </span>
+              </span>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+        <button type="button" onClick={goNext} disabled={next.disabled} aria-label={`Ir para o período seguinte: ${next.label}`} title={next.label}
+          className="flex h-9 w-8 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 disabled:opacity-25 dark:text-white/60 dark:hover:bg-white/10">
+          <ChevronRight className="h-4 w-4" />
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div ref={ref} role="group" aria-label={ariaLabel} tabIndex={0}

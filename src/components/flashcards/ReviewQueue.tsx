@@ -109,6 +109,7 @@ export function ReviewQueue({ slug, onChange }: { slug: string; onChange?: (pend
                       </span>
                       <b className="text-slate-900 dark:text-white">{g.deck.title}</b>
                       {g.deck.subject && <span className="text-slate-500 dark:text-white/55"> · {g.deck.subject}</span>}
+                      {g.deck.discipline && <span className="text-slate-500 dark:text-white/55"> · {g.deck.discipline}</span>}
                       {g.deck.published_title && (
                         <span className="block text-xs text-slate-500 dark:text-white/50">
                           Hoje a turma vê: {g.deck.published_title}{g.deck.published_subject ? ` · ${g.deck.published_subject}` : ''}

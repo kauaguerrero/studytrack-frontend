@@ -41,34 +41,21 @@ export function CronogramaSkeleton() {
       className="relative min-h-screen -m-4 bg-slate-50 px-4 py-5 dark:bg-slate-950 md:-m-8 md:px-8 md:py-8">
       <span className="sr-only">Carregando cronograma…</span>
       <div className="space-y-5 pb-8">
-        {/* Hero: título + controles à esquerda, roda de semanas + próximo passo à direita. */}
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between xl:gap-6 xl:pr-14">
-          <div className="space-y-3">
-            <div className="space-y-2">
-              <div className={`h-3 w-20 ${pulse}`} />
-              <div className={`h-8 w-44 ${pulse}`} />
-              <div className={`h-3.5 w-72 max-w-full ${pulse}`} />
+        {/* Hero compacto: título + controles; semana e próximo passo em faixas de 48px. */}
+        <div className="flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-5 xl:pr-14">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="space-y-1.5">
+              <div className={`h-7 w-40 ${pulse}`} />
+              <div className={`h-3 w-64 max-w-full ${pulse}`} />
             </div>
             <div className="flex gap-2">
               <div className="h-10 w-40 animate-pulse rounded-xl bg-slate-200/80 dark:bg-white/[0.07]" />
               <div className="h-10 w-20 animate-pulse rounded-xl bg-slate-200/80 dark:bg-white/[0.07]" />
             </div>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[330px_360px] xl:gap-4">
-            <div className={`${card} h-[118px] p-3`}>
-              <div className="flex h-full flex-col justify-center gap-2">
-                <div className={`mx-auto h-2.5 w-24 ${pulse}`} />
-                <div className="h-11 animate-pulse rounded-2xl bg-slate-100 dark:bg-white/5" />
-                <div className={`mx-auto h-2.5 w-24 ${pulse}`} />
-              </div>
-            </div>
-            <div className={`${card} h-[118px] p-3.5`}>
-              <div className="flex h-full flex-col justify-center gap-2.5">
-                <div className={`h-2.5 w-24 ${pulse}`} />
-                <div className={`h-4 w-4/5 ${pulse}`} />
-                <div className="h-9 w-full animate-pulse rounded-xl bg-slate-200/80 dark:bg-white/[0.07]" />
-              </div>
-            </div>
+          <div className="grid gap-2 sm:grid-cols-[5fr_7fr] 2xl:w-[700px] 2xl:shrink-0">
+            <div className={`${card} h-12 p-2`}><div className="h-full animate-pulse rounded-xl bg-slate-100 dark:bg-white/5" /></div>
+            <div className={`${card} h-12 p-2`}><div className="h-full animate-pulse rounded-xl bg-slate-100 dark:bg-white/5" /></div>
           </div>
         </div>
 
