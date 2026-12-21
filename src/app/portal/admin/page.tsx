@@ -831,7 +831,7 @@ export default function SuperAdminDashboard() {
                 key={href}
                 href={href}
                 prefetch={false}
-                className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wide text-white/70 transition-colors hover:border-[rgba(79,184,255,0.4)] hover:text-white"
+                className="hidden items-center gap-2 rounded-lg border px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wide text-white/70 transition-colors hover:border-[rgba(79,184,255,0.4)] hover:text-white md:inline-flex"
                 style={{ background: 'rgba(255,255,255,0.04)', borderColor: 'rgba(255,255,255,0.08)' }}
               >
                 <Icon className="h-3.5 w-3.5" style={{ color: '#4FB8FF' }} /> {label}
