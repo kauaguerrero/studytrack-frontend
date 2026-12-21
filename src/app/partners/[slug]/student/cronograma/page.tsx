@@ -526,17 +526,18 @@ function CronogramaInner() {
           </button>
         </div>
         </div>
-        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] 2xl:w-[700px] 2xl:shrink-0">
+        {/* Semana estreita à esquerda, Próximo passo à direita; o meio pode ficar vazio. */}
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between 2xl:w-[700px] 2xl:shrink-0">
         {anchor && (
           <PeriodWheel
             ariaLabel={mode === 'semana' ? 'Seletor de semana' : 'Seletor de mês'}
             prev={wheel.prev} current={wheel.current} next={wheel.next} detail={wheel.detail} sub={navLabel}
             onPrev={() => (mode === 'semana' ? goWeeks(-1) : goMonths(-1))}
             onNext={() => (mode === 'semana' ? goWeeks(1) : goMonths(1))}
-            compact
+            compact className="sm:w-[250px] sm:shrink-0"
           />
         )}
-        {view && <NextStep items={view.items} today={today} onOpen={(i) => setStartTarget(i)} />}
+        {view && <div className="min-w-0 sm:w-full sm:max-w-[430px]"><NextStep items={view.items} today={today} onOpen={(i) => setStartTarget(i)} /></div>}
         </div>
       </RevealItem>
 
@@ -704,7 +705,7 @@ function buildWheel(mode: Mode, anchor: string, today: string, minStart: string,
     const entry = (monday: string): WheelEntry => {
       const n = Math.round((parseISODate(monday).getTime() - parseISODate(base).getTime()) / (7 * 864e5));
       return {
-        key: monday, label: `${formatDayMonth(monday)} – ${formatDayMonth(addDays(monday, 6))}`, hint: relWeeks(n),
+        key: monday, label: `${formatDayMonth(monday)} – ${formatDayMonth(addDays(monday, 6))}`, hint: relWeeks(n), isNow: n === 0,
         disabled: monday < weekStart(minStart),
       };
     };
@@ -725,7 +726,7 @@ function buildWheel(mode: Mode, anchor: string, today: string, minStart: string,
     const d = new Date(a.getFullYear(), a.getMonth() + k, 1);
     const last = toISODate(new Date(d.getFullYear(), d.getMonth() + 1, 0));
     const n = (d.getFullYear() - t.getFullYear()) * 12 + d.getMonth() - t.getMonth();
-    return { key: toISODate(d), label: `${MONTHS[d.getMonth()]} ${d.getFullYear()}`, hint: relMonths(n), disabled: last < minStart };
+    return { key: toISODate(d), label: `${MONTHS[d.getMonth()]} ${d.getFullYear()}`, hint: relMonths(n), isNow: n === 0, disabled: last < minStart };
   };
   return { prev: entry(-1), current: entry(0), next: entry(1), detail: undefined };
 }

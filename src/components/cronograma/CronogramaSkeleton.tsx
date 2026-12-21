@@ -53,9 +53,9 @@ export function CronogramaSkeleton() {
               <div className="h-10 w-20 animate-pulse rounded-xl bg-slate-200/80 dark:bg-white/[0.07]" />
             </div>
           </div>
-          <div className="grid gap-2 sm:grid-cols-[5fr_7fr] 2xl:w-[700px] 2xl:shrink-0">
-            <div className={`${card} h-12 p-2`}><div className="h-full animate-pulse rounded-xl bg-slate-100 dark:bg-white/5" /></div>
-            <div className={`${card} h-12 p-2`}><div className="h-full animate-pulse rounded-xl bg-slate-100 dark:bg-white/5" /></div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-between 2xl:w-[700px] 2xl:shrink-0">
+            <div className={`${card} h-12 p-2 sm:w-[250px]`}><div className="h-full animate-pulse rounded-xl bg-slate-100 dark:bg-white/5" /></div>
+            <div className={`${card} h-12 p-2 sm:w-full sm:max-w-[430px]`}><div className="h-full animate-pulse rounded-xl bg-slate-100 dark:bg-white/5" /></div>
           </div>
         </div>
 
