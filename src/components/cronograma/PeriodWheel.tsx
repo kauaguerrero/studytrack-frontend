@@ -99,8 +99,9 @@ export function PeriodWheel({
                   <span aria-hidden className="absolute -right-1 -top-1 h-2 w-2 rounded-full ring-2 ring-white dark:ring-slate-900" style={{ background: 'var(--brand-primary)' }} />
                 )}
               </span>
-              <span className="truncate text-[13px] font-bold capitalize tabular-nums text-slate-900 dark:text-white">{current.label}</span>
-              {detail && <span className="ml-auto shrink-0 text-[11px] font-bold tabular-nums text-slate-500 dark:text-white/55">{detail}</span>}
+              {/* A data nunca corta; se faltar espaço, quem encolhe é o resumo. */}
+              <span className="shrink-0 whitespace-nowrap text-[13px] font-bold capitalize tabular-nums text-slate-900 dark:text-white">{current.label}</span>
+              {detail && <span className="ml-auto min-w-0 truncate text-[11px] font-bold tabular-nums text-slate-500 dark:text-white/55">{detail}</span>}
               {sub && <span className="sr-only">{sub}</span>}
               {current.hint && <span className="sr-only">{current.hint}</span>}
             </motion.div>

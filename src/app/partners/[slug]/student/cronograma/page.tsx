@@ -526,7 +526,7 @@ function CronogramaInner() {
             prev={wheel.prev} current={wheel.current} next={wheel.next} detail={wheel.detail} sub={navLabel}
             onPrev={() => (mode === 'semana' ? goWeeks(-1) : goMonths(-1))}
             onNext={() => (mode === 'semana' ? goWeeks(1) : goMonths(1))}
-            compact className={wheel.current.isNow ? 'sm:w-[250px] sm:shrink-0' : 'sm:w-[310px] sm:shrink-0'}
+            compact className={wheel.current.isNow ? 'sm:w-[290px] sm:shrink-0' : 'sm:w-[350px] sm:shrink-0'}
             // "Hoje" mora no seletor e só aparece fora do período de hoje (volta para a semana atual).
             onToday={() => { setMode('semana'); setAnchor(weekStart(today)); }}
           />
