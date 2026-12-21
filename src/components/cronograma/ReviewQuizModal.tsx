@@ -114,7 +114,9 @@ export function ReviewQuizModal({
               ? `Questões de ${quiz.q_discipline}, baseadas na disciplina.`
               : quiz?.basis === 'mixed'
                 ? `Questões deste conteúdo, completadas com outras de ${quiz.q_discipline}.`
-                : quiz?.basis === 'node' ? 'Questões deste conteúdo.' : 'Como foi lembrar deste conteúdo?'}
+                : quiz?.basis === 'node' ? 'Questões deste conteúdo.'
+                  // Ainda buscando as questões: não mostra o texto da autoavaliação (parecia a tela final).
+                  : !quiz ? 'Carregando as questões…' : 'Como foi lembrar deste conteúdo?'}
           </DialogDescription>
         </DialogHeader>
 

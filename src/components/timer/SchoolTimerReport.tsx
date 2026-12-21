@@ -3,7 +3,7 @@
 // Coordenação: tempo de estudo (timer + registrado à mão no cronograma) por aluno e por matéria, com filtro de turma.
 
 import { useClassesApi } from '@/lib/demo/hooks';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Loader2, Timer as TimerIcon } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { useOrgClasses } from '@/lib/org-classes';
@@ -19,18 +19,20 @@ export function SchoolTimerReport() {
   const { classes } = useOrgClasses(slug);
   const [days, setDays] = useState(7);
   const [classId, setClassId] = useState('');
-  const [report, setReport] = useState<OrgTimerReport | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setReport(null);
-    setError(null);
-    try {
-      const qs = `?days=${days}${classId ? `&class_id=${classId}` : ''}`;
-      setReport(await timerFetch<OrgTimerReport>(slug, `/timer-report${qs}`));
-    } catch (e) { setError(e instanceof Error ? e.message : 'Erro ao carregar.'); }
-  }, [slug, days, classId, timerFetch]);
-  useEffect(() => { void load(); }, [load]);
+  // Resposta marcada com o filtro de onde veio: trocar período/turma volta para "carregando"
+  // sem zerar estado num efeito, e resposta atrasada de filtro antigo é ignorada.
+  const qs = `?days=${days}${classId ? `&class_id=${classId}` : ''}`;
+  const [res, setRes] = useState<{ qs: string; report: OrgTimerReport | null; error: string | null } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    timerFetch<OrgTimerReport>(slug, `/timer-report${qs}`)
+      .then((report) => { if (alive) setRes({ qs, report, error: null }); })
+      .catch((e) => { if (alive) setRes({ qs, report: null, error: e instanceof Error ? e.message : 'Erro ao carregar.' }); });
+    return () => { alive = false; };
+  }, [slug, qs, timerFetch]);
+  const fresh = res?.qs === qs ? res : null;
+  const report = fresh?.report ?? null;
+  const error = fresh?.error ?? null;
 
   return (
     <PageShell

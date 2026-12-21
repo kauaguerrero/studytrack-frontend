@@ -67,7 +67,10 @@ export default function ConvidarAlunosPage() {
   const [defaultPassword, setDefaultPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const inviteUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/partners/${org.slug}/register?code=${inviteCode}`;
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const inviteUrl = `${origin}/partners/${org.slug}/register?code=${inviteCode}`;
+  // Quem a gestão cadastra já tem conta: entra pela tela de login, não pelo cadastro.
+  const loginUrl = `${origin}/partners/${org.slug}/login`;
 
   async function sendSheet(sheet: File, fields: Record<string, string>) {
     const { data: { session } } = await createClient().auth.getSession();
@@ -261,6 +264,7 @@ export default function ConvidarAlunosPage() {
               </div>
               <p className="text-xs text-slate-400">
                 Ao clicar no link, o aluno é direcionado para criar uma conta vinculada a {org.name}.
+                {' '}Use só com quem vai criar a própria conta: para os alunos cadastrados aqui, mande o link de entrada que aparece depois do cadastro.
                 {canRefreshCode && ' Gere um novo código para invalidar o link atual.'}
               </p>
             </div>
@@ -426,32 +430,35 @@ export default function ConvidarAlunosPage() {
             {result && result.imported > 0 && (
               <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-500/40 dark:bg-emerald-900/20">
                 <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-                  ✅ {result.imported} alunos importados com sucesso
+                  ✅ {result.imported} {result.imported === 1 ? 'aluno importado' : 'alunos importados'} com sucesso
                 </p>
                 <div className="space-y-2 rounded-lg border border-emerald-100 bg-white p-3 dark:border-emerald-500/30 dark:bg-slate-950/70">
                   <p className="text-xs font-bold text-slate-600 uppercase tracking-wide dark:text-slate-300">
                     Credenciais para repassar aos alunos:
                   </p>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="space-y-1 text-xs text-slate-700 dark:text-slate-300">
-                      <p>🌐 <span className="font-mono">{inviteUrl}</span></p>
+                      <p>🌐 Link de entrada: <span className="font-mono break-all">{loginUrl}</span></p>
+                      <p>📧 E-mail: <span className="font-semibold">o que está na planilha</span></p>
                       <p>🔑 Senha: <span className="font-mono font-bold">{defaultPassword}</span></p>
                     </div>
                     <button
+                      type="button"
                       onClick={() => {
                         navigator.clipboard.writeText(
-                          `Link: ${inviteUrl}\nSenha: ${defaultPassword}`
+                          `Acesso ao portal ${org.name}\nEntre em: ${loginUrl}\nE-mail: o seu e-mail cadastrado\nSenha: ${defaultPassword}\n(troque a senha no primeiro acesso)`
                         );
-                        toast.success('Copiado!');
+                        toast.success('Mensagem copiada. É só colar no WhatsApp ou no e-mail.');
                       }}
-                      className="shrink-0 p-2 rounded-lg bg-emerald-100
-                                 hover:bg-emerald-200 transition-colors dark:bg-emerald-500/20 dark:hover:bg-emerald-500/30"
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-emerald-100 px-3 py-2 text-xs font-semibold text-emerald-800
+                                 hover:bg-emerald-200 transition-colors dark:bg-emerald-500/20 dark:text-emerald-200 dark:hover:bg-emerald-500/30"
                     >
-                      <Copy size={14} className="text-emerald-700 dark:text-emerald-300" />
+                      <Copy size={14} /> Copiar mensagem
                     </button>
                   </div>
                   <p className="text-[10px] text-slate-400 mt-1">
                     Os alunos serão solicitados a trocar a senha no primeiro acesso.
+                    {result.linked > 0 && ' Quem já tinha conta entra com a senha que já usava.'}
                   </p>
                 </div>
               </div>

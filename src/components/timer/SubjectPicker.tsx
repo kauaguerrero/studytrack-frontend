@@ -11,6 +11,8 @@ export const SUBJECT_GROUPS: { area: string; color: string; subjects: string[] }
   { area: 'Linguagens', color: '#9333ea', subjects: ['Língua Portuguesa', 'Redação', 'Inglês', 'Espanhol', 'Francês'] },
   { area: 'Natureza', color: '#059669', subjects: ['Biologia', 'Física', 'Química'] },
   { area: 'Humanas', color: '#ea580c', subjects: ['História', 'Geografia', 'Sociologia', 'Filosofia'] },
+  // Estudo que não é de uma matéria só (pedido do Cenas, 18/12/2026).
+  { area: 'Atividades', color: '#0d9488', subjects: ['Revisão', 'Prática de redação', 'Aula de redação', 'Simulado', 'Questões', 'Correção de erros'] },
   { area: 'Outros', color: '#64748b', subjects: ['Outra'] },
 ];
 

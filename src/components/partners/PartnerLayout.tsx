@@ -1,5 +1,4 @@
 'use client';
-/* eslint-disable react-hooks/static-components */
 
 import { Fragment, ReactNode, useEffect, useState, useRef } from 'react';
 import { motion, useReducedMotion, useAnimation } from 'framer-motion';
@@ -57,7 +56,7 @@ import {
   NotebookPen,
   Flame,
   FileText,
-  BookMarked, FileSpreadsheet,
+  BookMarked, FileSpreadsheet, Medal,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -489,6 +488,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     ...(fundamental ? [{ section: 'Minha evolução', href: `/partners/${org.slug}/student/boletim`, icon: NotebookPen, label: 'Boletim', shortLabel: 'Boletim' }] : []),
     ...(perm('desempenho_enabled') ? [{ section: 'Minha evolução', href: `/partners/${org.slug}/student/desempenho`, icon: BarChart3, label: 'Meu Desempenho', shortLabel: 'Desempenho' }] : []),
     ...(perm('ranking_enabled') ? [{ section: 'Minha evolução', href: `/partners/${org.slug}/student/ranking`, icon: Trophy, label: 'Ranking', shortLabel: 'Ranking' }] : []),
+    { section: 'Minha evolução', href: `/partners/${org.slug}/student/conquistas`, icon: Medal, label: 'Conquistas', shortLabel: 'Conquistas' },
     ...(perm('titulos_enabled') ? [{ section: 'Minha evolução', href: `/partners/${org.slug}/student/titulos`, icon: BadgeCheck, label: 'Títulos', shortLabel: 'Título' }] : []),
     // Minha escola (sem título, separada por uma linha) — os sites que a escola
     // indica ficam juntos em "Links da escola" (uma página).

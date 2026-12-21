@@ -482,11 +482,14 @@ function CronogramaInner() {
       {/* Uma faixa só: título + modo à esquerda; à direita a roda (único navegador de período)
           e o "Próximo passo", lado a lado e com a mesma altura. Alinhados por baixo para não
           brigar com o avatar fixo no canto superior direito. */}
-      <RevealItem className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between xl:gap-6 xl:pr-14">
-        <div className="min-w-0 space-y-3">
+      {/* Compacto (18/12/2026, pedido do Cenas): o topo comia a altura dos cards dos dias.
+          Linha 1: título + controles; linha 2: semana (‹ ›) e "Próximo passo" em faixas de 48px.
+          Em tela bem larga, tudo numa linha só. */}
+      <RevealItem className="flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-5 xl:pr-14">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <h1 className="font-display text-[28px] font-black leading-tight text-slate-900 dark:text-white sm:text-[32px]">Cronograma</h1>
-          <p className="mt-0.5 text-[13px] text-slate-500 dark:text-white/40">{subtitle}</p>
+          <h1 className="font-display text-[24px] font-black leading-tight text-slate-900 dark:text-white sm:text-[26px]">Cronograma</h1>
+          <p className="text-[12.5px] text-slate-500 dark:text-white/40">{subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
           <Segmented<Mode>
@@ -503,12 +506,6 @@ function CronogramaInner() {
             }}
             hex={org.brand_primary}
           />
-          {/* Secundário de propósito: o único botão forte do topo é o "Começar". */}
-          <button type="button" onClick={() => { setMode('semana'); setAnchor(weekStart(today)); }}
-            disabled={mode === 'semana' && anchor === weekStart(today)}
-            className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-[13px] font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.05] dark:text-white/80 dark:hover:bg-white/10">
-            <CalendarDays className="h-4 w-4" style={{ color: 'var(--brand-ink)' }} />Hoje
-          </button>
           <button type="button" onClick={() => setRoutineOpen(true)} disabled={!view}
             aria-label="Minha rotina" title="Minha rotina"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.05] dark:text-white/80 dark:hover:bg-white/10">
@@ -521,17 +518,20 @@ function CronogramaInner() {
           </button>
         </div>
         </div>
-        <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[330px_360px] xl:gap-4">
+        {/* Semana estreita à esquerda, Próximo passo à direita; o meio pode ficar vazio. */}
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between 2xl:w-[700px] 2xl:shrink-0">
         {anchor && (
           <PeriodWheel
             ariaLabel={mode === 'semana' ? 'Seletor de semana' : 'Seletor de mês'}
             prev={wheel.prev} current={wheel.current} next={wheel.next} detail={wheel.detail} sub={navLabel}
             onPrev={() => (mode === 'semana' ? goWeeks(-1) : goMonths(-1))}
             onNext={() => (mode === 'semana' ? goWeeks(1) : goMonths(1))}
-            className="h-full"
+            compact className={wheel.current.isNow ? 'sm:w-[290px] sm:shrink-0' : 'sm:w-[350px] sm:shrink-0'}
+            // "Hoje" mora no seletor e só aparece fora do período de hoje (volta para a semana atual).
+            onToday={() => { setMode('semana'); setAnchor(weekStart(today)); }}
           />
         )}
-        {view && <NextStep items={view.items} today={today} onOpen={(i) => setStartTarget(i)} />}
+        {view && <div className="min-w-0 sm:w-full sm:max-w-[430px]"><NextStep items={view.items} today={today} onOpen={(i) => setStartTarget(i)} /></div>}
         </div>
       </RevealItem>
 
@@ -635,7 +635,7 @@ function CronogramaInner() {
       />
       <AttendanceModal occ={classTarget} today={today} busy={actionBusy} onClose={() => setClassTarget(null)} onSave={saveAttendance} />
       <StudyLogModal target={logTarget} today={today} busy={actionBusy} onClose={() => setLogTarget(null)} onSave={saveLog} />
-      <WeeklyReviewModal slug={slug} date={weeklyDate} onClose={() => setWeeklyDate(null)} />
+      <WeeklyReviewModal slug={slug} date={weeklyDate} onClose={() => setWeeklyDate(null)} onDone={() => void loadView()} />
       {view && (
         <RoutineModal
           open={routineOpen}
@@ -699,7 +699,7 @@ function buildWheel(mode: Mode, anchor: string, today: string, minStart: string,
     const entry = (monday: string): WheelEntry => {
       const n = Math.round((parseISODate(monday).getTime() - parseISODate(base).getTime()) / (7 * 864e5));
       return {
-        key: monday, label: `${formatDayMonth(monday)} – ${formatDayMonth(addDays(monday, 6))}`, hint: relWeeks(n),
+        key: monday, label: `${formatDayMonth(monday)} – ${formatDayMonth(addDays(monday, 6))}`, hint: relWeeks(n), isNow: n === 0,
         disabled: monday < weekStart(minStart),
       };
     };
@@ -720,7 +720,7 @@ function buildWheel(mode: Mode, anchor: string, today: string, minStart: string,
     const d = new Date(a.getFullYear(), a.getMonth() + k, 1);
     const last = toISODate(new Date(d.getFullYear(), d.getMonth() + 1, 0));
     const n = (d.getFullYear() - t.getFullYear()) * 12 + d.getMonth() - t.getMonth();
-    return { key: toISODate(d), label: `${MONTHS[d.getMonth()]} ${d.getFullYear()}`, hint: relMonths(n), disabled: last < minStart };
+    return { key: toISODate(d), label: `${MONTHS[d.getMonth()]} ${d.getFullYear()}`, hint: relMonths(n), isNow: n === 0, disabled: last < minStart };
   };
   return { prev: entry(-1), current: entry(0), next: entry(1), detail: undefined };
 }

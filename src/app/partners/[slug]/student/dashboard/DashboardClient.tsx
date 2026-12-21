@@ -1228,7 +1228,7 @@ export function DashboardClient({
                     <p className="font-display text-[17px] font-bold text-slate-900 dark:text-white">Você chegou ao nível {levelUp}!</p>
                     <p className="text-[12.5px] text-slate-500 dark:text-white/55">
                       Faltam {xpToNextLevel.toLocaleString('pt-BR')} XP para o nível {accountLevel.level + 1}.{' '}
-                      <Link href={`/partners/${slug}/student/perfil?tab=achievements`} onClick={dismissLevelUp} className="font-bold text-violet-600 hover:underline dark:text-violet-300">Ver conquistas</Link>
+                      <Link href={`/partners/${slug}/student/conquistas`} onClick={dismissLevelUp} className="font-bold text-violet-600 hover:underline dark:text-violet-300">Ver conquistas</Link>
                     </p>
                   </div>
                 </div>

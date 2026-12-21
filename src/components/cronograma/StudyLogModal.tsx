@@ -4,7 +4,7 @@
 // Fica no diário; não entra no nível nem nos erros (só questão respondida aqui conta).
 // Com um card de estudo aberto, registrar também conclui o card.
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Loader2, NotebookPen } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { addDays, formatDayMonth } from '@/lib/cronograma';
@@ -51,10 +51,15 @@ export function StudyLogModal({
   const [correct, setCorrect] = useState('');
   const [note, setNote] = useState('');
 
-  useEffect(() => {
-    if (!target) return;
-    setDay(today); setSubject(target.subject ?? ''); setMinutes(''); setQuestions(''); setCorrect(''); setNote('');
-  }, [target, today]);
+  // Aberto para outro item (ou virou o dia): o formulário recomeça. Na renderização, não
+  // num efeito, para não pintar o formulário antigo antes.
+  const [seen, setSeen] = useState<{ target: typeof target; today: string }>({ target: null, today });
+  if (seen.target !== target || seen.today !== today) {
+    setSeen({ target, today });
+    if (target) {
+      setDay(today); setSubject(target.subject ?? ''); setMinutes(''); setQuestions(''); setCorrect(''); setNote('');
+    }
+  }
 
   const q = num(questions);
   const c = num(correct);

@@ -9,11 +9,18 @@ const { fetchMock, toast } = vi.hoisted(() => ({
 }));
 vi.mock('sonner', () => ({ toast }));
 vi.mock('@/lib/cronograma', async (orig) => ({ ...(await orig<typeof import('@/lib/cronograma')>()), cronogramaFetch: fetchMock }));
+vi.mock('@/lib/org-classes', async (orig) => ({
+  ...(await orig<typeof import('@/lib/org-classes')>()),
+  classesFetch: vi.fn().mockResolvedValue({ subjects: [
+    { subject: 'Biologia', display_name: null }, { subject: 'Direito Penal', display_name: null }, { subject: 'Arte', display_name: null },
+  ] }),
+}));
 vi.mock('@/components/partners/founder-ui', () => ({
   ElevatedCard: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
 import { WeekBoard } from '@/components/cronograma/WeekBoard';
+import { WeeklyReviewModal } from '@/components/cronograma/WeeklyReviewModal';
 import { AttendanceModal } from '@/components/cronograma/AttendanceModal';
 import { StudyLogModal } from '@/components/cronograma/StudyLogModal';
 import { SetupWizard } from '@/components/cronograma/SetupWizard';
@@ -55,6 +62,38 @@ describe('Aulas no quadro', () => {
       onWeeklyReview={onWeeklyReview} />);
     fireEvent.click(screen.getByRole('button', { name: /Revisão da semana/ }));
     expect(onWeeklyReview).toHaveBeenCalledWith(addDays(TODAY, 1));
+  });
+  it('CT-C03b revisão da semana de dia que já passou continua no quadro, sem abrir', () => {
+    const onWeeklyReview = vi.fn();
+    const ontem = addDays(TODAY, -1);
+    const anteontem = addDays(TODAY, -2);
+    const days = week().map((d) => (d.date === ontem ? { ...d, review_only: true, weekly_review: 'outro' as const, weekly_review_subjects: ['Biologia'] }
+      : d.date === anteontem ? { ...d, review_only: true } : d));
+    render(<WeekBoard days={days} items={[]} today={TODAY} onMove={vi.fn()} onOpenItem={vi.fn()} onOpenReviews={vi.fn()}
+      onWeeklyReview={onWeeklyReview} />);
+    const cards = screen.getAllByRole('button', { name: /Revisão da semana/ });
+    expect(cards).toHaveLength(2);
+    expect(screen.getByText('Feita: Biologia ✓')).toBeInTheDocument();
+    expect(screen.getByText('Não foi feita')).toBeInTheDocument();
+    cards.forEach((c) => expect(c).toBeDisabled());
+  });
+  it('CT-C03c "Estudei outra coisa" marca as matérias ali mesmo e conclui', async () => {
+    fetchMock.mockResolvedValue({ date: TODAY, choice: 'outro', subjects: ['Direito Penal'] });
+    const onDone = vi.fn(); const onClose = vi.fn();
+    render(<WeeklyReviewModal slug="cenas" date={TODAY} onClose={onClose} onDone={onDone} />);
+    fireEvent.click(screen.getByRole('button', { name: /Estudei outra coisa/ }));
+    const concluir = screen.getByRole('button', { name: /Marque ao menos uma matéria/ });
+    expect(concluir).toBeDisabled();
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Buscar matéria' }), { target: { value: 'penal' } });
+    await screen.findByRole('checkbox', { name: 'Direito Penal' });
+    expect(screen.queryByRole('checkbox', { name: 'Biologia' })).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Direito Penal' }));
+    fireEvent.click(screen.getByRole('button', { name: /Concluir revisão \(1 matéria\)/ }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/weekly-review', expect.objectContaining({ method: 'POST' })));
+    const body = JSON.parse((fetchMock.mock.calls.find((c) => c[0] === '/weekly-review')![1] as RequestInit).body as string);
+    expect(body).toEqual({ date: TODAY, choice: 'outro', subjects: ['Direito Penal'] });
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(onClose).toHaveBeenCalled();
   });
 });
 
