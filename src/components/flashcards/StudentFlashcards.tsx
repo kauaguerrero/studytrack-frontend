@@ -33,11 +33,19 @@ export function StudentFlashcards() {
   const topics = useMemo(() => uniqSorted((decks ?? []).filter((d) => !fSubject || d.subject === fSubject).map((d) => d.discipline)), [decks, fSubject]);
   const shown = useMemo(() => (decks ?? []).filter((d) => (!fSubject || d.subject === fSubject) && (!fTopic || d.discipline === fTopic)), [decks, fSubject, fTopic]);
 
+  const fetchDecks = useCallback(
+    () => fcFetch<{ decks: StudentDeck[] }>(slug, '/flashcards').then((r) => r.decks),
+    [slug, fcFetch]);
+  const failed = (e: unknown) => { toast.error(e instanceof Error ? e.message : 'Erro ao carregar.'); setDecks([]); };
   const load = useCallback(async () => {
-    try { setDecks((await fcFetch<{ decks: StudentDeck[] }>(slug, '/flashcards')).decks); }
-    catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao carregar.'); setDecks([]); }
-  }, [slug, fcFetch]);
-  useEffect(() => { void load(); }, [load]);
+    try { setDecks(await fetchDecks()); } catch (e) { failed(e); }
+  }, [fetchDecks]);
+  // Primeira carga: o estado só muda quando a resposta chega (e não depois de sair da tela).
+  useEffect(() => {
+    let alive = true;
+    fetchDecks().then((d) => { if (alive) setDecks(d); }).catch((e) => { if (alive) failed(e); });
+    return () => { alive = false; };
+  }, [fetchDecks]);
   const exitStudy = useCallback(() => { setStudying(null); void load(); }, [load]);
 
   if (studying) return <div className="px-4 py-6 sm:py-8"><StudyDeck slug={slug} deckId={studying} onExit={exitStudy} /></div>;
