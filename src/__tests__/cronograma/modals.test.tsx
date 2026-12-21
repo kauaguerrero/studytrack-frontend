@@ -238,6 +238,9 @@ describe('ReviewQuizModal', () => {
   it('CT-Q01 abre e busca o quiz do item', async () => {
     fetchMock.mockResolvedValue(quiz());
     render(<ReviewQuizModal itemId="r1" onClose={vi.fn()} onDone={vi.fn()} />);
+    // Carregando: nada do texto da autoavaliação (parecia a tela de finalização).
+    expect(screen.getByText('Carregando as questões…')).toBeInTheDocument();
+    expect(screen.queryByText('Como foi lembrar deste conteúdo?')).toBeNull();
     expect(await screen.findByText('Enunciado q1')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith('/items/r1/quiz');
     expect(screen.getByText('Revisão: Logaritmos')).toBeInTheDocument();
