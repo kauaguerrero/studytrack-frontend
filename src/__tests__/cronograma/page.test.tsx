@@ -220,12 +220,14 @@ describe('navegação', () => {
     fireEvent.click(cell);
     await waitFor(() => expect(calls('GET', /^\/\?start=2026-11-23&days=7$/)).toHaveLength(1));
   });
-  it('CT-P18 "Hoje" volta para a semana atual', async () => {
+  it('CT-P18 "Hoje" só aparece fora da semana atual e volta para ela', async () => {
     await ready();
+    expect(screen.queryByRole('button', { name: 'Hoje' })).toBeNull();
     fireEvent.click(nextBtn());
     await screen.findByRole('region', { name: 'SEG 16/11' });
     fireEvent.click(screen.getByRole('button', { name: 'Hoje' }));
     expect(await screen.findByRole('region', { name: 'SEG 09/11' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Hoje' })).toBeNull();
   });
   it('CT-P19 roda de semanas: atual no meio, anterior em cima e seguinte embaixo', async () => {
     await ready();

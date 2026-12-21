@@ -21,7 +21,7 @@ export function NextStep({ items, today, onOpen }: { items: PlanItem[]; today: s
   // dos dias ficavam cortados. Uma linha: ícone, próximo item, contador de hoje e Começar.
   const counter = todays.length > 0 && (
     <span className={`inline-flex shrink-0 items-center gap-1 text-[11px] font-bold ${doneToday === todays.length ? 'text-emerald-600' : 'text-slate-500 dark:text-white/50'}`}>
-      <CheckCircle2 className="h-3.5 w-3.5" /> hoje {doneToday}/{todays.length}
+      <CheckCircle2 className="h-3.5 w-3.5" /> Hoje {doneToday}/{todays.length}
     </span>
   );
   return (

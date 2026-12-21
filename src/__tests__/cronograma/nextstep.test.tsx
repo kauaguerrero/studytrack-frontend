@@ -32,7 +32,7 @@ describe('NextStep', () => {
   });
   it('CT-N05 contador de hoje e semana sem pendências', () => {
     render(<NextStep items={[item({ status: 'done' }), item({ status: 'done' })]} today={TODAY} onOpen={vi.fn()} />);
-    expect(screen.getByText(/hoje 2\/2/)).toBeInTheDocument();
+    expect(screen.getByText(/Hoje 2\/2/)).toBeInTheDocument();
     expect(screen.getByText(/Nada pendente nesta semana/)).toBeInTheDocument();
   });
 });

@@ -506,12 +506,14 @@ function CronogramaInner() {
             }}
             hex={org.brand_primary}
           />
-          {/* Secundário de propósito: o único botão forte do topo é o "Começar". */}
-          <button type="button" onClick={() => { setMode('semana'); setAnchor(weekStart(today)); }}
-            disabled={mode === 'semana' && anchor === weekStart(today)}
-            className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-[13px] font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.05] dark:text-white/80 dark:hover:bg-white/10">
-            <CalendarDays className="h-4 w-4" style={{ color: 'var(--brand-ink)' }} />Hoje
-          </button>
+          {/* Secundário de propósito: o único botão forte do topo é o "Começar".
+              Só aparece quando o dia de hoje não está na tela (semana ou mês de hoje). */}
+          {!(mode === 'semana' ? anchor === weekStart(today) : !!anchor && anchor.slice(0, 7) === today.slice(0, 7)) && (
+            <button type="button" onClick={() => { setMode('semana'); setAnchor(weekStart(today)); }}
+              className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-[13px] font-bold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.05] dark:text-white/80 dark:hover:bg-white/10">
+              <CalendarDays className="h-4 w-4" style={{ color: 'var(--brand-ink)' }} />Hoje
+            </button>
+          )}
           <button type="button" onClick={() => setRoutineOpen(true)} disabled={!view}
             aria-label="Minha rotina" title="Minha rotina"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.05] dark:text-white/80 dark:hover:bg-white/10">
