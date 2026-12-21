@@ -8,6 +8,9 @@ import { toast } from 'sonner';
 import PeakHoursCard from "@/components/admin/PeakHoursCard";
 import UsageTimeCard from "@/components/admin/UsageTimeCard";
 import StickinessCard, { type HealthData } from "@/components/admin/StickinessCard";
+import { PartnerUsageChart, type PartnerUsageRow } from "@/components/admin/PartnerUsageChart";
+import { RevenueCostChart, type FinanceMonth, type GoogleInvoiceRow } from "@/components/admin/RevenueCostChart";
+import { SupabaseInfraCard, type InfraUsage } from "@/components/admin/SupabaseInfraCard";
 import {
   MC, type McTone, McGridBackdrop, McCard, McKpiTile, McKpiHero, McBadge,
   McButton, McSegmented, McSectionHeading, McLabel, McInput, McSelect, McToggle, McModal,
@@ -145,6 +148,16 @@ interface AdminStats {
     ai_total_tokens: number;
   };
   infrastructure: { db_size_bytes: number; db_limit_bytes: number };
+}
+
+// ── /api/admin/finance (Next) ────────────────────────────────────────────────
+interface FinanceData {
+  fx: { rate: number; source: string };
+  months: FinanceMonth[];
+  invoices: GoogleInvoiceRow[];
+  ai_30d: { google_brl: number; anthropic_brl: number; outros_brl: number; total_brl: number; tokens: number };
+  ai_by_org: Record<string, number>;
+  infra: InfraUsage | null;
 }
 
 // ── /api/admin/stats/distribution (Flask) ────────────────────────────────────
@@ -438,6 +451,19 @@ export default function SuperAdminDashboard() {
   // carregando) e revalida em segundo plano. Só o PRIMEIRO acesso a um
   // período (sem nada em cache ainda) paga o custo real da rede.
   const b2bStatsCacheRef = useRef<Partial<Record<OrgPeriod, B2BStats>>>({});
+  const [finance, setFinance] = useState<FinanceData | null>(null);
+  const [loadingFinance, setLoadingFinance] = useState(true);
+  const fetchFinance = useCallback(async (period: OrgPeriod) => {
+    try {
+      const res = await fetch(`/api/admin/finance?period=${period}`);
+      if (res.ok) setFinance(await res.json());
+    } catch (e) {
+      console.error("Erro ao buscar finanças:", e);
+    } finally {
+      setLoadingFinance(false);
+    }
+  }, []);
+  useEffect(() => { void fetchFinance(orgPeriod); }, [orgPeriod, fetchFinance]);
 
   const fetchB2bStats = useCallback(async (period: OrgPeriod) => {
     const statsPeriod = STATS_PERIOD_MAP[period] ?? 'month';
@@ -765,7 +791,7 @@ export default function SuperAdminDashboard() {
     </div>
   );
 
-  const { health, financial } = stats || {};
+  const { health } = stats || {};
   // "Parceiros" (KPI) e a lista "ativa" só devem contar orgs reais, ativas
   // e com faturamento habilitado — mesmo critério do backend (_get_real_org_ids).
   const activeOrgs = orgs.filter(o => !o.is_mock && o.is_active !== false && o.billing_enabled);
@@ -779,7 +805,21 @@ export default function SuperAdminDashboard() {
   // disponível quando o custo de IA do Flask também está (período offline
   // mostra "—" em vez de inventar um número).
   const monthlyRevenue = activeOrgs.reduce((sum, o) => sum + (Number(o.monthly_value) || 0), 0);
-  const netProfit = financial?.ai_cost_brl != null ? monthlyRevenue - financial.ai_cost_brl : null;
+  // Custo de IA dos últimos 30 dias: Google + Anthropic (estimado pelos registros,
+  // com o dólar do dia), não mais o número do Flask (só Gemini, dólar fixo em 6).
+  const aiCost30 = finance?.ai_30d.total_brl ?? null;
+  const netProfit = aiCost30 != null ? monthlyRevenue - aiCost30 : null;
+  const avgTicket = activeOrgs.length > 0 ? monthlyRevenue / activeOrgs.length : null;
+  const brl0 = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+  const usageRows: PartnerUsageRow[] = activeOrgs.map((o) => {
+    const st = b2bStats?.per_org.find((p) => p.org_id === o.id);
+    return {
+      id: o.id, name: o.name,
+      active: st?.active_period ?? 0, questions: st?.questions_period ?? 0,
+      simulados: st?.simulados_period ?? 0, essays: st?.essays_period ?? 0,
+      ai_brl: finance?.ai_by_org[o.id] ?? 0,
+    };
+  });
   const margin = netProfit != null && monthlyRevenue > 0 ? Math.round((netProfit / monthlyRevenue) * 100) : null;
 
   return (
@@ -952,7 +992,7 @@ export default function SuperAdminDashboard() {
               }}
               footer={
                 <p className="text-[11px]" style={{ color: 'var(--mc-text-muted)' }}>
-                  {activeOrgs.length} parceiro{activeOrgs.length === 1 ? '' : 's'} faturando · custo de IA {financial?.ai_cost_brl != null ? `R$ ${financial.ai_cost_brl.toFixed(0)}` : '—'} nos últimos 30 dias
+                  {activeOrgs.length} parceiro{activeOrgs.length === 1 ? '' : 's'} faturando · ticket médio {avgTicket != null ? brl0(avgTicket) : '—'} · custo de IA {aiCost30 != null ? brl0(aiCost30) : '—'} nos últimos 30 dias
                 </p>
               }
             />
@@ -967,24 +1007,44 @@ export default function SuperAdminDashboard() {
           />
           <McKpiTile title="Parceiros" value={activeOrgs.length} icon={GraduationCap} tone="indigo" />
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <McKpiTile title="Alunos B2B" value={b2bStats?.total_students ?? 0} icon={Users} tone="violet" loading={loadingMetrics} />
-          <McKpiTile
-            title="Custo IA (30d)"
-            value={financial?.ai_cost_brl ?? '—'}
-            format={(n) => `R$ ${n.toFixed(2)}`}
-            subtitle={financial?.ai_total_tokens ? `${financial.ai_total_tokens.toLocaleString('pt-BR')} tokens` : undefined}
-            icon={Brain}
-            tone="violet"
-          />
-          <McKpiTile
-            title="Ticket médio"
-            value={activeOrgs.length > 0 ? monthlyRevenue / activeOrgs.length : '—'}
-            format={(n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}
-            subtitle="receita média por parceiro"
-            icon={WalletCards}
-            tone="amber"
-          />
+        {/* Alunos e custo de IA (1/3) ao lado do uso de cada parceiro (2/3); o ticket
+            médio foi para o card de receita. Embaixo, renda − custos e o Supabase. */}
+        <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-1 lg:gap-4">
+            <McKpiTile title="Alunos B2B" value={b2bStats?.total_students ?? 0} icon={Users} tone="violet" loading={loadingMetrics} />
+            <McKpiTile
+              title="Custo IA (30d)"
+              value={aiCost30 ?? '—'}
+              format={(n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 })}
+              subtitle={finance ? `Google ${brl0(finance.ai_30d.google_brl)} · Anthropic ${brl0(finance.ai_30d.anthropic_brl)} · estimado` : undefined}
+              icon={Brain}
+              tone="violet"
+              loading={loadingFinance}
+            />
+          </div>
+          <div className="lg:col-span-2">
+            <PartnerUsageChart
+              rows={usageRows}
+              loading={loadingMetrics && !b2bStats}
+              periods={ORG_PERIODS.filter((p) => STATS_PERIOD_MAP[p.key])}
+              period={orgPeriod}
+              onPeriod={setOrgPeriod}
+            />
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4">
+          <div className="lg:col-span-2">
+            <RevenueCostChart
+              months={finance?.months ?? []}
+              invoices={finance?.invoices ?? []}
+              fxRate={finance?.fx.rate ?? null}
+              loading={loadingFinance}
+              onChanged={() => fetchFinance(orgPeriod)}
+            />
+          </div>
+          <div className="flex items-start">
+            <div className="w-full"><SupabaseInfraCard infra={finance?.infra ?? null} loading={loadingFinance} /></div>
+          </div>
         </div>
       </div>
 
