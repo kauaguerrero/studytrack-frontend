@@ -23,12 +23,22 @@ export function DeckMetaFields({ slug, inputCls, title, subject, topic, onTitle,
       .catch(() => setCatalog([]));
   }, [slug, classesFetch]);
 
+  const label = 'mb-1 block text-[12px] font-bold text-slate-600 dark:text-slate-300';
   return (
     <div className="grid gap-3 sm:grid-cols-3">
-      <input aria-label="Nome do baralho" className={inputCls} placeholder={titlePlaceholder} value={title} maxLength={120} onChange={(e) => onTitle(e.target.value)} />
-      <input aria-label="Matéria" className={inputCls} placeholder="Matéria (opcional)" value={subject} maxLength={80}
-        list="flashcard-subjects" onChange={(e) => onSubject(e.target.value)} />
-      <input aria-label="Tópico" className={inputCls} placeholder="Tópico (ex.: Cinemática)" value={topic} maxLength={120} onChange={(e) => onTopic(e.target.value)} />
+      <label className="block">
+        <span className={label}>Nome</span>
+        <input aria-label="Nome do baralho" className={inputCls} placeholder={titlePlaceholder} value={title} maxLength={120} onChange={(e) => onTitle(e.target.value)} />
+      </label>
+      <label className="block">
+        <span className={label}>Matéria <span className="font-medium text-slate-400">(opcional)</span></span>
+        <input aria-label="Matéria" className={inputCls} placeholder="Ex.: Língua Portuguesa" value={subject} maxLength={80}
+          list="flashcard-subjects" onChange={(e) => onSubject(e.target.value)} />
+      </label>
+      <label className="block">
+        <span className={label}>Tópico <span className="font-medium text-slate-400">(opcional)</span></span>
+        <input aria-label="Tópico" className={inputCls} placeholder="Ex.: Regência verbal" value={topic} maxLength={120} onChange={(e) => onTopic(e.target.value)} />
+      </label>
       <datalist id="flashcard-subjects">
         {catalog.map((s) => <option key={s} value={s} />)}
       </datalist>

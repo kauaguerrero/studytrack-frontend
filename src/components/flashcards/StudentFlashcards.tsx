@@ -6,13 +6,13 @@
 import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Filter, Layers, Loader2, Pencil, Play, Plus, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, Clock, Filter, Layers, Loader2, Pencil, Play, Plus, ShieldCheck, Sparkles, Trash2, X, XCircle } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { CardsEditor } from '@/components/flashcards/CardsEditor';
 import { DeckMetaFields } from '@/components/flashcards/DeckMetaFields';
 import { StudyDeck } from '@/components/flashcards/StudyDeck';
 import { REVIEW_LABELS, cleanDrafts, draftsProblem, fcFetch as productionfcFetch, type Card, type CardDraft, type StudentDeck } from '@/lib/flashcards';
-import { EmptyState, HeroStat, StudentPage, pageCard, primaryBtn } from '@/components/partners/PageShell';
+import { EmptyState, HeroStat, StudentPage, pageCard, primaryBtn, secondaryBtn } from '@/components/partners/PageShell';
 
 const SOURCE_LABEL = { school: 'Da escola', class: 'Da turma', mine: 'Meu baralho' } as const;
 
@@ -43,10 +43,14 @@ export function StudentFlashcards() {
   if (studying) return <div className="px-4 py-6 sm:py-8"><StudyDeck slug={slug} deckId={studying} onExit={exitStudy} /></div>;
   if (editing) return (
     <StudentPage kicker="Flashcards" icon={Layers} title={editing === 'new' ? 'Novo baralho' : 'Editar baralho'}
-      description="Frente com a pergunta, verso com a resposta. Dá para importar uma planilha (Excel ou CSV).">
-      <div className={`${pageCard} p-5 sm:p-6`}>
-        <OwnDeckEditor slug={slug} deckId={editing === 'new' ? null : editing} onDone={() => { setEditing(null); void load(); }} />
-      </div>
+      description="Frente com a pergunta, verso com a resposta. Dá para importar uma planilha (Excel ou CSV)."
+      actions={(
+        <button type="button" onClick={() => setEditing(null)}
+          className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-[13px] font-bold text-white backdrop-blur hover:bg-white/20">
+          <ArrowLeft className="h-4 w-4" /> Voltar aos baralhos
+        </button>
+      )}>
+      <OwnDeckEditor slug={slug} deckId={editing === 'new' ? null : editing} onDone={() => { setEditing(null); void load(); }} />
     </StudentPage>
   );
   if (!decks) return (
@@ -128,42 +132,66 @@ export function StudentFlashcards() {
               const seen = Math.max(0, d.card_count - d.new);
               const pct = d.card_count ? Math.round((seen / d.card_count) * 100) : 0;
               const color = d.mine ? '#8b5cf6' : 'var(--brand-primary)';
+              const waiting = d.mine ? pendingText(d.pending ?? 0, d.title_status === 'pending') : null;
               return (
-                <li key={d.id} className={`${pageCard} group flex flex-col p-5`}>
+                <li key={d.id} className={`${pageCard} flex flex-col p-5`}>
                   <div className="absolute inset-x-0 top-0 h-1" style={{ background: color }} />
-                  <div aria-hidden className="pointer-events-none absolute -right-3 -top-3 h-20 w-16 rotate-12 rounded-xl border border-slate-200/80 bg-slate-50 transition-transform group-hover:rotate-[18deg] dark:border-white/10 dark:bg-white/5" />
-                  <div className="relative min-w-0 pr-10">
-                    <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                      {SOURCE_LABEL[d.source] ?? (d.mine ? 'Meu baralho' : 'Da escola')}
-                    </span>
-                    <p className="font-display mt-2 line-clamp-2 text-[17px] font-black leading-snug text-slate-900 dark:text-white">{d.title}</p>
-                    <p className="text-[12.5px] text-slate-500 dark:text-slate-400">{d.subject ? `${d.subject} · ` : ''}{d.discipline ? `${d.discipline} · ` : ''}{d.card_count} {d.card_count === 1 ? 'cartão' : 'cartões'}</p>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                          {SOURCE_LABEL[d.source] ?? (d.mine ? 'Meu baralho' : 'Da escola')}
+                        </span>
+                        {d.subject && (
+                          <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: `color-mix(in srgb, ${color} 12%, transparent)`, color }}>
+                            {d.subject}
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-display mt-2 line-clamp-2 text-[18px] font-black leading-snug text-slate-900 dark:text-white">{d.title}</p>
+                      <p className="mt-0.5 truncate text-[12.5px] text-slate-500 dark:text-slate-400">
+                        {d.discipline ? `${d.discipline} · ` : ''}{d.card_count} {d.card_count === 1 ? 'cartão' : 'cartões'}
+                      </p>
+                    </div>
+                    {d.mine && (
+                      <button type="button" aria-label={`Editar ${d.title}`} title="Editar baralho" onClick={() => setEditing(d.id)}
+                        className="shrink-0 rounded-full border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-50 hover:text-slate-800 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10">
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
-                  {d.mine && (
-                    <button type="button" aria-label={`Editar ${d.title}`} onClick={() => setEditing(d.id)}
-                      className="absolute right-3 top-3 z-10 rounded-full bg-white/80 p-1.5 text-slate-400 shadow-sm hover:text-slate-700 dark:bg-slate-800 dark:hover:text-white">
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                  )}
+
                   <div className="mt-4">
                     <div className="flex justify-between text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">
-                      <span>{seen} de {d.card_count} já vistos</span><span>{pct}%</span>
+                      <span>Vistos: {seen} de {d.card_count}</span><span className="tabular-nums">{pct}%</span>
                     </div>
                     <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
                       <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
                     </div>
                   </div>
-                  {d.mine && (!!d.pending || d.title_status === 'pending' || d.title_status === 'rejected') && (
-                    <p className="mt-3 text-[12px]">
-                      {!!d.pending && <span className="block text-amber-600 dark:text-amber-400">{d.pending} aguardando aprovação</span>}
-                      {d.title_status === 'pending' && <span className="block text-amber-600 dark:text-amber-400">Nome aguardando aprovação</span>}
-                      {d.title_status === 'rejected' && <span className="block text-red-600 dark:text-red-400">Nome recusado{d.title_note ? `: ${d.title_note}` : ''}</span>}
-                    </p>
+
+                  {(waiting || d.title_status === 'rejected') && (
+                    <div className="mt-3 space-y-1">
+                      {waiting && (
+                        <p className="flex items-start gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[12px] font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                          <Clock className="mt-px h-3.5 w-3.5 shrink-0" /> {waiting}
+                        </p>
+                      )}
+                      {d.title_status === 'rejected' && (
+                        <p className="flex items-start gap-1.5 rounded-lg bg-red-50 px-2.5 py-1.5 text-[12px] font-semibold text-red-700 dark:bg-red-500/10 dark:text-red-300">
+                          <XCircle className="mt-px h-3.5 w-3.5 shrink-0" /> Nome recusado{d.title_note ? `: ${d.title_note}` : ''}
+                        </p>
+                      )}
+                    </div>
                   )}
-                  <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-                    <span className="text-[12px] text-slate-500 dark:text-slate-400">{d.due} para revisar · {d.new} novos</span>
+
+                  <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+                    <dl className="flex gap-4">
+                      <div><dt className="text-[10.5px] font-semibold text-slate-400 dark:text-slate-500">Para revisar</dt><dd className="text-[15px] font-black tabular-nums text-slate-800 dark:text-white">{d.due}</dd></div>
+                      <div><dt className="text-[10.5px] font-semibold text-slate-400 dark:text-slate-500">Novos</dt><dd className="text-[15px] font-black tabular-nums text-slate-800 dark:text-white">{d.new}</dd></div>
+                    </dl>
                     <button type="button" onClick={() => setStudying(d.id)} disabled={!d.today}
-                      className="shrink-0 rounded-full px-4 py-1.5 text-[12.5px] font-bold text-white transition-transform hover:scale-[1.03] disabled:bg-slate-200 disabled:text-slate-500 disabled:hover:scale-100 dark:disabled:bg-white/10 dark:disabled:text-slate-400"
+                      className="shrink-0 rounded-full px-4 py-2 text-[12.5px] font-bold text-white transition-transform hover:scale-[1.03] disabled:bg-slate-100 disabled:text-slate-500 disabled:hover:scale-100 dark:disabled:bg-white/10 dark:disabled:text-slate-400"
                       style={d.today ? { background: 'var(--brand-primary)' } : undefined}>
                       {d.today ? `Estudar ${d.today}` : 'Em dia ✓'}
                     </button>
@@ -176,6 +204,12 @@ export function StudentFlashcards() {
       )}
     </StudentPage>
   );
+}
+
+/** "Aguardando aprovação: 2 cartões e o nome" — uma frase só, no lugar de duas linhas soltas. */
+function pendingText(cards: number, name: boolean): string | null {
+  const parts = [...(cards ? [`${cards} ${cards === 1 ? 'cartão' : 'cartões'}`] : []), ...(name ? ['o nome do baralho'] : [])];
+  return parts.length ? `Aguardando aprovação: ${parts.join(' e ')}` : null;
 }
 
 function uniqSorted(values: (string | null | undefined)[]): string[] {
@@ -252,43 +286,82 @@ function OwnDeckEditor({ slug, deckId, onDone }: { slug: string; deckId: string 
     catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao apagar.'); }
   };
 
+  const sectionTitle = 'text-[15px] font-black text-slate-900 dark:text-white';
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4">
-      <button type="button" onClick={onDone} className="text-xs font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-200">← Voltar aos baralhos</button>
-      <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-white/5 dark:text-white/65">
-        O nome, a matéria, o tópico e os cartões ficam só com você até a coordenação aprovar. Aprovados, passam a aparecer para a sua turma.
-        Se você mudar o nome ou o texto de um cartão aprovado, ele volta para aprovação (a turma segue vendo a versão aprovada do nome).
-      </p>
-      <DeckMetaFields slug={slug} inputCls={inputCls} title={title} subject={subject} topic={topic}
-        onTitle={setTitle} onSubject={setSubject} onTopic={setTopic} titlePlaceholder="Nome (ex.: Fórmulas de Física)" />
+    <div className="space-y-4">
+      <div className="flex items-start gap-3 rounded-2xl border border-violet-200/70 bg-violet-50/70 px-4 py-3 text-[12.5px] leading-relaxed text-violet-900 dark:border-violet-400/20 dark:bg-violet-500/10 dark:text-violet-100">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+        <p>
+          O nome, a matéria, o tópico e os cartões ficam só com você até a coordenação aprovar. Aprovados, passam a aparecer para a sua turma.
+          Se você mudar algo já aprovado, volta para aprovação (a turma segue vendo a versão aprovada do nome).
+        </p>
+      </div>
+
+      <section className={`${pageCard} p-5 sm:p-6`}>
+        <h2 className={sectionTitle}>Dados do baralho</h2>
+        <p className="mb-4 text-[12.5px] text-slate-500 dark:text-slate-400">A matéria e o tópico servem para filtrar os baralhos depois.</p>
+        <DeckMetaFields slug={slug} inputCls={inputCls} title={title} subject={subject} topic={topic}
+          onTitle={setTitle} onSubject={setSubject} onTopic={setTopic} titlePlaceholder="Ex.: Fórmulas de Física" />
+      </section>
+
       {existing.length > 0 && (
-        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/10 dark:border-white/10">
-          {existing.map((c) => (
-            <li key={c.id} className="flex items-start justify-between gap-2 px-3 py-2 text-sm">
-              <span className="min-w-0">
-                <b className="text-slate-900 dark:text-white">{c.front}</b>
-                <span className="block text-slate-500 dark:text-white/55">{c.back}</span>
-                {c.review_status && (
-                  <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                    c.review_status === 'approved' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
-                      : c.review_status === 'rejected' ? 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300'
-                        : 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'}`}>
-                    {REVIEW_LABELS[c.review_status]}{c.review_status === 'rejected' && c.review_note ? `: ${c.review_note}` : ''}
-                  </span>
-                )}
-              </span>
-              <button type="button" onClick={() => void removeCard(c.id)} className="shrink-0 text-xs font-semibold text-slate-400 hover:text-red-500">Remover</button>
-            </li>
-          ))}
-        </ul>
+        <section className={`${pageCard} p-5 sm:p-6`}>
+          <h2 className={`${sectionTitle} mb-4`}>Cartões do baralho <span className="font-semibold text-slate-400">({existing.length})</span></h2>
+          <ul className="space-y-2.5">
+            {existing.map((c, k) => (
+              <li key={c.id} className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold tabular-nums text-slate-400">Cartão {k + 1}</span>
+                  <div className="flex items-center gap-1.5">
+                    {c.review_status && (
+                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        c.review_status === 'approved' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+                          : c.review_status === 'rejected' ? 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300'
+                            : 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'}`}>
+                        {REVIEW_LABELS[c.review_status]}{c.review_status === 'rejected' && c.review_note ? `: ${c.review_note}` : ''}
+                      </span>
+                    )}
+                    <button type="button" aria-label={`Remover cartão ${k + 1}`} title="Remover cartão" onClick={() => void removeCard(c.id)}
+                      className="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-white/5">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Frente</p>
+                    <p className="mt-0.5 whitespace-pre-line text-[13.5px] font-semibold text-slate-900 dark:text-white">{c.front}</p>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-white/5">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Verso</p>
+                    <p className="mt-0.5 whitespace-pre-line text-[13.5px] text-slate-700 dark:text-white/75">{c.back}</p>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
-      <CardsEditor slug={slug} csvPath="/flashcards/parse-csv" cards={drafts} onChange={setDrafts} />
-      <div className="flex items-center justify-between">
-        {deckId ? <button type="button" onClick={() => void archive()} className="text-xs font-semibold text-red-500">Apagar baralho</button> : <span />}
-        <button type="button" onClick={() => void save()} disabled={saving}
-          className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50" style={{ background: 'var(--brand-primary)' }}>
-          {saving && <Loader2 className="h-4 w-4 animate-spin" />} Salvar
-        </button>
+
+      <section className={`${pageCard} p-5 sm:p-6`}>
+        <h2 className={sectionTitle}>{existing.length ? 'Adicionar cartões' : 'Cartões'}</h2>
+        <p className="mb-4 text-[12.5px] text-slate-500 dark:text-slate-400">Escreva um por um ou importe uma planilha com as colunas frente e verso.</p>
+        <CardsEditor slug={slug} csvPath="/flashcards/parse-csv" cards={drafts} onChange={setDrafts} />
+      </section>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {deckId ? (
+          <button type="button" onClick={() => void archive()}
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-bold text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10">
+            <Trash2 className="h-4 w-4" /> Apagar baralho
+          </button>
+        ) : <span />}
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={onDone} className={secondaryBtn}>Cancelar</button>
+          <button type="button" onClick={() => void save()} disabled={saving} className={primaryBtn}>
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />} Salvar baralho
+          </button>
+        </div>
       </div>
     </div>
   );

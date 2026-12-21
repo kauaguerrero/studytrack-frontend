@@ -157,7 +157,7 @@ describe('Aprovação de cartões de aluno', () => {
     ] });
     render(<StudentFlashcards />);
     expect(await screen.findByText(/Da turma/)).toBeInTheDocument();
-    expect(screen.getByText('1 aguardando aprovação')).toBeInTheDocument();
+    expect(screen.getByText('Aguardando aprovação: 1 cartão')).toBeInTheDocument();
     expect(screen.getByText('Nome recusado: Nome impróprio')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Editar Fórmulas' }));
     expect(await screen.findByText('Aprovado: sua turma vê')).toBeInTheDocument();
