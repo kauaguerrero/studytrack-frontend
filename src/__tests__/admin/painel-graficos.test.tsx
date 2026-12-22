@@ -25,6 +25,8 @@ describe('PartnerUsageChart', () => {
     const itens = within(screen.getByTestId('usage-legend')).getAllByRole('listitem');
     expect(itens[0]).toHaveTextContent('Escola Alfa660%');
     expect(itens[1]).toHaveTextContent('Colégio Beta440%');
+    fireEvent.mouseEnter(itens[1]);
+    expect(screen.getByTestId('usage-detalhe')).toHaveTextContent('Colégio Beta: Ativos 4 · Questões 120 · Simulados 0 · Redações 1 · IA R$ 6,66');
   });
 
   it('CT-ADM02 período muda pelo seletor e vazio tem frase', () => {

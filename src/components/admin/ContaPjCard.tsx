@@ -73,7 +73,7 @@ const juntar = (nomes: string[]) => (nomes.length <= 1 ? nomes.join('') : `${nom
 function Numero({ label, valor, testid, negativo }: { label: string; valor: string; testid?: string; negativo?: boolean }) {
   return (
     <div className="min-w-0 rounded-xl px-2.5 py-2 sm:px-3 sm:py-2.5" style={{ background: MC.wash(0.04) }}>
-      <p className="truncate text-[10.5px] font-semibold sm:text-[11px]" style={{ color: MC.textMuted }}>{label}</p>
+      <p className="text-[10.5px] font-semibold leading-tight sm:text-[11px]" style={{ color: MC.textMuted }}>{label}</p>
       <p className="mt-0.5 truncate text-[14px] font-bold tabular-nums sm:text-[17px]" style={{ color: negativo ? MC.rose : MC.textPrimary }} data-testid={testid}>{valor}</p>
     </div>
   );
@@ -119,8 +119,8 @@ export function ContaPjCard({ pj, loading }: { pj: PjSummary | null; loading?: b
         <>
           <div className="mt-4 grid grid-cols-3 gap-2">
             <Numero label="Saldo" valor={pj.saldo_brl != null ? brl(pj.saldo_brl) : '—'} testid="pj-saldo" negativo={(pj.saldo_brl ?? 0) < 0} />
-            <Numero label="Recebido no mês" valor={brl(recebidoMes)} testid="pj-recebido" />
-            <Numero label="Cartão no mês" valor={brl(pj.cartao_total_brl)} testid="pj-cartao" />
+            <Numero label="Recebido" valor={brl(recebidoMes)} testid="pj-recebido" />
+            <Numero label="Cartão" valor={brl(pj.cartao_total_brl)} testid="pj-cartao" />
           </div>
 
           <div className="mt-5 flex items-baseline justify-between gap-2">
