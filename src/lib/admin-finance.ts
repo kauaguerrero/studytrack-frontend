@@ -124,3 +124,26 @@ export function parseGoogleBillingCsv(text: string, period: { start: string; end
     products,
   };
 }
+
+// ── Conta PJ (22/12/2026): mensalidades do mês ──────────────────────────────
+
+export type MensalidadeStatus = 'pago' | 'parcial' | 'pendente' | 'nao_iniciada' | 'sem_pagador';
+
+/**
+ * Situação da mensalidade de uma escola no mês ("YYYY-MM"). Antes do mês de início da cobrança a escola não deve
+ * nada; sem nome de pagador cadastrado não há como saber se pagou.
+ */
+export function statusMensalidade(p: {
+  mes: string; mensalidade: number; recebido: number; inicio: string | null; temPagador: boolean;
+}): MensalidadeStatus {
+  if (p.inicio && p.inicio.slice(0, 7) > p.mes) return 'nao_iniciada';
+  if (!p.temPagador) return 'sem_pagador';
+  if (p.mensalidade > 0 && p.recebido >= p.mensalidade - 0.005) return 'pago';
+  if (p.recebido > 0) return 'parcial';
+  return 'pendente';
+}
+
+/** Ordem no card: o que precisa de atenção primeiro. */
+export const MENSALIDADE_ORDEM: Record<MensalidadeStatus, number> = {
+  pendente: 0, parcial: 1, sem_pagador: 2, pago: 3, nao_iniciada: 4,
+};

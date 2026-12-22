@@ -14,7 +14,7 @@ import { SupabaseInfraCard, type InfraUsage } from "@/components/admin/SupabaseI
 import { ContaPjCard, type PjSummary } from "@/components/admin/ContaPjCard";
 import {
   MC, type McTone, McGridBackdrop, McCard, McKpiTile, McKpiHero, McBadge,
-  McButton, McSegmented, McSectionHeading, McLabel, McInput, McSelect, McToggle, McModal,
+  McButton, McSegmented, McSectionHeading, McLabel, McInput, McTextarea, McSelect, McToggle, McModal,
   McModalHeader, McModalFooter, ArrowUpRight, McBar, McNum, useAnimatedWidth,
 } from "@/components/admin/mc-ui";
 import { SmokeBackground } from "@/components/ui/spooky-smoke-animation";
@@ -51,6 +51,8 @@ interface Org {
   brand_accent: string;
   contact_email: string | null;
   monthly_value: number | null;
+  payer_names?: string[] | null;
+  billing_starts_on?: string | null;
   billing_enabled: boolean;
   is_active: boolean;
   is_mock: boolean;
@@ -400,6 +402,7 @@ export default function SuperAdminDashboard() {
   const [settingsForm, setSettingsForm]   = useState({
     name: '', slug: '', plan_tier: 'b2b_basic', max_students: 200,
     contact_email: '', monthly_value: '', logo_url: '',
+    payer_names: '', billing_starts_on: '',
     brand_primary: '#6366f1', brand_secondary: '#8b5cf6', brand_accent: '#f59e0b',
     allow_multiple_pending_essays: false,
     billing_enabled: true, is_active: true,
@@ -586,6 +589,8 @@ export default function SuperAdminDashboard() {
       max_students: org.max_students,
       contact_email: org.contact_email ?? '',
       monthly_value: org.monthly_value != null ? String(org.monthly_value) : '',
+      payer_names: (org.payer_names ?? []).join('\n'),
+      billing_starts_on: org.billing_starts_on ? org.billing_starts_on.slice(0, 7) : '',
       logo_url: org.logo_url ?? '',
       brand_primary: org.brand_primary || '#6366f1',
       brand_secondary: org.brand_secondary || '#8b5cf6',
@@ -726,6 +731,8 @@ export default function SuperAdminDashboard() {
         max_students: Number(settingsForm.max_students),
         contact_email: settingsForm.contact_email || null,
         monthly_value: settingsForm.monthly_value ? Number(settingsForm.monthly_value) : null,
+        payer_names: settingsForm.payer_names.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 10),
+        billing_starts_on: settingsForm.billing_starts_on ? `${settingsForm.billing_starts_on}-01` : null,
         logo_url: settingsForm.logo_url || null,
         brand_primary: settingsForm.brand_primary,
         brand_secondary: settingsForm.brand_secondary,
@@ -1474,6 +1481,29 @@ export default function SuperAdminDashboard() {
                       disabled={!settingsForm.billing_enabled}
                       className="disabled:cursor-not-allowed disabled:opacity-40"
                     />
+                  </div>
+                  <div>
+                    <McLabel>Início da cobrança</McLabel>
+                    <McInput
+                      type="month"
+                      value={settingsForm.billing_starts_on}
+                      onChange={e => setSettingsForm(f => ({ ...f, billing_starts_on: e.target.value }))}
+                      disabled={!settingsForm.billing_enabled}
+                      className="disabled:cursor-not-allowed disabled:opacity-40"
+                    />
+                    <p className="mt-1 text-[11px] text-[var(--mc-text-muted)]">Antes deste mês, a escola não aparece como pendente no card Conta PJ.</p>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <McLabel>Nome do pagador (Pix)</McLabel>
+                    <McTextarea
+                      value={settingsForm.payer_names}
+                      onChange={e => setSettingsForm(f => ({ ...f, payer_names: e.target.value }))}
+                      disabled={!settingsForm.billing_enabled}
+                      rows={2}
+                      placeholder="AVE PALAVRA CURSOS E TREINAMENTOS LTDA"
+                      className="disabled:cursor-not-allowed disabled:opacity-40"
+                    />
+                    <p className="mt-1 text-[11px] text-[var(--mc-text-muted)]">Como o nome aparece no Pix recebido na conta PJ. Um por linha, se mais de uma pessoa ou empresa paga.</p>
                   </div>
                   <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
                     <label className="flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3" style={{ borderColor: MC.border, background: 'rgb(var(--mc-wash-rgb) / 0.03)' }}>

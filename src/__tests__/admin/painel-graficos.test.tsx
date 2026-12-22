@@ -50,30 +50,48 @@ describe('SupabaseInfraCard', () => {
   });
 });
 
-import { ContaPjCard } from '@/components/admin/ContaPjCard';
+import { ContaPjCard, type PjSummary } from '@/components/admin/ContaPjCard';
+import { statusMensalidade } from '@/lib/admin-finance';
 
-describe('ContaPjCard', () => {
-  it('CT-ADM05 sem conexão mostra o aviso', () => {
-    render(<ContaPjCard pj={null} />);
-    expect(screen.getByTestId('pj-empty')).toHaveTextContent('Conta PJ ainda não conectada');
+describe('statusMensalidade', () => {
+  const base = { mes: '2027-02', mensalidade: 450, recebido: 0, inicio: '2027-02-01', temPagador: true };
+  it('CT-ADM05 antes do início não é cobrada, mesmo sem pagador', () => {
+    expect(statusMensalidade({ ...base, mes: '2027-01', temPagador: false })).toBe('nao_iniciada');
+    expect(statusMensalidade({ ...base, mes: '2026-12', recebido: 200 })).toBe('nao_iniciada');
   });
-  it('CT-ADM06 saldo, movimento do mês e categorias', () => {
-    render(<ContaPjCard pj={{ saldo_brl: 2080, atualizado_em: '2026-12-21T12:00:00Z', mes: '2026-12', entradas_brl: 800, saidas_brl: 170,
-      aportes_brl: 300, retiradas_brl: 0, categorias: [{ nome: 'Infra', total_brl: 120 }, { nome: 'Impostos', total_brl: 50 }] }} />);
-    expect(screen.getByTestId('pj-saldo')).toHaveTextContent('R$ 2.080');
-    expect(screen.getByText('Aportes R$ 300')).toBeInTheDocument();
-    expect(screen.queryByText(/Retiradas/)).toBeNull();
-    expect(screen.getByText('Infra')).toBeInTheDocument();
+  it('CT-ADM06 no mês de início: pendente, parcial, pago e sem pagador', () => {
+    expect(statusMensalidade(base)).toBe('pendente');
+    expect(statusMensalidade({ ...base, recebido: 200 })).toBe('parcial');
+    expect(statusMensalidade({ ...base, recebido: 450 })).toBe('pago');
+    expect(statusMensalidade({ ...base, recebido: 500 })).toBe('pago');
+    expect(statusMensalidade({ ...base, temPagador: false })).toBe('sem_pagador');
+    expect(statusMensalidade({ ...base, inicio: null })).toBe('pendente');
   });
 });
 
-describe('RevenueCostChart com conta PJ', () => {
-  it('CT-ADM07 legenda e nota da conta PJ aparecem só quando há mês conectado', () => {
-    const base = { month: '2026-12', revenue_brl: 800, google_brl: 1, google_source: 'estimado' as const, anthropic_brl: 2, anthropic_source: 'estimado' as const, outros_brl: 0, costs_brl: 170, profit_brl: 630 };
-    const { rerender } = render(<RevenueCostChart months={[base]} invoices={[]} fxRate={5.66} onChanged={() => {}} />);
-    expect(screen.queryByText('Demais saídas da PJ')).toBeNull();
-    rerender(<RevenueCostChart months={[{ ...base, revenue_source: 'conta_pj', pj_outros_brl: 167 }]} invoices={[]} fxRate={5.66} onChanged={() => {}} />);
-    expect(screen.getByText('Demais saídas da PJ')).toBeInTheDocument();
-    expect(screen.getByText(/entradas e saídas reais da conta/)).toBeInTheDocument();
+describe('ContaPjCard', () => {
+  it('CT-ADM07 sem dados mostra o aviso', () => {
+    render(<ContaPjCard pj={null} />);
+    expect(screen.getByTestId('pj-empty')).toHaveTextContent('Ainda sem dados da conta PJ neste mês');
+  });
+  it('CT-ADM08 mensalidades por escola e cartão da empresa', () => {
+    const pj: PjSummary = {
+      mes: '2027-02', atualizado_em: '2027-02-10T12:00:00Z', cartao_total_brl: 486.9,
+      cartao_categorias: [{ nome: 'Software', total_brl: 70 }, { nome: 'Infra', total_brl: 20 }],
+      escolas: [
+        { id: '1', nome: 'Cenas', mensalidade_brl: 350, recebido_brl: 0, ultimo_pagamento: null, inicio: '2027-02-01', status: 'pendente' },
+        { id: '2', nome: 'Ave, palavra!', mensalidade_brl: 450, recebido_brl: 200, ultimo_pagamento: '2027-02-05', inicio: '2027-02-01', status: 'parcial' },
+        { id: '3', nome: 'Opus', mensalidade_brl: 350, recebido_brl: 350, ultimo_pagamento: '2027-02-03', inicio: '2027-01-01', status: 'pago' },
+        { id: '4', nome: 'Nova', mensalidade_brl: 99, recebido_brl: 0, ultimo_pagamento: null, inicio: '2027-03-01', status: 'nao_iniciada' },
+      ],
+    };
+    render(<ContaPjCard pj={pj} />);
+    expect(screen.getByText('Fevereiro de 2027', { exact: false })).toBeInTheDocument();
+    expect(screen.getByTestId('pj-resumo')).toHaveTextContent('1 de 3 pagas · R$ 550 de R$ 1.150');
+    expect(screen.getByTestId('pj-escola-parcial')).toHaveTextContent('R$ 200 de R$ 450');
+    expect(screen.getByTestId('pj-escola-pago')).toHaveTextContent('R$ 350 em 03/02');
+    expect(screen.getByTestId('pj-escola-nao_iniciada')).toHaveTextContent('Cobrança a partir de mar/27');
+    expect(screen.getByTestId('pj-cartao')).toHaveTextContent('R$ 486,90');
+    expect(screen.getByText('Software')).toBeInTheDocument();
   });
 });

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/app/api/admin/_utils';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { aiProvider, monthKeyBRT, lastMonths, type AiProvider } from '@/lib/admin-finance';
+import { aiProvider, monthKeyBRT, lastMonths, statusMensalidade, MENSALIDADE_ORDEM, type AiProvider } from '@/lib/admin-finance';
 import { getUsdBrl } from '@/lib/fx';
 
 /**
@@ -15,9 +15,8 @@ import { getUsdBrl } from '@/lib/fx';
  * - `ai_30d`: custo estimado de IA dos últimos 30 dias, separado por fornecedor.
  * - `ai_by_org`: custo estimado de IA por escola no período pedido (?period=).
  * - `infra`: uso do Supabase (banco, arquivos, usuários ativos no mês).
- * - `pj`: resumo da conta PJ (empresa_financeiro_mensal, vindo do Profit pelo backend). Nos meses com esse dado, a
- *   receita é a entrada real da conta e o custo é o maior entre as saídas da PJ e a soma dos custos de IA/infra
- *   (que normalmente já estão dentro das saídas); `pj_outros_brl` é o resto das saídas.
+ * - `pj`: conta PJ no mês atual (empresa_resumo_mes, vindo do Profit pelo backend): situação da mensalidade de cada
+ *   escola que fatura e o gasto no cartão de crédito da empresa. null enquanto não houver dado do mês.
  */
 
 type Period = 'day' | 'week' | 'month' | 'semester' | 'year' | 'all';
@@ -26,7 +25,8 @@ const PERIOD_DAYS: Record<Period, number | null> = { day: 1, week: 7, month: 30,
 const LIMITS = { db_bytes: 500 * 1024 ** 2, storage_bytes: 1024 ** 3, mau: 50_000 };
 
 interface LogRow { created_at: string; model_name: string | null; cost_usd: number | string | null; input_tokens: number | null; output_tokens: number | null; user_id: string | null; metadata: Record<string, unknown> | null }
-interface PjRow { mes: string; entradas: number | string; saidas: number | string; aportes: number | string; retiradas: number | string; saldo_fim: number | string; categorias: { nome: string; total: number }[] | null; atualizado_em: string }
+interface PjRow { mes: string; pagamentos: { organization_id: string; recebido: number | string; ultimo_pagamento: string | null }[] | null; cartao_total: number | string; cartao_categorias: { nome: string; total: number | string }[] | null; atualizado_em: string }
+interface PjOrg { id: string; name: string; monthly_value: number | string | null; payer_names: string[] | null; billing_starts_on: string | null; billing_enabled: boolean; is_active: boolean | null; is_mock: boolean | null }
 interface SnapRow { provider: string; snapshot_date: string; cost_usd: number | string | null; status: string; meta: Record<string, unknown> | null }
 
 const n = (v: unknown) => { const x = typeof v === 'string' ? parseFloat(v) : Number(v); return Number.isFinite(x) ? x : 0; };
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
   const since = `${months[0]}-01T03:00:00Z`;
 
   try {
-    const [fx, orgsRes, logs, snaps, infraRes, profilesRes, pjRes] = await Promise.all([
+    const [fx, orgsRes, logs, snaps, infraRes, profilesRes, pjRes, pjOrgsRes] = await Promise.all([
       getUsdBrl(),
       db.from('organizations').select('id, name, monthly_value, billing_enabled, is_active, is_mock, created_at'),
       // ORDER BY id: paginação estável (OFFSET sem ORDER BY perde linhas).
@@ -67,12 +67,11 @@ export async function GET(req: NextRequest) {
         .order('snapshot_date', { ascending: true }).order('provider', { ascending: true }).range(a, b)),
       db.rpc('get_infra_usage'),
       db.from('profiles').select('id, organization_id').not('organization_id', 'is', null),
-      db.from('empresa_financeiro_mensal').select('mes, entradas, saidas, aportes, retiradas, saldo_fim, categorias, atualizado_em')
-        .gte('mes', `${months[0]}-01`).order('mes', { ascending: true }),
+      // Consultas separadas: sem a migration da conta PJ elas falham sozinhas e o resto do painel segue
+      db.from('empresa_resumo_mes').select('mes, pagamentos, cartao_total, cartao_categorias, atualizado_em')
+        .eq('mes', `${months[months.length - 1]}-01`).maybeSingle(),
+      db.from('organizations').select('id, name, monthly_value, payer_names, billing_starts_on, billing_enabled, is_active, is_mock'),
     ]);
-    // Sem a tabela (migration ainda não aplicada) o painel segue com as estimativas
-    const pjRows = (pjRes?.error ? [] : (pjRes?.data ?? [])) as PjRow[];
-    const pjByMonth = new Map(pjRows.map((r) => [r.mes.slice(0, 7), r]));
 
     // ── Receita estimada por mês ────────────────────────────────────────────
     const orgs = (orgsRes.data ?? []) as { id: string; name: string; monthly_value: number | null; billing_enabled: boolean; is_active: boolean | null; is_mock: boolean | null; created_at: string }[];
@@ -129,16 +128,12 @@ export async function GET(req: NextRequest) {
       const google = googleReal ?? est[m].google * fx.rate;
       const anthropic = (anthropicReal ?? est[m].anthropic) * fx.rate;
       const outros = (est[m].outros + real[m].mathpix) * fx.rate;
-      const pj = pjByMonth.get(m);
-      const tracked = google + anthropic + outros;
-      const costs = pj ? Math.max(n(pj.saidas), tracked) : tracked;
-      const income = pj ? n(pj.entradas) : revenue;
+      const costs = google + anthropic + outros;
       return {
-        month: m, revenue_brl: income, revenue_source: pj ? 'conta_pj' : 'estimado',
-        pj_outros_brl: pj ? costs - tracked : 0,
+        month: m, revenue_brl: revenue,
         google_brl: google, google_source: googleReal != null ? 'fatura' : 'estimado',
         anthropic_brl: anthropic, anthropic_source: anthropicReal != null ? 'api' : 'estimado',
-        outros_brl: outros, costs_brl: costs, profit_brl: income - costs,
+        outros_brl: outros, costs_brl: costs, profit_brl: revenue - costs,
       };
     });
 
@@ -154,7 +149,9 @@ export async function GET(req: NextRequest) {
       },
       ai_by_org: Object.fromEntries([...aiByOrg].map(([k, v]) => [k, v * fx.rate])),
       infra: infra ? { ...infra, limits: LIMITS } : null,
-      pj: pjSummary(pjRows, months[months.length - 1]),
+      pj: pjRes?.error || pjOrgsRes?.error || !pjRes?.data
+        ? null
+        : pjSummary(pjRes.data as PjRow, (pjOrgsRes.data ?? []) as PjOrg[], months[months.length - 1]),
     });
   } catch (e) {
     console.error('[admin/finance]', e);
@@ -162,18 +159,32 @@ export async function GET(req: NextRequest) {
   }
 }
 
-function pjSummary(rows: PjRow[], currentMonth: string) {
-  if (!rows.length) return null;
-  const last = rows[rows.length - 1];
-  const cur = rows.find((r) => r.mes.slice(0, 7) === currentMonth) ?? null;
+function pjSummary(row: PjRow, orgs: PjOrg[], mes: string) {
+  const pagos = new Map((row.pagamentos ?? []).map((p) => [p.organization_id, p]));
+  const escolas = orgs
+    .filter((o) => !o.is_mock && o.is_active !== false && o.billing_enabled && n(o.monthly_value) > 0)
+    .map((o) => {
+      const p = pagos.get(o.id);
+      const recebido = n(p?.recebido);
+      return {
+        id: o.id,
+        nome: o.name,
+        mensalidade_brl: n(o.monthly_value),
+        recebido_brl: recebido,
+        ultimo_pagamento: p?.ultimo_pagamento ?? null,
+        inicio: o.billing_starts_on,
+        status: statusMensalidade({
+          mes, mensalidade: n(o.monthly_value), recebido, inicio: o.billing_starts_on,
+          temPagador: (o.payer_names ?? []).some((x) => x.trim()),
+        }),
+      };
+    })
+    .sort((a, b) => MENSALIDADE_ORDEM[a.status] - MENSALIDADE_ORDEM[b.status] || a.nome.localeCompare(b.nome, 'pt-BR'));
   return {
-    saldo_brl: n(last.saldo_fim),
-    atualizado_em: last.atualizado_em,
-    mes: currentMonth,
-    entradas_brl: cur ? n(cur.entradas) : 0,
-    saidas_brl: cur ? n(cur.saidas) : 0,
-    aportes_brl: cur ? n(cur.aportes) : 0,
-    retiradas_brl: cur ? n(cur.retiradas) : 0,
-    categorias: (cur?.categorias ?? []).map((c) => ({ nome: String(c.nome), total_brl: n(c.total) })),
+    mes,
+    atualizado_em: row.atualizado_em,
+    escolas,
+    cartao_total_brl: n(row.cartao_total),
+    cartao_categorias: (row.cartao_categorias ?? []).map((c) => ({ nome: String(c.nome), total_brl: n(c.total) })),
   };
 }
