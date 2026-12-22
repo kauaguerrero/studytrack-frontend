@@ -94,10 +94,11 @@ describe('ContaPjCard', () => {
     };
     render(<ContaPjCard pj={pj} />);
     expect(screen.getByText('Fevereiro de 2027 · Atualizado em', { exact: false })).toBeInTheDocument();
-    expect(screen.getByTestId('pj-resumo')).toHaveTextContent('1 de 3 pagas · R$ 550 de R$ 1.150');
+    expect(screen.getByTestId('pj-resumo')).toHaveTextContent('1 de 3 pagas');
+    expect(screen.getByTestId('pj-recebido')).toHaveTextContent('R$ 550');
     expect(screen.getByTestId('pj-escola-parcial')).toHaveTextContent('R$ 200 de R$ 450');
     expect(screen.getByTestId('pj-escola-pago')).toHaveTextContent('R$ 350 em 03/02');
-    expect(screen.getByTestId('pj-escola-nao_iniciada')).toHaveTextContent('Cobrança a partir de Mar/27');
+    expect(screen.getByTestId('pj-escola-nao_iniciada')).toHaveTextContent('A partir de Mar/27: Nova');
     expect(screen.getByTestId('pj-saldo')).toHaveTextContent('R$ 3.210,50');
     expect(screen.getByTestId('pj-cartao')).toHaveTextContent('R$ 486,90');
     expect(screen.getByText('Software')).toBeInTheDocument();

@@ -8,7 +8,7 @@
 
 import { Landmark } from 'lucide-react';
 import type { MensalidadeStatus } from '@/lib/admin-finance';
-import { MC, McBadge, McBar, McCard, type McTone } from './mc-ui';
+import { MC, McBadge, McCard, type McTone } from './mc-ui';
 
 export interface PjEscola {
   id: string;
@@ -63,17 +63,37 @@ function detalhe(e: PjEscola): string {
     case 'sem_pagador':
       return 'Cadastre o nome do Pix';
     case 'nao_iniciada':
-      return `Cobrança a partir de ${e.inicio ? mesCurto(e.inicio) : '—'}${e.recebido_brl > 0 ? ` · Recebido ${brl(e.recebido_brl)}` : ''}`;
+      return '';
   }
 }
 
+const CORES_CARTAO = [MC.rose, MC.amber, MC.violet, MC.teal, MC.indigo];
+const juntar = (nomes: string[]) => (nomes.length <= 1 ? nomes.join('') : `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`);
+
+function Numero({ label, valor, testid, negativo }: { label: string; valor: string; testid?: string; negativo?: boolean }) {
+  return (
+    <div className="min-w-0 rounded-xl px-3 py-2.5" style={{ background: MC.wash(0.04) }}>
+      <p className="text-[11px] font-semibold" style={{ color: MC.textMuted }}>{label}</p>
+      <p className="mt-0.5 truncate text-[17px] font-bold tabular-nums" style={{ color: negativo ? MC.rose : MC.textPrimary }} data-testid={testid}>{valor}</p>
+    </div>
+  );
+}
+
 export function ContaPjCard({ pj, loading }: { pj: PjSummary | null; loading?: boolean }) {
-  const cobradas = (pj?.escolas ?? []).filter((e) => e.status !== 'nao_iniciada');
+  const escolas = pj?.escolas ?? [];
+  const cobradas = escolas.filter((e) => e.status !== 'nao_iniciada');
   const pagas = cobradas.filter((e) => e.status === 'pago').length;
-  const esperado = cobradas.reduce((s, e) => s + e.mensalidade_brl, 0);
-  const recebido = cobradas.reduce((s, e) => s + Math.min(e.recebido_brl, e.mensalidade_brl), 0);
-  const top = (pj?.cartao_categorias ?? []).filter((c) => c.total_brl > 0).slice(0, 5);
-  const max = Math.max(1, ...top.map((c) => c.total_brl));
+  const recebidoMes = escolas.reduce((s, e) => s + e.recebido_brl, 0);
+  // Escolas que ainda não começaram a pagar: uma frase por mês de início, em vez de uma linha cada
+  const porInicio = new Map<string, string[]>();
+  for (const e of escolas.filter((x) => x.status === 'nao_iniciada')) {
+    const k = e.inicio ? e.inicio.slice(0, 7) : '';
+    porInicio.set(k, [...(porInicio.get(k) ?? []), e.nome]);
+  }
+  const futuras = [...porInicio].sort(([a], [b]) => a.localeCompare(b));
+  const cats = (pj?.cartao_categorias ?? []).filter((c) => c.total_brl > 0);
+  const top = cats.length > 5 ? [...cats.slice(0, 4), { nome: 'Outras', total_brl: cats.slice(4).reduce((s, c) => s + c.total_brl, 0) }] : cats;
+  const somaCats = top.reduce((s, c) => s + c.total_brl, 0) || 1;
 
   return (
     <McCard accent="rose" hover={false} padding="p-5">
@@ -97,51 +117,65 @@ export function ContaPjCard({ pj, loading }: { pj: PjSummary | null; loading?: b
         </p>
       ) : (
         <>
-          {pj.saldo_brl != null && (
-            <div className="mt-4">
-              <p className="text-[26px] font-bold leading-none tabular-nums" style={{ color: pj.saldo_brl < 0 ? MC.rose : MC.textPrimary }} data-testid="pj-saldo">{brl(pj.saldo_brl)}</p>
-              <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.1em]" style={{ color: MC.textMuted }}>Saldo da conta</p>
-            </div>
-          )}
-          <div className="mt-4 flex items-baseline justify-between gap-2 border-t pt-3" style={{ borderColor: MC.border }}>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.1em]" style={{ color: MC.textMuted }}>Mensalidades</p>
+          <div className={`mt-4 grid gap-2 ${pj.saldo_brl != null ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            {pj.saldo_brl != null && <Numero label="Saldo" valor={brl(pj.saldo_brl)} testid="pj-saldo" negativo={pj.saldo_brl < 0} />}
+            <Numero label="Recebido no mês" valor={brl(recebidoMes)} testid="pj-recebido" />
+            <Numero label="Cartão no mês" valor={brl(pj.cartao_total_brl)} testid="pj-cartao" />
+          </div>
+
+          <div className="mt-5 flex items-baseline justify-between gap-2">
+            <p className="text-[12.5px] font-bold" style={{ color: MC.textPrimary }}>Mensalidades</p>
             {cobradas.length > 0 && (
-              <p className="text-[11px] tabular-nums" style={{ color: MC.textMuted }} data-testid="pj-resumo">
-                {pagas} de {cobradas.length} {cobradas.length === 1 ? 'paga' : 'pagas'} · {brl(recebido)} de {brl(esperado)}
+              <p className="text-[11.5px] tabular-nums" style={{ color: MC.textMuted }} data-testid="pj-resumo">
+                {pagas} de {cobradas.length} {cobradas.length === 1 ? 'paga' : 'pagas'}
               </p>
             )}
           </div>
-          {pj.escolas.length === 0 ? (
-            <p className="mt-2 text-[12px]" style={{ color: MC.textSecondary }}>Nenhuma escola com mensalidade cadastrada.</p>
+          {escolas.length === 0 ? (
+            <p className="mt-1.5 text-[12px]" style={{ color: MC.textSecondary }}>Nenhuma escola com mensalidade cadastrada.</p>
           ) : (
-            <ul className="mt-2 divide-y" style={{ borderColor: MC.border }}>
-              {pj.escolas.map((e) => (
-                <li key={e.id} className="flex items-center justify-between gap-3 py-2" data-testid={`pj-escola-${e.status}`}>
-                  <div className="min-w-0">
-                    <p className="truncate text-[12.5px] font-semibold" style={{ color: MC.textPrimary }}>{e.nome}</p>
-                    <p className="text-[11px] tabular-nums" style={{ color: MC.textMuted }}>{detalhe(e)}</p>
-                  </div>
-                  <McBadge tone={SELO[e.status].tone}>{SELO[e.status].label}</McBadge>
-                </li>
-              ))}
-            </ul>
+            <>
+              {cobradas.length > 0 && (
+                <ul className="mt-1.5 space-y-1">
+                  {cobradas.map((e) => (
+                    <li key={e.id} className="flex items-center gap-2.5 py-1" data-testid={`pj-escola-${e.status}`}>
+                      <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold" style={{ color: MC.textPrimary }}>{e.nome}</span>
+                      <span className="text-[11.5px] tabular-nums" style={{ color: MC.textMuted }}>{detalhe(e)}</span>
+                      <McBadge tone={SELO[e.status].tone} className="normal-case tracking-normal">{SELO[e.status].label}</McBadge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {futuras.length > 0 && (
+                <div className="mt-1.5 space-y-1">
+                  {futuras.map(([inicio, nomes]) => (
+                    <p key={inicio} className="text-[12px] leading-snug" style={{ color: MC.textSecondary }} data-testid="pj-escola-nao_iniciada">
+                      <span className="font-semibold" style={{ color: MC.textPrimary }}>A partir de {inicio ? mesCurto(inicio) : '—'}:</span> {juntar(nomes)}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </>
           )}
 
-          <div className="mt-4 flex items-baseline justify-between gap-2 border-t pt-3" style={{ borderColor: MC.border }}>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.1em]" style={{ color: MC.textMuted }}>Cartão da empresa no mês</p>
-            <p className="text-[18px] font-bold tabular-nums" style={{ color: MC.textPrimary }} data-testid="pj-cartao">{brl(pj.cartao_total_brl)}</p>
-          </div>
           {top.length > 0 && (
-            <div className="mt-2 space-y-2">
-              {top.map((c) => (
-                <div key={c.nome}>
-                  <div className="flex justify-between text-[11.5px]"><span style={{ color: MC.textSecondary }}>{c.nome}</span><span className="font-mono tabular-nums" style={{ color: MC.textPrimary }}>{brl(c.total_brl)}</span></div>
-                  <div className="mt-1 h-1.5 overflow-hidden rounded-full" style={{ background: MC.wash(0.07) }}>
-                    <McBar pct={(c.total_brl / max) * 100} color={MC.rose} title={brl(c.total_brl)} />
-                  </div>
-                </div>
-              ))}
-            </div>
+            <>
+              <p className="mt-5 text-[12.5px] font-bold" style={{ color: MC.textPrimary }}>Gastos no cartão</p>
+              <div className="mt-2 flex h-2 gap-[2px] overflow-hidden rounded-full">
+                {top.map((c, i) => (
+                  <div key={c.nome} title={`${c.nome}: ${brl(c.total_brl)}`} style={{ width: `${(c.total_brl / somaCats) * 100}%`, background: CORES_CARTAO[i % CORES_CARTAO.length] }} />
+                ))}
+              </div>
+              <ul className="mt-2.5 space-y-1">
+                {top.map((c, i) => (
+                  <li key={c.nome} className="flex items-center gap-2 text-[12px]">
+                    <i className="h-2 w-2 shrink-0 rounded-sm" style={{ background: CORES_CARTAO[i % CORES_CARTAO.length] }} />
+                    <span className="min-w-0 flex-1 truncate" style={{ color: MC.textSecondary }}>{c.nome}</span>
+                    <span className="font-mono tabular-nums" style={{ color: MC.textPrimary }}>{brl(c.total_brl)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </>
       )}
