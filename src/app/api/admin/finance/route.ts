@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/app/api/admin/_utils';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { aiProvider, monthKeyBRT, lastMonths, statusMensalidade, MENSALIDADE_ORDEM, type AiProvider } from '@/lib/admin-finance';
+import { aiProvider, lastMonths, statusMensalidade, MENSALIDADE_ORDEM } from '@/lib/admin-finance';
 import { getUsdBrl } from '@/lib/fx';
 
 /**
  * Finanças do painel admin (21/12/2026).
  *
- * - `months`: últimos 12 meses. Com dado da conta PJ (Profit, empresa_resumo_mes),
- *   receita = entradas e custo = saídas de verdade (source 'conta'); sem ele, receita
- *   estimada pelas mensalidades dos parceiros que já existiam no mês e custo de IA estimado por fornecedor
+ * - `months`: só os meses com dado real da conta PJ (Profit, empresa_resumo_mes): o que entrou na conta e o gasto no
+ *   cartão da empresa. Meses sem dado real ficam fora. (Abaixo, custo de IA estimado por fornecedor para ai_30d/ai_by_org)
  *   (ai_usage_logs) e custo real quando houver: Google pela fatura em CSV
  *   importada (infra_cost_snapshots provider 'gcp_fatura'), Anthropic pela API de
  *   custos (provider 'anthropic') e Mathpix (provider 'mathpix').
@@ -28,7 +27,6 @@ const LIMITS = { db_bytes: 500 * 1024 ** 2, storage_bytes: 1024 ** 3, mau: 50_00
 interface LogRow { created_at: string; model_name: string | null; cost_usd: number | string | null; input_tokens: number | null; output_tokens: number | null; user_id: string | null; metadata: Record<string, unknown> | null }
 interface PjRow { mes: string; saldo: number | string | null; entradas: number | string | null; saidas: number | string | null; pagamentos: { organization_id: string; recebido: number | string; ultimo_pagamento: string | null }[] | null; cartao_total: number | string; cartao_categorias: { nome: string; total: number | string }[] | null; atualizado_em: string }
 interface PjOrg { id: string; name: string; monthly_value: number | string | null; payer_names: string[] | null; billing_starts_on: string | null; billing_enabled: boolean; is_active: boolean | null; is_mock: boolean | null }
-interface SnapRow { provider: string; snapshot_date: string; cost_usd: number | string | null; status: string; meta: Record<string, unknown> | null }
 
 const n = (v: unknown) => { const x = typeof v === 'string' ? parseFloat(v) : Number(v); return Number.isFinite(x) ? x : 0; };
 
@@ -55,17 +53,12 @@ export async function GET(req: NextRequest) {
   const since = `${months[0]}-01T03:00:00Z`;
 
   try {
-    const [fx, orgsRes, logs, snaps, infraRes, profilesRes, pjRes, pjOrgsRes] = await Promise.all([
+    const [fx, logs, infraRes, profilesRes, pjRes, pjOrgsRes] = await Promise.all([
       getUsdBrl(),
-      db.from('organizations').select('id, name, monthly_value, billing_enabled, is_active, is_mock, created_at'),
       // ORDER BY id: paginação estável (OFFSET sem ORDER BY perde linhas).
       fetchAll<LogRow>((a, b) => db.from('ai_usage_logs')
         .select('created_at, model_name, cost_usd, input_tokens, output_tokens, user_id, metadata')
         .gte('created_at', since).order('id', { ascending: true }).range(a, b)),
-      fetchAll<SnapRow>((a, b) => db.from('infra_cost_snapshots')
-        .select('provider, snapshot_date, cost_usd, status, meta')
-        .in('provider', ['anthropic', 'mathpix', 'gcp_fatura']).gte('snapshot_date', `${months[0]}-01`)
-        .order('snapshot_date', { ascending: true }).order('provider', { ascending: true }).range(a, b)),
       db.rpc('get_infra_usage'),
       db.from('profiles').select('id, organization_id').not('organization_id', 'is', null),
       // Consultas separadas: sem a migration da conta PJ elas falham sozinhas e o resto do painel segue
@@ -75,13 +68,7 @@ export async function GET(req: NextRequest) {
       db.from('organizations').select('id, name, monthly_value, payer_names, billing_starts_on, billing_enabled, is_active, is_mock'),
     ]);
 
-    // ── Receita estimada por mês ────────────────────────────────────────────
-    const orgs = (orgsRes.data ?? []) as { id: string; name: string; monthly_value: number | null; billing_enabled: boolean; is_active: boolean | null; is_mock: boolean | null; created_at: string }[];
-    const billing = orgs.filter((o) => !o.is_mock && o.is_active !== false && o.billing_enabled);
-
     // ── Custo de IA estimado (logs) ────────────────────────────────────────
-    const est: Record<string, Record<AiProvider, number>> = {};
-    for (const m of months) est[m] = { google: 0, anthropic: 0, outros: 0 };
     const now = Date.now();
     const ai30 = { google: 0, anthropic: 0, outros: 0, tokens: 0 };
     const orgOfUser = new Map<string, string>(((profilesRes.data ?? []) as { id: string; organization_id: string }[]).map((p) => [p.id, p.organization_id]));
@@ -90,8 +77,6 @@ export async function GET(req: NextRequest) {
     for (const l of logs) {
       const prov = aiProvider(l.model_name);
       const usd = n(l.cost_usd);
-      const mk = monthKeyBRT(l.created_at);
-      if (est[mk]) est[mk][prov] += usd;
       const age = (now - new Date(l.created_at).getTime()) / 86_400_000;
       if (age <= 30) { ai30[prov] += usd; ai30.tokens += (l.input_tokens ?? 0) + (l.output_tokens ?? 0); }
       if (periodDays === null || age <= periodDays) {
@@ -100,61 +85,17 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // ── Custo real (snapshots) ─────────────────────────────────────────────
-    const real: Record<string, { anthropic: number | null; mathpix: number; google_brl: number | null }> = {};
-    for (const m of months) real[m] = { anthropic: null, mathpix: 0, google_brl: null };
-    const invoices: { period_start: string; period_end: string; total_brl: number; usage_brl: number; credits_brl: number; imported_at: string | null }[] = [];
-    for (const s of snaps) {
-      const mk = s.snapshot_date.slice(0, 7);
-      if (s.provider === 'gcp_fatura') {
-        const meta = s.meta ?? {};
-        const inv = {
-          period_start: String(meta.period_start ?? s.snapshot_date), period_end: String(meta.period_end ?? s.snapshot_date),
-          total_brl: n(meta.total_brl), usage_brl: n(meta.usage_brl), credits_brl: n(meta.credits_brl), imported_at: (meta.imported_at as string) ?? null,
-        };
-        invoices.push(inv);
-        // Só fatura de um mês só entra no mês; a de vários meses aparece no resumo.
-        if (inv.period_start.slice(0, 7) === inv.period_end.slice(0, 7) && real[mk]) real[mk].google_brl = inv.total_brl;
-        continue;
-      }
-      if (!real[mk] || s.status !== 'ok') continue;
-      if (s.provider === 'anthropic') real[mk].anthropic = (real[mk].anthropic ?? 0) + n(s.cost_usd);
-      if (s.provider === 'mathpix') real[mk].mathpix += n(s.cost_usd);
-    }
-
     // Meses com dado da conta PJ (Profit): receita e custo de verdade, no lugar das estimativas
     const pjRows = pjRes?.error ? [] : ((pjRes?.data ?? []) as PjRow[]);
-    const conta = new Map(pjRows.filter((r) => r.entradas != null && r.saidas != null).map((r) => [r.mes.slice(0, 7), r]));
+    const conta = new Map(pjRows.filter((r) => r.entradas != null).map((r) => [r.mes.slice(0, 7), r]));
     const pjAtual = pjRows.find((r) => r.mes.slice(0, 7) === months[months.length - 1]) ?? null;
 
-    const series = months.map((m) => {
-      const end = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 1) + 3 * 3600_000).toISOString();
-      const revenue = billing.filter((o) => o.created_at < end).reduce((a, o) => a + n(o.monthly_value), 0);
-      const googleReal = real[m].google_brl;
-      const anthropicReal = real[m].anthropic;
-      const google = googleReal ?? est[m].google * fx.rate;
-      const anthropic = (anthropicReal ?? est[m].anthropic) * fx.rate;
-      const outros = (est[m].outros + real[m].mathpix) * fx.rate;
-      const c = conta.get(m);
-      if (c) {
-        // As saídas da conta já incluem o que foi pago de IA; o resto vira "Outros gastos"
-        const saidas = n(c.saidas);
-        const resto = Math.max(0, saidas - google - anthropic);
-        const total = Math.max(saidas, google + anthropic);
-        return {
-          month: m, source: 'conta' as const, revenue_brl: n(c.entradas),
-          google_brl: google, google_source: googleReal != null ? 'fatura' : 'estimado',
-          anthropic_brl: anthropic, anthropic_source: anthropicReal != null ? 'api' : 'estimado',
-          outros_brl: resto, costs_brl: total, profit_brl: n(c.entradas) - total,
-        };
-      }
-      const costs = google + anthropic + outros;
-      return {
-        month: m, source: 'estimado' as const, revenue_brl: revenue,
-        google_brl: google, google_source: googleReal != null ? 'fatura' : 'estimado',
-        anthropic_brl: anthropic, anthropic_source: anthropicReal != null ? 'api' : 'estimado',
-        outros_brl: outros, costs_brl: costs, profit_brl: revenue - costs,
-      };
+    // Só meses com dado real da conta PJ: entrou na conta × gasto no cartão da empresa
+    const series = months.filter((m) => conta.has(m)).map((m) => {
+      const c = conta.get(m)!;
+      const entrou = n(c.entradas);
+      const cartao = n(c.cartao_total);
+      return { month: m, revenue_brl: entrou, cartao_brl: cartao, profit_brl: entrou - cartao };
     });
 
     const infra = infraRes.data as { db_bytes: number; storage_bytes: number; mau: number } | null;
@@ -162,7 +103,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       fx,
       months: series,
-      invoices: invoices.sort((a, b) => b.period_start.localeCompare(a.period_start)),
       ai_30d: {
         google_brl: ai30.google * fx.rate, anthropic_brl: ai30.anthropic * fx.rate, outros_brl: ai30.outros * fx.rate,
         total_brl: (ai30.google + ai30.anthropic + ai30.outros) * fx.rate, tokens: ai30.tokens,

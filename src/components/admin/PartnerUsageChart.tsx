@@ -63,7 +63,7 @@ export function PartnerUsageChart<P extends string>({ rows, loading, periods, pe
   const label = METRICS.find((m) => m.key === metric)!.label;
 
   return (
-    <McCard accent="indigo" hover={false} padding="p-5" className="h-full">
+    <McCard accent="indigo" hover={false} padding="p-4 sm:p-5" className="h-full">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-mono text-[10.5px] font-bold uppercase tracking-[0.16em]" style={{ color: MC.textSecondary }}>Uso dos parceiros</p>
@@ -94,8 +94,8 @@ export function PartnerUsageChart<P extends string>({ rows, loading, periods, pe
             <p className="text-[13px] font-semibold" style={{ color: MC.textSecondary }}>Nenhum uso neste período</p>
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-5 sm:flex-row sm:gap-8">
-            <div className="relative h-[200px] w-[200px] shrink-0">
+          <div className="flex flex-col items-center gap-4 sm:flex-row sm:gap-8">
+            <div className="relative h-[170px] w-[170px] shrink-0 sm:h-[200px] sm:w-[200px]">
               {/* Total no centro fica atrás do gráfico (e do tooltip) */}
               <div className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center text-center">
                 <p className="text-[18px] font-bold tabular-nums" style={{ color: MC.textPrimary }}>{formatMetric(metric, total)}</p>
@@ -107,7 +107,7 @@ export function PartnerUsageChart<P extends string>({ rows, loading, periods, pe
                     stroke={MC.surface} strokeWidth={2} isAnimationActive={false}>
                     {data.map((r) => <Cell key={r.id} fill={colorOf(r.id)} />)}
                   </Pie>
-                  <Tooltip allowEscapeViewBox={{ x: true, y: true }} wrapperStyle={{ zIndex: 20, width: 260 }} content={({ active, payload }) => {
+                  <Tooltip allowEscapeViewBox={{ x: true, y: true }} wrapperStyle={{ zIndex: 20, width: 230 }} content={({ active, payload }) => {
                     const d = active ? (payload?.[0]?.payload as (typeof data)[number] | undefined) : undefined;
                     if (!d) return null;
                     return (

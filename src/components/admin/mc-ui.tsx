@@ -240,7 +240,7 @@ export function McKpiTile({
   const displayValue = numeric ? (format ? format(shownNumber) : shownNumber.toLocaleString('pt-BR')) : value;
 
   return (
-    <McCard accent={tone} padding="p-4 lg:p-5" tinted>
+    <McCard accent={tone} padding="p-3.5 sm:p-4 lg:p-5" tinted>
       <div className="flex items-start justify-between gap-2">
         <div
           className="flex h-9 w-9 items-center justify-center rounded-xl"
@@ -412,14 +412,14 @@ export function McButton({
 // ─── McSegmented ─────────────────────────────────────────────────────────────
 export function McSegmented<T extends string>({ options, value, onChange }: { options: { key: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div className="mc-scope inline-flex items-center gap-0.5 rounded-xl p-1" style={{ background: MC.wash(0.045), border: `1px solid ${MC.border}` }}>
+    <div className="mc-scope inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl p-1 [scrollbar-width:none]" style={{ background: MC.wash(0.045), border: `1px solid ${MC.border}` }}>
       {options.map((o) => {
         const active = o.key === value;
         return (
           <button
             key={o.key}
             onClick={() => onChange(o.key)}
-            className="rounded-lg px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wide transition-colors duration-150"
+            className="shrink-0 rounded-lg px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wide transition-colors duration-150 sm:px-3"
             style={active ? { background: MC.indigo, color: MC.onIndigo } : { color: MC.textSecondary }}
           >
             {o.label}

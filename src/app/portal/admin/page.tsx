@@ -9,7 +9,7 @@ import PeakHoursCard from "@/components/admin/PeakHoursCard";
 import UsageTimeCard from "@/components/admin/UsageTimeCard";
 import StickinessCard, { type HealthData } from "@/components/admin/StickinessCard";
 import { PartnerUsageChart, type PartnerUsageRow } from "@/components/admin/PartnerUsageChart";
-import { RevenueCostChart, type FinanceMonth, type GoogleInvoiceRow } from "@/components/admin/RevenueCostChart";
+import { RevenueCostChart, type FinanceMonth } from "@/components/admin/RevenueCostChart";
 import { SupabaseInfraCard, type InfraUsage } from "@/components/admin/SupabaseInfraCard";
 import { ContaPjCard, type PjSummary } from "@/components/admin/ContaPjCard";
 import {
@@ -157,7 +157,6 @@ interface AdminStats {
 interface FinanceData {
   fx: { rate: number; source: string };
   months: FinanceMonth[];
-  invoices: GoogleInvoiceRow[];
   ai_30d: { google_brl: number; anthropic_brl: number; outros_brl: number; total_brl: number; tokens: number };
   ai_by_org: Record<string, number>;
   infra: InfraUsage | null;
@@ -986,8 +985,8 @@ export default function SuperAdminDashboard() {
           (existiam na API e nunca eram mostrados em lugar nenhum). ───────── */}
       <div>
         <McSectionHeading kicker="Visão geral" title="Negócio" tone="indigo" icon={WalletCards} />
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
-          <div className="lg:col-span-2">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+          <div className="col-span-2">
             <McKpiHero
               kicker="Receita recorrente (MRR)"
               value={monthlyRevenue}
@@ -1043,13 +1042,7 @@ export default function SuperAdminDashboard() {
         </div>
         <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4">
           <div className="lg:col-span-2">
-            <RevenueCostChart
-              months={finance?.months ?? []}
-              invoices={finance?.invoices ?? []}
-              fxRate={finance?.fx.rate ?? null}
-              loading={loadingFinance}
-              onChanged={() => fetchFinance(orgPeriod)}
-            />
+            <RevenueCostChart months={finance?.months ?? []} loading={loadingFinance} />
           </div>
           <ContaPjCard pj={finance?.pj ?? null} loading={loadingFinance} />
         </div>
@@ -1119,7 +1112,7 @@ export default function SuperAdminDashboard() {
             { label: 'Redações',  value: b2bStats.essays_period,     delta: hasPrev ? b2bStats.essays_period - b2bStats.prev_essays_period : null,       icon: PenLine,        tone: 'violet' as McTone },
           ];
           return (
-            <div className={`grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 transition-opacity ${loadingMetrics ? 'opacity-70' : 'opacity-100'}`}>
+            <div className={`grid grid-cols-3 gap-2 sm:gap-3 mb-4 transition-opacity ${loadingMetrics ? 'opacity-70' : 'opacity-100'}`}>
               {cards.map(({ label, value, delta, icon, tone }) => (
                 <McKpiTile
                   key={label}
@@ -1196,7 +1189,7 @@ export default function SuperAdminDashboard() {
             }
             action={
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-0.5 rounded-xl p-1" style={{ background: 'rgb(var(--mc-wash-rgb) / 0.04)', border: `1px solid ${MC.border}` }}>
+                <div className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl p-1 [scrollbar-width:none]" style={{ background: 'rgb(var(--mc-wash-rgb) / 0.04)', border: `1px solid ${MC.border}` }}>
                   {DIST_VERIFIED_OPTIONS.map(({ key, label }) => (
                     <button
                       key={key}

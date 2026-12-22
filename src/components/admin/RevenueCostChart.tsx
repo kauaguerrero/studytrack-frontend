@@ -1,154 +1,90 @@
 'use client';
 
-// Renda − Custos por mês (painel admin, 21/12/2026). Receita estimada pelas
-// mensalidades dos parceiros; custo por fornecedor, real quando houver fonte
-// (fatura do Google em CSV, API de custos da Anthropic) e estimado quando não.
+// Renda − Custos por mês (painel admin). Só os meses com dado real da conta PJ (Profit): receita = o que entrou na
+// conta; custo = gastos no cartão de crédito da empresa, pela data da compra. Meses sem dado real não aparecem.
 
-import { useRef, useState } from 'react';
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { FileUp, Trash2 } from 'lucide-react';
+import { BarChart3 } from 'lucide-react';
 import { MC, McCard } from './mc-ui';
 
 export interface FinanceMonth {
   month: string;
   revenue_brl: number;
-  google_brl: number;
-  google_source: 'fatura' | 'estimado';
-  anthropic_brl: number;
-  anthropic_source: 'api' | 'estimado';
-  /** 'conta': entradas e saídas reais da conta PJ; 'estimado': mensalidades e uso de IA. */
-  source?: 'conta' | 'estimado';
-  outros_brl: number;
-  costs_brl: number;
+  /** Gastos no cartão de crédito da empresa no mês. */
+  cartao_brl: number;
   profit_brl: number;
 }
-export interface GoogleInvoiceRow { period_start: string; period_end: string; total_brl: number; usage_brl: number; credits_brl: number }
 
 const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const monthLabel = (m: string) => `${MONTHS[+m.slice(5, 7) - 1]}/${m.slice(2, 4)}`;
 const brl = (v: number, d = 0) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: d, maximumFractionDigits: d });
-const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-const C = { revenue: 'var(--mc-emerald)', google: 'var(--mc-indigo)', anthropic: 'var(--mc-amber)', outros: 'var(--mc-text-faint)', profit: 'var(--mc-teal)' };
+const C = { revenue: 'var(--mc-emerald)', cartao: 'var(--mc-rose)', profit: 'var(--mc-indigo)' };
 
-export function RevenueCostChart({ months, invoices, fxRate, loading, onChanged }: {
-  months: FinanceMonth[];
-  invoices: GoogleInvoiceRow[];
-  fxRate: number | null;
-  loading?: boolean;
-  onChanged: () => void;
-}) {
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+export function RevenueCostChart({ months, loading }: { months: FinanceMonth[]; loading?: boolean }) {
   const current = months[months.length - 1];
 
-  async function upload(file: File) {
-    setBusy(true); setMsg(null);
-    try {
-      const res = await fetch('/api/admin/finance/google-invoice', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ csv: await file.text(), filename: file.name }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || 'Não foi possível importar.');
-      setMsg({ ok: true, text: `Fatura de ${dmy(body.invoice.period_start)} a ${dmy(body.invoice.period_end)} importada: ${brl(body.invoice.total_brl, 2)} pagos.` });
-      onChanged();
-    } catch (e) {
-      setMsg({ ok: false, text: e instanceof Error ? e.message : 'Não foi possível importar.' });
-    } finally {
-      setBusy(false);
-      if (fileRef.current) fileRef.current.value = '';
-    }
-  }
-
-  async function remove(start: string) {
-    setBusy(true);
-    await fetch(`/api/admin/finance/google-invoice?period_start=${start}`, { method: 'DELETE' }).catch(() => null);
-    setBusy(false);
-    onChanged();
-  }
-
   return (
-    <McCard accent="emerald" hover={false} padding="p-5" className="flex h-full flex-col">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="font-mono text-[10.5px] font-bold uppercase tracking-[0.16em]" style={{ color: MC.textSecondary }}>Renda − Custos</p>
-          <p className="mt-0.5 text-[15px] font-bold" style={{ color: MC.textPrimary }} data-testid="finance-current">
-            {current ? `${monthLabel(current.month)}: ${brl(current.revenue_brl)} − ${brl(current.costs_brl)} = ${brl(current.profit_brl)}` : '—'}
-          </p>
+    <McCard accent="emerald" hover={false} padding="p-4 sm:p-5">
+      <p className="font-mono text-[10.5px] font-bold uppercase tracking-[0.16em]" style={{ color: MC.textSecondary }}>Renda − Custos</p>
+      {current ? (
+        <div className="mt-2 grid grid-cols-3 gap-2" data-testid="finance-current">
+          <Resumo label={`Entrou em ${monthLabel(current.month)}`} valor={brl(current.revenue_brl)} />
+          <Resumo label="Cartão da empresa" valor={brl(current.cartao_brl)} />
+          <Resumo label="Sobrou" valor={brl(current.profit_brl)} negativo={current.profit_brl < 0} />
         </div>
-        <div className="flex items-center gap-2">
-          <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" aria-label="Fatura do Google em CSV"
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
-          <button type="button" disabled={busy} onClick={() => fileRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12px] font-bold transition-opacity disabled:opacity-50"
-            style={{ background: `color-mix(in srgb, ${MC.indigo} 14%, transparent)`, color: MC.indigo }}>
-            <FileUp className="h-3.5 w-3.5" /> {busy ? 'Importando…' : 'Importar fatura do Google'}
-          </button>
-        </div>
+      ) : null}
+
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold" style={{ color: MC.textSecondary }}>
+        <Legend color={C.revenue} label="Entrou" />
+        <Legend color={C.cartao} label="Cartão da empresa" />
+        <Legend color={C.profit} label="Sobrou" line />
       </div>
 
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold" style={{ color: MC.textSecondary }}>
-        <Legend color={C.revenue} label="Receita" />
-        <Legend color={C.google} label="Google (Gemini)" />
-        <Legend color={C.anthropic} label="Anthropic (Claude)" />
-        <Legend color={C.outros} label="Outros gastos" />
-        <Legend color={C.profit} label="Lucro" line />
-      </div>
-
-      <div className="mt-3 h-[240px] lg:h-auto lg:max-h-[320px] lg:min-h-[240px] lg:flex-1">
+      <div className="mt-2 h-[220px] sm:h-[260px]">
         {loading ? (
           <div className="h-full animate-pulse rounded-xl" style={{ background: MC.wash(0.06) }} />
+        ) : !months.length ? (
+          <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center">
+            <BarChart3 className="h-5 w-5" style={{ color: MC.textFaint }} />
+            <p className="text-[13px] font-semibold" style={{ color: MC.textSecondary }}>Ainda sem meses com dados da conta PJ</p>
+          </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={months.map((m) => ({ ...m, label: monthLabel(m.month) }))} margin={{ top: 6, right: 6, bottom: 0, left: 0 }} barGap={2}>
+            <ComposedChart data={months.map((m) => ({ ...m, label: monthLabel(m.month) }))} margin={{ top: 6, right: 4, bottom: 0, left: -8 }} barGap={2} maxBarSize={40}>
               <CartesianGrid vertical={false} stroke="rgba(148,163,184,0.18)" strokeDasharray="3 4" />
-              <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10.5, fill: 'var(--mc-text-muted)', fontWeight: 600 }} />
-              <YAxis width={52} axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'var(--mc-text-muted)' }}
+              <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--mc-text-muted)', fontWeight: 600 }} />
+              <YAxis width={48} axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'var(--mc-text-muted)' }}
                 tickFormatter={(v: number) => (Math.abs(v) >= 1000 ? `${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : String(Math.round(v)))} />
               <Tooltip cursor={{ fill: 'rgba(148,163,184,0.10)' }} content={({ active, payload }) => {
                 const r = active ? (payload?.[0]?.payload as FinanceMonth | undefined) : undefined;
                 if (!r) return null;
                 return (
                   <div className="rounded-xl border px-3 py-2 text-[12px] shadow-lg" style={{ background: MC.surfaceRaised, borderColor: MC.border, color: MC.textPrimary }}>
-                    <p className="font-bold">{monthLabel(r.month)} · {r.source === 'conta' ? 'Pela conta PJ' : 'Estimado'}</p>
-                    <p>Receita {brl(r.revenue_brl)}</p>
-                    <p>Custos {brl(r.costs_brl)}</p>
-                    <p style={{ color: MC.textSecondary }}>Google {brl(r.google_brl, 2)} · {r.google_source === 'fatura' ? 'Fatura' : 'Estimado'}</p>
-                    <p style={{ color: MC.textSecondary }}>Anthropic {brl(r.anthropic_brl, 2)} · {r.anthropic_source === 'api' ? 'Real' : 'Estimado'}</p>
-                    {r.outros_brl > 0.005 && <p style={{ color: MC.textSecondary }}>Outros gastos {brl(r.outros_brl, 2)}</p>}
-                    <p className="font-bold">Lucro {brl(r.profit_brl)}</p>
+                    <p className="font-bold">{monthLabel(r.month)}</p>
+                    <p>Entrou {brl(r.revenue_brl, 2)}</p>
+                    <p>Cartão da empresa {brl(r.cartao_brl, 2)}</p>
+                    <p className="font-bold">Sobrou {brl(r.profit_brl, 2)}</p>
                   </div>
                 );
               }} />
               <Bar dataKey="revenue_brl" fill={C.revenue} radius={[4, 4, 0, 0]} isAnimationActive={false} />
-              <Bar dataKey="google_brl" stackId="c" fill={C.google} isAnimationActive={false} />
-              <Bar dataKey="anthropic_brl" stackId="c" fill={C.anthropic} isAnimationActive={false} />
-              <Bar dataKey="outros_brl" stackId="c" fill={C.outros} radius={[4, 4, 0, 0]} isAnimationActive={false} />
-              <Line dataKey="profit_brl" stroke={C.profit} strokeWidth={2} dot={{ r: 2.5 }} isAnimationActive={false} />
+              <Bar dataKey="cartao_brl" fill={C.cartao} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+              <Line dataKey="profit_brl" stroke={C.profit} strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer>
         )}
       </div>
-
-      <div className="mt-3 space-y-1.5 text-[11.5px]" style={{ color: MC.textMuted }}>
-        <p title={fxRate ? `Dólar a ${fxRate.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : undefined}>
-          Meses com a conta PJ usam o que entrou e saiu de verdade. Os outros são estimados.
-        </p>
-        {invoices.map((inv) => (
-          <div key={inv.period_start} className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5" style={{ background: MC.wash(0.04) }}>
-            <span>
-              <b style={{ color: MC.textPrimary }}>Fatura Google {dmy(inv.period_start)} a {dmy(inv.period_end)}</b>
-              {` · Uso ${brl(inv.usage_brl, 2)} · Créditos ${brl(inv.credits_brl, 2)} · Pago ${brl(inv.total_brl, 2)}`}
-              {inv.period_start.slice(0, 7) !== inv.period_end.slice(0, 7) && ' · Vários meses: fica fora do gráfico (importe mês a mês)'}
-            </span>
-            <button type="button" aria-label="Remover fatura" disabled={busy} onClick={() => remove(inv.period_start)}
-              className="rounded-md p-1 transition-opacity hover:opacity-70"><Trash2 className="h-3.5 w-3.5" /></button>
-          </div>
-        ))}
-        {msg && <p role="status" style={{ color: msg.ok ? MC.emerald : MC.rose }}>{msg.text}</p>}
-      </div>
+      <p className="mt-2 text-[11.5px]" style={{ color: MC.textMuted }}>Pela conta PJ: o que entrou e o que foi gasto no cartão da empresa.</p>
     </McCard>
+  );
+}
+
+function Resumo({ label, valor, negativo }: { label: string; valor: string; negativo?: boolean }) {
+  return (
+    <div className="min-w-0 rounded-xl px-2.5 py-2 sm:px-3" style={{ background: MC.wash(0.04) }}>
+      <p className="truncate text-[10.5px] font-semibold sm:text-[11px]" style={{ color: MC.textMuted }}>{label}</p>
+      <p className="mt-0.5 truncate text-[15px] font-bold tabular-nums sm:text-[17px]" style={{ color: negativo ? MC.rose : MC.textPrimary }}>{valor}</p>
+    </div>
   );
 }
 

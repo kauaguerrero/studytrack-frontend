@@ -190,7 +190,7 @@ export default function UsageTimeCard({ orgs }: UsageTimeCardProps) {
   };
 
   return (
-    <McCard accent="teal" padding="p-5 lg:p-6" className="flex h-full flex-col">
+    <McCard accent="teal" padding="p-4 sm:p-5 lg:p-6" className="flex h-full flex-col">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-2">
           <div

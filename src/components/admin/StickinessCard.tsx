@@ -112,17 +112,17 @@ function StatTile({ label, value, valueClassName, accentColor, suffix }: {
 }) {
   return (
     <div
-      className="relative overflow-hidden rounded-2xl p-4"
+      className="relative min-w-0 overflow-hidden rounded-2xl p-3 sm:p-4"
       style={{ background: `color-mix(in srgb, ${accentColor} 10%, transparent)`, border: `1px solid color-mix(in srgb, ${accentColor} 18%, transparent)` }}
     >
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-px"
         style={{ background: `linear-gradient(90deg, transparent, ${accentColor}, transparent)` }}
       />
-      <p className={`font-mono text-[26px] font-bold tabular-nums ${valueClassName ?? 'text-[var(--mc-text-primary)]'}`}>
+      <p className={`font-mono text-[20px] font-bold tabular-nums sm:text-[26px] ${valueClassName ?? 'text-[var(--mc-text-primary)]'}`}>
         <McNum value={value} decimals={suffix ? 1 : 0} format={suffix ? n => `${n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}${suffix}` : undefined} />
       </p>
-      <p className="mt-1 text-[10.5px] font-bold uppercase tracking-[0.1em] text-[var(--mc-text-secondary)]">{label}</p>
+      <p className="mt-1 text-[10px] font-bold uppercase leading-tight tracking-[0.06em] text-[var(--mc-text-secondary)] sm:text-[10.5px] sm:tracking-[0.1em]">{label}</p>
     </div>
   );
 }
@@ -169,7 +169,7 @@ export default function StickinessCard({ health, apiUrl }: Props) {
     : 0;
 
   return (
-    <McCard accent="amber" padding="p-5 lg:p-6">
+    <McCard accent="amber" padding="p-4 sm:p-5 lg:p-6">
       <div className="mb-5 flex items-center gap-2">
         <div
           className="flex h-9 w-9 items-center justify-center rounded-xl"
@@ -184,7 +184,7 @@ export default function StickinessCard({ health, apiUrl }: Props) {
       </div>
 
       {/* MÉTRICAS PRINCIPAIS */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <StatTile label="Ativos hoje" value={health.dau} accentColor={MC.teal} />
         <StatTile label="Ativos em 30 dias" value={health.mau} accentColor={MC.indigo} />
         <StatTile
