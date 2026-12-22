@@ -16,13 +16,15 @@ export interface FinanceMonth {
   google_source: 'fatura' | 'estimado';
   anthropic_brl: number;
   anthropic_source: 'api' | 'estimado';
+  /** 'conta': entradas e saídas reais da conta PJ; 'estimado': mensalidades e uso de IA. */
+  source?: 'conta' | 'estimado';
   outros_brl: number;
   costs_brl: number;
   profit_brl: number;
 }
 export interface GoogleInvoiceRow { period_start: string; period_end: string; total_brl: number; usage_brl: number; credits_brl: number }
 
-const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const monthLabel = (m: string) => `${MONTHS[+m.slice(5, 7) - 1]}/${m.slice(2, 4)}`;
 const brl = (v: number, d = 0) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: d, maximumFractionDigits: d });
 const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -90,11 +92,11 @@ export function RevenueCostChart({ months, invoices, fxRate, loading, onChanged 
         <Legend color={C.revenue} label="Receita" />
         <Legend color={C.google} label="Google (Gemini)" />
         <Legend color={C.anthropic} label="Anthropic (Claude)" />
-        <Legend color={C.outros} label="Outros" />
+        <Legend color={C.outros} label="Outros gastos" />
         <Legend color={C.profit} label="Lucro" line />
       </div>
 
-      <div className="mt-3 min-h-[240px] flex-1">
+      <div className="mt-3 h-[240px] lg:h-auto lg:max-h-[320px] lg:min-h-[240px] lg:flex-1">
         {loading ? (
           <div className="h-full animate-pulse rounded-xl" style={{ background: MC.wash(0.06) }} />
         ) : (
@@ -109,11 +111,12 @@ export function RevenueCostChart({ months, invoices, fxRate, loading, onChanged 
                 if (!r) return null;
                 return (
                   <div className="rounded-xl border px-3 py-2 text-[12px] shadow-lg" style={{ background: MC.surfaceRaised, borderColor: MC.border, color: MC.textPrimary }}>
-                    <p className="font-bold">{monthLabel(r.month)}</p>
+                    <p className="font-bold">{monthLabel(r.month)} · {r.source === 'conta' ? 'Pela conta PJ' : 'Estimado'}</p>
                     <p>Receita {brl(r.revenue_brl)}</p>
-                    <p style={{ color: MC.textSecondary }}>Google {brl(r.google_brl, 2)} ({r.google_source === 'fatura' ? 'fatura' : 'estimado'})</p>
-                    <p style={{ color: MC.textSecondary }}>Anthropic {brl(r.anthropic_brl, 2)} ({r.anthropic_source === 'api' ? 'real' : 'estimado'})</p>
-                    {r.outros_brl > 0.005 && <p style={{ color: MC.textSecondary }}>Outros {brl(r.outros_brl, 2)}</p>}
+                    <p>Custos {brl(r.costs_brl)}</p>
+                    <p style={{ color: MC.textSecondary }}>Google {brl(r.google_brl, 2)} · {r.google_source === 'fatura' ? 'Fatura' : 'Estimado'}</p>
+                    <p style={{ color: MC.textSecondary }}>Anthropic {brl(r.anthropic_brl, 2)} · {r.anthropic_source === 'api' ? 'Real' : 'Estimado'}</p>
+                    {r.outros_brl > 0.005 && <p style={{ color: MC.textSecondary }}>Outros gastos {brl(r.outros_brl, 2)}</p>}
                     <p className="font-bold">Lucro {brl(r.profit_brl)}</p>
                   </div>
                 );
@@ -129,17 +132,15 @@ export function RevenueCostChart({ months, invoices, fxRate, loading, onChanged 
       </div>
 
       <div className="mt-3 space-y-1.5 text-[11.5px]" style={{ color: MC.textMuted }}>
-        <p>
-          Receita estimada pelas mensalidades dos parceiros que já existiam em cada mês.
-          Custo real quando há fonte (fatura do Google, API da Anthropic); nos outros meses, a estimativa dos registros de IA
-          {fxRate ? `, com dólar a ${fxRate.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''}.
+        <p title={fxRate ? `Dólar a ${fxRate.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : undefined}>
+          Meses com a conta PJ usam o que entrou e saiu de verdade. Os outros são estimados.
         </p>
         {invoices.map((inv) => (
           <div key={inv.period_start} className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5" style={{ background: MC.wash(0.04) }}>
             <span>
               <b style={{ color: MC.textPrimary }}>Fatura Google {dmy(inv.period_start)} a {dmy(inv.period_end)}</b>
-              {` · uso ${brl(inv.usage_brl, 2)} · créditos ${brl(inv.credits_brl, 2)} · pago ${brl(inv.total_brl, 2)}`}
-              {inv.period_start.slice(0, 7) !== inv.period_end.slice(0, 7) && ' · vários meses: não entra no gráfico (importe mês a mês)'}
+              {` · Uso ${brl(inv.usage_brl, 2)} · Créditos ${brl(inv.credits_brl, 2)} · Pago ${brl(inv.total_brl, 2)}`}
+              {inv.period_start.slice(0, 7) !== inv.period_end.slice(0, 7) && ' · Vários meses: fica fora do gráfico (importe mês a mês)'}
             </span>
             <button type="button" aria-label="Remover fatura" disabled={busy} onClick={() => remove(inv.period_start)}
               className="rounded-md p-1 transition-opacity hover:opacity-70"><Trash2 className="h-3.5 w-3.5" /></button>

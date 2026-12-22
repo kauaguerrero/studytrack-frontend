@@ -1,11 +1,14 @@
 'use client';
 
-// Uso de cada parceiro num gráfico só (painel admin, 21/12/2026): uma barra por
-// escola, com a métrica escolhida e o período do painel (Dia … Total).
+// Uso de cada parceiro num gráfico só (painel admin): pizza em anel com a fatia de
+// cada escola na métrica escolhida e no período do painel (Dia … Total), mais a
+// legenda com valor e porcentagem. A cor acompanha a escola (ordem alfabética),
+// não a posição, para não trocar quando a métrica muda a ordem. Acima de 6
+// escolas, as menores viram "Outras".
 
 import { useMemo, useState } from 'react';
-import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { BarChart3 } from 'lucide-react';
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { PieChart as PieIcon } from 'lucide-react';
 import { MC, McCard, McSegmented } from './mc-ui';
 
 export interface PartnerUsageRow {
@@ -28,6 +31,8 @@ const METRICS: { key: Metric; label: string }[] = [
   { key: 'ai_brl', label: 'Custo IA' },
 ];
 const COLORS = ['var(--mc-indigo)', 'var(--mc-teal)', 'var(--mc-violet)', 'var(--mc-amber)', 'var(--mc-emerald)', 'var(--mc-rose)'];
+const MAX_FATIAS = 6;
+const OUTRAS = '__outras';
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 });
 
 export function formatMetric(metric: Metric, v: number): string {
@@ -42,11 +47,19 @@ export function PartnerUsageChart<P extends string>({ rows, loading, periods, pe
   onPeriod: (p: P) => void;
 }) {
   const [metric, setMetric] = useState<Metric>('active');
-  const data = useMemo(
-    () => rows.map((r) => ({ ...r, value: r[metric] })).sort((a, b) => b.value - a.value),
-    [rows, metric],
-  );
+  const colorOf = useMemo(() => {
+    const ids = [...rows].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((r) => r.id);
+    return (id: string) => (id === OUTRAS ? MC.textFaint : COLORS[ids.indexOf(id) % COLORS.length]);
+  }, [rows]);
+  const data = useMemo(() => {
+    const sorted = rows.map((r) => ({ id: r.id, name: r.name, value: r[metric], row: r as PartnerUsageRow | null }))
+      .filter((r) => r.value > 0).sort((a, b) => b.value - a.value);
+    if (sorted.length <= MAX_FATIAS) return sorted;
+    const resto = sorted.slice(MAX_FATIAS - 1);
+    return [...sorted.slice(0, MAX_FATIAS - 1), { id: OUTRAS, name: `Outras (${resto.length})`, value: resto.reduce((a, r) => a + r.value, 0), row: null }];
+  }, [rows, metric]);
   const total = data.reduce((a, r) => a + r.value, 0);
+  const pct = (v: number) => `${((v / (total || 1)) * 100).toLocaleString('pt-BR', { maximumFractionDigits: v / (total || 1) < 0.1 ? 1 : 0 })}%`;
   const label = METRICS.find((m) => m.key === metric)!.label;
 
   return (
@@ -72,43 +85,57 @@ export function PartnerUsageChart<P extends string>({ rows, loading, periods, pe
         ))}
       </div>
 
-      <div className="mt-3" style={{ height: Math.max(140, data.length * 38 + 10) }}>
+      <div className="mt-4">
         {loading ? (
-          <div className="h-full animate-pulse rounded-xl" style={{ background: MC.wash(0.06) }} />
+          <div className="h-[200px] animate-pulse rounded-xl" style={{ background: MC.wash(0.06) }} />
         ) : !data.length || total === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center">
-            <BarChart3 className="h-5 w-5" style={{ color: MC.textFaint }} />
+          <div className="flex h-[200px] flex-col items-center justify-center gap-1.5 text-center">
+            <PieIcon className="h-5 w-5" style={{ color: MC.textFaint }} />
             <p className="text-[13px] font-semibold" style={{ color: MC.textSecondary }}>Nenhum uso neste período</p>
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} layout="vertical" margin={{ top: 0, right: 64, bottom: 0, left: 0 }} barCategoryGap={8}>
-              <XAxis type="number" hide domain={[0, 'dataMax']} />
-              <YAxis type="category" dataKey="name" width={150} axisLine={false} tickLine={false}
-                tick={{ fontSize: 12, fill: 'var(--mc-text-secondary)', fontWeight: 600 }} />
-              <Tooltip cursor={{ fill: 'rgba(148,163,184,0.10)' }}
-                content={({ active, payload }) => {
-                  const r = active ? (payload?.[0]?.payload as PartnerUsageRow | undefined) : undefined;
-                  if (!r) return null;
-                  return (
-                    <div className="rounded-xl border px-3 py-2 text-[12px] shadow-lg" style={{ background: MC.surfaceRaised, borderColor: MC.border, color: MC.textPrimary }}>
-                      <p className="font-bold">{r.name}</p>
-                      <p style={{ color: MC.textSecondary }}>
-                        {r.active.toLocaleString('pt-BR')} alunos ativos · {r.questions.toLocaleString('pt-BR')} questões
-                      </p>
-                      <p style={{ color: MC.textSecondary }}>
-                        {r.simulados} simulados · {r.essays} redações · IA {brl(r.ai_brl)}
-                      </p>
-                    </div>
-                  );
-                }} />
-              <Bar dataKey="value" radius={[0, 6, 6, 0]} isAnimationActive={false}>
-                {data.map((r, i) => <Cell key={r.id} fill={COLORS[i % COLORS.length]} />)}
-                <LabelList dataKey="value" position="right" formatter={(v: unknown) => formatMetric(metric, Number(v))}
-                  style={{ fontSize: 11.5, fontWeight: 700, fill: 'var(--mc-text-primary)', fontFamily: 'var(--font-mono, monospace)' }} />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+          <div className="flex flex-col items-center gap-5 sm:flex-row sm:gap-8">
+            <div className="relative h-[200px] w-[200px] shrink-0">
+              {/* Total no centro fica atrás do gráfico (e do tooltip) */}
+              <div className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center text-center">
+                <p className="text-[18px] font-bold tabular-nums" style={{ color: MC.textPrimary }}>{formatMetric(metric, total)}</p>
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em]" style={{ color: MC.textMuted }}>Total</p>
+              </div>
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={data} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="100%" startAngle={90} endAngle={-270}
+                    stroke={MC.surface} strokeWidth={2} isAnimationActive={false}>
+                    {data.map((r) => <Cell key={r.id} fill={colorOf(r.id)} />)}
+                  </Pie>
+                  <Tooltip allowEscapeViewBox={{ x: true, y: true }} wrapperStyle={{ zIndex: 20, width: 260 }} content={({ active, payload }) => {
+                    const d = active ? (payload?.[0]?.payload as (typeof data)[number] | undefined) : undefined;
+                    if (!d) return null;
+                    return (
+                      <div className="rounded-xl border px-3 py-2 text-[12px] shadow-lg" style={{ background: 'var(--mc-surface-raised, #fff)', borderColor: MC.border, color: MC.textPrimary }}>
+                        <p className="font-bold">{d.name}</p>
+                        <p>{label}: {formatMetric(metric, d.value)} · {pct(d.value)}</p>
+                        {d.row && (
+                          <p style={{ color: MC.textSecondary }}>
+                            Ativos {d.row.active.toLocaleString('pt-BR')} · Questões {d.row.questions.toLocaleString('pt-BR')} · Simulados {d.row.simulados} · Redações {d.row.essays} · IA {brl(d.row.ai_brl)}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  }} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <ul className="w-full min-w-0 flex-1 space-y-2" data-testid="usage-legend">
+              {data.map((r) => (
+                <li key={r.id} className="flex items-center gap-2.5 text-[12.5px]">
+                  <i className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: colorOf(r.id) }} />
+                  <span className="min-w-0 flex-1 truncate font-semibold" style={{ color: MC.textPrimary }}>{r.name}</span>
+                  <span className="font-mono tabular-nums" style={{ color: MC.textPrimary }}>{formatMetric(metric, r.value)}</span>
+                  <span className="w-12 text-right font-mono tabular-nums" style={{ color: MC.textMuted }}>{pct(r.value)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
     </McCard>

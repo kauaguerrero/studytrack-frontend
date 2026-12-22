@@ -1,6 +1,7 @@
 'use client';
 
 // Conta PJ no painel admin (22/12/2026), só o mês atual, vindo do Profit pelo backend (empresa_resumo_mes):
+// - saldo atual das contas PJ (mesmo cálculo do app);
 // - se cada escola já pagou a mensalidade (o Profit compara o nome do Pix com o "Nome do pagador" da escola);
 // - quanto se gastou no cartão de crédito da empresa, pela data da compra.
 // Nenhum lançamento chega aqui, só totais.
@@ -22,13 +23,14 @@ export interface PjEscola {
 export interface PjSummary {
   mes: string;
   atualizado_em: string;
+  saldo_brl: number | null;
   escolas: PjEscola[];
   cartao_total_brl: number;
   cartao_categorias: { nome: string; total_brl: number }[];
 }
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 // Inteiro sem centavos (R$ 450); quebrado sempre com dois (R$ 486,90)
 const brl = (v: number) => {
   const d = Number.isInteger(Math.round(v * 100) / 100) ? 0 : 2;
@@ -61,7 +63,7 @@ function detalhe(e: PjEscola): string {
     case 'sem_pagador':
       return 'Cadastre o nome do Pix';
     case 'nao_iniciada':
-      return `Cobrança a partir de ${e.inicio ? mesCurto(e.inicio) : '—'}${e.recebido_brl > 0 ? ` · recebido ${brl(e.recebido_brl)}` : ''}`;
+      return `Cobrança a partir de ${e.inicio ? mesCurto(e.inicio) : '—'}${e.recebido_brl > 0 ? ` · Recebido ${brl(e.recebido_brl)}` : ''}`;
   }
 }
 
@@ -82,7 +84,7 @@ export function ContaPjCard({ pj, loading }: { pj: PjSummary | null; loading?: b
         <div>
           <p className="font-mono text-[10.5px] font-bold uppercase tracking-[0.16em]" style={{ color: MC.textSecondary }}>Conta PJ</p>
           <p className="text-[11px]" style={{ color: MC.textMuted }}>
-            {pj ? `${mesExtenso(pj.mes)} · atualizado em ${quando(pj.atualizado_em)}` : 'Pelo Profit, só totais'}
+            {pj ? `${mesExtenso(pj.mes)} · Atualizado em ${quando(pj.atualizado_em)}` : 'Pelo Profit, só totais'}
           </p>
         </div>
       </div>
@@ -95,7 +97,13 @@ export function ContaPjCard({ pj, loading }: { pj: PjSummary | null; loading?: b
         </p>
       ) : (
         <>
-          <div className="mt-4 flex items-baseline justify-between gap-2">
+          {pj.saldo_brl != null && (
+            <div className="mt-4">
+              <p className="text-[26px] font-bold leading-none tabular-nums" style={{ color: pj.saldo_brl < 0 ? MC.rose : MC.textPrimary }} data-testid="pj-saldo">{brl(pj.saldo_brl)}</p>
+              <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.1em]" style={{ color: MC.textMuted }}>Saldo da conta</p>
+            </div>
+          )}
+          <div className="mt-4 flex items-baseline justify-between gap-2 border-t pt-3" style={{ borderColor: MC.border }}>
             <p className="text-[11px] font-semibold uppercase tracking-[0.1em]" style={{ color: MC.textMuted }}>Mensalidades</p>
             {cobradas.length > 0 && (
               <p className="text-[11px] tabular-nums" style={{ color: MC.textMuted }} data-testid="pj-resumo">
