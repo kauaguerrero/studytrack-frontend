@@ -117,8 +117,8 @@ export function ContaPjCard({ pj, loading }: { pj: PjSummary | null; loading?: b
         </p>
       ) : (
         <>
-          <div className={`mt-4 grid gap-2 ${pj.saldo_brl != null ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            {pj.saldo_brl != null && <Numero label="Saldo" valor={brl(pj.saldo_brl)} testid="pj-saldo" negativo={pj.saldo_brl < 0} />}
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <Numero label="Saldo" valor={pj.saldo_brl != null ? brl(pj.saldo_brl) : '—'} testid="pj-saldo" negativo={(pj.saldo_brl ?? 0) < 0} />
             <Numero label="Recebido no mês" valor={brl(recebidoMes)} testid="pj-recebido" />
             <Numero label="Cartão no mês" valor={brl(pj.cartao_total_brl)} testid="pj-cartao" />
           </div>
