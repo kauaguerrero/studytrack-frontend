@@ -37,13 +37,14 @@ describe('PartnerUsageChart', () => {
 });
 
 describe('RevenueCostChart', () => {
-  const M = { month: '2026-12', revenue_brl: 747, google_brl: 1, google_source: 'estimado' as const, anthropic_brl: 2, anthropic_source: 'estimado' as const, outros_brl: 0, costs_brl: 3, profit_brl: 744 };
-  it('CT-ADM03 resumo do mês atual e fatura de vários meses avisada', () => {
-    render(<RevenueCostChart months={[M]} fxRate={5.66} onChanged={() => {}}
-      invoices={[{ period_start: '2026-01-01', period_end: '2026-12-31', total_brl: 245.15, usage_brl: 488.35, credits_brl: -243.2 }]} />);
-    expect(screen.getByTestId('finance-current')).toHaveTextContent('Dez/26: R$ 747 − R$ 3 = R$ 744');
-    expect(screen.getByText(/Vários meses: fica fora do gráfico/)).toBeInTheDocument();
-    expect(screen.getByTitle('Dólar a 5,66')).toHaveTextContent('Meses com a conta PJ usam o que entrou e saiu de verdade.');
+  it('CT-ADM03 resumo do mês atual: entrou, cartão da empresa e sobrou', () => {
+    render(<RevenueCostChart months={[{ month: '2026-11', revenue_brl: 352.78, cartao_brl: 198.38, profit_brl: 154.4 }, { month: '2026-12', revenue_brl: 747, cartao_brl: 150, profit_brl: 597 }]} />);
+    expect(screen.getByTestId('finance-current')).toHaveTextContent('Entrou em Dez/26R$ 747Cartão da empresaR$ 150SobrouR$ 597');
+  });
+
+  it('CT-ADM03b sem meses reais mostra a frase', () => {
+    render(<RevenueCostChart months={[]} />);
+    expect(screen.getByText('Ainda sem meses com dados da conta PJ')).toBeInTheDocument();
   });
 });
 

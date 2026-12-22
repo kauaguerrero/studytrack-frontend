@@ -72,9 +72,9 @@ const juntar = (nomes: string[]) => (nomes.length <= 1 ? nomes.join('') : `${nom
 
 function Numero({ label, valor, testid, negativo }: { label: string; valor: string; testid?: string; negativo?: boolean }) {
   return (
-    <div className="min-w-0 rounded-xl px-3 py-2.5" style={{ background: MC.wash(0.04) }}>
-      <p className="text-[11px] font-semibold" style={{ color: MC.textMuted }}>{label}</p>
-      <p className="mt-0.5 truncate text-[17px] font-bold tabular-nums" style={{ color: negativo ? MC.rose : MC.textPrimary }} data-testid={testid}>{valor}</p>
+    <div className="min-w-0 rounded-xl px-2.5 py-2 sm:px-3 sm:py-2.5" style={{ background: MC.wash(0.04) }}>
+      <p className="truncate text-[10.5px] font-semibold sm:text-[11px]" style={{ color: MC.textMuted }}>{label}</p>
+      <p className="mt-0.5 truncate text-[14px] font-bold tabular-nums sm:text-[17px]" style={{ color: negativo ? MC.rose : MC.textPrimary }} data-testid={testid}>{valor}</p>
     </div>
   );
 }
@@ -96,7 +96,7 @@ export function ContaPjCard({ pj, loading }: { pj: PjSummary | null; loading?: b
   const somaCats = top.reduce((s, c) => s + c.total_brl, 0) || 1;
 
   return (
-    <McCard accent="rose" hover={false} padding="p-5">
+    <McCard accent="rose" hover={false} padding="p-4 sm:p-5">
       <div className="flex items-center gap-2">
         <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${MC.rose} 16%, transparent)` }}>
           <Landmark className="h-[17px] w-[17px]" style={{ color: MC.rose }} />
@@ -139,8 +139,10 @@ export function ContaPjCard({ pj, loading }: { pj: PjSummary | null; loading?: b
                 <ul className="mt-1.5 space-y-1">
                   {cobradas.map((e) => (
                     <li key={e.id} className="flex items-center gap-2.5 py-1" data-testid={`pj-escola-${e.status}`}>
-                      <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold" style={{ color: MC.textPrimary }}>{e.nome}</span>
-                      <span className="text-[11.5px] tabular-nums" style={{ color: MC.textMuted }}>{detalhe(e)}</span>
+                      <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-2.5">
+                        <span className="min-w-0 truncate text-[12.5px] font-semibold sm:flex-1" style={{ color: MC.textPrimary }}>{e.nome}</span>
+                        <span className="text-[11.5px] tabular-nums" style={{ color: MC.textMuted }}>{detalhe(e)}</span>
+                      </span>
                       <McBadge tone={SELO[e.status].tone} className="normal-case tracking-normal">{SELO[e.status].label}</McBadge>
                     </li>
                   ))}

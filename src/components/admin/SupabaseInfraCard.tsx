@@ -25,7 +25,7 @@ export function SupabaseInfraCard({ infra, loading }: { infra: InfraUsage | null
   ] : [];
 
   return (
-    <McCard accent="teal" hover={false} padding="p-5">
+    <McCard accent="teal" hover={false} padding="p-4 sm:p-5">
       <div className="flex items-center gap-2">
         <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${MC.teal} 18%, transparent)` }}>
           <Database className="h-[17px] w-[17px]" style={{ color: MC.teal }} />
