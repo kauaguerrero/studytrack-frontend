@@ -465,6 +465,17 @@ export function McInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   );
 }
 
+export function McTextarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const { className, style, ...rest } = props;
+  return (
+    <textarea
+      {...rest}
+      className={cn(fieldBase, 'h-auto border py-2 placeholder:text-[var(--mc-text-faint)]', className)}
+      style={{ background: MC.wash(0.035), borderColor: MC.border, color: MC.textPrimary, ...(style ?? {}) }}
+    />
+  );
+}
+
 export function McSelect(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   const { className, ...rest } = props;
   return (

@@ -364,6 +364,11 @@ export function buildDemoStatsSeed(preset: DemoSeedPreset = {}) {
       weakest: { subject: 'Física', accuracy: 62.5, answers: 32, errors_pending: 9 },
       errors_pending: 14,
       last_simulado: { accuracy: 82.2, delta: 6.7, tri_score: 673.4, total_questions: 45 },
+      // Gráfico do Início: 14 dias com ritmo e acerto variando (domingo mais leve).
+      daily: Array.from({ length: 14 }, (_, k) => {
+        const questions = [38, 0, 52, 41, 47, 22, 35, 44, 12, 56, 39, 48, 30, 26][k];
+        return { date: daysAgoISO(13 - k), questions, correct: Math.round(questions * [0.71, 0, 0.75, 0.68, 0.79, 0.73, 0.8, 0.77, 0.67, 0.82, 0.74, 0.79, 0.83, 0.77][k]) };
+      }),
     },
     activity_feed: activity_feed.slice(0, 12),
     last_activity: { type: 'question', subject: topSubject, timestamp: daysAgoDateTime(0, 10) },
