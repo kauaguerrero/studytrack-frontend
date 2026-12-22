@@ -1001,7 +1001,7 @@ export default function SuperAdminDashboard() {
               }}
               footer={
                 <p className="text-[11px]" style={{ color: 'var(--mc-text-muted)' }}>
-                  {activeOrgs.length} parceiro{activeOrgs.length === 1 ? '' : 's'} faturando · ticket médio {avgTicket != null ? brl0(avgTicket) : '—'} · custo de IA {aiCost30 != null ? brl0(aiCost30) : '—'} nos últimos 30 dias
+                  {activeOrgs.length} parceiro{activeOrgs.length === 1 ? '' : 's'} faturando · Ticket médio {avgTicket != null ? brl0(avgTicket) : '—'} · Custo de IA {aiCost30 != null ? brl0(aiCost30) : '—'} em 30 dias
                 </p>
               }
             />
@@ -1025,7 +1025,7 @@ export default function SuperAdminDashboard() {
               title="Custo IA (30d)"
               value={aiCost30 ?? '—'}
               format={(n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 })}
-              subtitle={finance ? `Google ${brl0(finance.ai_30d.google_brl)} · Anthropic ${brl0(finance.ai_30d.anthropic_brl)} · estimado` : undefined}
+              subtitle={finance ? `Google ${brl0(finance.ai_30d.google_brl)} · Anthropic ${brl0(finance.ai_30d.anthropic_brl)} · Estimado` : undefined}
               icon={Brain}
               tone="violet"
               loading={loadingFinance}
@@ -1051,10 +1051,10 @@ export default function SuperAdminDashboard() {
               onChanged={() => fetchFinance(orgPeriod)}
             />
           </div>
-          <div className="flex flex-col gap-4 md:gap-6">
-            <ContaPjCard pj={finance?.pj ?? null} loading={loadingFinance} />
-            <SupabaseInfraCard infra={finance?.infra ?? null} loading={loadingFinance} />
-          </div>
+          <ContaPjCard pj={finance?.pj ?? null} loading={loadingFinance} />
+        </div>
+        <div className="mt-3 lg:mt-4">
+          <SupabaseInfraCard infra={finance?.infra ?? null} loading={loadingFinance} />
         </div>
       </div>
 

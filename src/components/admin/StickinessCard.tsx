@@ -66,11 +66,15 @@ function fmtRelative(iso: string | null): string {
   if (!iso) return "—";
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 60) return `${mins}min atrás`;
+  if (mins < 1) return "Agora";
+  if (mins < 60) return `Há ${mins} min`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h atrás`;
-  return `${Math.floor(hrs / 24)}d atrás`;
+  if (hrs < 24) return `Há ${hrs} h`;
+  const dias = Math.floor(hrs / 24);
+  return `Há ${dias} ${dias === 1 ? "dia" : "dias"}`;
 }
+
+const PLANO: Record<string, string> = { b2b_basic: "Basic", b2b_pro: "Pro", b2b_enterprise: "Enterprise", b2b_test: "Teste", free: "Free" };
 
 function stickinessColor(val: number): string {
   if (val > 20) return "text-emerald-600 dark:text-emerald-400";
@@ -175,16 +179,16 @@ export default function StickinessCard({ health, apiUrl }: Props) {
         </div>
         <div>
           <h3 className="font-display text-base font-bold text-[var(--mc-text-primary)]">Fidelidade de Uso (Stickiness)</h3>
-          <p className="text-[11.5px] text-[var(--mc-text-muted)]">DAU/MAU por último dia com atividade</p>
+          <p className="text-[11.5px] text-[var(--mc-text-muted)]">Alunos ativos no dia e no mês</p>
         </div>
       </div>
 
       {/* MÉTRICAS PRINCIPAIS */}
       <div className="grid grid-cols-3 gap-3">
-        <StatTile label="DAU (24h)" value={health.dau} accentColor={MC.teal} />
-        <StatTile label="MAU (30d)" value={health.mau} accentColor={MC.indigo} />
+        <StatTile label="Ativos hoje" value={health.dau} accentColor={MC.teal} />
+        <StatTile label="Ativos em 30 dias" value={health.mau} accentColor={MC.indigo} />
         <StatTile
-          label="Retenção DAU/MAU"
+          label="Retenção diária"
           value={health.stickiness}
           suffix="%"
           valueClassName={stickinessColor(health.stickiness)}
@@ -197,14 +201,14 @@ export default function StickinessCard({ health, apiUrl }: Props) {
         <div className="flex items-center gap-2.5 rounded-2xl border border-red-100 bg-red-50 p-3 dark:border-red-900/40 dark:bg-red-950/30">
           <AlertTriangle className="h-4 w-4 shrink-0 text-red-500" />
           <div className="min-w-0">
-            <p className="text-[11px] font-medium text-red-700 dark:text-red-300">Inativos 7d (B2B)</p>
+            <p className="text-[11px] font-medium text-red-700 dark:text-red-300">Inativos há 7 dias</p>
             <p className="text-lg font-black tabular-nums text-red-800 dark:text-red-200"><McNum value={health.expired_trials ?? 0} /></p>
           </div>
         </div>
         <div className="flex items-center gap-2.5 rounded-2xl border border-orange-100 bg-orange-50 p-3 dark:border-orange-900/40 dark:bg-orange-950/30">
           <Activity className="h-4 w-4 shrink-0 text-orange-500" />
           <div className="min-w-0">
-            <p className="text-[11px] font-medium text-orange-700 dark:text-orange-300">Inativos 30d (B2B)</p>
+            <p className="text-[11px] font-medium text-orange-700 dark:text-orange-300">Inativos há 30 dias</p>
             <p className="text-lg font-black tabular-nums text-orange-800 dark:text-orange-200"><McNum value={health.churn_risk_users ?? 0} /></p>
           </div>
         </div>
@@ -223,19 +227,19 @@ export default function StickinessCard({ health, apiUrl }: Props) {
             {/* Chips de estatísticas do grupo ativo hoje */}
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-2.5 py-1 text-[11px] font-bold text-orange-700 dark:bg-orange-950/30 dark:text-orange-300">
-                <Flame className="h-3 w-3" /> {withStreak}/{activeCount} com sequência ativa
+                <Flame className="h-3 w-3" /> Sequência ativa: {withStreak} de {activeCount}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 dark:bg-indigo-950/30 dark:text-indigo-300">
-                <Zap className="h-3 w-3" /> streak médio {avgStreak.toFixed(1)}d
+                <Zap className="h-3 w-3" /> Sequência média: {avgStreak.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} {Math.abs(avgStreak - 1) < 0.05 ? 'dia' : 'dias'}
               </span>
               {accuracyPct !== null && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300">
-                  <Target className="h-3 w-3" /> {accuracyPct}% de acerto na última questão
+                  <Target className="h-3 w-3" /> Acerto na última questão: {accuracyPct}%
                 </span>
               )}
               {returnedUsers.length > 0 && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-bold text-violet-700 dark:bg-violet-950/30 dark:text-violet-300">
-                  <RotateCcw className="h-3 w-3" /> {returnedUsers.length} volt{returnedUsers.length === 1 ? 'ou' : 'aram'} após até {maxReturnGap}d sumido{maxReturnGap === 1 ? '' : 's'}
+                  <RotateCcw className="h-3 w-3" /> Voltaram após até {maxReturnGap} {maxReturnGap === 1 ? 'dia' : 'dias'} sem usar: {returnedUsers.length}
                 </span>
               )}
             </div>
@@ -270,7 +274,7 @@ export default function StickinessCard({ health, apiUrl }: Props) {
                       </td>
                       <td className="px-3 py-2">
                         <Badge variant="outline" className={`text-[10px] ${planBadgeClass(p.plan_tier)}`}>
-                          {p.plan_tier ?? "free"}
+                          {PLANO[p.plan_tier ?? ""] ?? p.plan_tier ?? "Free"}
                         </Badge>
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums text-slate-600 dark:text-white/60">

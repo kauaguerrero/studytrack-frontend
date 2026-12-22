@@ -25,7 +25,7 @@ export function SupabaseInfraCard({ infra, loading }: { infra: InfraUsage | null
   ] : [];
 
   return (
-    <McCard accent="teal" hover={false} padding="p-5" className="self-start">
+    <McCard accent="teal" hover={false} padding="p-5">
       <div className="flex items-center gap-2">
         <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${MC.teal} 18%, transparent)` }}>
           <Database className="h-[17px] w-[17px]" style={{ color: MC.teal }} />
@@ -35,7 +35,7 @@ export function SupabaseInfraCard({ infra, loading }: { infra: InfraUsage | null
           <p className="text-[11px]" style={{ color: MC.textMuted }}>Uso do plano gratuito</p>
         </div>
       </div>
-      <div className="mt-4 space-y-4">
+      <div className="mt-4 grid gap-4 md:grid-cols-3 md:gap-6">
         {loading ? [0, 1, 2].map((i) => <div key={i} className="h-9 animate-pulse rounded-lg" style={{ background: MC.wash(0.06) }} />)
           : !infra ? <p className="text-[12.5px]" style={{ color: MC.textMuted }}>Uso do Supabase indisponível agora.</p>
           : items.map((it) => {
@@ -54,7 +54,6 @@ export function SupabaseInfraCard({ infra, loading }: { infra: InfraUsage | null
             );
           })}
       </div>
-      <p className="mt-4 text-[11px]" style={{ color: MC.textMuted }}>Tráfego (egress) e logs ainda só no painel do Supabase.</p>
     </McCard>
   );
 }
