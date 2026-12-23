@@ -14,6 +14,7 @@ import { StudentThemeProvider } from '@/contexts/StudentThemeContext';
 import { StudentThemeShell } from '@/components/partners/StudentThemeShell';
 import { UsageHeartbeat } from '@/components/students/UsageHeartbeat';
 import { InactiveEnrollment } from '@/components/students/InactiveEnrollment';
+import { DeactivatedAccount } from '@/components/students/DeactivatedAccount';
 import { getStudentThemeStorageKey, type StudentTheme } from '@/lib/student-theme';
 import { normalizeOrgTypewriterTagline, type OrgTypewriterTagline } from '@/lib/org-typewriter-tagline';
 import { normalizeOrgApprovedPhotos, type OrgApprovedPhoto } from '@/lib/org-approved-photos';
@@ -66,13 +67,13 @@ export default async function PartnerStudentLayout({ children, params }: Student
   const adminClient = createAdminClient();
 
   // 2. Busca perfil via adminClient para garantir leitura de organization_id sem bloqueio de RLS
-  type ProfileRow = { role: string | null; organization_id: string | null; plan_tier: string | null; full_name: string | null; avatar_url: string | null; theme_preference: string | null; must_change_password: boolean | null; username: string | null; birth_date: string | null; bio: string | null };
+  type ProfileRow = { role: string | null; organization_id: string | null; plan_tier: string | null; full_name: string | null; avatar_url: string | null; theme_preference: string | null; must_change_password: boolean | null; username: string | null; birth_date: string | null; bio: string | null; deactivated_at: string | null };
   // Perfil, org e situação de matrícula não dependem um do outro: saem juntos
   // (antes eram 3 idas ao banco em fila a cada navegação do aluno).
   const [profileRes, orgRes, billingRes, classMemberRes] = await Promise.all([
     adminClient
       .from('profiles')
-      .select('role, organization_id, plan_tier, full_name, avatar_url, theme_preference, must_change_password, username, birth_date, bio')
+      .select('role, organization_id, plan_tier, full_name, avatar_url, theme_preference, must_change_password, username, birth_date, bio, deactivated_at')
       .eq('id', user.id)
       .single(),
     adminClient
@@ -236,7 +237,9 @@ export default async function PartnerStudentLayout({ children, params }: Student
           __html: `(function(){try{var el=document.currentScript&&document.currentScript.parentElement;var theme=${safeThemeJson};var key=${safeStorageKeyJson};var resolved=theme==='dark'?'dark':theme==='light'?'light':(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');if(el){if(resolved==='dark'){el.classList.add('dark');}else{el.classList.remove('dark');}el.style.colorScheme=resolved;}localStorage.setItem(key,theme);}catch(e){}})()`,
         }}
       />
-      {enrollmentInactive ? (
+      {role === 'student' && profile.deactivated_at ? (
+        <DeactivatedAccount />
+      ) : enrollmentInactive ? (
         <InactiveEnrollment pixCode={org.finance_pix_code ?? null} />
       ) : (
       <EssayNotificationProvider slug={slug}>
