@@ -1,0 +1,1058 @@
+'use client';
+
+/**
+ * Audit Center — auditoria preventiva de questões (painel admin interno).
+ *
+ * Substitui o Audit Center v1 (abril/2026), que era um console de execução de
+ * scripts: terminal simulado, histórico de runs, preview de comando. Aqui não
+ * se roda nada nem se lê log — o trabalho é feito por agentes via
+ * `scripts/audit_center.py`, e esta tela é a vista do estado: quanto do acervo
+ * está auditado, o que cada lote tem em aberto, e o botão de aprovar.
+ *
+ * Construída sobre `components/admin/mc-ui` (Master Control), o sistema visual
+ * do console interno — o mesmo de `portal/admin/page.tsx`. O v1 usava o kit
+ * shadcn do produto white-label, e era daí que vinha o desalinhamento visual.
+ *
+ * A geração do PDF roda no worker (180 questões com imagens passam dos 120s do
+ * gunicorn), então o lote recém-criado é assíncrono por necessidade: fica em
+ * `gerando` e a tela faz polling até `gerado` ou `falha_geracao`.
+ *
+ * Ver `studytrack-backend/docs/AUDIT_AGENT.md`.
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import { reportError } from '@/lib/reportError';
+import { toast } from 'sonner';
+import { SmokeBackground } from '@/components/ui/spooky-smoke-animation';
+import {
+  MC, type McTone, McGridBackdrop, McCard, McKpiTile, McBadge, McButton,
+  McSectionHeading, McLabel, McSelect, McModal, McModalHeader, McModalFooter,
+  McSegmented, McBar, McNum,
+} from '@/components/admin/mc-ui';
+import {
+  ShieldCheck, Clock3, AlertTriangle, CircleDashed, ArrowLeft, Plus,
+  FileText, Download, Upload, Loader2, Check, X, ChevronRight,
+  ClipboardCopy, Info,
+} from 'lucide-react';
+
+// ── Tipos ─────────────────────────────────────────────────────────────────
+
+type AuditStatus = 'aprovada' | 'pendente' | 'invalidada' | 'nunca_auditada';
+type BatchStatus = 'gerando' | 'falha_geracao' | 'gerado' | 'em_auditoria' | 'em_correcao' | 'aprovado';
+
+interface GridCell {
+  bank: string;
+  exam_year: number | null;
+  total: number;
+  aprovada: number;
+  pendente: number;
+  invalidada: number;
+  nunca_auditada: number;
+}
+
+interface Overview {
+  total_questions: number;
+  totals: Record<AuditStatus, number>;
+  grid: GridCell[];
+}
+
+interface BatchRow {
+  id: string;
+  name: string;
+  status: BatchStatus;
+  total_questions: number;
+  expected_questions: number | null;
+  updated_at: string;
+  findings: { open: number; total: number; blocking: number };
+}
+
+interface BatchDetail extends Omit<BatchRow, 'findings'> {
+  filters: Record<string, unknown>;
+  pdf_pages: number | null;
+  git_commit: string | null;
+  taxonomy_version: string | null;
+  missing_fields: string[];
+  error_message: string | null;
+  pdf_url: string | null;
+  manifest_url: string | null;
+  auto_check_summary: Record<string, unknown>;
+  approval: { can_approve: boolean; reason: string | null; open_blocking: number; questions_blocked: number };
+  findings: { total: number; open: number; corrigido: number; descartado: number; by_type: Record<string, number> };
+  progress?: { last_page?: number; origin?: string; updated_at?: string; note?: string | null } | null;
+}
+
+/** Cobertura de provas originais e gabaritos, por banca × ano. */
+interface SourceCoverage {
+  bank: string;
+  exam_year: number | null;
+  has_prova: boolean;
+  has_gabarito: boolean;
+  nao_se_aplica: boolean;
+  issues: string[];
+}
+
+/** Cliente da API do Audit Center: o shape da resposta varia por endpoint,
+ *  e cada chamador tipa o que consome. */
+type ApiFn = (path: string, init?: RequestInit) => Promise<any>;  // eslint-disable-line @typescript-eslint/no-explicit-any
+
+interface Finding {
+  id: string;
+  question_id: string | null;
+  testlet_group_id: string | null;
+  type: string;
+  severity: 1 | 2 | 3;
+  detail: string;
+  suggestion: string | null;
+  status: 'aberto' | 'corrigido' | 'descartado';
+  origin: string;
+  resolution_note: string | null;
+  created_at: string;
+  questions?: { external_id?: string; subject?: string; discipline?: string } | null;
+}
+
+// ── Vocabulário de tela ───────────────────────────────────────────────────
+// A tela fala em português corrido; os códigos (`CLS-GAP`, `em_correcao`)
+// ficam só onde o agente precisa deles.
+
+const STATUS_TONE: Record<AuditStatus, McTone> = {
+  aprovada: 'emerald',
+  pendente: 'amber',
+  invalidada: 'rose',
+  nunca_auditada: 'slate',
+};
+
+const STATUS_LABEL: Record<AuditStatus, string> = {
+  aprovada: 'Aprovadas',
+  pendente: 'Na fila',
+  invalidada: 'Invalidadas',
+  nunca_auditada: 'Nunca auditadas',
+};
+
+const BATCH_LABEL: Record<BatchStatus, { label: string; tone: McTone }> = {
+  gerando: { label: 'Gerando PDF', tone: 'indigo' },
+  falha_geracao: { label: 'Falhou', tone: 'rose' },
+  gerado: { label: 'Pronto para auditar', tone: 'teal' },
+  em_auditoria: { label: 'Em auditoria', tone: 'amber' },
+  em_correcao: { label: 'Em correção', tone: 'violet' },
+  aprovado: { label: 'Aprovado', tone: 'emerald' },
+};
+
+const TYPE_LABEL: Record<string, string> = {
+  IMG: 'Imagem', 'FMT-N': 'Negrito', 'FMT-S': 'Sublinhado', CHR: 'Caractere',
+  FRM: 'Fórmula', TXT: 'Enunciado', TST: 'Testlet', CLS: 'Classificação',
+  'CLS-GAP': 'Sem assunto no catálogo',
+};
+
+const SEV: Record<number, { label: string; tone: McTone }> = {
+  3: { label: 'Impede resolver', tone: 'rose' },
+  2: { label: 'Atrapalha', tone: 'amber' },
+  1: { label: 'Estético', tone: 'slate' },
+};
+
+const POLL_MS = 5000;
+
+/** "Claude Code marcou 4 achados como corrigidos" — não "agente:claude-code". */
+function originLabel(origin: string): string {
+  if (origin === 'sistema') return 'Verificação automática';
+  const [kind, ...rest] = origin.split(':');
+  const nome = rest.join(':') || 'desconhecido';
+  if (kind === 'agente') {
+    return nome.split('-').map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+  }
+  return 'Edição manual';
+}
+
+function formatDate(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('pt-BR', {
+    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+  });
+}
+
+// ── Página ────────────────────────────────────────────────────────────────
+
+export default function AuditCenterPage() {
+  const supabaseRef = useRef(createClient());
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [batches, setBatches] = useState<BatchRow[]>([]);
+  const [sources, setSources] = useState<SourceCoverage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000';
+
+  const authHeaders = useCallback(async (): Promise<Record<string, string> | null> => {
+    const { data: { session } } = await supabaseRef.current.auth.getSession();
+    if (!session) return null;
+    return { Authorization: `Bearer ${session.access_token}` };
+  }, []);
+
+  const api = useCallback(async (path: string, init?: RequestInit) => {
+    const headers = await authHeaders();
+    if (!headers) throw new Error('Sessão expirada.');
+    const res = await fetch(`${apiBase}/api/admin/audit-center${path}`, {
+      ...init,
+      headers: { ...headers, ...(init?.headers || {}) },
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body?.error || `Erro ${res.status}`);
+    return body;
+  }, [apiBase, authHeaders]);
+
+  const loadList = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const [ov, bt, sr] = await Promise.all([
+        api('/overview'), api('/batches'), api('/sources'),
+      ]);
+      setOverview(ov);
+      setBatches(bt.batches || []);
+      setSources(sr.coverage || []);
+    } catch (e) {
+      void reportError('AuditCenterListError', String(e));
+      if (!silent) toast.error(e instanceof Error ? e.message : 'Erro ao carregar.');
+    } finally {
+      setLoading(false);
+    }
+  }, [api]);
+
+  useEffect(() => { void loadList(); }, [loadList]);
+
+  // Polling só enquanto houver PDF em geração — sem lote `gerando`, a tela
+  // fica parada (nada aqui muda sozinho fora disso).
+  const hasGenerating = batches.some((b) => b.status === 'gerando');
+  useEffect(() => {
+    if (!hasGenerating) return;
+    const t = setInterval(() => void loadList(true), POLL_MS);
+    return () => clearInterval(t);
+  }, [hasGenerating, loadList]);
+
+  if (selectedId) {
+    return (
+      <BatchDetailView
+        batchId={selectedId}
+        api={api}
+        onBack={() => { setSelectedId(null); void loadList(true); }}
+      />
+    );
+  }
+
+  return (
+    <div className="mc-scope relative overflow-x-hidden font-sans"
+         style={{ background: MC.ink, color: MC.textPrimary }}>
+      <McGridBackdrop />
+      <div className="relative z-10 space-y-6 md:space-y-8">
+
+        {/* ── Hero ─────────────────────────────────────────────────────────
+            Mesmo padrão do Master Control (`portal/admin/page.tsx`): faixa
+            escura navy com os blobs azul/ciano da logo e fumaça sutil, fixa
+            independente do tema claro/escuro da página. Sem botões de ação
+            aqui — a navegação é a sidebar, e a lista se atualiza sozinha
+            enquanto houver PDF em geração. */}
+        <div
+          className="relative overflow-hidden rounded-[18px] p-4 md:p-6"
+          style={{
+            background: 'linear-gradient(145deg, #121A33 0%, #080B16 75%)',
+            boxShadow: '0 16px 36px -22px rgba(0,0,0,0.5)',
+          }}
+        >
+          <div className="pointer-events-none absolute -top-16 -right-16 h-56 w-56 rounded-full blur-3xl opacity-[0.26]" style={{ background: '#2F6FED' }} />
+          <div className="pointer-events-none absolute -bottom-20 left-1/3 h-48 w-48 rounded-full blur-3xl opacity-[0.16]" style={{ background: '#2FD6D0' }} />
+          <div className="pointer-events-none absolute inset-0 opacity-[0.14] mix-blend-screen">
+            <SmokeBackground smokeColor="#2F6FED" />
+          </div>
+          <div className="relative z-10 flex flex-col gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+                   style={{ background: 'rgba(79,184,255,0.16)' }}>
+                <ShieldCheck className="h-4 w-4" style={{ color: '#4FB8FF' }} />
+              </div>
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.24em]"
+                   style={{ color: '#4FB8FF' }}>StudyTrack · Qualidade do acervo</p>
+                <h1 className="font-display text-[22px] font-black leading-none tracking-tight text-white md:text-[26px]">
+                  Audit Center
+                </h1>
+              </div>
+            </div>
+            <p className="max-w-2xl text-[13px] text-white/60">
+              Auditoria preventiva: encontrar a questão quebrada antes de a escola receber a prova.
+            </p>
+          </div>
+        </div>
+
+        <CoverageSection overview={overview} sources={sources} loading={loading} />
+        <BatchesSection
+          batches={batches}
+          loading={loading}
+          api={api}
+          onSelect={setSelectedId}
+          onCreated={() => void loadList()}
+        />
+      </div>
+    </div>
+  );
+}
+
+// ── Visão geral ───────────────────────────────────────────────────────────
+
+function CoverageSection({ overview, sources, loading }:
+    { overview: Overview | null; sources: SourceCoverage[]; loading: boolean }) {
+  const t = overview?.totals;
+  const total = overview?.total_questions || 0;
+
+  return (
+    <section>
+      <McSectionHeading
+        kicker="Cobertura" tone="teal" icon={ShieldCheck}
+        title="Quanto do acervo está seguro para prova"
+      />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <McKpiTile title="Aprovadas" value={t?.aprovada ?? 0} icon={ShieldCheck} tone="emerald" loading={loading}
+                   subtitle={total ? `${Math.round(((t?.aprovada ?? 0) / total) * 100)}% do acervo` : undefined} />
+        <McKpiTile title="Na fila" value={t?.pendente ?? 0} icon={Clock3} tone="amber" loading={loading}
+                   subtitle="em lote aberto" />
+        <McKpiTile title="Invalidadas" value={t?.invalidada ?? 0} icon={AlertTriangle} tone="rose" loading={loading}
+                   subtitle="conteúdo mudou após aprovar" />
+        <McKpiTile title="Nunca auditadas" value={t?.nunca_auditada ?? 0} icon={CircleDashed} tone="slate" loading={loading}
+                   subtitle={`de ${total.toLocaleString('pt-BR')} questões`} />
+      </div>
+
+      <div className="mt-4">
+        <CoverageGrid grid={overview?.grid || []} sources={sources} loading={loading} />
+      </div>
+      <SourcesWarning sources={sources} loading={loading} />
+    </section>
+  );
+}
+
+/** Grade banca × ano: o progresso de relance, uma linha por banca. */
+function CoverageGrid({ grid, sources, loading }:
+    { grid: GridCell[]; sources: SourceCoverage[]; loading: boolean }) {
+  const porChave = useMemo(() => new Map(
+    sources.map((s) => [`${s.bank}|${s.exam_year}`, s])), [sources]);
+  const porBanca = useMemo(() => {
+    const m = new Map<string, GridCell[]>();
+    for (const c of grid) {
+      if (!m.has(c.bank)) m.set(c.bank, []);
+      m.get(c.bank)!.push(c);
+    }
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [grid]);
+
+  if (loading) {
+    return <McCard hover={false}><div className="h-40 animate-pulse rounded" style={{ background: MC.wash(0.06) }} /></McCard>;
+  }
+  if (!porBanca.length) {
+    return <McCard hover={false}><p className="text-sm" style={{ color: MC.textMuted }}>Sem questões no acervo.</p></McCard>;
+  }
+
+  return (
+    <McCard hover={false} padding="p-4 lg:p-5">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <p className="font-mono text-[10.5px] font-bold uppercase tracking-[0.18em]" style={{ color: MC.textSecondary }}>
+          Banca × ano
+        </p>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {(['aprovada', 'pendente', 'invalidada', 'nunca_auditada'] as AuditStatus[]).map((s) => (
+            <span key={s} className="inline-flex items-center gap-1 font-mono text-[9.5px]" style={{ color: MC.textMuted }}>
+              <span className="h-2 w-2 rounded-full"
+                    style={{ background: s === 'nunca_auditada' ? MC.wash(0.22) : `var(--mc-${STATUS_TONE[s]})` }} />
+              {STATUS_LABEL[s]}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-2.5 overflow-x-auto">
+        {porBanca.map(([bank, cells]) => (
+          <div key={bank} className="flex items-center gap-3">
+            <span className="w-20 shrink-0 font-mono text-[11px] font-bold" style={{ color: MC.textPrimary }}>{bank}</span>
+            <div className="flex flex-1 flex-wrap gap-1.5">
+              {cells.sort((a, b) => (a.exam_year || 0) - (b.exam_year || 0)).map((c) => (
+                <YearCell key={`${bank}-${c.exam_year}`} cell={c}
+                          source={porChave.get(`${c.bank}|${c.exam_year}`)} />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </McCard>
+  );
+}
+
+function YearCell({ cell, source }: { cell: GridCell; source?: SourceCoverage }) {
+  const seg: { key: AuditStatus; n: number }[] = [
+    { key: 'aprovada', n: cell.aprovada },
+    { key: 'pendente', n: cell.pendente },
+    { key: 'invalidada', n: cell.invalidada },
+    { key: 'nunca_auditada', n: cell.nunca_auditada },
+  ];
+  const titulo = `${cell.bank} ${cell.exam_year ?? 'n/c'} — ${cell.total} questões: `
+    + seg.filter((s) => s.n).map((s) => `${s.n} ${STATUS_LABEL[s.key].toLowerCase()}`).join(', ');
+
+  // Falta de prova original ou gabarito é marcada na própria célula: sem isso
+  // a auditoria do lote não fecha, e descobrir só na hora de copiar o prompt
+  // custa uma ida e volta.
+  const faltaFonte = source && !source.nao_se_aplica
+    && (!source.has_prova || !source.has_gabarito);
+  const faltaTxt = !source || source.nao_se_aplica ? ''
+    : !source.has_prova ? ' · SEM PROVA ORIGINAL'
+    : !source.has_gabarito ? ' · sem gabarito' : '';
+
+  return (
+    <div className="w-[62px] shrink-0" title={titulo + faltaTxt}>
+      <div className="mb-1 flex h-1.5 w-full overflow-hidden rounded-full" style={{ background: MC.wash(0.08) }}>
+        {seg.filter((s) => s.n > 0).map((s) => (
+          <McBar
+            key={s.key}
+            pct={(s.n / cell.total) * 100}
+            color={s.key === 'nunca_auditada' ? MC.wash(0.22) : `var(--mc-${STATUS_TONE[s.key]})`}
+          />
+        ))}
+      </div>
+      <p className="text-center font-mono text-[9.5px] tabular-nums"
+         style={{ color: faltaFonte ? MC.amber : MC.textMuted }}>
+        {cell.exam_year ?? 'n/c'}{faltaFonte ? '*' : ''}
+      </p>
+    </div>
+  );
+}
+
+/** Lista o que falta no acervo de originais — a razão de um lote não poder
+ *  ser auditado por completo. */
+function SourcesWarning({ sources, loading }: { sources: SourceCoverage[]; loading: boolean }) {
+  const faltando = useMemo(() => sources.filter(
+    (s) => !s.nao_se_aplica && (!s.has_prova || !s.has_gabarito)), [sources]);
+  if (loading || !faltando.length) return null;
+
+  const semProva = faltando.filter((s) => !s.has_prova);
+  const semGabarito = faltando.filter((s) => s.has_prova && !s.has_gabarito);
+
+  return (
+    <McCard hover={false} accent="amber" padding="p-4" className="mt-3">
+      <div className="flex items-start gap-2.5">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" style={{ color: MC.amber }} />
+        <div className="min-w-0">
+          <p className="text-[13px] font-bold" style={{ color: MC.textPrimary }}>
+            Acervo de provas originais incompleto
+          </p>
+          <p className="mt-1 text-[11.5px]" style={{ color: MC.textMuted }}>
+            Marcados com <span style={{ color: MC.amber }}>*</span> na grade. Sem a prova
+            original o lote não pode ser auditado; sem o gabarito, a chave de resposta não
+            pode ser conferida.
+          </p>
+          {semProva.length > 0 && (
+            <p className="mt-2 font-mono text-[11px]" style={{ color: MC.rose }}>
+              Sem prova original ({semProva.length}):{' '}
+              {semProva.map((s) => `${s.bank} ${s.exam_year}`).join(' · ')}
+            </p>
+          )}
+          {semGabarito.length > 0 && (
+            <p className="mt-1.5 font-mono text-[11px]" style={{ color: MC.amber }}>
+              Sem gabarito ({semGabarito.length}):{' '}
+              {semGabarito.map((s) => `${s.bank} ${s.exam_year}`).join(' · ')}
+            </p>
+          )}
+        </div>
+      </div>
+    </McCard>
+  );
+}
+
+// ── Lotes ─────────────────────────────────────────────────────────────────
+
+function BatchesSection({
+  batches, loading, api, onSelect, onCreated,
+}: {
+  batches: BatchRow[];
+  loading: boolean;
+  api: ApiFn;
+  onSelect: (id: string) => void;
+  onCreated: () => void;
+}) {
+  const [modal, setModal] = useState(false);
+
+  return (
+    <section>
+      <McSectionHeading
+        kicker="Lotes" tone="indigo" icon={FileText} title="Cadernos de auditoria"
+        action={<McButton onClick={() => setModal(true)}><Plus className="h-3.5 w-3.5" /> Gerar lote</McButton>}
+      />
+
+      {loading ? (
+        <McCard hover={false}><div className="h-32 animate-pulse rounded" style={{ background: MC.wash(0.06) }} /></McCard>
+      ) : !batches.length ? (
+        <McCard hover={false}>
+          <p className="text-sm" style={{ color: MC.textMuted }}>
+            Nenhum lote ainda. Gere o primeiro para começar a auditar.
+          </p>
+        </McCard>
+      ) : (
+        <McCard hover={false} padding="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-left">
+              <thead>
+                <tr className="border-b" style={{ borderColor: MC.border }}>
+                  {['Lote', 'Situação', 'Questões', 'Achados abertos', 'Atualizado', ''].map((h, i) => (
+                    <th key={h || i} className="px-4 py-2.5 font-mono text-[10px] font-bold uppercase tracking-wider"
+                        style={{ color: MC.textSecondary }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {batches.map((b) => {
+                  const meta = BATCH_LABEL[b.status] || { label: b.status, tone: 'slate' as McTone };
+                  return (
+                    <tr key={b.id} onClick={() => onSelect(b.id)}
+                        className="cursor-pointer border-b transition-colors last:border-0 hover:bg-[rgb(var(--mc-wash-rgb)/0.05)]"
+                        style={{ borderColor: MC.border }}>
+                      <td className="px-4 py-3 font-mono text-[13px] font-bold">{b.name}</td>
+                      <td className="px-4 py-3">
+                        <McBadge tone={meta.tone}>
+                          {b.status === 'gerando' && <Loader2 className="h-2.5 w-2.5 animate-spin" />}
+                          {meta.label}
+                        </McBadge>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[13px] tabular-nums">
+                        {b.total_questions}
+                        {b.expected_questions && b.expected_questions !== b.total_questions && (
+                          <span style={{ color: MC.rose }}> /{b.expected_questions}</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[13px] tabular-nums"
+                          style={{ color: b.findings.blocking ? MC.rose : MC.textMuted }}>
+                        {b.findings.open}
+                        <span style={{ color: MC.textFaint }}> / {b.findings.total}</span>
+                        {b.findings.blocking > 0 && (
+                          <span className="ml-1.5 text-[10px]">({b.findings.blocking} bloqueiam)</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[11px]" style={{ color: MC.textMuted }}>
+                        {formatDate(b.updated_at)}
+                      </td>
+                      <td className="px-4 py-3"><ChevronRight className="h-4 w-4" style={{ color: MC.textFaint }} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </McCard>
+      )}
+
+      {modal && (
+        <NewBatchModal api={api} onClose={() => setModal(false)}
+                       onCreated={() => { setModal(false); onCreated(); }} />
+      )}
+    </section>
+  );
+}
+
+function NewBatchModal({
+  api, onClose, onCreated,
+}: {
+  api: ApiFn;
+  onClose: () => void;
+  onCreated: () => void;
+}) {
+  const [options, setOptions] = useState<{ banks: string[]; years: Record<string, number[]>; subjects: Record<string, string[]> } | null>(null);
+  const [bank, setBank] = useState('');
+  const [year, setYear] = useState('');
+  const [subject, setSubject] = useState('');
+  const [preview, setPreview] = useState<{ count: number; suggested_name: string; label: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    api('/batches/options').then(setOptions).catch(() => toast.error('Erro ao carregar as opções.'));
+  }, [api]);
+
+  // Contagem ao vivo: ninguém deve gerar um caderno de 180 páginas sem saber
+  // quantas questões entram.
+  useEffect(() => {
+    if (!bank) { setPreview(null); return; }
+    const params = new URLSearchParams({ bank });
+    if (year) params.set('exam_year', year);
+    if (subject) params.set('subject', subject);
+    let vivo = true;
+    api(`/batches/preview?${params}`).then((r) => { if (vivo) setPreview(r); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [api, bank, year, subject]);
+
+  const criar = async () => {
+    setSaving(true);
+    try {
+      await api('/batches', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bank, exam_year: year || null, subject: subject || null }),
+      });
+      toast.success('Lote criado. O PDF está sendo gerado.');
+      onCreated();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Erro ao criar o lote.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <McModal onClose={onClose} widthClass="max-w-md">
+      <McModalHeader title="Gerar lote de auditoria" icon={FileText} onClose={onClose}
+                     subtitle="O caderno sai no mesmo motor da prova, com metadados por cima." />
+      <div className="space-y-4 p-5">
+        <div>
+          <McLabel>Banca</McLabel>
+          <McSelect value={bank} onChange={(e) => { setBank(e.target.value); setYear(''); setSubject(''); }}>
+            <option value="">Selecione…</option>
+            {options?.banks.map((b) => <option key={b} value={b}>{b}</option>)}
+          </McSelect>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <McLabel>Ano</McLabel>
+            <McSelect value={year} onChange={(e) => setYear(e.target.value)} disabled={!bank}>
+              <option value="">Todos</option>
+              {(options?.years[bank] || []).map((y) => <option key={y} value={y}>{y}</option>)}
+            </McSelect>
+          </div>
+          <div>
+            <McLabel>Matéria (opcional)</McLabel>
+            <McSelect value={subject} onChange={(e) => setSubject(e.target.value)} disabled={!bank}>
+              <option value="">Todas</option>
+              {(options?.subjects[bank] || []).map((s) => <option key={s} value={s}>{s}</option>)}
+            </McSelect>
+          </div>
+        </div>
+
+        {preview && (
+          <div className="rounded-xl p-3" style={{ background: MC.wash(0.05), border: `1px solid ${MC.border}` }}>
+            <p className="font-mono text-[11px]" style={{ color: MC.textSecondary }}>{preview.label}</p>
+            <p className="mt-1 font-mono text-[22px] font-bold tabular-nums">
+              <McNum value={preview.count} /> <span className="text-[12px] font-normal" style={{ color: MC.textMuted }}>questões</span>
+            </p>
+            <p className="mt-1 font-mono text-[10.5px]" style={{ color: MC.textMuted }}>
+              Lote: {preview.suggested_name}
+            </p>
+          </div>
+        )}
+      </div>
+      <McModalFooter>
+        <McButton variant="ghost" onClick={onClose}>Cancelar</McButton>
+        <McButton onClick={() => void criar()} disabled={!bank || !preview?.count || saving}>
+          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+          Gerar lote
+        </McButton>
+      </McModalFooter>
+    </McModal>
+  );
+}
+
+// ── Detalhe do lote ───────────────────────────────────────────────────────
+
+function BatchDetailView({
+  batchId, api, onBack,
+}: {
+  batchId: string;
+  api: ApiFn;
+  onBack: () => void;
+}) {
+  const [batch, setBatch] = useState<BatchDetail | null>(null);
+  const [findings, setFindings] = useState<Finding[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filtro, setFiltro] = useState<'aberto' | 'todos'>('aberto');
+  const [tipo, setTipo] = useState('');
+  const [resolving, setResolving] = useState<Finding | null>(null);
+  const [importing, setImporting] = useState(false);
+
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const [b, f] = await Promise.all([
+        api(`/batches/${batchId}`),
+        api(`/batches/${batchId}/findings`),
+      ]);
+      setBatch(b);
+      setFindings(f.findings || []);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Erro ao carregar o lote.');
+    } finally {
+      setLoading(false);
+    }
+  }, [api, batchId]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    if (batch?.status !== 'gerando') return;
+    const t = setInterval(() => void load(true), POLL_MS);
+    return () => clearInterval(t);
+  }, [batch?.status, load]);
+
+  const visiveis = useMemo(() => findings.filter((f) =>
+    (filtro === 'todos' || f.status === 'aberto') && (!tipo || f.type === tipo),
+  ), [findings, filtro, tipo]);
+
+  const historico = useMemo(() => {
+    // "Claude Code marcou 4 achados como corrigidos" — agrupa por quem fez e
+    // o que fez, em vez de uma lista de eventos crus.
+    const m = new Map<string, number>();
+    for (const f of findings) {
+      if (f.status === 'aberto') continue;
+      const k = `${originLabel(f.origin)}|${f.status}`;
+      m.set(k, (m.get(k) || 0) + 1);
+    }
+    const auto = findings.filter((f) => f.origin === 'sistema').length;
+    const linhas = [...m.entries()].map(([k, n]) => {
+      const [quem, st] = k.split('|');
+      return `${quem} marcou ${n} ${n === 1 ? 'achado' : 'achados'} como ${st === 'corrigido' ? 'corrigido' : 'descartado'}${n === 1 ? '' : 's'}.`;
+    });
+    if (auto) linhas.unshift(`As verificações automáticas abriram ${auto} ${auto === 1 ? 'achado' : 'achados'} na geração do lote.`);
+    return linhas;
+  }, [findings]);
+
+  const aprovar = async () => {
+    try {
+      const r = await api(`/batches/${batchId}/approve`, { method: 'POST' });
+      toast.success(`Lote aprovado: ${r.approved_questions} questões seguras para prova.`);
+      void load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Erro ao aprovar.');
+    }
+  };
+
+  const importar = async (file: File) => {
+    setImporting(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const r = await api(`/batches/${batchId}/findings/import`, { method: 'POST', body: fd });
+      toast.success(`${r.imported} achado(s) importado(s).`);
+      void load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Erro ao importar o CSV.');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const meta = batch ? (BATCH_LABEL[batch.status] || { label: batch.status, tone: 'slate' as McTone }) : null;
+
+  return (
+    <div className="mc-scope relative overflow-x-hidden font-sans"
+         style={{ background: MC.ink, color: MC.textPrimary }}>
+      <McGridBackdrop />
+      <div className="relative z-10 space-y-6">
+
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <button onClick={onBack} className="mb-1 inline-flex items-center gap-1 font-mono text-[10.5px] font-bold uppercase tracking-[0.18em]"
+                    style={{ color: MC.textSecondary }}>
+              <ArrowLeft className="h-3 w-3" /> Lotes
+            </button>
+            <h1 className="font-display text-[26px] font-bold">{batch?.name || '…'}</h1>
+          </div>
+          {meta && <McBadge tone={meta.tone}>{meta.label}</McBadge>}
+        </div>
+
+        {loading && !batch ? (
+          <McCard hover={false}><div className="h-40 animate-pulse rounded" style={{ background: MC.wash(0.06) }} /></McCard>
+        ) : !batch ? null : (
+          <>
+            {batch.status === 'falha_geracao' && (
+              <McCard hover={false} accent="rose">
+                <p className="text-sm font-bold" style={{ color: MC.rose }}>A geração do PDF falhou.</p>
+                <p className="mt-1 font-mono text-[11px]" style={{ color: MC.textMuted }}>{batch.error_message}</p>
+              </McCard>
+            )}
+
+            <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
+              <McCard hover={false}>
+                <p className="mb-3 font-mono text-[10.5px] font-bold uppercase tracking-[0.18em]"
+                   style={{ color: MC.textSecondary }}>Ficha do lote</p>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 font-mono text-[11.5px]">
+                  {[
+                    ['Questões', `${batch.total_questions}${batch.expected_questions && batch.expected_questions !== batch.total_questions ? ` (esperadas ${batch.expected_questions})` : ''}`],
+                    ['Páginas', batch.pdf_pages ?? '—'],
+                    ['Commit', batch.git_commit || 'n/c'],
+                    ['Taxonomia', batch.taxonomy_version || 'n/c'],
+                    ['Campos n/c', batch.missing_fields?.join(', ') || '—'],
+                  ].map(([k, v]) => (
+                    <div key={String(k)} className="contents">
+                      <dt style={{ color: MC.textMuted }}>{k}</dt>
+                      <dd className="tabular-nums"
+                          style={{ color: String(k) === 'Questões' && batch.expected_questions && batch.expected_questions !== batch.total_questions ? MC.rose : MC.textPrimary }}>
+                        {v}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {batch.pdf_url && (
+                    <a href={batch.pdf_url} target="_blank" rel="noopener noreferrer">
+                      <McButton variant="ghost"><Download className="h-3.5 w-3.5" /> PDF</McButton>
+                    </a>
+                  )}
+                  {batch.manifest_url && (
+                    <a href={batch.manifest_url} target="_blank" rel="noopener noreferrer">
+                      <McButton variant="ghost"><Download className="h-3.5 w-3.5" /> Manifest</McButton>
+                    </a>
+                  )}
+                  <label>
+                    <input type="file" accept=".csv,text/csv" className="hidden"
+                           onChange={(e) => { const f = e.target.files?.[0]; if (f) void importar(f); e.target.value = ''; }} />
+                    <span className="mc-scope inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-[13px] font-bold"
+                          style={{ borderColor: MC.border, color: MC.textPrimary }}>
+                      {importing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                      Importar achados
+                    </span>
+                  </label>
+                </div>
+
+                <div className="mt-4 border-t pt-4" style={{ borderColor: MC.border }}>
+                  <p className="mb-2 font-mono text-[10.5px] font-bold uppercase tracking-[0.18em]"
+                     style={{ color: MC.textSecondary }}>Mandar auditar</p>
+                  <p className="mb-3 text-[11.5px]" style={{ color: MC.textMuted }}>
+                    {batch.progress?.last_page
+                      ? `Uma sessão já auditou até a página ${batch.progress.last_page} de ${batch.pdf_pages ?? '?'}. O prompt manda a próxima continuar dali.`
+                      : 'O prompt vai com o caderno, o manifest, a prova original e o gabarito da variante certa já preenchidos.'}
+                  </p>
+                  <CopyPromptButton batchId={batch.id} api={api} />
+                </div>
+              </McCard>
+
+              <McCard hover={false} accent={batch.approval.can_approve ? 'emerald' : 'amber'}>
+                <p className="mb-3 font-mono text-[10.5px] font-bold uppercase tracking-[0.18em]"
+                   style={{ color: MC.textSecondary }}>Aprovação</p>
+                {batch.status === 'aprovado' ? (
+                  <p className="text-sm" style={{ color: MC.emerald }}>
+                    Lote aprovado. As {batch.total_questions} questões estão marcadas como seguras
+                    para prova online e em PDF.
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-[13px]" style={{ color: batch.approval.can_approve ? MC.textPrimary : MC.textMuted }}>
+                      {batch.approval.can_approve
+                        ? 'Nenhuma pendência bloqueante. O lote pode ser aprovado.'
+                        : batch.approval.reason}
+                    </p>
+                    <p className="mt-2 text-[11px]" style={{ color: MC.textFaint }}>
+                      Achados estéticos (gravidade 1) podem ficar abertos — eles não bloqueiam.
+                    </p>
+                    <div className="mt-4">
+                      <McButton onClick={() => void aprovar()} disabled={!batch.approval.can_approve}>
+                        <Check className="h-3.5 w-3.5" /> Aprovar lote
+                      </McButton>
+                    </div>
+                  </>
+                )}
+                {historico.length > 0 && (
+                  <div className="mt-4 border-t pt-3" style={{ borderColor: MC.border }}>
+                    <p className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-wider"
+                       style={{ color: MC.textSecondary }}>Histórico</p>
+                    {historico.map((l) => (
+                      <p key={l} className="text-[11.5px]" style={{ color: MC.textMuted }}>{l}</p>
+                    ))}
+                  </div>
+                )}
+              </McCard>
+            </div>
+
+            <section>
+              <McSectionHeading
+                kicker="Achados" tone="amber" icon={AlertTriangle}
+                title={`${batch.findings.open} em aberto de ${batch.findings.total}`}
+                action={
+                  <div className="flex flex-wrap items-center gap-2">
+                    <McSegmented
+                      value={filtro}
+                      onChange={setFiltro}
+                      options={[{ key: 'aberto' as const, label: 'Abertos' }, { key: 'todos' as const, label: 'Todos' }]}
+                    />
+                    <McSelect value={tipo} onChange={(e) => setTipo(e.target.value)} className="w-auto">
+                      <option value="">Todos os tipos</option>
+                      {Object.keys(batch.findings.by_type).map((t) => (
+                        <option key={t} value={t}>{TYPE_LABEL[t] || t}</option>
+                      ))}
+                    </McSelect>
+                  </div>
+                }
+              />
+              {!visiveis.length ? (
+                <McCard hover={false}>
+                  <p className="text-sm" style={{ color: MC.textMuted }}>
+                    {batch.findings.total === 0
+                      ? 'Nenhum achado ainda. Baixe o PDF, audite e importe o CSV.'
+                      : 'Nenhum achado com esse filtro.'}
+                  </p>
+                </McCard>
+              ) : (
+                <div className="space-y-2">
+                  {visiveis.map((f) => (
+                    <FindingRow key={f.id} finding={f} onResolve={() => setResolving(f)} />
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+
+      {resolving && (
+        <ResolveModal
+          finding={resolving}
+          api={api}
+          onClose={() => setResolving(null)}
+          onDone={() => { setResolving(null); void load(); }}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * "Copiar prompt": o texto completo de auditoria do lote, já preenchido
+ * (caderno, manifest, prova original, gabarito da variante certa, retomada).
+ * Desabilitado com o motivo à vista quando falta algo — copiar um prompt que
+ * aponta para arquivo inexistente desperdiça uma sessão inteira do agente.
+ */
+function CopyPromptButton({ batchId, api }: { batchId: string; api: ApiFn }) {
+  const [estado, setEstado] = useState<'idle' | 'loading' | 'copied'>('idle');
+  const [travas, setTravas] = useState<string[] | null>(null);
+  const [avisos, setAvisos] = useState<string[]>([]);
+
+  const copiar = async () => {
+    setEstado('loading');
+    try {
+      const r = await api(`/batches/${batchId}/prompt`);
+      await navigator.clipboard.writeText(r.prompt);
+      setAvisos(r.warnings || []);
+      setTravas(null);
+      setEstado('copied');
+      toast.success('Prompt copiado. Cole na sessão do agente.');
+      setTimeout(() => setEstado('idle'), 2500);
+    } catch (e) {
+      setEstado('idle');
+      const msg = e instanceof Error ? e.message : 'Erro ao gerar o prompt.';
+      setTravas([msg]);
+      toast.error(msg);
+    }
+  };
+
+  return (
+    <div>
+      <McButton onClick={() => void copiar()} disabled={estado === 'loading'}>
+        {estado === 'loading' ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          : estado === 'copied' ? <Check className="h-3.5 w-3.5" />
+          : <ClipboardCopy className="h-3.5 w-3.5" />}
+        {estado === 'copied' ? 'Copiado' : 'Copiar prompt'}
+      </McButton>
+      {travas?.map((t) => (
+        <p key={t} className="mt-2 text-[11.5px]" style={{ color: MC.rose }}>{t}</p>
+      ))}
+      {avisos.map((a) => (
+        <p key={a} className="mt-2 text-[11.5px]" style={{ color: MC.amber }}>⚠ {a}</p>
+      ))}
+    </div>
+  );
+}
+
+function FindingRow({ finding: f, onResolve }: { finding: Finding; onResolve: () => void }) {
+  const sev = SEV[f.severity];
+  const aberto = f.status === 'aberto';
+  return (
+    <McCard hover={false} padding="p-3.5" accent={aberto ? sev.tone : undefined}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+            <McBadge tone={sev.tone}>{TYPE_LABEL[f.type] || f.type}</McBadge>
+            <McBadge tone={sev.tone}>{sev.label}</McBadge>
+            {!aberto && <McBadge tone={f.status === 'corrigido' ? 'emerald' : 'slate'}>{f.status}</McBadge>}
+            <span className="font-mono text-[10px]" style={{ color: MC.textFaint }}>
+              {f.questions?.external_id || (f.testlet_group_id ? 'testlet' : '—')} · {originLabel(f.origin)}
+            </span>
+          </div>
+          <p className="text-[13px]" style={{ color: MC.textPrimary }}>{f.detail}</p>
+          {f.suggestion && (
+            <p className="mt-1 text-[11.5px]" style={{ color: MC.textMuted }}>Sugestão: {f.suggestion}</p>
+          )}
+          {f.resolution_note && (
+            <p className="mt-1 text-[11.5px]" style={{ color: MC.teal }}>Nota: {f.resolution_note}</p>
+          )}
+        </div>
+        {aberto && (
+          <McButton variant="ghost" onClick={onResolve}>Resolver</McButton>
+        )}
+      </div>
+    </McCard>
+  );
+}
+
+function ResolveModal({
+  finding, api, onClose, onDone,
+}: {
+  finding: Finding;
+  api: ApiFn;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [status, setStatus] = useState<'corrigido' | 'descartado'>('corrigido');
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const salvar = async () => {
+    setSaving(true);
+    try {
+      await api(`/findings/${finding.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, note }),
+      });
+      toast.success('Achado atualizado.');
+      onDone();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Erro ao atualizar.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <McModal onClose={onClose} widthClass="max-w-md">
+      <McModalHeader title="Resolver achado" icon={Check} onClose={onClose} subtitle={finding.detail} />
+      <div className="space-y-4 p-5">
+        <McSegmented
+          value={status}
+          onChange={setStatus}
+          options={[
+            { key: 'corrigido' as const, label: 'Corrigido' },
+            { key: 'descartado' as const, label: 'Descartar' },
+          ]}
+        />
+        <div>
+          <McLabel>{status === 'corrigido' ? 'O que foi corrigido' : 'Por que está sendo descartado'}</McLabel>
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            rows={3}
+            className="w-full rounded-lg border px-3 py-2 text-sm outline-none"
+            style={{ background: MC.wash(0.035), borderColor: MC.border, color: MC.textPrimary }}
+            placeholder={status === 'corrigido'
+              ? 'ex.: imagem reenviada para questions_images e referência atualizada'
+              : 'ex.: falso positivo — "figura" aqui é figura de linguagem'}
+          />
+          <p className="mt-1 text-[11px]" style={{ color: MC.textFaint }}>
+            Obrigatório. Um achado fechado sem explicação não serve de registro.
+          </p>
+        </div>
+      </div>
+      <McModalFooter>
+        <McButton variant="ghost" onClick={onClose}><X className="h-3.5 w-3.5" /> Cancelar</McButton>
+        <McButton onClick={() => void salvar()} disabled={!note.trim() || saving}>
+          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Salvar
+        </McButton>
+      </McModalFooter>
+    </McModal>
+  );
+}

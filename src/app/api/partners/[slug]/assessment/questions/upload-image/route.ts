@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 // Mesmo bucket que a curadoria (`/portal/admin/questions`) já usa pra imagem
-// de questão — ver src/app/api/admin/question-audits/upload-question-image —
+// de questão — ver src/app/api/admin/questions/upload-image —
 // mas aquele endpoint é gated por requireAdmin() e o founder não pode
 // chamá-lo. Este é o equivalente pra "Do zero"/"Criação com IA" do founder,
 // mesmo bucket e mesmo contrato de resposta ({ publicUrl }).
