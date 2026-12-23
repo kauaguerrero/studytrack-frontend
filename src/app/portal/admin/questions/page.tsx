@@ -909,7 +909,7 @@ export default function AdminQuestionApproval() {
       formData.append('questionId', editForm.id);
       formData.append('externalId', activeQuestion?.external_id || editForm.id);
 
-      const res = await fetch('/api/admin/question-audits/upload-question-image', {
+      const res = await fetch('/api/admin/questions/upload-image', {
         method: 'POST',
         body: formData,
       });
@@ -959,7 +959,7 @@ export default function AdminQuestionApproval() {
 
     setAlternativeImageUploading(alternative.letter);
     try {
-      const response = await fetch('/api/admin/question-audits/upload-alternative-image', {
+      const response = await fetch('/api/admin/questions/upload-alternative-image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1013,7 +1013,7 @@ export default function AdminQuestionApproval() {
       formData.append('externalId', activeQuestion.external_id || editForm.id);
       formData.append('alternativeLetter', alternative.letter);
 
-      const response = await fetch('/api/admin/question-audits/upload-alternative-image', {
+      const response = await fetch('/api/admin/questions/upload-alternative-image', {
         method: 'POST',
         body: formData,
       });
@@ -1594,7 +1594,7 @@ export default function AdminQuestionApproval() {
                     if (!value) return;
                     setQuestionImageUploading(true);
                     try {
-                      const res = await fetch('/api/admin/question-audits/upload-question-image', {
+                      const res = await fetch('/api/admin/questions/upload-image', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
