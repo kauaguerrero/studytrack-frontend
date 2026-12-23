@@ -59,6 +59,7 @@ export async function GET(
     .select('id, full_name, email, avatar_url')
     .eq('organization_id', org.id)
     .eq('role', 'student')
+    .is('deactivated_at', null) // desativado não aparece para escolher (turmas, avisos…)
     .or('plan_tier.is.null,plan_tier.neq.b2b_test')
     .order('full_name', { ascending: true, nullsFirst: false })
     .order('email', { ascending: true, nullsFirst: false })

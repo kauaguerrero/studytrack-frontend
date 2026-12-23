@@ -15,11 +15,14 @@ import {
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle,
 } from '@/components/ui/sheet';
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import {
   UserPlus, Search, ChevronLeft, ChevronRight, ExternalLink,
   Users, Trash2, BookOpen, ClipboardList, FileText, Target,
-  ArrowUp, ArrowDown, Activity, MoreVertical,
+  ArrowUp, ArrowDown, Activity, MoreVertical, UserX, UserCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { brtDateDaysAgo, toBrtDateKey } from '@/lib/brt-date';
@@ -47,6 +50,7 @@ interface Student {
   essay_credits_remaining?: number | null;
   last_activity_date: string | null;
   joined_organization_at: string | null;
+  deactivated_at?: string | null;
   questions_today: number;
   questions_week: number;
   questions_month: number;
@@ -177,6 +181,7 @@ export default function AlunosPage() {
   const canAdd = !isAssociate || userProfile.associatePermissions?.can_add_students === true;
   const [students, setStudents]         = useState<Student[]>([]);
   const [total, setTotal]               = useState(0);
+  const [activeTotal, setActiveTotal]   = useState(0);
   const [page, setPage]                 = useState(1);
   const [loading, setLoading]           = useState(true);
   const [search, setSearch]             = useState('');
@@ -186,10 +191,16 @@ export default function AlunosPage() {
   const [metricWindow, setMetricWindow] = useState<MetricWindow>('week');
   const [sortBy, setSortBy]             = useState<SortByField>('last_activity_date');
   const [sortOrder, setSortOrder]       = useState<'asc' | 'desc'>('desc');
-  const [removing, setRemoving]         = useState<string | null>(null);
   const [updatingPlan, setUpdatingPlan] = useState<string | null>(null);
   const [customPlans, setCustomPlans]   = useState<PlanOption[]>([]);
   const [actionsStudentId, setActionsStudentId] = useState<string | null>(null);
+  // Ativos x Desativados (aluno desativado: não entra, não ocupa vaga, dados ficam).
+  const [view, setView]                 = useState<'active' | 'deactivated'>('active');
+  const [deactivatedCount, setDeactivatedCount] = useState(0);
+  const [selected, setSelected]         = useState<Set<string>>(new Set());
+  const [statusBusy, setStatusBusy]     = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Student | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState('');
   const actionsStudent = students.find(s => s.id === actionsStudentId) ?? null;
 
   const today = toBrtDateKey(new Date());
@@ -203,7 +214,7 @@ export default function AlunosPage() {
   const apiSortOrder = API_SORT_FIELDS.has(sortBy) ? sortOrder : ('desc' as const);
 
   const fetchStudents = useCallback(async (
-    p: number, s: string, plan: string, sf: ApiSortField, order: 'asc' | 'desc',
+    p: number, s: string, plan: string, sf: ApiSortField, order: 'asc' | 'desc', status: 'active' | 'deactivated',
   ) => {
     setLoading(true);
     const supabase = createClient();
@@ -218,6 +229,7 @@ export default function AlunosPage() {
       order,
     });
     if (s) params.set('search', s);
+    if (status === 'deactivated') params.set('status', 'deactivated');
 
     try {
       const res = await fetch(`${api}/api/partners/${org.slug}/students?${params}`, {
@@ -233,6 +245,7 @@ export default function AlunosPage() {
         }
         setStudents(list);
         setTotal(data.total ?? list.length);
+        if (status === 'active') setActiveTotal(data.total ?? list.length);
       }
     } catch {
       // silêncio
@@ -256,9 +269,101 @@ export default function AlunosPage() {
     } catch { /* silêncio */ }
   }, [org.slug]);
 
+  const fetchDeactivatedCount = useCallback(async () => {
+    if (isAssociate) return;
+    const supabase = createClient();
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+    const api = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
+    try {
+      const res = await fetch(`${api}/api/partners/${org.slug}/students?status=deactivated&limit=1&page=1`, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (res.ok) setDeactivatedCount((await res.json()).total ?? 0);
+    } catch { /* silêncio */ }
+  }, [org.slug, isAssociate]);
+
   useEffect(() => {
-    fetchStudents(page, search, planFilter, apiSort, apiSortOrder);
-  }, [page, search, planFilter, apiSort, apiSortOrder, fetchStudents]);
+    fetchStudents(page, search, planFilter, apiSort, apiSortOrder, view);
+  }, [page, search, planFilter, apiSort, apiSortOrder, view, fetchStudents]);
+
+  useEffect(() => { fetchDeactivatedCount(); }, [fetchDeactivatedCount]);
+  useEffect(() => { setSelected(new Set()); }, [view, page, search, planFilter]);
+
+  async function callStatus(path: string, method: 'POST' | 'DELETE', body?: unknown) {
+    const supabase = createClient();
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) throw new Error('Sessão expirada. Entre de novo.');
+    const api = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
+    const res = await fetch(`${api}/api/partners/${org.slug}/students${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.error || 'Não foi possível concluir.');
+    return data;
+  }
+
+  async function refreshAfterStatus() {
+    await Promise.all([
+      fetchStudents(page, search, planFilter, apiSort, apiSortOrder, view),
+      fetchDeactivatedCount(),
+    ]);
+  }
+
+  async function handleDeactivate(ids: string[]) {
+    const valid = ids.filter(id => UUID_RE.test(id));
+    if (!valid.length) return;
+    const msg = valid.length === 1
+      ? 'Desativar este aluno? Ele não consegue mais entrar e deixa de ocupar vaga. Todo o histórico (questões, simulados e redações) continua guardado, e você pode reativar quando quiser.'
+      : `Desativar ${valid.length} alunos? Eles não conseguem mais entrar e deixam de ocupar vaga. Todo o histórico continua guardado, e você pode reativar quando quiser.`;
+    if (!confirm(msg)) return;
+    setStatusBusy(true);
+    try {
+      const out = await callStatus('/deactivate', 'POST', { student_ids: valid });
+      const n = out?.deactivated ?? 0;
+      toast.success(n === 1 ? '1 aluno desativado.' : `${n} alunos desativados.`);
+      if (out?.failed?.length) toast.error(`${out.failed.length} não puderam ser desativados. Tente de novo.`);
+      setSelected(new Set());
+      setActionsStudentId(null);
+      await refreshAfterStatus();
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setStatusBusy(false); }
+  }
+
+  async function handleReactivate(student: Student) {
+    if (!UUID_RE.test(student.id)) return;
+    setStatusBusy(true);
+    try {
+      await callStatus(`/${student.id}/reactivate`, 'POST');
+      toast.success(`${student.full_name || 'Aluno'} reativado.`);
+      await refreshAfterStatus();
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setStatusBusy(false); }
+  }
+
+  async function handleDeleteAccount() {
+    const student = deleteTarget;
+    if (!student || !UUID_RE.test(student.id)) return;
+    setStatusBusy(true);
+    try {
+      await callStatus(`/${student.id}/account`, 'DELETE');
+      toast.success(`Conta de ${student.full_name || 'aluno'} excluída.`);
+      setDeleteTarget(null);
+      setDeleteConfirm('');
+      await refreshAfterStatus();
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setStatusBusy(false); }
+  }
+
+  function toggleSelected(id: string) {
+    setSelected(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
 
   useEffect(() => { fetchPlans(); }, [fetchPlans]);
 
@@ -304,28 +409,6 @@ export default function AlunosPage() {
     finally { setUpdatingPlan(null); }
   }
 
-  async function handleRemove(studentId: string, name: string) {
-    if (!UUID_RE.test(studentId)) return;
-    if (!confirm(`Remover "${name}" da organização? A conta do aluno não será deletada.`)) return;
-    setRemoving(studentId);
-    const supabase = createClient();
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return;
-    const api = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
-    try {
-      const res = await fetch(`${api}/api/partners/${org.slug}/students/${studentId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      });
-      if (res.ok) {
-        setStudents(prev => prev.filter(s => s.id !== studentId));
-        setTotal(t => t - 1);
-        toast.success(`${name} removido da organização.`);
-      } else { toast.error('Erro ao remover aluno.'); }
-    } catch { toast.error('Erro de conexão.'); }
-    finally { setRemoving(null); }
-  }
-
   // ── Derived ─────────────────────────────────────────────────────────────────
 
   const activeToday = students.filter(s => s.last_activity_date === today).length;
@@ -359,7 +442,8 @@ export default function AlunosPage() {
 
   const periodLabel = PERIOD_OPTIONS.find(o => o.key === metricWindow)?.label ?? '';
   const segmentedOptions = PERIOD_OPTIONS.map(o => ({ value: o.key, label: o.label }));
-  const vagasPct = Math.min(100, Math.round((total / (org.max_students ?? 1)) * 100));
+  const vagasPct = Math.min(100, Math.round((activeTotal / (org.max_students ?? 1)) * 100));
+  const isDeactivatedView = view === 'deactivated';
 
   return (
     <PartnerLayout>
@@ -378,7 +462,7 @@ export default function AlunosPage() {
                 <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/50">Gestão de Turma</p>
                 <h1 className="font-display text-[28px] font-black text-white lg:text-[32px]">Alunos</h1>
                 <p className="mt-1 text-[13px] text-white/60">
-                  {loading ? '...' : `${total} de ${org.max_students} vagas utilizadas`}
+                  {loading && !activeTotal ? '...' : `${activeTotal} de ${org.max_students} vagas utilizadas`}
                 </p>
                 {!loading && (
                   <div className="mt-2.5 h-1.5 w-48 overflow-hidden rounded-full bg-white/10">
@@ -397,7 +481,7 @@ export default function AlunosPage() {
                 </div>
                 <div className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-3 py-1.5 backdrop-blur-sm">
                   <Users className="h-4 w-4" style={{ color: HERO_ACCENT_COLOR }} />
-                  <span className="text-[13px] font-bold tabular-nums text-white">{loading ? '—' : total}</span>
+                  <span className="text-[13px] font-bold tabular-nums text-white">{loading && !activeTotal ? '—' : activeTotal}</span>
                   <span className="text-[11px] text-white/55">total</span>
                 </div>
               </div>
@@ -406,11 +490,11 @@ export default function AlunosPage() {
         </RevealItem>
 
         {/* ── KPIs ──────────────────────────────────────────────────────────── */}
-        <RevealItem className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
+        {!isDeactivatedView && <RevealItem className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
           <KpiCard
             title="Ativos hoje"
             value={loading ? '—' : activeToday}
-            subtitle={`de ${total} alunos`}
+            subtitle={`de ${activeTotal} alunos`}
             icon={Activity}
             loading={loading}
             accentColor="var(--brand-primary)"
@@ -419,7 +503,7 @@ export default function AlunosPage() {
           <KpiCard
             title="Ativos na semana"
             value={loading ? '—' : activeWeek}
-            subtitle={`de ${total} alunos`}
+            subtitle={`de ${activeTotal} alunos`}
             icon={Activity}
             loading={loading}
             accentColor="var(--brand-secondary)"
@@ -427,14 +511,14 @@ export default function AlunosPage() {
           />
           <KpiCard
             title="Total de alunos"
-            value={loading ? '—' : total}
+            value={loading ? '—' : activeTotal}
             subtitle={`de ${org.max_students} vagas`}
             icon={Users}
             loading={loading}
             accentColor="var(--brand-accent)"
             accentHex={org.brand_accent}
           />
-        </RevealItem>
+        </RevealItem>}
 
         {/* ── Filtros ───────────────────────────────────────────────────────── */}
         <RevealItem>
@@ -526,7 +610,57 @@ export default function AlunosPage() {
         <RevealItem>
           <ElevatedCard accentColor="var(--brand-primary)">
             <div className="p-4 sm:p-5">
-              <SectionTitle kicker="Turma" title="Alunos" hex={org.brand_primary} />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <SectionTitle kicker="Turma" title={isDeactivatedView ? 'Alunos desativados' : 'Alunos'} hex={org.brand_primary} />
+                {!isAssociate && (
+                  <Segmented
+                    options={[
+                      { value: 'active' as const, label: 'Ativos' },
+                      { value: 'deactivated' as const, label: `Desativados (${deactivatedCount})` },
+                    ]}
+                    value={view}
+                    onChange={(v) => { setView(v); setPage(1); }}
+                    hex={org.brand_primary}
+                  />
+                )}
+              </div>
+
+              {isDeactivatedView && (
+                <p className="mt-2 text-xs text-slate-500 dark:text-white/50">
+                  Aluno desativado não entra na plataforma e não ocupa vaga. Questões, simulados e redações dele continuam guardados.
+                  Excluir apaga a conta e todos os dados, sem volta.
+                </p>
+              )}
+
+              {!isDeactivatedView && !isAssociate && !loading && filteredStudents.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-white/10 dark:bg-white/5">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600 dark:text-white/70">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-[var(--brand-primary)]"
+                      checked={filteredStudents.length > 0 && filteredStudents.every(s => selected.has(s.id))}
+                      onChange={(e) => setSelected(e.target.checked ? new Set(filteredStudents.map(s => s.id)) : new Set())}
+                    />
+                    Selecionar todos da página
+                  </label>
+                  {selected.size > 0 && (
+                    <>
+                      <span className="text-xs text-slate-500 dark:text-white/50">
+                        {selected.size === 1 ? '1 selecionado' : `${selected.size} selecionados`}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="ml-auto gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/40 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                        disabled={statusBusy}
+                        onClick={() => handleDeactivate([...selected])}
+                      >
+                        <UserX className="h-4 w-4" /> Desativar selecionados
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
 
               {loading ? (
                 <div className="space-y-2 pt-2">
@@ -538,9 +672,10 @@ export default function AlunosPage() {
                 <div className="flex flex-col items-center justify-center py-16 text-center">
                   <Users className="h-12 w-12 text-slate-300 dark:text-white/15 mb-3" />
                   <p className="text-sm font-semibold text-slate-500 dark:text-white/50">
-                    {search ? `Nenhum aluno encontrado para "${search}".` : 'Nenhum aluno cadastrado ainda.'}
+                    {search ? `Nenhum aluno encontrado para "${search}".`
+                      : isDeactivatedView ? 'Nenhum aluno desativado.' : 'Nenhum aluno cadastrado ainda.'}
                   </p>
-                  {!search && canAdd && (
+                  {!search && canAdd && !isDeactivatedView && (
                     <BrandPill href={`/partners/${org.slug}/alunos/convidar`} hex={org.brand_primary} className="mt-4">
                       <UserPlus className="h-4 w-4" /> Importar alunos
                     </BrandPill>
@@ -563,8 +698,17 @@ export default function AlunosPage() {
                           'transition-colors duration-150',
                         )}
                       >
+                        {!isDeactivatedView && !isAssociate && (
+                          <input
+                            type="checkbox"
+                            aria-label={`Selecionar ${s.full_name || 'aluno'}`}
+                            className="mt-3 h-4 w-4 shrink-0 accent-[var(--brand-primary)]"
+                            checked={selected.has(s.id)}
+                            onChange={() => toggleSelected(s.id)}
+                          />
+                        )}
                         {/* Avatar */}
-                        <div className="relative shrink-0">
+                        <div className={cn('relative shrink-0', isDeactivatedView && 'opacity-60 grayscale')}>
                           <StudentAvatar student={s} brandHex={org.brand_primary} />
                           {isOnline && (
                             <span className="absolute -bottom-0.5 -right-0.5 flex h-3 w-3">
@@ -598,7 +742,20 @@ export default function AlunosPage() {
                               </div>
                               <p className="truncate text-xs text-slate-400 dark:text-white/30 mt-0.5">{s.email}</p>
                             </div>
-                            {!isAssociate && (
+                            {!isAssociate && isDeactivatedView && (
+                              <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                                <Button size="sm" variant="outline" className="h-8 gap-1.5 border-slate-200 dark:border-white/10"
+                                  disabled={statusBusy} onClick={() => handleReactivate(s)}>
+                                  <UserCheck className="h-4 w-4" /> Reativar
+                                </Button>
+                                <Button size="sm" variant="outline"
+                                  className="h-8 gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/40 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                                  disabled={statusBusy} onClick={() => { setDeleteTarget(s); setDeleteConfirm(''); }}>
+                                  <Trash2 className="h-4 w-4" /> Excluir conta
+                                </Button>
+                              </div>
+                            )}
+                            {!isAssociate && !isDeactivatedView && (
                               <button
                                 onClick={() => setActionsStudentId(s.id)}
                                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-white/30 dark:hover:bg-white/10 dark:hover:text-white"
@@ -627,6 +784,9 @@ export default function AlunosPage() {
                             {s.last_activity_date
                               ? `Último acesso ${relativeDate(s.last_activity_date)}`
                               : 'Nunca acessou'}
+                            {isDeactivatedView && s.deactivated_at && (
+                              <> · Desativado em {new Date(s.deactivated_at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</>
+                            )}
                           </p>
                         </div>
                       </div>
@@ -660,7 +820,38 @@ export default function AlunosPage() {
         </RevealGroup>
       </div>
 
-      {/* ── Sheet de ações do aluno (plano / perfil / remover) ──────────────── */}
+      {/* ── Excluir conta (só para desativados) ──────────────────────────────── */}
+      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open && !statusBusy) { setDeleteTarget(null); setDeleteConfirm(''); } }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Excluir a conta de {deleteTarget?.full_name || 'aluno'}?</DialogTitle>
+            <DialogDescription>
+              Apaga a conta e todos os dados do aluno: questões, simulados, redações, notas e frequência. Não dá para desfazer.
+              Para confirmar, digite <b>EXCLUIR</b>.
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            value={deleteConfirm}
+            onChange={(e) => setDeleteConfirm(e.target.value)}
+            placeholder="EXCLUIR"
+            autoFocus
+          />
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" disabled={statusBusy} onClick={() => { setDeleteTarget(null); setDeleteConfirm(''); }}>
+              Cancelar
+            </Button>
+            <Button
+              className="bg-rose-600 text-white hover:bg-rose-700"
+              disabled={statusBusy || deleteConfirm.trim().toUpperCase() !== 'EXCLUIR'}
+              onClick={handleDeleteAccount}
+            >
+              <Trash2 className="mr-1.5 h-4 w-4" /> Excluir conta
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Sheet de ações do aluno (plano / perfil / desativar) ─────────────── */}
       <Sheet open={!isAssociate && !!actionsStudent} onOpenChange={(open) => { if (!open) setActionsStudentId(null); }}>
         <SheetContent
           side="bottom"
@@ -708,16 +899,14 @@ export default function AlunosPage() {
                 <Button
                   variant="outline"
                   className="w-full justify-start gap-2 border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/40 dark:text-rose-400 dark:hover:bg-rose-950/30"
-                  disabled={removing === actionsStudent.id}
-                  onClick={async () => {
-                    const name = actionsStudent.full_name;
-                    const id = actionsStudent.id;
-                    await handleRemove(id, name);
-                    setActionsStudentId(null);
-                  }}
+                  disabled={statusBusy}
+                  onClick={() => handleDeactivate([actionsStudent.id])}
                 >
-                  <Trash2 className="h-4 w-4" /> Remover da organização
+                  <UserX className="h-4 w-4" /> Desativar aluno
                 </Button>
+                <p className="-mt-2 text-[11px] text-slate-400 dark:text-white/40">
+                  O aluno não entra mais e libera a vaga. O histórico fica guardado e dá para reativar na aba Desativados.
+                </p>
               </div>
             </>
           )}
