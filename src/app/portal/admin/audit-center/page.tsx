@@ -160,6 +160,15 @@ const SEV: Record<number, { label: string; tone: McTone }> = {
 
 const POLL_MS = 5000;
 
+/** Mesmo limite do backend (`STALE_RENDER_SECONDS`): acima do timeout do
+ *  worker, um lote em `gerando` não tem mais ninguém trabalhando nele — a
+ *  thread que acionou o worker morreu (deploy no meio, por exemplo). */
+const STALE_RENDER_MS = 20 * 60 * 1000;
+
+function isStaleRender(b: { status: string; updated_at: string }): boolean {
+  return b.status === 'gerando' && Date.now() - (Date.parse(b.updated_at) || Date.now()) > STALE_RENDER_MS;
+}
+
 /** "Claude Code marcou 4 achados como corrigidos" — não "agente:claude-code". */
 function originLabel(origin: string): string {
   if (origin === 'sistema') return 'Verificação automática';
@@ -600,10 +609,14 @@ function BatchesSection({
                         style={{ borderColor: MC.border }}>
                       <td className="px-4 py-3 font-mono text-[13px] font-bold">{b.name}</td>
                       <td className="px-4 py-3">
-                        <McBadge tone={meta.tone}>
-                          {b.status === 'gerando' && <Loader2 className="h-2.5 w-2.5 animate-spin" />}
-                          {meta.label}
-                        </McBadge>
+                        {isStaleRender(b) ? (
+                          <McBadge tone="rose"><AlertTriangle className="h-2.5 w-2.5" /> Geração travada</McBadge>
+                        ) : (
+                          <McBadge tone={meta.tone}>
+                            {b.status === 'gerando' && <Loader2 className="h-2.5 w-2.5 animate-spin" />}
+                            {meta.label}
+                          </McBadge>
+                        )}
                       </td>
                       <td className="px-4 py-3 font-mono text-[13px] tabular-nums">
                         {b.total_questions}
@@ -760,7 +773,7 @@ function NewBatchModal({
   };
 
   const loteAprovado = loteExistente?.status === 'aprovado';
-  const loteGerando = loteExistente?.status === 'gerando';
+  const loteGerando = loteExistente?.status === 'gerando' && !isStaleRender(loteExistente);
   const semProva = !!escolhido?.source && !escolhido.source.nao_se_aplica && !escolhido.source.has_prova;
   const semGabarito = !!escolhido?.source && !escolhido.source.nao_se_aplica
     && escolhido.source.has_prova && !escolhido.source.has_gabarito;
@@ -1058,6 +1071,7 @@ function BatchDetailView({
   const [resolving, setResolving] = useState<Finding | null>(null);
   const [importing, setImporting] = useState(false);
   const [approving, setApproving] = useState(false);
+  const [retrying, setRetrying] = useState(false);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -1100,6 +1114,19 @@ function BatchDetailView({
     }
   };
 
+  const tentarDeNovo = async () => {
+    setRetrying(true);
+    try {
+      await api(`/batches/${batchId}/reopen`, { method: 'POST' });
+      toast.success('Gerando o caderno de novo.');
+      await load(true);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Erro ao gerar de novo.');
+    } finally {
+      setRetrying(false);
+    }
+  };
+
   const importar = async (file: File) => {
     setImporting(true);
     try {
@@ -1138,10 +1165,24 @@ function BatchDetailView({
           <McCard hover={false}><div className="h-40 animate-pulse rounded" style={{ background: MC.wash(0.06) }} /></McCard>
         ) : !batch ? null : (
           <>
-            {batch.status === 'falha_geracao' && (
+            {(batch.status === 'falha_geracao' || isStaleRender(batch)) && (
               <McCard hover={false} accent="rose">
-                <p className="text-sm font-bold" style={{ color: MC.rose }}>A geração do PDF falhou.</p>
-                <p className="mt-1 font-mono text-[11px]" style={{ color: MC.textMuted }}>{batch.error_message}</p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold" style={{ color: MC.rose }}>
+                      {batch.status === 'falha_geracao' ? 'A geração do PDF falhou.' : 'A geração do PDF travou.'}
+                    </p>
+                    <p className="mt-1 font-mono text-[11px]" style={{ color: MC.textMuted }}>
+                      {batch.status === 'falha_geracao'
+                        ? batch.error_message
+                        : 'O worker não respondeu dentro do prazo (provavelmente um deploy no meio). Os achados do lote não se perdem.'}
+                    </p>
+                  </div>
+                  <McButton onClick={() => void tentarDeNovo()} disabled={retrying}>
+                    {retrying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+                    Tentar de novo
+                  </McButton>
+                </div>
               </McCard>
             )}
 
