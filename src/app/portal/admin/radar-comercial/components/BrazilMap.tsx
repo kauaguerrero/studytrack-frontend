@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { useTheme } from 'next-themes';
 import type { RegionData, MetricLayer, SelectedRegion } from '../types';
 import type { Lead, LeadStatusCRM } from '../../prospeccao/types';
 import { choroplethColor, metricValue, STATE_CENTROIDS, FUNNEL_ORDER, FUNNEL_LABELS, FUNNEL_COLORS, CHANNEL_LABELS } from '../constants';
@@ -22,6 +23,8 @@ const PIN_R: Partial<Record<LeadStatusCRM, number>> = {
 const PIN_OPACITY: Partial<Record<LeadStatusCRM, number>> = {
   perdido: 0.55,
 };
+
+const noopSubscribe = () => () => {};
 
 function pinFill(status: LeadStatusCRM): string {
   return FUNNEL_COLORS[status] ?? '#94a3b8';
@@ -95,8 +98,8 @@ function formatDate(iso: string): string {
 
 // ── Tooltip SVG element ───────────────────────────────────────────────────────
 
-function PinTooltip({ lead, cx, cy, svgW, svgH }: {
-  lead: Lead; cx: number; cy: number; svgW: number; svgH: number;
+function PinTooltip({ lead, cx, cy, svgW, svgH, dark = false }: {
+  lead: Lead; cx: number; cy: number; svgW: number; svgH: number; dark?: boolean;
 }) {
   const name = lead.nome_fantasia ?? lead.razao_social;
   const loc = [lead.municipio, lead.uf].filter(Boolean).join(', ');
@@ -121,17 +124,17 @@ function PinTooltip({ lead, cx, cy, svgW, svgH }: {
   return (
     <g style={{ pointerEvents: 'none' }}>
       <rect x={x} y={y} width={W} height={H} rx={5} ry={5}
-        fill="white" stroke="#e2e8f0" strokeWidth={0.8}
+        fill={dark ? '#161b29' : 'white'} stroke={dark ? '#2f3747' : '#e2e8f0'} strokeWidth={0.8}
         filter="drop-shadow(0 2px 6px rgba(0,0,0,.15))" />
 
       {/* Name */}
-      <text x={x + 10} y={y + 18} fontSize={11} fontWeight="600" fill="#1e293b"
+      <text x={x + 10} y={y + 18} fontSize={11} fontWeight="600" fill={dark ? '#f1f5f9' : '#1e293b'}
         fontFamily="system-ui,sans-serif">
         {name.length > 24 ? name.slice(0, 23) + '…' : name}
       </text>
 
       {/* Location */}
-      <text x={x + 10} y={y + 33} fontSize={9} fill="#64748b" fontFamily="system-ui,sans-serif">
+      <text x={x + 10} y={y + 33} fontSize={9} fill={dark ? '#a3acbf' : '#64748b'} fontFamily="system-ui,sans-serif">
         {loc.length > 30 ? loc.slice(0, 29) + '…' : loc || '—'}
       </text>
 
@@ -169,6 +172,11 @@ export function BrazilMap({
   onStateClick: (uf: string, name: string) => void;
   onPinClick: (lead: Lead) => void;
 }) {
+  const { resolvedTheme } = useTheme();
+  // Tema só existe no navegador: até montar, desenha como no servidor (claro)
+  // para não dar diferença de hidratação no SVG.
+  const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const isDark = mounted && resolvedTheme === 'dark';
   const [statePaths, setStatePaths] = useState<StatePath[]>([]);
   const [natCoords, setNatCoords] = useState<Map<string, [number, number]>>(new Map());
   const [cityMap, setCityMap] = useState<CityMapFile | null>(null);
@@ -356,7 +364,7 @@ export function BrazilMap({
                 <path
                   key={sp.uf}
                   d={sp.d}
-                  fill={choroplethColor(value, maxValue, activeMetric)}
+                  fill={choroplethColor(value, maxValue, activeMetric, isDark)}
                   stroke="#000000"
                   strokeWidth={1}
                   style={{ cursor: 'pointer' }}
@@ -373,8 +381,8 @@ export function BrazilMap({
               <path
                 key={mun.ibgeCode}
                 d={mun.path}
-                fill="#f1f5f9"
-                stroke="#94a3b8"
+                fill={isDark ? '#1a2030' : '#f1f5f9'}
+                stroke={isDark ? '#3b4558' : '#94a3b8'}
                 strokeWidth={0.7}
               />
             ))}
@@ -406,6 +414,7 @@ export function BrazilMap({
             {/* ── Tooltip for hovered pin (rendered last = always on top) ─── */}
             {hoveredEntry && (
               <PinTooltip
+                dark={isDark}
                 lead={hoveredEntry.lead}
                 cx={hoveredEntry.cx}
                 cy={hoveredEntry.cy}
@@ -421,7 +430,7 @@ export function BrazilMap({
       <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-white/85 dark:bg-zinc-900/85 backdrop-blur-sm px-3 py-2 text-[11px] text-slate-500 dark:text-zinc-400">
         {region.level === 'national' && (
           <span className="flex items-center gap-1.5 mr-1">
-            <span className="inline-block w-14 h-2 rounded" style={{ background: 'linear-gradient(to right, #f1f5f9, #7c3aed)' }} />
+            <span className="inline-block w-14 h-2 rounded" style={{ background: isDark ? 'linear-gradient(to right, #28264a, #8178ff)' : 'linear-gradient(to right, #f1f5f9, #7c3aed)' }} />
             volume
           </span>
         )}

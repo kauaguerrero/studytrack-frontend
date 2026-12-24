@@ -156,12 +156,12 @@ function KpiStrip({ kpis, loading }: { kpis: ReportKpis | null; loading: boolean
   if (!kpis) return null;
 
   const cards = [
-    { label: 'Pendentes', value: kpis.by_status.pending, color: 'text-amber-600', bg: 'bg-amber-50 border-amber-100' },
-    { label: 'Em Revisão', value: kpis.by_status.reviewing, color: 'text-blue-600', bg: 'bg-blue-50 border-blue-100' },
-    { label: 'Resolvidos esta semana', value: kpis.resolved_this_week, color: 'text-emerald-600', bg: 'bg-emerald-50 border-emerald-100' },
-    { label: 'Total (período)', value: kpis.total, color: 'text-slate-700', bg: 'bg-white border-slate-200' },
-    { label: 'Bugs verídicos', value: kpis.by_verdict?.verified ?? 0, color: 'text-violet-600', bg: 'bg-violet-50 border-violet-100' },
-    { label: 'Pontos distribuídos', value: kpis.total_points_awarded ?? 0, color: 'text-fuchsia-600', bg: 'bg-fuchsia-50 border-fuchsia-100' },
+    { label: 'Pendentes', value: kpis.by_status.pending, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-500/10 border-amber-100 dark:border-amber-500/30' },
+    { label: 'Em Revisão', value: kpis.by_status.reviewing, color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-500/10 border-blue-100 dark:border-blue-500/30' },
+    { label: 'Resolvidos esta semana', value: kpis.resolved_this_week, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-100 dark:border-emerald-500/30' },
+    { label: 'Total (período)', value: kpis.total, color: 'text-slate-700 dark:text-slate-200', bg: 'bg-white dark:bg-card border-slate-200 dark:border-border' },
+    { label: 'Bugs verídicos', value: kpis.by_verdict?.verified ?? 0, color: 'text-violet-600 dark:text-violet-400', bg: 'bg-violet-50 dark:bg-violet-500/10 border-violet-100 dark:border-violet-500/30' },
+    { label: 'Pontos distribuídos', value: kpis.total_points_awarded ?? 0, color: 'text-fuchsia-600 dark:text-fuchsia-400', bg: 'bg-fuchsia-50 dark:bg-fuchsia-500/10 border-fuchsia-100 dark:border-fuchsia-500/30' },
   ];
 
   return (
@@ -169,26 +169,26 @@ function KpiStrip({ kpis, loading }: { kpis: ReportKpis | null; loading: boolean
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         {cards.map((c) => (
           <div key={c.label} className={`rounded-2xl border p-4 ${c.bg}`}>
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{c.label}</p>
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{c.label}</p>
             <p className={`text-3xl font-black mt-1 ${c.color}`}>{c.value}</p>
           </div>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-3 bg-white rounded-2xl border border-slate-200 px-5 py-3">
+      <div className="flex flex-wrap items-center gap-3 bg-white dark:bg-card rounded-2xl border border-slate-200 dark:border-border px-5 py-3">
         <div className="flex items-center gap-1.5 mr-2">
           <BarChart3 className="h-4 w-4 text-slate-400" />
-          <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">Por categoria</span>
+          <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Por categoria</span>
         </div>
         {Object.entries(ERROR_CATEGORY_LABELS).map(([key, label]) => (
           <Badge key={key} variant="secondary" className="text-xs gap-1.5">
             {label}
-            <span className="font-black text-slate-700">{kpis.by_category[key as keyof typeof kpis.by_category] ?? 0}</span>
+            <span className="font-black text-slate-700 dark:text-slate-200">{kpis.by_category[key as keyof typeof kpis.by_category] ?? 0}</span>
           </Badge>
         ))}
         {kpis.avg_resolution_hours !== null && (
-          <div className="ml-auto flex items-center gap-1.5 text-xs text-slate-500">
+          <div className="ml-auto flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
             <Clock className="h-3.5 w-3.5" />
-            Tempo médio de resolução: <strong className="text-slate-700">{kpis.avg_resolution_hours}h</strong>
+            Tempo médio de resolução: <strong className="text-slate-700 dark:text-slate-200">{kpis.avg_resolution_hours}h</strong>
           </div>
         )}
       </div>
@@ -307,23 +307,23 @@ export default function AdminReportsPage() {
   const hasActiveFilters = categoryFilter !== 'all' || daysFilter !== 'all';
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-8 font-sans text-slate-900">
+    <div className="min-h-screen bg-slate-50 dark:bg-transparent p-4 md:p-8 font-sans text-slate-900 dark:text-slate-100">
       <div className="w-full max-w-7xl mx-auto space-y-5">
 
         {/* Header */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm shrink-0">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white dark:bg-card p-5 rounded-2xl border border-slate-200 dark:border-border shadow-sm shrink-0">
           <div className="flex items-center gap-4">
             <Link href="/portal/admin">
-              <Button variant="outline" size="icon" className="shrink-0 h-10 w-10 rounded-xl border-slate-200">
+              <Button variant="outline" size="icon" className="shrink-0 h-10 w-10 rounded-xl border-slate-200 dark:border-border">
                 <ArrowLeft size={20} />
               </Button>
             </Link>
             <div>
-              <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
+              <h1 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-3">
                 <Flag className="w-6 h-6 text-amber-500" />
                 Reports de Questões
               </h1>
-              <p className="text-sm text-slate-500 mt-0.5">{total} report(s) no filtro atual</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{total} report(s) no filtro atual</p>
             </div>
           </div>
           <Button variant="outline" size="sm" onClick={() => { void fetchReports(); void fetchKpis(); }} disabled={loading}>
@@ -335,7 +335,7 @@ export default function AdminReportsPage() {
         <KpiStrip kpis={kpis} loading={kpisLoading} />
 
         {/* Filters */}
-        <div className="flex flex-wrap items-center gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div className="flex flex-wrap items-center gap-3 bg-white dark:bg-card p-4 rounded-2xl border border-slate-200 dark:border-border shadow-sm">
           <Select value={statusFilter} onValueChange={setStatusFilter} disabled={loading}>
             <SelectTrigger className="w-[150px] h-9 text-sm"><SelectValue placeholder="Status" /></SelectTrigger>
             <SelectContent>
@@ -365,7 +365,7 @@ export default function AdminReportsPage() {
           </Select>
 
           {hasActiveFilters && (
-            <Button variant="ghost" size="sm" onClick={clearFilters} className="text-slate-500 h-9">
+            <Button variant="ghost" size="sm" onClick={clearFilters} className="text-slate-500 dark:text-slate-400 h-9">
               Limpar filtros
             </Button>
           )}
@@ -378,13 +378,13 @@ export default function AdminReportsPage() {
               {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-40 rounded-2xl" />)}
             </div>
           ) : reports.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-24 bg-white rounded-2xl border border-dashed border-slate-300 shadow-sm">
-              <div className="w-20 h-20 bg-emerald-50 rounded-full flex items-center justify-center mb-6 ring-8 ring-emerald-50/50">
+            <div className="flex flex-col items-center justify-center py-24 bg-white dark:bg-card rounded-2xl border border-dashed border-slate-300 dark:border-slate-600 shadow-sm">
+              <div className="w-20 h-20 bg-emerald-50 dark:bg-emerald-500/10 rounded-full flex items-center justify-center mb-6 ring-8 ring-emerald-50/50">
                 <CheckCircle2 size={40} className="text-emerald-500" />
               </div>
-              <h3 className="text-xl font-bold text-slate-900">Nenhum report no filtro</h3>
-              <p className="text-slate-500 mt-2 max-w-sm text-center">Altere os filtros para ver outros reports.</p>
-              <Button onClick={() => { void fetchReports(); }} variant="outline" className="mt-6 border-slate-300">Atualizar</Button>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">Nenhum report no filtro</h3>
+              <p className="text-slate-500 dark:text-slate-400 mt-2 max-w-sm text-center">Altere os filtros para ver outros reports.</p>
+              <Button onClick={() => { void fetchReports(); }} variant="outline" className="mt-6 border-slate-300 dark:border-slate-600">Atualizar</Button>
             </div>
           ) : (
             <div className="grid gap-4">
@@ -393,15 +393,15 @@ export default function AdminReportsPage() {
                 const isTechExpanded = expandedTechId === report.id;
                 const q = report.question;
                 return (
-                  <Card key={report.id} className="w-full bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hover:border-slate-300 transition-colors">
-                    <CardHeader className="bg-slate-50/80 border-b border-slate-100 p-5">
+                  <Card key={report.id} className="w-full bg-white dark:bg-card rounded-2xl border border-slate-200 dark:border-border shadow-sm overflow-hidden hover:border-slate-300 dark:hover:border-slate-600 transition-colors">
+                    <CardHeader className="bg-slate-50/80 dark:bg-muted/30 border-b border-slate-100 dark:border-border p-5">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge variant="outline" className={
-                            report.status !== 'resolved' ? (report.status === 'reviewing' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-amber-50 text-amber-700 border-amber-200')
-                            : report.verdict === 'verified' ? 'bg-violet-50 text-violet-700 border-violet-200'
-                            : report.verdict === 'invalid' ? 'bg-slate-100 text-slate-600 border-slate-200'
-                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            report.status !== 'resolved' ? (report.status === 'reviewing' ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30' : 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30')
+                            : report.verdict === 'verified' ? 'bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-500/30'
+                            : report.verdict === 'invalid' ? 'bg-slate-100 dark:bg-muted text-slate-600 dark:text-slate-300 border-slate-200 dark:border-border'
+                            : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
                           }>
                             {report.status === 'pending' ? 'Pendente'
                               : report.status === 'reviewing' ? 'Em revisão'
@@ -410,12 +410,12 @@ export default function AdminReportsPage() {
                               : 'Resolvido'}
                           </Badge>
                           {report.parent_report_id && (
-                            <Badge variant="outline" className="bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200 text-xs gap-1">
+                            <Badge variant="outline" className="bg-fuchsia-50 dark:bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-200 dark:border-fuchsia-500/30 text-xs gap-1">
                               <Undo2 className="h-3 w-3" /> Contestação
                             </Badge>
                           )}
                           {report.status === 'resolved' && report.resolved_at && (
-                            <span className="text-xs text-slate-500 flex items-center gap-1">
+                            <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
                               Resolvido em {new Date(report.resolved_at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                               {report.resolver?.full_name && <> por <strong>{report.resolver.full_name}</strong></>}
                             </span>
@@ -424,7 +424,7 @@ export default function AdminReportsPage() {
                             {ERROR_CATEGORY_LABELS[report.error_category] ?? report.error_category}
                           </Badge>
                           {(report.technical_context?.exam_context as { kind?: string } | undefined)?.kind === 'scheduled_simulado' && (
-                            <Badge variant="outline" className="bg-rose-50 text-rose-700 border-rose-200 text-xs">
+                            <Badge variant="outline" className="bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30 text-xs">
                               ⚠️ Simulado agendado em andamento
                             </Badge>
                           )}
@@ -434,7 +434,7 @@ export default function AdminReportsPage() {
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <Button variant="ghost" size="sm" className="text-slate-600" onClick={() => setExpandedId(isExpanded ? null : report.id)}>
+                          <Button variant="ghost" size="sm" className="text-slate-600 dark:text-slate-300" onClick={() => setExpandedId(isExpanded ? null : report.id)}>
                             {isExpanded ? <><ChevronUp className="h-4 w-4 mr-1" />Ocultar questão</> : <><ChevronDown className="h-4 w-4 mr-1" />Ver questão</>}
                           </Button>
                           {report.status !== 'resolved' && (
@@ -444,7 +444,7 @@ export default function AdminReportsPage() {
                                 disabled={processingId === report.id}>
                                 {processingId === report.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Bug className="h-4 w-4 mr-1.5" />Verídico</>}
                               </Button>
-                              <Button size="sm" variant="outline" className="rounded-xl border-slate-300 text-slate-600"
+                              <Button size="sm" variant="outline" className="rounded-xl border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300"
                                 onClick={() => { setResolveDialogId(report.id); setResolveVerdict('invalid'); setResolveComment(''); }}
                                 disabled={processingId === report.id}>
                                 <XCircle className="h-4 w-4 mr-1.5" />Inverídico
@@ -459,8 +459,8 @@ export default function AdminReportsPage() {
                       {/* Erro relatado */}
                       {report.description && (
                         <div>
-                          <p className="text-xs font-bold text-slate-500 uppercase mb-1">Erro relatado</p>
-                          <p className="text-slate-700 text-sm leading-relaxed whitespace-pre-wrap">{report.description}</p>
+                          <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">Erro relatado</p>
+                          <p className="text-slate-700 dark:text-slate-200 text-sm leading-relaxed whitespace-pre-wrap">{report.description}</p>
                         </div>
                       )}
 
@@ -470,14 +470,14 @@ export default function AdminReportsPage() {
                           <button
                             type="button"
                             onClick={() => setExpandedTechId(isTechExpanded ? null : report.id)}
-                            className="flex items-center gap-1.5 text-xs font-bold text-slate-400 uppercase hover:text-slate-600 transition-colors"
+                            className="flex items-center gap-1.5 text-xs font-bold text-slate-400 uppercase hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
                           >
                             <Code2 className="h-3.5 w-3.5" />
                             Detalhes técnicos
                             {isTechExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                           </button>
                           {isTechExpanded && (
-                            <pre className="mt-2 overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-700 whitespace-pre-wrap">
+                            <pre className="mt-2 overflow-x-auto rounded-xl border border-slate-200 dark:border-border bg-slate-50 dark:bg-muted/40 p-3 text-xs leading-relaxed text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
                               {JSON.stringify(report.technical_context, null, 2)}
                             </pre>
                           )}
@@ -485,51 +485,51 @@ export default function AdminReportsPage() {
                       )}
 
                       {/* Reporter info */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-border">
                         <div className="flex items-start gap-3">
                           <FileQuestion className="h-5 w-5 text-slate-400 shrink-0 mt-0.5" />
                           <div>
-                            <p className="text-xs font-bold text-slate-500 uppercase mb-0.5">Questão</p>
+                            <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-0.5">Questão</p>
                             {q ? (
                               <>
-                                <p className="text-sm font-medium text-slate-800">{q.subject ?? '—'} {q.exam_year != null && `(${q.exam_year})`}</p>
-                                <p className="text-xs text-slate-500 font-mono">{q.external_id ?? report.question_id?.slice(0, 8)}</p>
+                                <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{q.subject ?? '—'} {q.exam_year != null && `(${q.exam_year})`}</p>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">{q.external_id ?? report.question_id?.slice(0, 8)}</p>
                               </>
                             ) : (
-                              <p className="text-sm text-amber-700 flex items-center gap-1"><AlertCircle size={14} /> Questão removida</p>
+                              <p className="text-sm text-amber-700 dark:text-amber-300 flex items-center gap-1"><AlertCircle size={14} /> Questão removida</p>
                             )}
                           </div>
                         </div>
                         <div className="flex items-start gap-3">
                           <User className="h-5 w-5 text-slate-400 shrink-0 mt-0.5" />
                           <div>
-                            <p className="text-xs font-bold text-slate-500 uppercase mb-0.5">Quem reportou</p>
+                            <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-0.5">Quem reportou</p>
                             <div className="flex items-center gap-2">
-                              <p className="text-sm font-medium text-slate-800">{report.reporter?.full_name ?? report.reporter?.email ?? '—'}</p>
+                              <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{report.reporter?.full_name ?? report.reporter?.email ?? '—'}</p>
                               {report.reporter?.role && (
                                 <Badge variant="secondary" className="text-[10px] px-1.5 py-0">{ROLE_LABELS[report.reporter.role] ?? report.reporter.role}</Badge>
                               )}
                             </div>
-                            {report.reporter?.email && <p className="text-xs text-slate-500">{report.reporter.email}</p>}
+                            {report.reporter?.email && <p className="text-xs text-slate-500 dark:text-slate-400">{report.reporter.email}</p>}
                           </div>
                         </div>
                       </div>
 
                       {/* Questão expandida */}
                       {isExpanded && q && (
-                        <div className="mt-4 pt-4 border-t border-slate-200 space-y-5 bg-slate-50/50 rounded-xl p-5">
-                          <h4 className="text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                        <div className="mt-4 pt-4 border-t border-slate-200 dark:border-border space-y-5 bg-slate-50/50 dark:bg-muted/30 rounded-xl p-5">
+                          <h4 className="text-sm font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
                             <BookOpen size={16} /> Conteúdo da questão
                           </h4>
                           {q.context && (
-                            <div className="relative pl-5 border-l-4 border-slate-200 py-1">
-                              <div className="prose prose-slate max-w-none text-slate-600 italic text-sm leading-relaxed">
+                            <div className="relative pl-5 border-l-4 border-slate-200 dark:border-border py-1">
+                              <div className="prose prose-slate max-w-none text-slate-600 dark:text-slate-300 italic text-sm leading-relaxed">
                                 <QuestionRichText text={q.context} />
                               </div>
                             </div>
                           )}
                           {(q.title || q.alternatives_intro) && (
-                            <div className="prose prose-slate max-w-none text-slate-800 text-sm font-medium leading-relaxed">
+                            <div className="prose prose-slate max-w-none text-slate-800 dark:text-slate-100 text-sm font-medium leading-relaxed">
                               {q.title && <h5 className="text-base font-bold mb-2">{q.title}</h5>}
                               <QuestionRichText text={q.alternatives_intro ?? ''} />
                             </div>
@@ -538,32 +538,32 @@ export default function AdminReportsPage() {
                             <div className="flex gap-4 overflow-x-auto pb-2">
                               {q.images.map((img, i) => (
                                 // eslint-disable-next-line @next/next/no-img-element
-                                <img key={i} src={img} alt={`Apoio ${i + 1}`} className="h-40 w-auto rounded-lg border border-slate-200 object-contain bg-white" />
+                                <img key={i} src={img} alt={`Apoio ${i + 1}`} className="h-40 w-auto rounded-lg border border-slate-200 dark:border-border object-contain bg-white dark:bg-card" />
                               ))}
                             </div>
                           )}
                           {q.alternatives && q.alternatives.length > 0 && (
                             <div className="space-y-2">
-                              <p className="text-xs font-bold text-slate-500 uppercase">Alternativas</p>
+                              <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">Alternativas</p>
                               {q.alternatives.map((alt) => {
                                 const isCorrect = alt.letter === q.correct_alternative;
                                 return (
-                                  <div key={alt.letter} className={`flex items-center gap-3 p-3 rounded-xl border text-sm ${isCorrect ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-slate-200'}`}>
+                                  <div key={alt.letter} className={`flex items-center gap-3 p-3 rounded-xl border text-sm ${isCorrect ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30' : 'bg-white dark:bg-card border-slate-200 dark:border-border'}`}>
                                     <span className="font-bold w-6">{alt.letter}.</span>
-                                    <span className={isCorrect ? 'text-emerald-800 font-medium' : 'text-slate-700'}>{alt.text ? formatScientificText(alt.text) : '(imagem)'}</span>
-                                    {isCorrect && <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />}
+                                    <span className={isCorrect ? 'text-emerald-800 dark:text-emerald-300 font-medium' : 'text-slate-700 dark:text-slate-200'}>{alt.text ? formatScientificText(alt.text) : '(imagem)'}</span>
+                                    {isCorrect && <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />}
                                   </div>
                                 );
                               })}
                             </div>
                           )}
                           {q.ai_reasoning?.thought && (
-                            <div className="p-4 bg-purple-50/50 border border-purple-100 rounded-xl">
+                            <div className="p-4 bg-purple-50/50 dark:bg-purple-500/10 border border-purple-100 dark:border-purple-500/30 rounded-xl">
                               <div className="flex items-center gap-2 mb-2">
-                                <Bot size={14} className="text-purple-600" />
-                                <span className="text-xs font-bold text-purple-800 uppercase">Raciocínio / Comentário</span>
+                                <Bot size={14} className="text-purple-600 dark:text-purple-400" />
+                                <span className="text-xs font-bold text-purple-800 dark:text-purple-300 uppercase">Raciocínio / Comentário</span>
                               </div>
-                              <p className="text-sm text-purple-900 leading-relaxed italic">{q.ai_reasoning.thought}</p>
+                              <p className="text-sm text-purple-900 dark:text-purple-300 leading-relaxed italic">{q.ai_reasoning.thought}</p>
                             </div>
                           )}
                         </div>
@@ -583,21 +583,21 @@ export default function AdminReportsPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               {resolveVerdict === 'verified' ? (
-                <><Sparkles className="h-5 w-5 text-violet-600" /> Marcar como Verídico</>
+                <><Sparkles className="h-5 w-5 text-violet-600 dark:text-violet-400" /> Marcar como Verídico</>
               ) : (
-                <><XCircle className="h-5 w-5 text-slate-500" /> Marcar como Inverídico</>
+                <><XCircle className="h-5 w-5 text-slate-500 dark:text-slate-400" /> Marcar como Inverídico</>
               )}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2">
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
               {resolveVerdict === 'verified'
                 ? 'O aluno será notificado e ganha pontos por ter encontrado um bug real (o dobro, se for uma contestação vindicada). Explique o que foi corrigido.'
                 : 'O aluno será notificado que não confirmamos um bug nesta questão e poderá contestar 1x explicando melhor o problema. Explique o motivo.'}
             </p>
             <textarea
               rows={4}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200 resize-none"
+              className="w-full rounded-xl border border-slate-200 dark:border-border bg-slate-50 dark:bg-muted/40 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200 dark:focus:ring-border resize-none"
               placeholder={resolveVerdict === 'verified'
                 ? 'Ex: Notação decimal foi corrigida de 19.3 para 19,3. Obrigado pelo report!'
                 : 'Ex: Conferimos o gabarito oficial e a alternativa B está correta mesmo.'}
@@ -612,7 +612,7 @@ export default function AdminReportsPage() {
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => { setResolveDialogId(null); setResolveComment(''); setResolveVerdict(null); }}>Cancelar</Button>
             <Button
-              className={resolveVerdict === 'verified' ? 'bg-violet-600 hover:bg-violet-700 text-white' : 'bg-slate-700 hover:bg-slate-800 text-white'}
+              className={resolveVerdict === 'verified' ? 'bg-violet-600 hover:bg-violet-700 text-white' : 'bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-100 text-white'}
               onClick={() => void handleResolve()}
               disabled={!!processingId}
             >

@@ -327,7 +327,7 @@ export function PortalSidebar(props: PortalSidebarProps) {
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       className={cn(
-        'hidden md:block relative z-30 h-full shrink-0',
+        'hidden md:block relative z-40 h-full shrink-0',
         isCollapsed ? 'w-20' : 'w-64',
       )}
     >

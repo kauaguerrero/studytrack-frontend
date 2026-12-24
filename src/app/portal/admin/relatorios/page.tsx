@@ -73,10 +73,10 @@ function closedMonths(count = 12): { key: string; label: string }[] {
 }
 
 const STATUS_BADGE: Record<JobStatus, { label: string; className: string }> = {
-  pending: { label: 'Na fila', className: 'bg-amber-50 text-amber-700 border-amber-200' },
-  processing: { label: 'Gerando', className: 'bg-blue-50 text-blue-700 border-blue-200' },
-  completed: { label: 'Pronto', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  failed: { label: 'Falhou', className: 'bg-rose-50 text-rose-700 border-rose-200' },
+  pending: { label: 'Na fila', className: 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30' },
+  processing: { label: 'Gerando', className: 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30' },
+  completed: { label: 'Pronto', className: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30' },
+  failed: { label: 'Falhou', className: 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30' },
 };
 
 const POLL_INTERVAL_MS = 4000;
@@ -248,27 +248,27 @@ export default function AdminMonthlyReportsPage() {
   const selectedOrg = orgs.find((o) => o.id === orgId);
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-8 font-sans text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-slate-50 dark:bg-transparent p-4 md:p-8 font-sans text-slate-900 dark:text-slate-100 flex flex-col">
       <div className="max-w-4xl mx-auto w-full space-y-6 flex-1 flex flex-col">
 
         {/* Header */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm shrink-0">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white dark:bg-card p-5 rounded-2xl border border-slate-200 dark:border-border shadow-sm shrink-0">
           <div className="flex items-center gap-4">
             <Link href="/portal/admin">
               <Button
                 variant="outline"
                 size="icon"
-                className="shrink-0 h-10 w-10 rounded-xl border-slate-200 hover:bg-slate-50 hover:text-slate-900"
+                className="shrink-0 h-10 w-10 rounded-xl border-slate-200 dark:border-border hover:bg-slate-50 dark:hover:bg-muted/40 hover:text-slate-900 dark:hover:text-slate-100"
               >
                 <ArrowLeft size={20} />
               </Button>
             </Link>
             <div>
-              <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
+              <h1 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-3">
                 <FileText className="w-6 h-6 text-violet-500" />
                 Relatório Mensal
               </h1>
-              <p className="text-sm text-slate-500 mt-0.5">
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                 Inteligência Pedagógica por organização
               </p>
             </div>
@@ -279,7 +279,7 @@ export default function AdminMonthlyReportsPage() {
               <Skeleton className="h-10 w-full rounded-xl" />
             ) : (
               <Select value={orgId} onValueChange={setOrgId}>
-                <SelectTrigger className="w-full rounded-xl border-slate-200 bg-white">
+                <SelectTrigger className="w-full rounded-xl border-slate-200 dark:border-border bg-white dark:bg-card">
                   <SelectValue placeholder="Selecione a organização" />
                 </SelectTrigger>
                 <SelectContent>
@@ -296,11 +296,11 @@ export default function AdminMonthlyReportsPage() {
 
         {/* Conteúdo */}
         {!orgId ? (
-          <Card className="w-full bg-white rounded-2xl border border-slate-200 shadow-sm">
+          <Card className="w-full bg-white dark:bg-card rounded-2xl border border-slate-200 dark:border-border shadow-sm">
             <CardContent className="py-16 flex flex-col items-center text-center gap-3">
               <Building2 className="w-10 h-10 text-slate-300" />
-              <p className="text-slate-600 font-medium">Selecione uma organização</p>
-              <p className="text-sm text-slate-500 max-w-sm">
+              <p className="text-slate-600 dark:text-slate-300 font-medium">Selecione uma organização</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm">
                 O relatório cobre a produção de redações do mês: participação, desempenho
                 por banca, competências e temas trabalhados.
               </p>
@@ -309,7 +309,7 @@ export default function AdminMonthlyReportsPage() {
         ) : (
           <div className="space-y-3">
             {selectedOrg?.is_mock && (
-              <div className="flex items-start gap-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
+              <div className="flex items-start gap-2 text-sm text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl p-3">
                 <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
                 <span>
                   Esta é uma organização de demonstração — os números do relatório não
@@ -335,19 +335,19 @@ export default function AdminMonthlyReportsPage() {
                 return (
                   <Card
                     key={key}
-                    className="w-full bg-white rounded-2xl border border-slate-200 shadow-sm hover:border-slate-300 transition-colors"
+                    className="w-full bg-white dark:bg-card rounded-2xl border border-slate-200 dark:border-border shadow-sm hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
                   >
                     <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-semibold text-slate-900 capitalize">{label}</span>
+                          <span className="font-semibold text-slate-900 dark:text-slate-100 capitalize">{label}</span>
                           {badge && (
                             <Badge variant="outline" className={`${badge.className} text-xs`}>
                               {badge.label}
                             </Badge>
                           )}
                         </div>
-                        <p className="text-sm text-slate-500 mt-0.5">
+                        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                           {status === 'completed' && job.essays_count !== null
                             ? `${job.essays_count} redação(ões) · ${job.students_count} aluno(s)`
                             : status === 'failed'
@@ -374,7 +374,7 @@ export default function AdminMonthlyReportsPage() {
                           onClick={() => handleGenerate(key)}
                           className={
                             status === 'completed'
-                              ? 'rounded-xl border-slate-200'
+                              ? 'rounded-xl border-slate-200 dark:border-border'
                               : 'rounded-xl bg-violet-600 hover:bg-violet-700 text-white'
                           }
                         >
