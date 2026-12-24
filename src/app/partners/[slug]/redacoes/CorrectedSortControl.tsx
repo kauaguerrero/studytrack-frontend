@@ -7,6 +7,7 @@
 // conferidos contra o PostgREST; `student` ordena o registro pai por coluna de
 // tabela embutida (`order=student(full_name)`), o que exige o embed no select.
 
+import { adaptiveBrandText } from '@/lib/brand-color';
 import { useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -92,7 +93,7 @@ export function CorrectedSortControl({
                 ? 'bg-white shadow-sm dark:bg-slate-900'
                 : 'text-slate-500 hover:text-slate-700 dark:text-white/50 dark:hover:text-white/80',
             )}
-            style={active ? { color: hex || 'var(--brand-primary)' } : undefined}
+            style={active ? { color: adaptiveBrandText(hex, 'var(--brand-primary)') } : undefined}
           >
             {dir === 'desc' ? 'Mais recentes' : 'Mais antigas'}
           </button>
@@ -114,7 +115,7 @@ export function CorrectedSortControl({
                 ? 'bg-white shadow-sm dark:bg-slate-900'
                 : 'text-slate-500 hover:text-slate-700 dark:text-white/50 dark:hover:text-white/80',
             )}
-            style={custom || open ? { color: hex || 'var(--brand-primary)' } : undefined}
+            style={custom || open ? { color: adaptiveBrandText(hex, 'var(--brand-primary)') } : undefined}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
             {custom ? correctedSortLabel(value) : 'Personalizado'}
@@ -127,7 +128,7 @@ export function CorrectedSortControl({
               onChange(draft);
               close();
             }}
-            className="w-full rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-110"
+            className="w-full rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-sm font-bold text-[var(--on-brand-primary,#fff)] transition hover:brightness-110"
           >
             Aplicar
           </button>
@@ -149,7 +150,7 @@ export function CorrectedSortControl({
                     className={cn(
                       'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-medium transition',
                       active
-                        ? 'bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]'
+                        ? 'bg-[var(--brand-primary)]/10 text-[var(--brand-ink)]'
                         : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
                     )}
                   >
@@ -193,7 +194,7 @@ export function CorrectedSortControl({
                     className={cn(
                       'rounded-lg border px-2.5 py-2 text-xs font-semibold transition',
                       active
-                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]'
+                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-ink)]'
                         : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:text-slate-300',
                     )}
                   >

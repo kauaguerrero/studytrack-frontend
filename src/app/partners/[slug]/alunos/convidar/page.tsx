@@ -300,7 +300,7 @@ export default function ConvidarAlunosPage() {
                 <p className="break-words text-sm font-medium text-slate-700 dark:text-slate-200">{file.name}</p>
               ) : (
                 <p className="text-sm text-slate-400">
-                  Arraste a planilha aqui ou <span className="underline" style={{ color: 'var(--brand-primary)' }}>clique para selecionar</span>
+                  Arraste a planilha aqui ou <span className="underline" style={{ color: 'var(--brand-ink)' }}>clique para selecionar</span>
                 </p>
               )}
               <p className="text-xs text-slate-400 mt-1">{checking ? 'Conferindo a planilha...' : 'Excel (.xlsx ou .xls) ou CSV. Nada é gravado antes de você clicar em Importar.'}</p>

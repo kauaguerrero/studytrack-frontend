@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useOrg } from '@/contexts/OrgContext';
-import { readableBrandText } from '@/lib/brand-color';
+import { adaptiveBrandText, readableBrandText } from '@/lib/brand-color';
 import { RevealGroup, RevealItem, ElevatedCard, SectionTitle } from '@/components/partners/founder-ui';
 import { ModuleGuard } from '@/components/partners/ModuleGuard';
 import { Radio, Calendar, TrendingUp, ArrowLeft } from 'lucide-react';

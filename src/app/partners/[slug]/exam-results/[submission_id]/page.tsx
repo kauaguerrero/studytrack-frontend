@@ -125,7 +125,7 @@ export default function ExamResultPage() {
           <button
             type="button"
             onClick={() => router.back()}
-            className="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-xs font-bold text-[var(--brand-primary)] hover:underline"
+            className="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-xs font-bold text-[var(--brand-ink)] hover:underline"
           >
             Voltar
           </button>
@@ -155,7 +155,7 @@ export default function ExamResultPage() {
             <ChevronLeft className="h-4 w-4" />
           </button>
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--brand-primary)]">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--brand-ink)]">
               Resultado da Prova Impressa
             </p>
             <h1 className="break-words text-lg font-extrabold text-slate-900 dark:text-white sm:text-xl">
@@ -236,7 +236,7 @@ export default function ExamResultPage() {
               className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900 sm:p-5"
             >
               <div className="mb-3 flex items-center gap-2">
-                <BarChart2 className="h-4 w-4 text-[var(--brand-primary)]" />
+                <BarChart2 className="h-4 w-4 text-[var(--brand-ink)]" />
                 <p className="text-sm font-bold text-slate-900 dark:text-white">Desempenho por Matéria</p>
               </div>
               <div className="space-y-2.5">

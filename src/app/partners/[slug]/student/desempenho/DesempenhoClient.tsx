@@ -43,7 +43,7 @@ import { RevealGroup, RevealItem } from '@/components/partners/founder-ui';
 import { StudyTimeKpi } from '@/components/timer/StudyTimeKpi';
 import { StreakFlame } from '@/components/partners/gamification/StreakFlame';
 import { getStreakStage } from '@/components/partners/gamification/streakEvolution';
-import { readableBrandText } from '@/lib/brand-color';
+import { adaptiveBrandText, readableBrandText } from '@/lib/brand-color';
 import { Tooltip as InfoTooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -490,12 +490,13 @@ function KPI({
   accent: string;
   className?: string;
 }) {
-  const iconColor = readableBrandText(accent, accent, 42);
+  const iconColor = readableBrandText(accent, accent, 42); // ícone em quadradinho claro
+  const labelColor = adaptiveBrandText(accent, accent, 42);
   return (
     <MetricShell accent={accent} tinted className={cn('flex h-full flex-col justify-between gap-4', className)}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-[12px] font-bold" style={{ color: iconColor }}>{label}</p>
+          <p className="text-[12px] font-bold" style={{ color: labelColor }}>{label}</p>
           <div className="font-display mt-2 text-[30px] font-black leading-none text-slate-950 dark:text-white">{value}</div>
         </div>
         <div
@@ -894,7 +895,7 @@ export default function DesempenhoClient({ slug, initialState }: DesempenhoClien
               )}
               {summary?.month_label && (
                 <span className="partner-elevated-card inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500 dark:bg-slate-900 dark:text-slate-300">
-                  <CalendarDays className="h-3.5 w-3.5" style={{ color: readableBrandText(org.brand_primary, 'var(--brand-primary)') }} />
+                  <CalendarDays className="h-3.5 w-3.5" style={{ color: adaptiveBrandText(org.brand_primary, 'var(--brand-primary)') }} />
                   {summary.month_label}
                 </span>
               )}

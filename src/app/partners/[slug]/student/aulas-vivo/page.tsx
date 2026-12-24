@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useOrg } from '@/contexts/OrgContext';
-import { readableBrandText } from '@/lib/brand-color';
+import { adaptiveBrandText, readableBrandText } from '@/lib/brand-color';
 import {
   ElevatedCard, SectionTitle, BrandButton, BrandHero, HERO_ACCENT_COLOR,
 } from '@/components/partners/founder-ui';
@@ -316,7 +316,7 @@ function StudentAulasVivoContent() {
               title="Últimas aulas ao vivo"
               hex={org.brand_primary}
               action={
-                <Link href={`/partners/${slug}/student/aulas-vivo/historico`} className="text-[12px] font-bold" style={{ color: readableBrandText(org.brand_primary, 'var(--brand-primary)') }}>
+                <Link href={`/partners/${slug}/student/aulas-vivo/historico`} className="text-[12px] font-bold" style={{ color: adaptiveBrandText(org.brand_primary, 'var(--brand-primary)') }}>
                   Ver todas
                 </Link>
               }

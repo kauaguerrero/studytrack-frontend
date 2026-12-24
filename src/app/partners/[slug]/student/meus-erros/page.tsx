@@ -9,6 +9,7 @@
  * não foram acertadas, com atalho para refazer no banco de questões.
  */
 
+import { readableTone } from '@/lib/brand-color';
 import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -416,7 +417,7 @@ function MeusErros() {
                     <div className="mt-4" title="A temperatura sobe a cada erro recente e baixa quando você acerta o tema de novo. Erros antigos pesam menos.">
                       <div className="flex items-center justify-between text-[11px] font-semibold">
                         <span className="text-slate-500 dark:text-slate-400">Temperatura</span>
-                        <span style={{ color: lv.color }}>≈ {recent} {recent === 1 ? 'erro recente pesando' : 'erros recentes pesando'}</span>
+                        <span style={{ color: readableTone(lv.color) }}>≈ {recent} {recent === 1 ? 'erro recente pesando' : 'erros recentes pesando'}</span>
                       </div>
                       <div className="relative mt-1.5 h-2 rounded-full" role="img" aria-label={`Temperatura: ${lv.label}`}
                         style={{ background: 'linear-gradient(90deg, #38bdf8 0%, #38bdf8 20%, #f59e0b 50%, #ef4444 80%, #ef4444 100%)', opacity: 0.9 }}>

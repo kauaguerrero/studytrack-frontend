@@ -565,7 +565,7 @@ export default function PrintedExamResultsPage() {
           </button>
           <div className="min-w-0 flex-1">
             <div className="mb-2 flex flex-wrap items-center gap-2">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--brand-primary)]">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--brand-ink)]">
                 Resultados do Simulado
               </p>
               <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-bold text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">
@@ -657,7 +657,7 @@ export default function PrintedExamResultsPage() {
         {generatingClassReport && (
           <div className="mb-6 max-w-2xl rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
             <div className="flex items-center gap-3">
-              <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[var(--brand-primary)]" />
+              <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[var(--brand-ink)]" />
               <p className="text-sm font-bold text-slate-900 dark:text-white">
                 Montando o relatório geral da turma...{' '}
                 <span className="font-semibold tabular-nums text-slate-500 dark:text-slate-400">
@@ -729,7 +729,7 @@ export default function PrintedExamResultsPage() {
             ) : (
               <div>
                 <div className="flex items-center gap-3">
-                  <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[var(--brand-primary)]" />
+                  <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[var(--brand-ink)]" />
                   <div className="min-w-0">
                     <p className="text-base font-black tabular-nums text-slate-900 dark:text-white">
                       {individualJob.totalItems > 0
@@ -822,7 +822,7 @@ export default function PrintedExamResultsPage() {
               </div>
             ) : (
               <div className="flex items-center gap-3">
-                <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[var(--brand-primary)]" />
+                <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[var(--brand-ink)]" />
                 <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                   {retryJob.totalItems > 0
                     ? estimateRemainingLabel(retryJob.totalItems, retryJob.completedItems, retryJob.createdAt)
@@ -835,7 +835,7 @@ export default function PrintedExamResultsPage() {
 
         {loading ? (
           <div className="flex items-center justify-center py-20">
-            <Loader2 className="h-8 w-8 animate-spin text-[var(--brand-primary)]" />
+            <Loader2 className="h-8 w-8 animate-spin text-[var(--brand-ink)]" />
           </div>
         ) : error ? (
           <div className="max-w-lg rounded-2xl border border-red-200 bg-red-50 p-5 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
@@ -904,7 +904,7 @@ export default function PrintedExamResultsPage() {
                     <p className="truncate text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                       {label}
                     </p>
-                    <Icon className="h-4 w-4 text-[var(--brand-primary)]" />
+                    <Icon className="h-4 w-4 text-[var(--brand-ink)]" />
                   </div>
                   <p className="text-2xl font-black tabular-nums text-slate-900 dark:text-white">
                     <CountUp value={value} suffix={suffix} decimals={decimals} />

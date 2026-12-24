@@ -387,7 +387,7 @@ function StudentAvatar({
 
   return (
     <div
-      className="flex shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+      className="flex shrink-0 items-center justify-center rounded-full text-xs font-bold text-[var(--on-brand-primary,#fff)]"
       style={{
         width: size,
         height: size,
@@ -762,7 +762,7 @@ function EssayQueueCard({
                 type="button"
                 disabled={archiving || mode === 'pending'}
                 onClick={() => onArchive(item)}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl bg-slate-100 px-2.5 py-2 text-xs font-bold text-slate-500 transition hover:bg-slate-200 dark:bg-white/5 dark:text-white/50 dark:hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none"
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl bg-slate-100 px-2.5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-200 dark:bg-white/5 dark:text-white/60 dark:hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none"
                 title={mode === 'pending' ? 'Somente redações corrigidas podem ser arquivadas' : 'Arquivar redação'}
               >
                 <Archive className="h-3.5 w-3.5" />
@@ -1433,7 +1433,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                   {myStatsLoading ? (
                     <div className="h-5 w-8 animate-pulse rounded bg-slate-200 dark:bg-white/10" />
                   ) : (
-                    <p className="text-lg font-extrabold leading-none" style={{ color: 'var(--brand-primary)' }}>{value}</p>
+                    <p className="text-lg font-extrabold leading-none" style={{ color: 'var(--brand-ink)' }}>{value}</p>
                   )}
                   <p className="text-[9px] text-slate-400 dark:text-slate-500 mt-0.5">correções</p>
                 </div>
@@ -1721,7 +1721,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                   title="Gestão de Coletâneas de Redação"
                   subtitle="Crie e gerencie temas com materiais de apoio"
                   badge={
-                    <span className="rounded-full bg-[var(--brand-primary)]/10 px-2 py-0.5 text-[10px] font-bold text-[var(--brand-primary)]">
+                    <span className="rounded-full bg-[var(--brand-primary)]/10 px-2 py-0.5 text-[10px] font-bold text-[var(--brand-ink)]">
                       {prompts.filter((p) => p.is_active).length} ativas
                     </span>
                   }
@@ -1791,7 +1791,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                                 });
                                 setImageUploadMode(new Map());
                               }}
-                              className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] transition-colors"
+                              className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:border-[var(--brand-primary)] hover:text-[var(--brand-ink)] transition-colors"
                             >
                               Editar
                             </button>
@@ -1814,7 +1814,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
 
                   {promptForm !== null ? (
                     <div className="rounded-xl border border-[var(--brand-primary)]/20 bg-[var(--brand-primary)]/5 p-4 space-y-3">
-                      <p className="text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--brand-primary)' }}>
+                      <p className="text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--brand-ink)' }}>
                         {editingPromptId ? 'Editar coletânea' : 'Nova coletânea'}
                       </p>
                       <input
@@ -1837,7 +1837,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                               className={cn(
                                 'flex-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition',
                                 promptForm.essay_type === key
-                                  ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]'
+                                  ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-ink)]'
                                   : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:border-[var(--brand-primary)]',
                               )}
                             >
@@ -1952,7 +1952,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                                     className={cn(
                                       'flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-semibold transition',
                                       imgMode === 'url'
-                                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]'
+                                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-ink)]'
                                         : 'border-slate-200 dark:border-slate-700 text-slate-500 hover:border-slate-400',
                                     )}
                                   >
@@ -1964,7 +1964,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                                     className={cn(
                                       'flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-semibold transition',
                                       imgMode === 'upload'
-                                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]'
+                                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-ink)]'
                                         : 'border-slate-200 dark:border-slate-700 text-slate-500 hover:border-slate-400',
                                     )}
                                   >
@@ -1992,7 +1992,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                                       : 'border-slate-300 dark:border-slate-700 hover:border-[var(--brand-primary)]/50 hover:bg-slate-50 dark:hover:bg-slate-800/50',
                                   )}>
                                     {uploadingIndex === i ? (
-                                      <span className="text-[11px] text-[var(--brand-primary)] animate-pulse">Enviando...</span>
+                                      <span className="text-[11px] text-[var(--brand-ink)] animate-pulse">Enviando...</span>
                                     ) : (
                                       <>
                                         <Upload className="h-4 w-4 text-slate-400" />
@@ -2066,7 +2066,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                               key={type}
                               type="button"
                               onClick={() => addSupportItem(type)}
-                              className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 px-2.5 py-1 text-[11px] font-semibold text-slate-500 hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] transition-colors"
+                              className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 px-2.5 py-1 text-[11px] font-semibold text-slate-500 hover:border-[var(--brand-primary)] hover:text-[var(--brand-ink)] transition-colors"
                             >
                               + {type === 'text' ? 'Texto' : type === 'image' ? 'Imagem' : 'Link'}
                             </button>
@@ -2097,7 +2097,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                     <button
                       type="button"
                       onClick={() => { setPromptForm({ title: '', description: '', support_items: [], essay_type: 'enem', starts_at: '', ends_at: '' }); setImageUploadMode(new Map()); }}
-                      className="w-full rounded-xl border border-dashed border-slate-300 dark:border-slate-600 py-2.5 text-sm font-semibold text-slate-500 hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] transition-colors"
+                      className="w-full rounded-xl border border-dashed border-slate-300 dark:border-slate-600 py-2.5 text-sm font-semibold text-slate-500 hover:border-[var(--brand-primary)] hover:text-[var(--brand-ink)] transition-colors"
                     >
                       + Nova coletânea
                     </button>
@@ -2159,7 +2159,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                                 </Link>
                                 <Link
                                   href={`/partners/${slug}/alunos/${row.student_id}`}
-                                  className="text-sm font-medium text-slate-900 underline-offset-2 transition hover:text-[var(--brand-primary)] hover:underline dark:text-slate-100"
+                                  className="text-sm font-medium text-slate-900 underline-offset-2 transition hover:text-[var(--brand-ink)] hover:underline dark:text-slate-100"
                                   title="Abrir perfil do aluno"
                                 >
                                   {row.full_name || 'Aluno'}
@@ -2231,7 +2231,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                                   </Link>
                                   <Link
                                     href={`/partners/${slug}/alunos/${row.student_id}`}
-                                    className="font-medium underline-offset-2 transition hover:text-[var(--brand-primary)] hover:underline"
+                                    className="font-medium underline-offset-2 transition hover:text-[var(--brand-ink)] hover:underline"
                                     title="Abrir perfil do aluno"
                                   >
                                     {row.full_name || 'Aluno'}
@@ -2442,7 +2442,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
               Buscar redações
             </span>
             <div className="flex items-center gap-2">
-              <Search className="h-4 w-4 shrink-0 text-[var(--brand-primary)]" />
+              <Search className="h-4 w-4 shrink-0 text-[var(--brand-ink)]" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}

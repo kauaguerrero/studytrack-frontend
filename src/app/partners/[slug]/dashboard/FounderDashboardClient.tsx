@@ -10,7 +10,7 @@ import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import { Badge } from '@/components/ui/badge';
 import { Typewriter } from '@/components/ui/typewriter';
-import { readableBrandText, onBrandText } from '@/lib/brand-color';
+import { adaptiveBrandText, readableBrandText, onBrandText } from '@/lib/brand-color';
 import { normalizeOrgTypewriterTagline } from '@/lib/org-typewriter-tagline';
 import { normalizeOrgApprovedPhotos, type OrgApprovedPhoto } from '@/lib/org-approved-photos';
 import {
@@ -826,7 +826,7 @@ export default function FounderDashboardClient({
                               {pontoForte && pontoFraco !== pontoForte ? (
                                 <>
                                   <p className="line-clamp-2 text-[13px] font-black leading-tight text-green-700 dark:text-green-300">{pontoForte.subject}</p>
-                                  <p className="mt-0.5 text-[10.5px] text-green-500 dark:text-green-400/80">{pontoForte.accuracy_pct}% de acertos · {pontoForte.total} questões</p>
+                                  <p className="mt-0.5 text-[10.5px] text-green-700 dark:text-green-400/80">{pontoForte.accuracy_pct}% de acertos · {pontoForte.total} questões</p>
                                 </>
                               ) : (
                                 <p className="mt-1 text-[10.5px] text-green-400 dark:text-green-500/60">Sem dados suficientes</p>
@@ -924,7 +924,7 @@ export default function FounderDashboardClient({
                                     <span className="hidden sm:inline">{student.full_name || '—'}</span>
                                   </span>
                                   <div className="ml-2 flex shrink-0 items-center gap-2">
-                                    <span className="text-[12px] font-black tabular-nums" style={{ color: readableBrandText(org.brand_primary, 'var(--brand-primary)') }}>
+                                    <span className="text-[12px] font-black tabular-nums" style={{ color: adaptiveBrandText(org.brand_primary, 'var(--brand-primary)') }}>
                                       {getQuestionsByWindow(student)} <span className="font-semibold opacity-70">questões</span>
                                     </span>
                                     <span className="hidden text-[11px] font-bold tabular-nums text-slate-400 dark:text-white/35 sm:inline">
@@ -960,7 +960,7 @@ export default function FounderDashboardClient({
                       <Link
                         href={`/partners/${org.slug}/alunos`}
                         className="flex shrink-0 items-center gap-1 text-[11.5px] font-bold transition-opacity hover:opacity-70"
-                        style={{ color: readableBrandText(org.brand_primary, 'var(--brand-primary)') }}
+                        style={{ color: adaptiveBrandText(org.brand_primary, 'var(--brand-primary)') }}
                       >
                         Ver tabela completa <ArrowUpRight className="h-3 w-3" />
                       </Link>
@@ -978,7 +978,7 @@ export default function FounderDashboardClient({
                       <Link
                         href={`/partners/${org.slug}/alunos/convidar`}
                         className="font-bold underline"
-                        style={{ color: readableBrandText(org.brand_primary, 'var(--brand-primary)') }}
+                        style={{ color: adaptiveBrandText(org.brand_primary, 'var(--brand-primary)') }}
                       >
                         Importar alunos
                       </Link>
@@ -1028,8 +1028,8 @@ export default function FounderDashboardClient({
                               <td className="py-3 text-center text-[13px] font-bold tabular-nums">
                                 {s.accuracy_pct != null ? (
                                   <span
-                                    className={s.accuracy_pct < 60 ? 'text-rose-400' : ''}
-                                    style={s.accuracy_pct >= 60 ? { color: readableBrandText(org.brand_primary, 'var(--brand-primary)') } : undefined}
+                                    className={s.accuracy_pct < 60 ? 'text-rose-600 dark:text-rose-400' : ''}
+                                    style={s.accuracy_pct >= 60 ? { color: adaptiveBrandText(org.brand_primary, 'var(--brand-primary)') } : undefined}
                                   >
                                     {s.accuracy_pct}%
                                   </span>
@@ -1086,7 +1086,7 @@ export default function FounderDashboardClient({
                       className="mt-3 flex items-center gap-2 rounded-xl px-3 py-2"
                       style={{ background: 'color-mix(in srgb, var(--brand-secondary) 8%, transparent)' }}
                     >
-                      <Users className="h-3.5 w-3.5" style={{ color: readableBrandText(org.brand_secondary, 'var(--brand-secondary)') }} />
+                      <Users className="h-3.5 w-3.5" style={{ color: adaptiveBrandText(org.brand_secondary, 'var(--brand-secondary)') }} />
                       <span className="text-[11px] font-semibold text-slate-600 dark:text-white/60">Associados</span>
                       <span className="ml-auto text-[13px] font-black tabular-nums text-slate-900 dark:text-white">
                         {loading ? '—' : (associatesCount ?? 0)}

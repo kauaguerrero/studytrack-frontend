@@ -355,7 +355,7 @@ export default function CorrigirGabaritoPage() {
             <ChevronLeft className="h-4 w-4" />
           </button>
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--brand-primary)]">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--brand-ink)]">
               Correção por Câmera
             </p>
             <h1 className="text-lg font-extrabold text-slate-900 dark:text-white sm:text-xl">

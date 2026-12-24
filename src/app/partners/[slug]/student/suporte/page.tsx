@@ -9,7 +9,7 @@ import { ModuleGuard } from '@/components/partners/ModuleGuard';
 import { useOrg } from '@/contexts/OrgContext';
 import { useReportNotification } from '@/contexts/ReportNotificationContext';
 import { Badge } from '@/components/ui/badge';
-import { readableBrandText, onBrandText } from '@/lib/brand-color';
+import { adaptiveBrandText, readableBrandText, onBrandText } from '@/lib/brand-color';
 import {
   RevealGroup, RevealItem, ElevatedCard, BrandHero, HERO_ACCENT_COLOR,
 } from '@/components/partners/founder-ui';
@@ -215,7 +215,7 @@ export default function StudentSuportePage() {
             {/* FAQ */}
             <RevealItem className="space-y-3">
               <h2 className="font-display flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-slate-50">
-                <LifeBuoy className="h-6 w-6" style={{ color: readableBrandText(org.brand_primary, 'var(--brand-primary)') }} />
+                <LifeBuoy className="h-6 w-6" style={{ color: adaptiveBrandText(org.brand_primary, 'var(--brand-primary)') }} />
                 Dúvidas Frequentes
               </h2>
 

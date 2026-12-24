@@ -32,7 +32,7 @@ import { getProgressTierMeta } from '@/components/partners/gamification/titleSys
 import { StreakFlame } from '@/components/partners/gamification/StreakFlame';
 import { getStreakStage } from '@/components/partners/gamification/streakEvolution';
 import { useOrg } from '@/contexts/OrgContext';
-import { readableBrandText, readableBrandTextOnDark, onBrandText, resolveAccentColor } from '@/lib/brand-color';
+import { readableTone, readableBrandText, readableBrandTextOnDark, onBrandText, resolveAccentColor } from '@/lib/brand-color';
 import { RevealGroup, RevealItem, ElevatedCard, SectionTitle, BrandHero, HERO_ACCENT_COLOR, MiniBar } from '@/components/partners/founder-ui';
 import type {
   MonthlyHistoryEntry,
@@ -883,7 +883,7 @@ function RivalRow({
           {getRankingDisplayName(entry, { isSelf: highlight, withYouSuffix: highlight })}
         </p>
         {note && (
-          <p className="flex items-center gap-1 text-[11px] font-bold" style={{ color: noteColor }}>
+          <p className="flex items-center gap-1 text-[11px] font-bold" style={{ color: noteColor ? readableTone(noteColor) : undefined }}>
             {arrow === 'up' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />} {note}
           </p>
         )}

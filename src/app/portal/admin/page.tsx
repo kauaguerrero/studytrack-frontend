@@ -428,7 +428,7 @@ export default function SuperAdminDashboard() {
   });
   const [createUserShowPassword, setCreateUserShowPassword] = useState(false);
   const [creatingUser, setCreatingUser] = useState(false);
-  const [orgPeriod, setOrgPeriod]         = useState<OrgPeriod>('all');
+  const [orgPeriod, setOrgPeriod]         = useState<OrgPeriod>('month');
   const [activeOrgsOpen, setActiveOrgsOpen]     = useState(true);
   const [inactiveOrgsOpen, setInactiveOrgsOpen] = useState(true);
   const [loadingMetrics, setLoadingMetrics] = useState(false);

@@ -91,21 +91,19 @@ export function metricValue(region: { total_leads: number; taxa_conversao: numbe
   }
 }
 
-export function choroplethColor(value: number, max: number, metric: MetricLayer): string {
-  if (max === 0) return '#e2e8f0';
+export function choroplethColor(value: number, max: number, metric: MetricLayer, dark = false): string {
+  // No escuro a escala parte de um cinza-azulado escuro (não do branco), senão
+  // o mapa vira um bloco claro em cima da página escura.
+  if (max === 0) return dark ? '#1e2433' : '#e2e8f0';
   const t = Math.min(value / max, 1);
-  if (t === 0) return '#f1f5f9';
+  if (t === 0) return dark ? '#1a2030' : '#f1f5f9';
+
+  const mix = (from: [number, number, number], to: [number, number, number]) =>
+    `rgb(${from.map((c, i) => Math.round(c - t * (c - to[i]))).join(',')})`;
 
   // esfriando = orange/amber scale (warning); others = violet scale
   if (metric === 'esfriando') {
-    const r = Math.round(255 - t * (255 - 245));
-    const g = Math.round(237 - t * (237 - 124));
-    const b = Math.round(213 - t * (213 - 26));
-    return `rgb(${r},${g},${b})`;
+    return dark ? mix([58, 40, 30], [245, 124, 26]) : mix([255, 237, 213], [245, 124, 26]);
   }
-
-  const r = Math.round(237 - t * (237 - 79));
-  const g = Math.round(233 - t * (233 - 70));
-  const b = Math.round(254 - t * (254 - 229));
-  return `rgb(${r},${g},${b})`;
+  return dark ? mix([40, 38, 74], [129, 120, 255]) : mix([237, 233, 254], [79, 70, 229]);
 }

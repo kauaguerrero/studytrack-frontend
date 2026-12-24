@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import { useOrg } from '@/contexts/OrgContext';
-import { readableBrandText, onBrandText } from '@/lib/brand-color';
+import { adaptiveBrandText, readableBrandText, onBrandText } from '@/lib/brand-color';
 import {
   RevealGroup, RevealItem, ElevatedCard, BrandButton,
 } from '@/components/partners/founder-ui';
@@ -143,7 +143,7 @@ function BuilderSidebar({
 
 export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, modality, simuladoFormat, onCreatedPrinted }: Props) {
   const { org } = useOrg();
-  const brandText = readableBrandText(org.brand_primary, 'var(--brand-primary)');
+  const brandText = readableBrandText(org.brand_primary, 'var(--brand-primary)'); // chip ativo tem fundo claro
   const onBrand = onBrandText(org.brand_primary);
   const printedMode = modality === 'printed';
   const [method, setMethod] = useState<Method>('bank');

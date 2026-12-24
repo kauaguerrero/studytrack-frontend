@@ -253,9 +253,12 @@ export default function StudentProfilePage() {
           fetch(`${api}/api/partners/${org.slug}/essays?status=all&page=1&limit=500`, {
             headers: { Authorization: `Bearer ${session.access_token}` },
           }),
-          fetch(`${api}/api/partners/${org.slug}/plans?include_inactive=false`, {
-            headers: { Authorization: `Bearer ${session.access_token}` },
-          }),
+          // /plans é só do gestor (403 para associado): para os outros, nem pede.
+          canManageStudents
+            ? fetch(`${api}/api/partners/${org.slug}/plans?include_inactive=false`, {
+              headers: { Authorization: `Bearer ${session.access_token}` },
+            })
+            : Promise.resolve(null),
         ]);
 
         if (resProfile.ok) {
@@ -312,7 +315,7 @@ export default function StudentProfilePage() {
           });
         }
 
-        if (resPlans.ok) {
+        if (resPlans?.ok) {
           const plansPayload = await resPlans.json().catch(() => null);
           const planItems = Array.isArray(plansPayload?.items) ? plansPayload.items : [];
           setPlans(planItems.filter((plan: OrgPlanOption) => isPlanActive(plan.is_active)));
@@ -323,7 +326,7 @@ export default function StudentProfilePage() {
         setLoading(false);
       }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [org.slug, studentId]);
+  }, [org.slug, studentId, canManageStudents]);
 
   useEffect(() => {
     fetchProfile(rangedays);
@@ -460,7 +463,7 @@ export default function StudentProfilePage() {
           />
           <div className="relative z-10 mb-3 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold"
             style={{
-              color: 'var(--brand-primary)',
+              color: 'var(--brand-ink)',
               borderColor: 'color-mix(in srgb, var(--brand-primary) 28%, transparent)',
               background: 'color-mix(in srgb, var(--brand-primary) 12%, rgba(255,255,255,0.72))',
             }}
@@ -543,14 +546,14 @@ export default function StudentProfilePage() {
                 value: metrics?.questions_month ?? '—',
                 sub: `${metrics?.questions_total ?? 0} no total`,
                 icon: BookOpen,
-                color: 'var(--brand-primary)',
+                color: 'var(--brand-ink)',
               },
               {
                 label: 'Questões esta semana',
                 value: metrics?.questions_week ?? '—',
                 sub: `${metrics?.questions_today ?? 0} hoje`,
                 icon: Zap,
-                color: 'var(--brand-primary)',
+                color: 'var(--brand-ink)',
               },
               {
                 label: 'Simulados',
@@ -623,7 +626,7 @@ export default function StudentProfilePage() {
                   : '—',
                 sub: 'sobre 1000 pts',
                 icon: Award,
-                color: 'var(--brand-primary)',
+                color: 'var(--brand-ink)',
               },
               {
                 label: 'Sequência atual',

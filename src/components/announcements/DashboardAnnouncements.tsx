@@ -103,7 +103,7 @@ export function DashboardAnnouncements({ onVisibleChange }: { onVisibleChange?: 
                 <button type="button" onClick={() => setOpen(true)}
                   className="flex w-full items-start gap-3 rounded-xl border border-slate-200/80 p-3 text-left transition-colors hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5">
                   <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-                    style={{ background: 'color-mix(in srgb, var(--brand-primary) 14%, transparent)', color: 'var(--brand-primary)' }}>
+                    style={{ background: 'color-mix(in srgb, var(--brand-primary) 14%, transparent)', color: 'var(--brand-ink)' }}>
                     <Megaphone className="h-4 w-4" />
                   </span>
                   <span className="min-w-0 flex-1">

@@ -11,7 +11,7 @@ import type { OrgBranding } from '@/app/partners/[slug]/layout';
 import { UserRole } from '@/types/roles';
 import { normalizeOrgTypewriterTagline } from '@/lib/org-typewriter-tagline';
 import { normalizeOrgApprovedPhotos } from '@/lib/org-approved-photos';
-import { sidebarBrandBackground } from '@/lib/brand-color';
+import { readableBrandText, readableBrandTextOnDark, sidebarBrandBackground } from '@/lib/brand-color';
 import {
   SIDEBAR_COOKIE_NAME,
   parseSidebarCollapsedCookie,
@@ -110,6 +110,10 @@ async function PortalShell({
               --brand-secondary: ${brandSecondary};
               --brand-accent: ${brandAccent};
               --brand-sidebar: ${sidebarBrandBackground([brandPrimary, brandSecondary, brandAccent])};
+              --brand-ink: ${readableBrandText(brandPrimary, 'var(--brand-primary)')};
+            }
+            .dark {
+              --brand-ink: ${readableBrandTextOnDark(brandPrimary, 'var(--brand-primary)')};
             }
           `}</style>
           <PartnerLayout variant="student">

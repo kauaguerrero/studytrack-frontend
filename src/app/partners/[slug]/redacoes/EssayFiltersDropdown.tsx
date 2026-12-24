@@ -161,14 +161,14 @@ export function FilterDropdownButton({
           className={cn(
             'inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all',
             open || activeCount > 0
-              ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]'
+              ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-ink)]'
               : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[var(--brand-primary)]/40',
           )}
         >
           <SlidersHorizontal className="h-3.5 w-3.5" />
           {label}
           {activeCount > 0 && (
-            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brand-primary)] px-1 text-[10px] font-bold text-white">
+            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brand-primary)] px-1 text-[10px] font-bold text-[var(--on-brand-primary,#fff)]">
               {activeCount}
             </span>
           )}
@@ -289,7 +289,7 @@ function PeriodoFilterSection({
       <label className="mb-1.5 flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
         <span>Período</span>
         {periodoValueLabel && (
-          <span className="normal-case text-[var(--brand-primary)]">{periodoValueLabel}</span>
+          <span className="normal-case text-[var(--brand-ink)]">{periodoValueLabel}</span>
         )}
       </label>
 
@@ -308,7 +308,7 @@ function PeriodoFilterSection({
               className={cn(
                 'rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-all',
                 active
-                  ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]'
+                  ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-ink)]'
                   : 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-[var(--brand-primary)]/40',
               )}
             >
@@ -404,7 +404,7 @@ export function EssayTypeAndPeriodFilter({
             onDateFilterChange(draftDate);
             close();
           }}
-          className="w-full rounded-lg bg-[var(--brand-primary)] py-2 text-xs font-bold text-white transition-opacity hover:opacity-90"
+          className="w-full rounded-lg bg-[var(--brand-primary)] py-2 text-xs font-bold text-[var(--on-brand-primary,#fff)] transition-opacity hover:opacity-90"
         >
           Salvar Filtros
         </button>
@@ -552,7 +552,7 @@ export function CorrectedEssaysFilterDropdown({
             onScoreRangeChange(draftScore);
             close();
           }}
-          className="w-full rounded-lg bg-[var(--brand-primary)] py-2 text-xs font-bold text-white transition-opacity hover:opacity-90"
+          className="w-full rounded-lg bg-[var(--brand-primary)] py-2 text-xs font-bold text-[var(--on-brand-primary,#fff)] transition-opacity hover:opacity-90"
         >
           Salvar Filtros
         </button>
@@ -574,7 +574,7 @@ export function CorrectedEssaysFilterDropdown({
                   className={cn(
                     'flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-all',
                     active
-                      ? 'bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]'
+                      ? 'bg-[var(--brand-primary)]/10 text-[var(--brand-ink)]'
                       : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800',
                   )}
                 >

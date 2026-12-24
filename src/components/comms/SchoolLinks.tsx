@@ -155,7 +155,7 @@ function StudentMenuPreview({ orgName, links, draft }: { orgName?: string; links
           <p className="px-2 py-1.5 text-[12px] italic text-slate-400">Seus links aparecem aqui</p>
         ) : items.map((t) => (
           <p key={t} className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px] font-bold ${t === draft && !links.includes(draft) ? 'bg-[color-mix(in_srgb,var(--brand-primary)_10%,transparent)]' : 'text-slate-700 dark:text-white/80'}`}
-            style={t === draft && !links.includes(draft) ? { color: 'var(--brand-primary)' } : undefined}>
+            style={t === draft && !links.includes(draft) ? { color: 'var(--brand-ink)' } : undefined}>
             <Link2 className="h-4 w-4" /> <span className="truncate">{t}</span>
           </p>
         ))}

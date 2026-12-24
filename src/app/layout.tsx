@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
-import { Toaster } from "sonner";
+import { ThemedToaster } from "@/components/ThemedToaster";
 import { ThemeProvider } from "@/components/theme-provider";
 import { GlobalErrorHandler } from "@/components/GlobalErrorHandler";
 import { PerformancePatch } from "@/components/PerformancePatch";
@@ -101,7 +101,7 @@ export default function RootLayout({
           <PerformancePatch />
           <GlobalErrorHandler />
           {children}
-          <Toaster richColors position="top-center" />
+          <ThemedToaster />
         </ThemeProvider>
       </body>
     </html>

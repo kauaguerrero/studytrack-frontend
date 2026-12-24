@@ -453,7 +453,7 @@ function RollCallPreview({ onBrand }: { onBrand: string }) {
           {rows.map(([ini, name, present]) => (
             <li key={ini} className={cn('flex items-center gap-2 rounded-lg px-2 py-1.5', present ? 'bg-slate-50 dark:bg-white/5' : 'bg-rose-50 dark:bg-rose-500/10')}>
               <span className="flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-black"
-                style={{ background: 'color-mix(in srgb, var(--brand-primary) 15%, transparent)', color: 'var(--brand-primary)' }}>{ini}</span>
+                style={{ background: 'color-mix(in srgb, var(--brand-primary) 15%, transparent)', color: 'var(--brand-ink)' }}>{ini}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[11px] font-semibold text-slate-800 dark:text-white/90">{name}</span>
                 <span className={cn('block text-[9px] font-bold', present ? 'text-emerald-600' : 'text-rose-500')}>{present ? 'Presente' : 'Faltou'}</span>

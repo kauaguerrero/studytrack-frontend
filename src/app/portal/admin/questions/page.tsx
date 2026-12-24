@@ -1226,11 +1226,11 @@ export default function AdminQuestionApproval() {
   // --- RENDER HELPERS ---
   const getSeverityColor = (severity: AuditQuestionItem['severity']) => {
     switch (severity) {
-      case 'critical': return 'bg-rose-100 text-rose-700 border-rose-200';
-      case 'high': return 'bg-orange-100 text-orange-700 border-orange-200';
-      case 'medium': return 'bg-amber-100 text-amber-700 border-amber-200';
-      case 'low': return 'bg-blue-100 text-blue-700 border-blue-200';
-      default: return 'bg-slate-100 text-slate-700 border-slate-200';
+      case 'critical': return 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30';
+      case 'high': return 'bg-orange-100 dark:bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-500/30';
+      case 'medium': return 'bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30';
+      case 'low': return 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30';
+      default: return 'bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200 border-slate-200 dark:border-border';
     }
   };
 
@@ -1262,8 +1262,8 @@ export default function AdminQuestionApproval() {
       onClick={() => setToolPanel(current => (current === config.id ? null : config.id))}
       className={`relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
         toolPanel === config.id
-          ? 'bg-slate-900 text-white'
-          : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
+          ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+          : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-muted hover:text-slate-900 dark:hover:text-slate-100'
       }`}
     >
       {config.icon}
@@ -1275,23 +1275,23 @@ export default function AdminQuestionApproval() {
     </button>
   );
 
-  const selectTriggerClass = 'h-9 rounded-lg border-slate-200 bg-white text-sm shadow-none';
+  const selectTriggerClass = 'h-9 rounded-lg border-slate-200 dark:border-border bg-white dark:bg-card text-sm shadow-none';
 
   return (
-    <div className="flex h-full min-h-0 w-full overflow-hidden bg-slate-100 font-sans text-slate-900">
+    <div className="flex h-full min-h-0 w-full overflow-hidden bg-slate-100 dark:bg-background font-sans text-slate-900 dark:text-slate-100">
 
       {/* ================= COLUNA PRINCIPAL ================= */}
       <div className="flex min-w-0 flex-1 flex-col">
 
         {/* --- BARRA DE COMANDO (única faixa fixa) --- */}
-        <header className="z-30 flex h-12 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-2 md:px-3">
+        <header className="z-30 flex h-12 shrink-0 items-center gap-2 border-b border-slate-200 dark:border-border bg-white dark:bg-card px-2 md:px-3">
           <Link href="/portal/admin" title="Voltar ao portal admin">
-            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-slate-500 hover:text-slate-900">
+            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100">
               <ArrowLeft size={18} />
             </Button>
           </Link>
 
-          <div className="flex shrink-0 items-center rounded-lg bg-slate-100 p-0.5">
+          <div className="flex shrink-0 items-center rounded-lg bg-slate-100 dark:bg-muted p-0.5">
             {([
               { id: 'curation' as const, label: 'Curadoria' },
               { id: 'archived' as const, label: 'Arquivados' },
@@ -1302,7 +1302,7 @@ export default function AdminQuestionApproval() {
                 disabled={isEditing}
                 onClick={() => setMode(item.id)}
                 className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${
-                  mode === item.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
+                  mode === item.id ? 'bg-white dark:bg-card text-slate-900 dark:text-slate-100 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
                 {item.label}
@@ -1314,20 +1314,20 @@ export default function AdminQuestionApproval() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 text-slate-400 hover:text-slate-900"
+              className="h-8 w-8 text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
               title="Anterior (seta esquerda)"
               disabled={isEditing || currentIndex === 0}
               onClick={() => goToOffset(-1)}
             >
               <ChevronLeft size={16} />
             </Button>
-            <span className="min-w-[54px] text-center font-mono text-xs font-semibold tabular-nums text-slate-600">
+            <span className="min-w-[54px] text-center font-mono text-xs font-semibold tabular-nums text-slate-600 dark:text-slate-300">
               {queuePosition}
             </span>
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 text-slate-400 hover:text-slate-900"
+              className="h-8 w-8 text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
               title="Próxima (seta direita)"
               disabled={isEditing || currentIndex >= currentItems.length - 1}
               onClick={() => goToOffset(1)}
@@ -1343,7 +1343,7 @@ export default function AdminQuestionApproval() {
             <div className="flex shrink-0 items-center gap-2">
               <Button
                 variant="ghost"
-                className="h-8 rounded-lg px-3 text-sm text-slate-500 hover:text-slate-900"
+                className="h-8 rounded-lg px-3 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
                 onClick={cancelEditing}
                 disabled={!!processingId}
               >
@@ -1366,7 +1366,7 @@ export default function AdminQuestionApproval() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                className="h-8 w-8 text-slate-400 hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
                 title="Deletar questão (Delete)"
                 disabled={isBusy}
                 onClick={() => {
@@ -1381,7 +1381,7 @@ export default function AdminQuestionApproval() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 text-slate-400 hover:bg-slate-100 hover:text-slate-900"
+                className="h-8 w-8 text-slate-400 hover:bg-slate-100 dark:hover:bg-muted hover:text-slate-900 dark:hover:text-slate-100"
                 title="Arquivar (Ctrl/Cmd + A)"
                 disabled={isBusy}
                 onClick={() => void handleArchive(activeQuestion.id)}
@@ -1392,7 +1392,7 @@ export default function AdminQuestionApproval() {
               </Button>
               <Button
                 variant="outline"
-                className="h-8 rounded-lg border-slate-200 px-2.5 text-sm font-medium text-slate-700"
+                className="h-8 rounded-lg border-slate-200 dark:border-border px-2.5 text-sm font-medium text-slate-700 dark:text-slate-200"
                 title="Editar questão (E)"
                 disabled={!!processingId}
                 onClick={startEditing}
@@ -1401,7 +1401,7 @@ export default function AdminQuestionApproval() {
                 <span className="hidden md:inline">Editar</span>
               </Button>
               <Button
-                className="h-8 rounded-lg bg-slate-900 px-3 text-sm font-semibold text-white hover:bg-slate-800"
+                className="h-8 rounded-lg bg-slate-900 dark:bg-slate-100 px-3 text-sm font-semibold text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100"
                 title="Aprovar e publicar (Enter)"
                 disabled={isBusy}
                 onClick={() => {
@@ -1419,7 +1419,7 @@ export default function AdminQuestionApproval() {
             <div className="flex shrink-0 items-center gap-1.5">
               <Button
                 variant="outline"
-                className="h-8 rounded-lg border-slate-200 px-2.5 text-sm font-medium text-slate-700"
+                className="h-8 rounded-lg border-slate-200 dark:border-border px-2.5 text-sm font-medium text-slate-700 dark:text-slate-200"
                 title="Editar questão (E)"
                 disabled={!!processingId}
                 onClick={startEditing}
@@ -1428,7 +1428,7 @@ export default function AdminQuestionApproval() {
                 <span className="hidden md:inline">Editar</span>
               </Button>
               <Button
-                className="h-8 rounded-lg bg-slate-900 px-3 text-sm font-semibold text-white hover:bg-slate-800"
+                className="h-8 rounded-lg bg-slate-900 dark:bg-slate-100 px-3 text-sm font-semibold text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100"
                 title="Desarquivar e devolver à curadoria (Ctrl/Cmd + A)"
                 disabled={isBusy}
                 onClick={() => void handleUnarchive(activeQuestion.id)}
@@ -1443,7 +1443,7 @@ export default function AdminQuestionApproval() {
             <div className="flex shrink-0 items-center gap-1.5">
               <Button
                 variant="outline"
-                className="h-8 rounded-lg border-amber-200 px-2.5 text-sm font-medium text-amber-700 hover:bg-amber-50"
+                className="h-8 rounded-lg border-amber-200 dark:border-amber-500/30 px-2.5 text-sm font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-500/10"
                 disabled={!!auditProcessingId || activeQuestion.is_verified === false}
                 onClick={() => moveQuestionToCuration(activeQuestion.id)}
               >
@@ -1465,7 +1465,7 @@ export default function AdminQuestionApproval() {
           <div className="mx-auto w-full max-w-[1200px] px-3 py-2 md:px-5 md:py-2.5">
 
             {isListLoading ? (
-              <div className="space-y-5 rounded-3xl border border-slate-200 bg-white p-6">
+              <div className="space-y-5 rounded-3xl border border-slate-200 dark:border-border bg-white dark:bg-card p-6">
                 <Skeleton className="h-5 w-1/3" />
                 <Skeleton className="h-24 w-full" />
                 <div className="space-y-3">
@@ -1475,16 +1475,16 @@ export default function AdminQuestionApproval() {
                 </div>
               </div>
             ) : !activeQuestion ? (
-              <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-slate-300 bg-white py-20">
-                <div className={`mb-5 flex h-16 w-16 items-center justify-center rounded-full ${mode === 'archived' ? 'bg-slate-50' : 'bg-emerald-50'}`}>
+              <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-card py-20">
+                <div className={`mb-5 flex h-16 w-16 items-center justify-center rounded-full ${mode === 'archived' ? 'bg-slate-50 dark:bg-muted/40' : 'bg-emerald-50 dark:bg-emerald-500/10'}`}>
                   {mode === 'archived'
                     ? <Archive size={32} className="text-slate-400" />
                     : <CheckCircle2 size={32} className="text-emerald-500" />}
                 </div>
-                <h3 className="text-xl font-bold text-slate-900">
+                <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">
                   {mode === 'curation' ? 'Fila limpa' : mode === 'audit' ? 'Auditoria limpa' : 'Arquivo vazio'}
                 </h3>
-                <p className="mt-1.5 max-w-sm text-center text-sm text-slate-500">
+                <p className="mt-1.5 max-w-sm text-center text-sm text-slate-500 dark:text-slate-400">
                   {mode === 'curation'
                     ? 'Nenhuma questão pendente para os filtros atuais.'
                     : mode === 'audit'
@@ -1505,25 +1505,25 @@ export default function AdminQuestionApproval() {
               </div>
             ) : isEditing && editForm ? (
               <div className="space-y-5">
-                <p className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-500">
-                  <span className="font-semibold text-slate-900">Editor.</span>{' '}
+                <p className="rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-card px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">Editor.</span>{' '}
                   Ctrl/Cmd + B negrito · I itálico · U sublinhado · Enter parágrafo · S salvar. Clique na letra da alternativa para definir o gabarito.
                 </p>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
               <div>
-                <label className="text-xs font-bold uppercase text-slate-500">Matéria</label>
-                <Input value={editForm.subject || ''} onChange={e => setEditForm({ ...editForm, subject: e.target.value })} className="mt-1 bg-white" />
+                <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Matéria</label>
+                <Input value={editForm.subject || ''} onChange={e => setEditForm({ ...editForm, subject: e.target.value })} className="mt-1 bg-white dark:bg-card" />
               </div>
               <div>
-                <label className="text-xs font-bold uppercase text-slate-500">Disciplina</label>
-                <Input value={editForm.discipline || ''} onChange={e => setEditForm({ ...editForm, discipline: e.target.value })} className="mt-1 bg-white" />
+                <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Disciplina</label>
+                <Input value={editForm.discipline || ''} onChange={e => setEditForm({ ...editForm, discipline: e.target.value })} className="mt-1 bg-white dark:bg-card" />
               </div>
               <div>
-                <label className="text-xs font-bold uppercase text-slate-500">Dificuldade</label>
+                <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Dificuldade</label>
                 <select
                   value={editForm.difficulty || ''}
                   onChange={e => setEditForm({ ...editForm, difficulty: e.target.value })}
-                  className="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm outline-none focus:border-slate-500"
+                  className="mt-1 w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-card p-2 text-sm outline-none focus:border-slate-500"
                 >
                   <option value="Fácil">Fácil</option>
                   <option value="Média">Média</option>
@@ -1531,63 +1531,63 @@ export default function AdminQuestionApproval() {
                 </select>
               </div>
               <div>
-                <label className="text-xs font-bold uppercase text-slate-500">Ano</label>
-                <Input type="number" value={editForm.exam_year || ''} onChange={e => setEditForm({ ...editForm, exam_year: parseInt(e.target.value) || 0 })} className="mt-1 bg-white" />
+                <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Ano</label>
+                <Input type="number" value={editForm.exam_year || ''} onChange={e => setEditForm({ ...editForm, exam_year: parseInt(e.target.value) || 0 })} className="mt-1 bg-white dark:bg-card" />
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-4 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-              <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+            <div className="flex flex-wrap gap-4 rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-card px-3 py-2.5">
+              <label className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
                 <input type="checkbox" checked={Boolean(editForm.is_frequent)} onChange={e => setEditForm({ ...editForm, is_frequent: e.target.checked })} className="h-4 w-4 rounded" />
                 Aparece frequentemente na banca
               </label>
-              <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+              <label className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
                 <input type="checkbox" checked={Boolean(editForm.is_high_relevance)} onChange={e => setEditForm({ ...editForm, is_high_relevance: e.target.checked })} className="h-4 w-4 rounded" />
                 Conteúdo de alta relevância
               </label>
             </div>
 
             <div>
-              <label className="text-xs font-bold uppercase text-slate-500">Contexto / Texto Base</label>
+              <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Contexto / Texto Base</label>
               <textarea
                 value={editForm.context || ''}
                 onChange={e => setEditForm({ ...editForm, context: e.target.value })}
                 onKeyDown={e => applyInlineFormattingShortcut(e, nextValue => setEditForm({ ...editForm, context: nextValue }))}
                 rows={6}
-                className="mt-1 min-h-[140px] w-full rounded-xl border border-slate-300 bg-white p-3 font-mono text-sm outline-none focus:border-slate-500"
+                className="mt-1 min-h-[140px] w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-card p-3 font-mono text-sm outline-none focus:border-slate-500"
               />
             </div>
 
             <div>
-              <label className="text-xs font-bold uppercase text-slate-500">Título</label>
+              <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Título</label>
               <textarea
                 value={editForm.title || ''}
                 onChange={e => setEditForm({ ...editForm, title: e.target.value })}
                 onKeyDown={e => applyInlineFormattingShortcut(e, nextValue => setEditForm({ ...editForm, title: nextValue }))}
                 rows={3}
-                className="mt-1 min-h-[88px] w-full rounded-xl border border-slate-300 bg-white p-3 font-mono text-sm outline-none focus:border-slate-500"
+                className="mt-1 min-h-[88px] w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-card p-3 font-mono text-sm outline-none focus:border-slate-500"
               />
             </div>
 
             <div>
-              <label className="text-xs font-bold uppercase text-slate-500">Comando / Introdução das alternativas</label>
+              <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Comando / Introdução das alternativas</label>
               <textarea
                 value={editForm.alternatives_intro || ''}
                 onChange={e => setEditForm({ ...editForm, alternatives_intro: e.target.value })}
                 onKeyDown={e => applyInlineFormattingShortcut(e, nextValue => setEditForm({ ...editForm, alternatives_intro: nextValue }))}
                 rows={3}
-                className="mt-1 min-h-[88px] w-full rounded-xl border border-slate-300 bg-white p-3 font-mono text-sm outline-none focus:border-slate-500"
+                className="mt-1 min-h-[88px] w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-card p-3 font-mono text-sm outline-none focus:border-slate-500"
               />
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4">
-              <label className="text-xs font-bold uppercase text-slate-500">Imagens da questão</label>
+            <div className="rounded-2xl border border-slate-200 dark:border-border bg-white dark:bg-card p-4">
+              <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Imagens da questão</label>
               <div className="mt-3 flex flex-col gap-3 md:flex-row">
-                <Input value={newImageUrl} onChange={e => setNewImageUrl(e.target.value)} placeholder="Adicionar URL de imagem" className="bg-white md:flex-1" />
+                <Input value={newImageUrl} onChange={e => setNewImageUrl(e.target.value)} placeholder="Adicionar URL de imagem" className="bg-white dark:bg-card md:flex-1" />
                 <Button
                   type="button"
                   variant="outline"
-                  className="bg-white"
+                  className="bg-white dark:bg-card"
                   disabled={questionImageUploading}
                   onClick={async () => {
                     const value = newImageUrl.trim();
@@ -1633,20 +1633,20 @@ export default function AdminQuestionApproval() {
                   type="file"
                   accept="image/*"
                   disabled={questionImageUploading}
-                  className="bg-white"
+                  className="bg-white dark:bg-card"
                   onChange={e => {
                     const file = e.target.files?.[0];
                     e.currentTarget.value = '';
                     if (file) void uploadQuestionImageFile(file);
                   }}
                 />
-                <p className="mt-1 text-xs text-slate-500">Upload direto envia a imagem para o bucket público padrão e vincula a URL à questão.</p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Upload direto envia a imagem para o bucket público padrão e vincula a URL à questão.</p>
               </div>
               {editForm.images?.length ? (
                 <div className="mt-4 grid gap-4 md:grid-cols-2">
                   {editForm.images.map((img, i) => (
-                    <div key={img + i} className="relative rounded-xl border border-slate-200 bg-slate-50 p-3">
-                      <img src={img} className="mx-auto h-32 w-auto rounded-lg border border-slate-200 bg-white object-contain" alt={`Imagem ${i + 1}`} />
+                    <div key={img + i} className="relative rounded-xl border border-slate-200 dark:border-border bg-slate-50 dark:bg-muted/40 p-3">
+                      <img src={img} className="mx-auto h-32 w-auto rounded-lg border border-slate-200 dark:border-border bg-white dark:bg-card object-contain" alt={`Imagem ${i + 1}`} />
                       <button
                         type="button"
                         onClick={() => setEditForm({ ...editForm, images: editForm.images.filter((_, idx) => idx !== i) })}
@@ -1658,7 +1658,7 @@ export default function AdminQuestionApproval() {
                         <Button
                           type="button"
                           variant="outline"
-                          className="w-full bg-white"
+                          className="w-full bg-white dark:bg-card"
                           onClick={() => {
                             const markdown = `![Imagem da questão](${img})`;
                             setEditForm({
@@ -1672,7 +1672,7 @@ export default function AdminQuestionApproval() {
                         <Input
                           value={findImageAssetMetadata(editForm.metadata, img).caption || ''}
                           placeholder="Legenda da imagem"
-                          className="bg-white"
+                          className="bg-white dark:bg-card"
                           onChange={e => setEditForm({
                             ...editForm,
                             metadata: updateImageAssetMetadata(editForm.metadata, img, { caption: e.target.value || null }),
@@ -1681,7 +1681,7 @@ export default function AdminQuestionApproval() {
                         <Input
                           value={findImageAssetMetadata(editForm.metadata, img).source || ''}
                           placeholder="Fonte da imagem"
-                          className="bg-white"
+                          className="bg-white dark:bg-card"
                           onChange={e => setEditForm({
                             ...editForm,
                             metadata: updateImageAssetMetadata(editForm.metadata, img, { source: e.target.value || null }),
@@ -1693,7 +1693,7 @@ export default function AdminQuestionApproval() {
                             ...editForm,
                             metadata: updateImageAssetMetadata(editForm.metadata, img, { original_layout: e.target.value }),
                           })}
-                          className="w-full rounded-md border border-slate-300 bg-white p-2 text-sm outline-none focus:border-slate-500"
+                          className="w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-card p-2 text-sm outline-none focus:border-slate-500"
                         >
                           <option value="single">Imagem única</option>
                           <option value="side_by_side">Lado a lado</option>
@@ -1705,18 +1705,18 @@ export default function AdminQuestionApproval() {
                   ))}
                 </div>
               ) : (
-                <p className="mt-3 text-sm text-slate-500">Nenhuma imagem vinculada.</p>
+                <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Nenhuma imagem vinculada.</p>
               )}
             </div>
 
             <div className="space-y-3">
-              <label className="text-xs font-bold uppercase text-slate-500">Alternativas</label>
+              <label className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Alternativas</label>
               {editForm.alternatives?.map((alt, i) => {
                 const isSelected = editForm.correct_alternative === alt.letter;
                 const alternativeImages = extractAlternativeImageUrls(alt);
                 const isUploading = alternativeImageUploading === alt.letter;
                 return (
-                  <div key={alt.letter} className={`rounded-2xl border p-4 ${isSelected ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
+                  <div key={alt.letter} className={`rounded-2xl border p-4 ${isSelected ? 'border-emerald-300 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10' : 'border-slate-200 dark:border-border bg-white dark:bg-card'}`}>
                     <div className="flex items-start gap-3">
                       <button
                         type="button"
@@ -1724,7 +1724,7 @@ export default function AdminQuestionApproval() {
                           const nextAlternatives = editForm.alternatives.map(item => ({ ...item, isCorrect: item.letter === alt.letter }));
                           setEditForm({ ...editForm, correct_alternative: alt.letter, alternatives: nextAlternatives });
                         }}
-                        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-sm font-bold ${isSelected ? 'border-emerald-600 bg-emerald-500 text-white' : 'border-slate-300 bg-slate-100 text-slate-700'}`}
+                        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-sm font-bold ${isSelected ? 'border-emerald-600 bg-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200'}`}
                       >
                         {alt.letter}
                       </button>
@@ -1741,20 +1741,20 @@ export default function AdminQuestionApproval() {
                           setEditForm({ ...editForm, alternatives: nextAlternatives });
                         })}
                         rows={3}
-                        className="min-h-[84px] flex-1 rounded-xl border border-slate-200 bg-white p-3 font-mono text-sm outline-none focus:border-slate-400"
+                        className="min-h-[84px] flex-1 rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-card p-3 font-mono text-sm outline-none focus:border-slate-400 dark:focus:border-slate-600"
                         placeholder={`Texto da alternativa ${alt.letter}`}
                       />
                     </div>
 
-                    <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                    <div className="mt-3 rounded-xl border border-slate-200 dark:border-border bg-slate-50/70 dark:bg-muted/30 p-3">
                       <div className="flex flex-col gap-3 md:flex-row">
                         <Input
                           value={alternativeImageInputs[alt.letter] || ''}
                           onChange={e => setAlternativeImageInputs(current => ({ ...current, [alt.letter]: e.target.value }))}
                           placeholder={`URL da imagem da alternativa ${alt.letter}`}
-                          className="bg-white md:flex-1"
+                          className="bg-white dark:bg-card md:flex-1"
                         />
-	                              <Button type="button" variant="outline" className="bg-white" disabled={isUploading} onClick={() => void importAlternativeImage(i)}>
+	                              <Button type="button" variant="outline" className="bg-white dark:bg-card" disabled={isUploading} onClick={() => void importAlternativeImage(i)}>
 	                                {isUploading ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <ImagePlus className="mr-2 h-4 w-4" />}
 	                                Inserir imagem
 	                              </Button>
@@ -1764,7 +1764,7 @@ export default function AdminQuestionApproval() {
 	                                type="file"
 	                                accept="image/*"
 	                                disabled={isUploading}
-	                                className="bg-white"
+	                                className="bg-white dark:bg-card"
 	                                onChange={e => {
 	                                  const file = e.target.files?.[0];
 	                                  e.currentTarget.value = '';
@@ -1776,7 +1776,7 @@ export default function AdminQuestionApproval() {
                         <div className="mt-3 flex gap-3 overflow-x-auto pb-2">
                           {alternativeImages.map((img, index) => (
                             <div key={`${alt.letter}-${img}-${index}`} className="relative shrink-0">
-                              <img src={img} alt={`Alternativa ${alt.letter}`} className="h-28 w-auto rounded-lg border border-slate-200 object-contain" />
+                              <img src={img} alt={`Alternativa ${alt.letter}`} className="h-28 w-auto rounded-lg border border-slate-200 dark:border-border object-contain" />
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1792,7 +1792,7 @@ export default function AdminQuestionApproval() {
                           ))}
                         </div>
                       ) : (
-                        <p className="mt-3 text-sm text-slate-500">Nenhuma imagem vinculada a esta alternativa.</p>
+                        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Nenhuma imagem vinculada a esta alternativa.</p>
                       )}
                     </div>
                   </div>
@@ -1801,13 +1801,13 @@ export default function AdminQuestionApproval() {
             </div>
 
             <div>
-              <label className="text-xs font-bold uppercase text-purple-600">Comentário do professor (`ai_reasoning`)</label>
+              <label className="text-xs font-bold uppercase text-purple-600 dark:text-purple-400">Comentário do professor (`ai_reasoning`)</label>
               <textarea
                 value={editForm.ai_reasoning?.thought || ''}
                 onChange={e => setEditForm({ ...editForm, ai_reasoning: { ...editForm.ai_reasoning, thought: e.target.value } })}
                 onKeyDown={e => applyInlineFormattingShortcut(e, nextValue => setEditForm({ ...editForm, ai_reasoning: { ...editForm.ai_reasoning, thought: nextValue } }))}
                 rows={5}
-                className="mt-1 min-h-[128px] w-full rounded-xl border border-purple-200 bg-purple-50/40 p-3 font-mono text-sm outline-none focus:border-purple-400"
+                className="mt-1 min-h-[128px] w-full rounded-xl border border-purple-200 dark:border-purple-500/30 bg-purple-50/40 dark:bg-purple-500/10 p-3 font-mono text-sm outline-none focus:border-purple-400"
               />
             </div>
               </div>
@@ -1815,10 +1815,10 @@ export default function AdminQuestionApproval() {
               <>
                 {/* Identidade da questão: uma linha, sem caixa */}
                 <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[11px] leading-4 text-slate-400">
-                  <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700">
+                  <span className="rounded bg-blue-50 dark:bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
                     {activeQuestion.subject}
                   </span>
-                  <span className="font-mono text-slate-500">
+                  <span className="font-mono text-slate-500 dark:text-slate-400">
                     {activeQuestion.external_id || activeQuestion.id.substring(0, 8)}
                   </span>
                   {getDisplayTitle(activeQuestion) && (
@@ -1832,29 +1832,29 @@ export default function AdminQuestionApproval() {
                   {activeQuestion.exam_year && <><span>·</span><span>{activeQuestion.exam_year}</span></>}
                   {activeQuestion.difficulty && <><span>·</span><span>{canonicalQuestionDifficulty(activeQuestion.difficulty)}</span></>}
                   {activeQuestion.is_ai_generated && (
-                    <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-semibold text-purple-700">
+                    <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-purple-50 dark:bg-purple-500/10 px-2 py-0.5 text-[10px] font-semibold text-purple-700 dark:text-purple-300">
                       <Bot size={11} /> IA gerada
                     </span>
                   )}
                   {mode === 'archived' && (
-                    <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                    <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-muted px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                       <Archive size={11} /> Arquivada
                     </span>
                   )}
                 </div>
 
                 {mode === 'audit' && activeAuditItem && (
-                  <div className="mb-3 space-y-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-3">
+                  <div className="mb-3 space-y-2 rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-500/10 p-3">
                     <div className="flex items-center gap-2">
-                      <AlertCircle size={15} className="text-amber-700" />
-                      <span className="text-xs font-bold uppercase tracking-wider text-amber-900">Achados da auditoria</span>
+                      <AlertCircle size={15} className="text-amber-700 dark:text-amber-300" />
+                      <span className="text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">Achados da auditoria</span>
                       <Badge variant="outline" className={`rounded-full text-[10px] uppercase ${getSeverityColor(activeAuditItem.severity)}`}>
                         {activeAuditItem.severity}
                       </Badge>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {activeAuditItem.issue_codes.map(code => (
-                        <Badge key={code} variant="outline" className="border-amber-200 bg-white text-[11px] text-amber-800">
+                        <Badge key={code} variant="outline" className="border-amber-200 dark:border-amber-500/30 bg-white dark:bg-card text-[11px] text-amber-800 dark:text-amber-300">
                           {code}
                         </Badge>
                       ))}
@@ -1873,27 +1873,27 @@ export default function AdminQuestionApproval() {
                     className="[&_img]:max-h-[150px] [&_img]:object-contain"
                     footer={activeQuestionComment ? (
                       <details
-                        className="group mt-3 rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-2"
+                        className="group mt-3 rounded-xl border border-blue-100 dark:border-blue-500/30 bg-blue-50/60 dark:bg-blue-500/10 px-3 py-2"
                         open={commentOpen}
                         onToggle={(event) => setCommentOpen(event.currentTarget.open)}
                       >
-                        <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-blue-950 marker:content-['']">
-                          <Bot size={15} className="text-blue-600" />
+                        <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-blue-950 dark:text-blue-300 marker:content-['']">
+                          <Bot size={15} className="text-blue-600 dark:text-blue-400" />
                           Comentário do professor
-                          <kbd className="ml-auto rounded border border-blue-200 bg-white/70 px-1.5 py-0.5 font-mono text-[10px] font-normal text-blue-500">
+                          <kbd className="ml-auto rounded border border-blue-200 dark:border-blue-500/30 bg-white/70 dark:bg-card/70 px-1.5 py-0.5 font-mono text-[10px] font-normal text-blue-500">
                             Ctrl/Cmd + M
                           </kbd>
                           <ChevronRight size={14} className="text-blue-400 transition-transform group-open:rotate-90" />
                         </summary>
                         <QuestionRichText
                           text={activeQuestionComment}
-                          className="mt-2 text-sm leading-snug text-slate-700 [&_p]:my-2 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0"
+                          className="mt-2 text-sm leading-snug text-slate-700 dark:text-slate-200 [&_p]:my-2 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0"
                         />
                       </details>
                     ) : undefined}
                   />
                 ) : (
-                  <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-800">
+                  <div className="flex items-center gap-3 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 p-4 text-amber-800 dark:text-amber-300">
                     <AlertCircle size={20} className="shrink-0" />
                     <span className="font-medium">Nenhuma questão selecionada.</span>
                   </div>
@@ -1906,15 +1906,15 @@ export default function AdminQuestionApproval() {
 
       {/* ================= GAVETA DE FERRAMENTAS ================= */}
       {toolPanel && (
-        <aside className="flex w-[300px] shrink-0 flex-col border-l border-slate-200 bg-white">
-          <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 px-3">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">
+        <aside className="flex w-[300px] shrink-0 flex-col border-l border-slate-200 dark:border-border bg-white dark:bg-card">
+          <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 dark:border-border px-3">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
               {toolPanel === 'filters' ? 'Filtros e ordenação' : 'Atalhos'}
             </p>
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-slate-400 hover:text-slate-900"
+              className="h-7 w-7 text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
               onClick={() => setToolPanel(null)}
               aria-label="Fechar painel"
             >
@@ -1926,8 +1926,8 @@ export default function AdminQuestionApproval() {
             {toolPanel === 'filters' ? (
               <div className="space-y-3">
                 {mode === 'audit' && (
-                  <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-2.5">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-800">
+                  <div className="space-y-2 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-500/10 p-2.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-800 dark:text-amber-300">
                       Auditoria · {auditSummary.flagged} achado(s) em {auditSummary.totalAudited}
                     </p>
                     <Select value={auditType} onValueChange={(value) => setAuditType(value as typeof auditType)} disabled={isEditing}>
@@ -1948,7 +1948,7 @@ export default function AdminQuestionApproval() {
                     value={filters.query}
                     onChange={(event) => setFilters(current => ({ ...current, query: event.target.value }))}
                     placeholder="Buscar ID, título, contexto..."
-                    className="h-9 rounded-lg border-slate-200 pl-9 text-sm"
+                    className="h-9 rounded-lg border-slate-200 dark:border-border pl-9 text-sm"
                     disabled={isEditing}
                   />
                 </div>
@@ -2006,7 +2006,7 @@ export default function AdminQuestionApproval() {
                   </SelectContent>
                 </Select>
 
-                <div className="space-y-2 border-t border-slate-100 pt-3">
+                <div className="space-y-2 border-t border-slate-100 dark:border-border pt-3">
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
                     <ArrowDownUp size={12} /> Ordenação
                   </p>
@@ -2027,12 +2027,12 @@ export default function AdminQuestionApproval() {
                   </Select>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+                <div className="flex items-center justify-between border-t border-slate-100 dark:border-border pt-3 text-xs text-slate-500 dark:text-slate-400">
                   <span>{currentItems.length} item(ns) na fila</span>
                   {activeFilterCount > 0 && (
                     <Button
                       variant="ghost"
-                      className="h-7 rounded-md px-2 text-xs text-slate-500 hover:text-slate-900"
+                      className="h-7 rounded-md px-2 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
                       disabled={isEditing}
                       onClick={() => setFilters(DEFAULT_FILTERS)}
                     >
@@ -2053,13 +2053,13 @@ export default function AdminQuestionApproval() {
                     ['E', 'Editar questão'],
                     ['Ctrl/Cmd + M', 'Abrir/fechar comentário do professor'],
                   ].map(([keys, description]) => (
-                    <div key={keys} className="flex items-center justify-between gap-3 text-slate-600">
+                    <div key={keys} className="flex items-center justify-between gap-3 text-slate-600 dark:text-slate-300">
                       <span className="text-[13px]">{description}</span>
-                      <kbd className="shrink-0 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">{keys}</kbd>
+                      <kbd className="shrink-0 rounded border border-slate-200 dark:border-border bg-slate-50 dark:bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:text-slate-400">{keys}</kbd>
                     </div>
                   ))}
                 </div>
-                <div className="space-y-1.5 border-t border-slate-100 pt-3">
+                <div className="space-y-1.5 border-t border-slate-100 dark:border-border pt-3">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Editor</p>
                   {[
                     ['Ctrl/Cmd + B', 'Negrito'],
@@ -2068,9 +2068,9 @@ export default function AdminQuestionApproval() {
                     ['Ctrl/Cmd + Enter', 'Novo parágrafo'],
                     ['Ctrl/Cmd + S', 'Salvar alterações'],
                   ].map(([keys, description]) => (
-                    <div key={keys} className="flex items-center justify-between gap-3 text-slate-600">
+                    <div key={keys} className="flex items-center justify-between gap-3 text-slate-600 dark:text-slate-300">
                       <span className="text-[13px]">{description}</span>
-                      <kbd className="shrink-0 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">{keys}</kbd>
+                      <kbd className="shrink-0 rounded border border-slate-200 dark:border-border bg-slate-50 dark:bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:text-slate-400">{keys}</kbd>
                     </div>
                   ))}
                 </div>
@@ -2081,7 +2081,7 @@ export default function AdminQuestionApproval() {
       )}
 
       {/* ================= RÉGUA DE FERRAMENTAS ================= */}
-      <nav className="flex w-12 shrink-0 flex-col items-center gap-1 border-l border-slate-200 bg-white py-2">
+      <nav className="flex w-12 shrink-0 flex-col items-center gap-1 border-l border-slate-200 dark:border-border bg-white dark:bg-card py-2">
         {renderRailButton({
           id: 'filters',
           icon: <Filter size={17} />,
@@ -2099,7 +2099,7 @@ export default function AdminQuestionApproval() {
           aria-label={`Recarregar ${modeTitle.toLowerCase()}`}
           onClick={refreshCurrentList}
           disabled={isListLoading}
-          className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40"
+          className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-muted hover:text-slate-900 dark:hover:text-slate-100 disabled:opacity-40"
         >
           <RotateCcw size={17} className={isListLoading ? 'animate-spin' : undefined} />
         </button>

@@ -342,7 +342,7 @@ function AnnouncementPreview({ title, body, image, link, important, orgName }: {
             <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-amber-600"><AlertTriangle className="h-3.5 w-3.5" /> Aviso importante</p>
             <p className="font-display mt-1 text-[15px] font-black leading-snug text-slate-900 dark:text-white">{t}</p>
             <p className="mt-1 line-clamp-4 whitespace-pre-line text-[12.5px] text-slate-600 dark:text-white/70">{b}</p>
-            {link?.trim() && <p className="mt-2 inline-flex items-center gap-1 text-[12px] font-bold" style={{ color: 'var(--brand-primary)' }}>Abrir link <ExternalLink className="h-3 w-3" /></p>}
+            {link?.trim() && <p className="mt-2 inline-flex items-center gap-1 text-[12px] font-bold" style={{ color: 'var(--brand-ink)' }}>Abrir link <ExternalLink className="h-3 w-3" /></p>}
             <span className="mt-3 block rounded-xl py-2 text-center text-[13px] font-bold text-white" style={{ background: 'var(--brand-primary)' }}>Entendi</span>
           </div>
         </div>

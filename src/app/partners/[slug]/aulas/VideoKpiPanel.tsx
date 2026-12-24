@@ -8,7 +8,7 @@ import { useOrg } from '@/contexts/OrgContext';
 import { createClient } from '@/lib/supabase/client';
 import { getApiBaseUrl } from '@/lib/api-base';
 import { cn } from '@/lib/utils';
-import { readableBrandText } from '@/lib/brand-color';
+import { adaptiveBrandText, readableBrandText } from '@/lib/brand-color';
 import { ElevatedCard, SectionTitle, MiniBar } from '@/components/partners/founder-ui';
 import { BookOpen, ChevronDown, Gauge, TriangleAlert, Users } from 'lucide-react';
 import type { VideoModule } from '@/lib/video-lessons';
@@ -77,7 +77,7 @@ function KpiToggleCard({
   accentColor: string;
   accentHex?: string;
 }) {
-  const iconColor = readableBrandText(accentHex, accentColor, 46);
+  const iconColor = readableBrandText(accentHex, accentColor, 46); // ícone em quadradinho claro
   return (
     <button
       type="button"
@@ -117,7 +117,7 @@ function KpiToggleCard({
         <p className="mt-0.5 text-[11px] text-slate-400 dark:text-white/35">{subtitle}</p>
         <div
           className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold"
-          style={{ color: readableBrandText(accentHex, accentColor, 46) }}
+          style={{ color: adaptiveBrandText(accentHex, accentColor, 46) }}
         >
           <span>{hint}</span>
           <ChevronDown
