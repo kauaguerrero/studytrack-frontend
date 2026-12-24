@@ -4,6 +4,7 @@ import { createElement, useMemo } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { usePopupTheme } from './popupTheme';
+import { CtaArrow } from './PopupCta';
 import { getAchievementIcon, formatChancePct } from '@/lib/achievement-icons';
 
 interface Props {
@@ -193,10 +194,11 @@ export function AchievementUnlockedPopup({
           <div className="flex flex-col gap-2">
             <button
               onClick={handleViewAchievements}
-              className={`w-full rounded-2xl py-3.5 text-sm font-bold transition-opacity hover:opacity-90 active:scale-[0.98] ${theme.primaryButtonClass}`}
+              className={`group relative w-full rounded-2xl py-3.5 pl-12 pr-12 text-sm font-bold transition-opacity hover:opacity-90 active:scale-[0.98] ${theme.primaryButtonClass}`}
               style={theme.primaryButtonStyle}
             >
-              Ver minhas conquistas →
+              Ver minhas conquistas
+              <CtaArrow />
             </button>
             <button
               onClick={onDismiss}
