@@ -36,7 +36,7 @@ export function usePopupTheme(
           backdropFilter: 'blur(14px)',
         }
       : {
-          background: `radial-gradient(circle at top, ${accent.light}, transparent 32%), rgba(248, 250, 252, 0.84)`,
+          background: `radial-gradient(circle at top, ${accent.light}, transparent 32%), rgba(15, 23, 42, 0.42)`,
           backdropFilter: 'blur(14px)',
         },
     cardStyle: isDark
@@ -49,8 +49,8 @@ export function usePopupTheme(
       : {
           background:
             'linear-gradient(155deg, rgba(255,255,255,0.98) 0%, rgba(248,250,252,0.98) 58%, color-mix(in srgb, var(--brand-primary) 10%, rgba(255,255,255,0.98)) 100%)',
-          border: '1px solid rgba(148,163,184,0.22)',
-          boxShadow: '0 32px 96px rgba(148,163,184,0.22)',
+          border: '1px solid rgba(255,255,255,0.7)',
+          boxShadow: '0 32px 80px -12px rgba(15,23,42,0.45), 0 12px 24px -12px rgba(15,23,42,0.25)',
         },
     panelStyle: isDark
       ? {

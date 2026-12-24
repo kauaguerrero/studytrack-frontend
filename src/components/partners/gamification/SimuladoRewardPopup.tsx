@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { usePopupTheme } from './popupTheme';
+import { RewardIcon } from './RewardIcon';
+import { CtaArrow } from './PopupCta';
 import { getTierProgress } from './titleSystem';
 
 interface Props {
@@ -142,19 +144,9 @@ export function SimuladoRewardPopup({
         <div className="overflow-y-auto overflow-x-hidden px-5 pt-7 pb-5 space-y-5 sm:px-6 sm:pt-8 sm:pb-6">
           {/* ── Seção 1: Header ───────────────────────────────────────────── */}
           <div className="text-center">
-            <motion.div
-              className="mb-3 select-none text-5xl sm:text-6xl"
-              role="img"
-              aria-label="Alvo"
-              animate={shouldReduce ? {} : { scale: [1, 1.18, 1] }}
-              transition={
-                shouldReduce
-                  ? {}
-                  : { duration: 1.1, repeat: Infinity, ease: 'easeInOut' }
-              }
-            >
-              🎯
-            </motion.div>
+            <div className="mb-3 flex justify-center">
+              <RewardIcon variant="simulado" size={88} animated={!shouldReduce} isDark={theme.isDark} />
+            </div>
             <p className={`text-xl font-extrabold uppercase tracking-widest leading-tight ${theme.titleClass}`}>
               SIMULADO CONCLUÍDO!
             </p>
@@ -235,10 +227,11 @@ export function SimuladoRewardPopup({
           {/* ── Seção 5: Botão ────────────────────────────────────────────── */}
           <button
             onClick={onViewRanking}
-            className={`w-full rounded-2xl py-3.5 text-sm font-bold transition-opacity hover:opacity-90 active:scale-[0.98] ${theme.primaryButtonClass}`}
+            className={`group relative w-full rounded-2xl py-3.5 pl-12 pr-12 text-sm font-bold transition-opacity hover:opacity-90 active:scale-[0.98] ${theme.primaryButtonClass}`}
             style={theme.primaryButtonStyle}
           >
-            Ver meu ranking →
+            Ver meu ranking
+            <CtaArrow />
           </button>
         </div>
       </motion.div>

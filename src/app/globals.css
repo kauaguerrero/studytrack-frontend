@@ -670,3 +670,17 @@
 .aulas-row-scroll::-webkit-scrollbar {
   display: none;
 }
+
+/* Landing: em telas largas (ou com zoom do navegador reduzido, que para o CSS
+   é a mesma coisa) o conteúdo fica preso no max-w-7xl e sobram faixas vazias
+   nas laterais. A página inteira cresce em degraus, proporcionalmente (texto,
+   espaçamentos e px fixos juntos), até ocupar ~75% da largura. */
+@media (min-width: 1600px) { .landing-zoom { zoom: 1.1; } }
+@media (min-width: 1800px) { .landing-zoom { zoom: 1.2; } }
+@media (min-width: 2000px) { .landing-zoom { zoom: 1.3; } }
+@media (min-width: 2300px) { .landing-zoom { zoom: 1.45; } }
+@media (min-width: 2600px) { .landing-zoom { zoom: 1.6; } }
+@media (min-width: 3000px) { .landing-zoom { zoom: 1.8; } }
+@media (min-width: 3600px) { .landing-zoom { zoom: 2.1; } }
+@media (min-width: 4400px) { .landing-zoom { zoom: 2.5; } }
+@media (min-width: 5200px) { .landing-zoom { zoom: 3; } }

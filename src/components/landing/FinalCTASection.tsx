@@ -10,12 +10,33 @@ export function FinalCTASection() {
   return (
     <section
       id="contato"
-      className="scroll-mt-20 py-12 sm:py-16 relative overflow-hidden"
-      style={{ background: "linear-gradient(135deg, #EEF2FF 0%, #DBEAFE 60%, #ECFEFF 100%)" }}
+      className="scroll-mt-20 py-16 sm:py-24 relative overflow-hidden"
+      style={{ background: "linear-gradient(180deg, #0B1020 0%, #111836 55%, #0B1020 100%)" }}
     >
+      {/* Brilhos radiais (índigo à esquerda, ciano à direita) */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            "radial-gradient(ellipse 60% 70% at 15% 20%, rgba(99,102,241,0.28), transparent 70%), radial-gradient(ellipse 55% 65% at 85% 85%, rgba(6,182,212,0.20), transparent 70%)",
+        }}
+        aria-hidden
+      />
+      {/* Grade sutil, esmaecendo nas bordas */}
+      <div
+        className="absolute inset-0 pointer-events-none opacity-[0.07]"
+        style={{
+          backgroundImage:
+            "linear-gradient(rgba(255,255,255,0.9) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.9) 1px, transparent 1px)",
+          backgroundSize: "44px 44px",
+          maskImage: "radial-gradient(ellipse 70% 70% at 50% 50%, black 30%, transparent 80%)",
+          WebkitMaskImage: "radial-gradient(ellipse 70% 70% at 50% 50%, black 30%, transparent 80%)",
+        }}
+        aria-hidden
+      />
       <div
         className="absolute top-0 left-0 right-0 h-px pointer-events-none"
-        style={{ background: "linear-gradient(90deg, transparent, rgba(99,102,241,0.35), transparent)" }}
+        style={{ background: "linear-gradient(90deg, transparent, rgba(129,140,248,0.6), transparent)" }}
         aria-hidden
       />
 
@@ -26,15 +47,15 @@ export function FinalCTASection() {
           viewport={{ once: true, margin: "-60px" }}
           transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
         >
-          <span className="inline-block text-xs font-semibold tracking-[0.12em] uppercase text-[#6366F1] mb-4">
+          <span className="inline-block text-xs font-semibold tracking-[0.12em] uppercase text-[#A5B4FC] mb-4 px-3 py-1 rounded-full border border-white/10 bg-white/5">
             Pronto para começar?
           </span>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#1A1A2E] tracking-tight mb-6 leading-[1.08]">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight mb-6 leading-[1.08]">
             Sua instituição também{" "}
             <span
               style={{
-                background: "linear-gradient(135deg, #6366F1 0%, #3B82F6 60%, #06B6D4 100%)",
+                background: "linear-gradient(135deg, #818CF8 0%, #60A5FA 55%, #22D3EE 100%)",
                 WebkitBackgroundClip: "text",
                 WebkitTextFillColor: "transparent",
                 backgroundClip: "text",
@@ -44,12 +65,12 @@ export function FinalCTASection() {
             </span>
           </h2>
 
-          <p className="text-lg text-[#4A5568] leading-relaxed mb-3 max-w-xl mx-auto">
+          <p className="text-lg text-white/70 leading-relaxed mb-3 max-w-xl mx-auto">
             Leve{" "}
-            <span className="text-[#4F46E5] font-semibold">metrificação de desempenho</span>,
+            <span className="text-[#A5B4FC] font-semibold">metrificação de desempenho</span>,
             identidade visual exclusiva e simulados automáticos para seus alunos.
           </p>
-          <p className="text-base text-[#6B7280] mb-10 max-w-md mx-auto">
+          <p className="text-base text-white/50 mb-10 max-w-md mx-auto">
             Fale com nossa equipe e veja como funciona na prática.
           </p>
 
@@ -76,13 +97,13 @@ export function FinalCTASection() {
               target="_blank"
               rel="noopener noreferrer"
               whileHover={{ scale: 1.01 }}
-              className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl text-[#4A5568] font-semibold text-base border border-[#C7D2FE] transition-colors duration-200 w-full sm:w-auto hover:border-[#6366F1] hover:text-[#6366F1]"
+              className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl text-white font-semibold text-base border border-white/20 bg-white/5 backdrop-blur transition-colors duration-200 w-full sm:w-auto hover:border-white/40 hover:bg-white/10"
             >
               Agendar uma demonstração <ArrowRight className="w-4 h-4" />
             </motion.a>
           </div>
 
-          <p className="mt-8 text-xs text-[#9CA3AF]">
+          <p className="mt-8 text-xs text-white/40">
             Resposta em até 24 horas · Sem burocracia · Onboarding assistido pela equipe
           </p>
         </motion.div>

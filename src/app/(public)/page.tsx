@@ -52,7 +52,7 @@ export default function Home() {
 
   return (
     <div
-      className="min-h-screen bg-white font-sans text-[#1A1A2E] overflow-x-hidden"
+      className="landing-zoom min-h-screen bg-white font-sans text-[#1A1A2E] overflow-x-hidden"
       onClickCapture={trackWhatsAppClick}
     >
       <Script id="landing-google-tag-init" strategy="afterInteractive">
@@ -114,18 +114,19 @@ export default function Home() {
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            className="flex items-center gap-1 font-extrabold text-xl tracking-tight text-[#1A1A2E] hover:opacity-80 transition-opacity"
+            className="relative flex items-center gap-3 font-extrabold text-2xl tracking-tight text-[#1A1A2E] hover:opacity-80 transition-opacity min-[1360px]:gap-0"
+            aria-label="StudyTrack — voltar ao topo"
           >
             <Image
-              src="/logost-transparente-sombra.png"
-              alt="Logo StudyTrack"
-              width={44}
-              height={44}
-              className="w-10 h-10 object-contain"
+              src="/logost-mark.png"
+              alt=""
+              width={440}
+              height={452}
+              className="h-9 w-auto min-[1360px]:absolute min-[1360px]:right-full min-[1360px]:mr-5"
               priority
               unoptimized
             />
-            Study<span className="text-blue-400">Track</span>
+            <span className="leading-none">Study<span className="text-blue-500">Track</span></span>
           </button>
 
           {/* Desktop nav */}
@@ -239,20 +240,20 @@ export default function Home() {
       </main>
 
       {/* ══ FOOTER ══ */}
-      <footer className="py-10 border-t border-[#2D2D40]" style={{ background: "#1A1A2E" }}>
+      <footer className="py-10 border-t border-white/10" style={{ background: "#0B1020" }}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
             {/* Logo */}
-            <div className="flex items-center gap-1 font-bold text-xl text-white">
+            <div className="flex items-center gap-2.5 font-extrabold text-xl tracking-tight text-white">
               <Image
-                src="/logost-transparente-sombra.png"
-                alt="StudyTrack"
-                width={40}
-                height={40}
-                className="w-10 h-10 object-contain"
+                src="/logost-mark.png"
+                alt=""
+                width={440}
+                height={452}
+                className="h-8 w-auto"
                 unoptimized
               />
-              Study<span className="text-blue-400">Track</span>
+              <span className="leading-none">Study<span className="text-blue-400">Track</span></span>
             </div>
 
             {/* Center */}

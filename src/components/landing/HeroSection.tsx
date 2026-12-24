@@ -16,14 +16,8 @@ import {
   Users,
   BookOpen,
   FileText,
-  Target,
-  Zap,
-  Wallet,
-  Video,
   ArrowUpRight,
   ArrowDownRight,
-  Calendar,
-  Edit3,
 } from "lucide-react";
 import Image from "next/image";
 import { useWhatsAppContact } from "./useWhatsAppContact";
@@ -98,10 +92,6 @@ function AnimatedCounter({ to, suffix = "" }: { to: number; suffix?: string }) {
 
 const SPARK_DATA = [58, 63, 60, 69, 72, 78, 84]; // % de acertos da turma, por semana
 
-const QUESTIONS_SPARK = [20, 52, 30, 68, 42, 80, 38, 66, 48, 88, 40, 72, 50, 84]; // card escuro lateral
-
-const PERIOD_TABS = ["Hoje", "Semana", "Mês", "Total"];
-
 const WEAK_STRONG = {
   weak:   { subject: "Física",  pct: 57.7, count: 2684 },
   strong: { subject: "Inglês",  pct: 70.4, count: 2465 },
@@ -122,19 +112,6 @@ const RANKING = [
   { name: "Rafael Santos",     initial: "R", avatarBg: "#F59E0B", top: false, questions: 2885, simulados: 7,  pct: 56  },
   { name: "Mariana Lopes",     initial: "M", avatarBg: "#EC4899", top: false, questions: 2340, simulados: 6,  pct: 45  },
   { name: "Carlos Eduardo",    initial: "C", avatarBg: "#22C55E", top: false, questions: 1987, simulados: 5,  pct: 38  },
-];
-
-const UPCOMING_EXAMS = [
-  { date: "12/12", label: "Simulado ENEM I",   turma: "Turma 3A",        status: "confirmed" as const },
-  { date: "15/12", label: "Simulado ENEM II",  turma: "Turma 3B",        status: "confirmed" as const },
-  { date: "20/12", label: "Avaliação Mensal",  turma: "Todas as turmas", status: "pending" as const   },
-  { date: "28/12", label: "Simulado PMMG",     turma: "Turma 2A",        status: "pending" as const   },
-];
-
-const FLOAT_CARDS = [
-  { text: "+23% desempenho médio",    dur: 3, delay: 0,   pos: "absolute -left-8 top-8 z-20"     },
-  { text: "98% simulados corrigidos",  dur: 4, delay: 1.3, pos: "absolute -right-8 top-32 z-20"   },
-  { text: "Decisão baseada em dados",  dur: 5, delay: 2.6, pos: "absolute bottom-14 left-1/3 z-20" },
 ];
 
 // ─── HeroBg (light gradient) ─────────────────────────────────────────────────
@@ -198,15 +175,6 @@ function KpiCard({
   );
 }
 
-function MiniSectionLabel({ color, kicker, title }: { color: string; kicker: string; title: string }) {
-  return (
-    <>
-      <p className="text-[6px] font-bold uppercase tracking-[0.08em]" style={{ color }}>{kicker}</p>
-      <p className="text-[7px] font-black text-slate-800 -mt-0.5 mb-1">{title}</p>
-    </>
-  );
-}
-
 // Barra vertical: entra crescendo até `pct`, depois respira suavemente entre
 // `pct` e um pouco abaixo, indefinidamente — dá a sensação de métrica viva.
 function AnimatedBar({ pct, color, delay, breatheDuration }: { pct: number; color: string; delay: number; breatheDuration: number }) {
@@ -249,82 +217,80 @@ function AnimatedFill({ pct, background, delay, breatheDuration }: { pct: number
   );
 }
 
-function DashboardContent() {
+// Contorno que "acende" no card de origem de um KPI que salta pra fora do
+// tablet (só no desktop): mostra de onde o card flutuante saiu.
+function Spotlight({ color, delay }: { color: string; delay: number }) {
+  return (
+    <motion.span
+      aria-hidden
+      className="absolute inset-0 rounded-[inherit] pointer-events-none"
+      style={{ boxShadow: `inset 0 0 0 1.5px ${color}, inset 0 0 10px color-mix(in srgb, ${color} 35%, transparent)` }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: [0, 1, 0.55, 1] }}
+      transition={{ delay, duration: 2.4, times: [0, 0.2, 0.6, 1], repeat: Infinity, repeatType: "mirror", repeatDelay: 0.4 }}
+    />
+  );
+}
+
+const CARD_SHADOW = "0 1px 2px rgba(15,23,42,0.06), 0 1px 6px rgba(15,23,42,0.06)";
+
+function DashboardContent({ spotlight = false }: { spotlight?: boolean }) {
   const scrollProgress = useContext(DashboardScrollProgress);
   const ativos    = useCountUp(612,   1600, 0, 500);
-  const renda     = useCountUp(3678,  1800, 0, 550);
   const questoes  = useCountUp(36487, 1900, 0, 600);
   const simulados = useCountUp(89,    1200, 0, 700);
-  const redacoes  = useCountUp(113,   1200, 0, 900);
-  const adocao    = useCountUp(74,    1200, 0, 1000);
 
   // Área "Evolução da Turma" (viewBox 0 0 100 30)
+  // Escala do mínimo ao máximo (não do zero) pra a subida de 58% → 84% aparecer.
   const maxSpark = Math.max(...SPARK_DATA);
+  const minSpark = Math.min(...SPARK_DATA) - 6;
   const sparkPoints = SPARK_DATA.map((v, i) => ({
     x: (i / (SPARK_DATA.length - 1)) * 100,
-    y: 28 - (v / maxSpark) * 24,
+    y: 29 - ((v - minSpark) / (maxSpark - minSpark)) * 26,
   }));
   const sparkLine = sparkPoints.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
   const sparkArea = `${sparkLine} L 100 30 L 0 30 Z`;
 
-  // Sparkline laranja do card escuro "Questões — Total"
-  const maxQ = Math.max(...QUESTIONS_SPARK);
-  const qPoints = QUESTIONS_SPARK.map((v, i) => ({
-    x: (i / (QUESTIONS_SPARK.length - 1)) * 100,
-    y: 26 - (v / maxQ) * 22,
-  }));
-  const qLine = qPoints.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
-
   return (
     <div className="h-full" style={{ background: "#eef1f7" }}>
-      <div className="h-full min-w-0 flex flex-col p-1.5 gap-1.5 overflow-hidden">
+      <div className="h-full min-w-0 flex flex-col p-2 gap-2 overflow-hidden">
 
         {/* ── Banner escuro "Central de Inteligência" ── */}
-        <div className="rounded-[6px] p-1.5 flex items-center justify-between flex-shrink-0" style={{ background: "linear-gradient(135deg, #0B1020 0%, #1B2142 100%)" }}>
+        <div className="rounded-[7px] px-2.5 py-2 flex items-center justify-between flex-shrink-0" style={{ background: "linear-gradient(135deg, #0B1020 0%, #1B2142 100%)" }}>
           <div>
-            <p className="text-[6px] font-bold uppercase tracking-[0.12em]" style={{ color: BRAND.accent }}>
+            <p className="text-[7px] font-bold uppercase tracking-[0.12em]" style={{ color: BRAND.accent }}>
               Central de Inteligência
             </p>
-            <p className="text-[10px] font-black text-white leading-tight -mt-0.5">Dashboard</p>
-            <p className="text-[6px] text-white/40 mt-0.5">Aqui está o resumo da sua turma</p>
+            <p className="text-[12px] font-black text-white leading-tight">Desempenho da turma</p>
           </div>
-          <div className="flex items-center gap-[2px] flex-shrink-0">
-            {PERIOD_TABS.map((t) => (
-              <span
-                key={t}
-                className="text-[6px] font-bold px-1.5 py-[2px] rounded-full"
-                style={t === "Total" ? { background: BRAND.accent, color: "#0B1020" } : { color: "rgba(255,255,255,0.4)" }}
-              >
-                {t}
-              </span>
-            ))}
-          </div>
+          <span className="text-[7px] font-bold px-2 py-[3px] rounded-full" style={{ background: BRAND.accent, color: "#0B1020" }}>
+            Este mês
+          </span>
         </div>
 
-        {/* ── Linha de KPIs (6 cards) ── */}
-        <div className="grid grid-cols-6 gap-1 flex-shrink-0">
-          <KpiCard icon={Users}    accent={BRAND.primary}   label="Alunos Ativos" value={`${ativos}/680`} sub="100% ativos" delay={0.4} />
-          <KpiCard icon={Wallet}   accent={BRAND.success}   label="Renda" value={`R$${renda.toLocaleString("pt-BR")}`} sub="95% arrecadado" delay={0.46}>
-            <div style={{ height: 2, borderRadius: 2, background: "rgba(0,0,0,0.06)", overflow: "hidden", marginTop: 2 }}>
-              <AnimatedFill pct={95} background="#16A34A" delay={1} breatheDuration={3.2} />
-            </div>
-          </KpiCard>
-          <KpiCard icon={BookOpen} accent={BRAND.accent}    label="Questões" value={questoes.toLocaleString("pt-BR")} sub="Total" delay={0.52} />
-          <KpiCard icon={FileText} accent={BRAND.secondary} label="Simulados" value={simulados.toLocaleString("pt-BR")} sub="Total" delay={0.58} />
-          <KpiCard icon={Edit3}    accent="#EC4899"         label="Redações" value={redacoes.toLocaleString("pt-BR")} sub="Entregues" delay={0.64} />
-          <KpiCard icon={Video}    accent="#38BDF8"         label="Videoaulas" value={`${adocao}%`} sub="Adoção semanal" delay={0.7}>
-            <div style={{ height: 2, borderRadius: 2, background: "rgba(0,0,0,0.06)", overflow: "hidden", marginTop: 2 }}>
-              <AnimatedFill pct={74} background="#38BDF8" delay={1.1} breatheDuration={2.8} />
-            </div>
-          </KpiCard>
-        </div>
-
-        {/* ── Evolução · Disciplinas · Questões (3 colunas) ── */}
+        {/* ── KPIs (3) ── */}
         <div className="grid grid-cols-3 gap-1.5 flex-shrink-0">
+          <KpiCard icon={Users} accent={BRAND.primary} label="Alunos ativos" value={`${ativos}/680`} sub="90% da turma" delay={0.4}>
+            {spotlight && <Spotlight color={BRAND.primary} delay={1.6} />}
+          </KpiCard>
+          <KpiCard icon={BookOpen} accent={BRAND.accent} label="Questões" value={questoes.toLocaleString("pt-BR")} sub="Respondidas" delay={0.5} />
+          <KpiCard icon={FileText} accent={BRAND.secondary} label="Simulados" value={simulados.toLocaleString("pt-BR")} sub="Corrigidos" delay={0.6} />
+        </div>
 
-          <div className="rounded-[6px] bg-white p-1.5" style={{ boxShadow: "0 1px 2px rgba(15,23,42,0.06), 0 1px 6px rgba(15,23,42,0.06)" }}>
-            <MiniSectionLabel color={BRAND.success} kicker="Desempenho" title="Evolução da Turma" />
-            <svg viewBox="0 0 100 32" width="100%" height="30" style={{ display: "block", overflow: "visible" }}>
+        {/* ── Evolução da turma (destaque) ── */}
+        <div className="relative rounded-[7px] bg-white p-2 flex flex-col flex-1 min-h-0" style={{ boxShadow: CARD_SHADOW }}>
+          {spotlight && <Spotlight color={BRAND.success} delay={2} />}
+          <div className="flex items-start justify-between flex-shrink-0">
+            <div>
+              <p className="text-[7px] font-bold uppercase tracking-[0.08em]" style={{ color: BRAND.success }}>Desempenho</p>
+              <p className="text-[9px] font-black text-slate-800">Evolução da turma</p>
+            </div>
+            <span className="flex items-center gap-[1px] rounded-full px-1.5 py-[2px] text-[7px] font-bold" style={{ color: "#16A34A", background: "rgba(22,163,74,0.12)" }}>
+              <ArrowUpRight style={{ width: 7, height: 7 }} /> +12pp
+            </span>
+          </div>
+          <div className="flex-1 min-h-[22px] mt-1">
+            <svg viewBox="0 0 100 32" preserveAspectRatio="none" width="100%" height="100%" style={{ display: "block", overflow: "visible" }}>
               <defs>
                 <linearGradient id="st-spark-fill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={BRAND.success} stopOpacity="0.30" />
@@ -335,98 +301,52 @@ function DashboardContent() {
                 style={scrollProgress ? { opacity: scrollProgress } : undefined}
                 initial={scrollProgress ? false : { opacity: 0 }} animate={scrollProgress ? undefined : { opacity: 1 }}
                 transition={{ delay: 1.3, duration: 0.5 }} />
-              <motion.path d={sparkLine} fill="none" stroke={BRAND.success} strokeWidth="1.5"
+              <motion.path d={sparkLine} fill="none" stroke={BRAND.success} strokeWidth="1.6"
                 strokeLinecap="round" strokeLinejoin="round"
                 style={scrollProgress ? { pathLength: scrollProgress } : undefined}
                 initial={scrollProgress ? false : { pathLength: 0 }} animate={scrollProgress ? undefined : { pathLength: 1 }}
                 transition={{ delay: 1.3, duration: 1.2, ease: "easeOut" }} />
             </svg>
-            <div className="flex justify-between mt-0.5">
-              {["06/12","08/12","10/12","12/12"].map((d) => (
-                <span key={d} className="text-[5px] text-slate-300">{d}</span>
-              ))}
-            </div>
-            <div className="flex items-center justify-between mt-1 pt-1" style={{ borderTop: "1px solid #F1F5F9" }}>
-              <span className="text-[5.5px] text-slate-400">Média do período</span>
-              <span className="flex items-center gap-[1px] text-[5.5px] font-bold" style={{ color: "#16A34A" }}>
-                <ArrowUpRight style={{ width: 4.5, height: 4.5 }} /> 84% · +12pp
-              </span>
-            </div>
           </div>
+          <div className="flex justify-between mt-1 flex-shrink-0">
+            {["Sem 1", "Sem 2", "Sem 3", "Sem 4", "Sem 5", "Sem 6", "Sem 7"].map((d) => (
+              <span key={d} className="text-[6px] text-slate-400">{d}</span>
+            ))}
+          </div>
+        </div>
 
-          <div className="rounded-[6px] bg-white p-1.5" style={{ boxShadow: "0 1px 2px rgba(15,23,42,0.06), 0 1px 6px rgba(15,23,42,0.06)" }}>
-            <MiniSectionLabel color={BRAND.primary} kicker="Por disciplina" title="Desempenho" />
-            <div className="flex items-end gap-[3px]" style={{ height: 26 }}>
+        {/* ── Disciplinas · Top 3 ── */}
+        <div className="grid grid-cols-2 gap-1.5 flex-shrink-0">
+          <div className="relative rounded-[7px] bg-white p-2" style={{ boxShadow: CARD_SHADOW }}>
+            {spotlight && <Spotlight color={BRAND.danger} delay={2.4} />}
+            <p className="text-[7px] font-bold uppercase tracking-[0.08em]" style={{ color: BRAND.primary }}>Por disciplina</p>
+            <div className="flex items-end gap-[3px] mt-1" style={{ height: 30 }}>
               {DISCIPLINE_BARS.map(({ label, pct, color }, i) => (
                 <div key={label} className="flex-1 flex flex-col items-center gap-[1px] h-full">
                   <div className="w-full flex-1 relative">
                     <AnimatedBar pct={pct} color={color} delay={0.9 + i * 0.07} breatheDuration={2.6 + i * 0.35} />
                   </div>
-                  <span className="text-[5px] text-slate-400">{label}</span>
+                  <span className="text-[6px] text-slate-400">{label}</span>
                 </div>
               ))}
             </div>
-            <div className="flex items-center justify-between mt-1 pt-1" style={{ borderTop: "1px solid #F1F5F9" }}>
-              <span className="flex items-center gap-[2px] text-[5.5px] font-bold" style={{ color: BRAND.danger }}>
-                <Target style={{ width: 4.5, height: 4.5 }} strokeWidth={2.5} /> {WEAK_STRONG.weak.subject} {WEAK_STRONG.weak.pct}%
-              </span>
-              <span className="flex items-center gap-[2px] text-[5.5px] font-bold" style={{ color: "#16A34A" }}>
-                <Zap style={{ width: 4.5, height: 4.5 }} strokeWidth={2.5} /> {WEAK_STRONG.strong.subject} {WEAK_STRONG.strong.pct}%
-              </span>
-            </div>
           </div>
 
-          <div className="rounded-[6px] p-1.5" style={{ background: "linear-gradient(160deg, #0B1020 0%, #1B2142 100%)" }}>
-            <p className="text-[6px] font-bold uppercase tracking-[0.08em]" style={{ color: BRAND.accent }}>Questões</p>
-            <p className="text-[7px] font-black text-white -mt-0.5 mb-1">Total do período</p>
-            <svg viewBox="0 0 100 26" width="100%" height="24" style={{ display: "block", overflow: "visible" }}>
-              <motion.path d={qLine} fill="none" stroke={BRAND.accent} strokeWidth="1.3"
-                strokeLinecap="round" strokeLinejoin="round"
-                style={scrollProgress ? { pathLength: scrollProgress } : undefined}
-                initial={scrollProgress ? false : { pathLength: 0 }} animate={scrollProgress ? undefined : { pathLength: 1 }}
-                transition={{ delay: 1.4, duration: 1.3, ease: "easeOut" }} />
-            </svg>
-            <p className="text-[6px] text-white/40 mt-1">Total: <span className="font-bold text-white/70">36.487</span></p>
-          </div>
-        </div>
-
-        {/* ── Ranking · Simulados agendados ── */}
-        <div className="grid gap-1.5 flex-1 min-h-0" style={{ gridTemplateColumns: "1.3fr 1fr" }}>
-
-          <div className="rounded-[6px] bg-white p-1.5 flex flex-col" style={{ boxShadow: "0 1px 2px rgba(15,23,42,0.06), 0 1px 6px rgba(15,23,42,0.06)" }}>
-            <div className="flex items-center justify-between mb-1 flex-shrink-0">
-              <div>
-                <p className="text-[6px] font-bold uppercase tracking-[0.08em]" style={{ color: BRAND.primary }}>Engajamento</p>
-                <p className="text-[7px] font-black text-slate-800 -mt-0.5">Ranking · Total</p>
-              </div>
-              <span className="text-[6px] font-bold px-1.5 py-[2px] rounded-full text-white" style={{ background: BRAND.primary }}>
-                Ver todos
-              </span>
-            </div>
-            <div className="space-y-1.5">
-              {RANKING.map(({ name, initial, avatarBg, top, questions, simulados: sim, pct }, i) => (
+          <div className="rounded-[7px] bg-white p-2" style={{ boxShadow: CARD_SHADOW }}>
+            <p className="text-[7px] font-bold uppercase tracking-[0.08em]" style={{ color: BRAND.secondary }}>Ranking</p>
+            <div className="space-y-1.5 mt-1">
+              {RANKING.slice(0, 3).map(({ name, initial, avatarBg, pct }, i) => (
                 <motion.div key={name} className="flex items-center gap-1"
                   initial={scrollProgress ? false : { opacity: 0, x: 5 }} animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 1.1 + i * 0.1, duration: 0.35 }}>
                   <span
-                    className="flex items-center justify-center rounded-full text-[5.5px] font-black flex-shrink-0"
-                    style={{ width: 7, height: 7, background: top ? BRAND.accent : "#E2E8F0", color: top ? "#fff" : "#94A3B8" }}
-                  >
-                    {i + 1}
-                  </span>
-                  <span
                     className="flex items-center justify-center rounded-full text-[6px] font-black text-white flex-shrink-0"
-                    style={{ width: 9, height: 9, background: avatarBg }}
+                    style={{ width: 10, height: 10, background: avatarBg }}
                   >
                     {initial}
                   </span>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[7px] font-bold text-slate-700 truncate">{name}</span>
-                      <span className="text-[6px] font-bold tabular-nums flex-shrink-0" style={{ color: BRAND.primary }}>
-                        {questions.toLocaleString("pt-BR")}q · {sim}s
-                      </span>
-                    </div>
+                    <span className="block text-[7px] font-bold text-slate-700 truncate">{name}</span>
                     <div style={{ height: 2, borderRadius: 2, background: "#EEF1F6", overflow: "hidden", marginTop: 1 }}>
                       <AnimatedFill
                         pct={pct}
@@ -439,50 +359,117 @@ function DashboardContent() {
                 </motion.div>
               ))}
             </div>
-            <div className="flex items-center justify-between mt-auto pt-1" style={{ borderTop: "1px solid #F1F5F9" }}>
-              <span className="flex items-center gap-[2px] text-[5.5px] text-slate-400">
-                <Users style={{ width: 4.5, height: 4.5 }} strokeWidth={2.5} /> Baseado em 680 alunos
-              </span>
-              <span className="text-[5.5px] font-bold" style={{ color: BRAND.primary }}>Ordenado por questões</span>
-            </div>
-          </div>
-
-          <div className="rounded-[6px] bg-white p-1.5 flex flex-col" style={{ boxShadow: "0 1px 2px rgba(15,23,42,0.06), 0 1px 6px rgba(15,23,42,0.06)" }}>
-            <p className="text-[6px] font-bold uppercase tracking-[0.08em] flex-shrink-0" style={{ color: BRAND.secondary }}>Agenda</p>
-            <p className="text-[7px] font-black text-slate-800 -mt-0.5 mb-1 flex-shrink-0">Simulados Agendados</p>
-            <div className="space-y-1.5">
-              {UPCOMING_EXAMS.map(({ date, label, turma, status }, i) => (
-                <motion.div key={label} className="flex items-center gap-1.5"
-                  initial={scrollProgress ? false : { opacity: 0, x: 5 }} animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 1.2 + i * 0.1, duration: 0.35 }}>
-                  <span
-                    className="flex flex-col items-center justify-center rounded-[3px] flex-shrink-0 leading-none"
-                    style={{ width: 14, height: 14, background: `color-mix(in srgb, ${BRAND.secondary} 14%, white)` }}
-                  >
-                    <Calendar style={{ width: 6.5, height: 6.5, color: BRAND.secondary }} strokeWidth={2.2} />
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[6.5px] font-bold text-slate-700 truncate">{label}</p>
-                    <p className="text-[5.5px] text-slate-400 truncate">{date} · {turma}</p>
-                  </div>
-                  <span
-                    className="text-[5px] font-bold px-1 py-[1.5px] rounded-full flex-shrink-0"
-                    style={status === "confirmed"
-                      ? { color: "#16A34A", background: "rgba(22,163,74,0.12)" }
-                      : { color: BRAND.accent, background: "color-mix(in srgb, " + BRAND.accent + " 16%, white)" }}
-                  >
-                    {status === "confirmed" ? "Confirmado" : "Pendente"}
-                  </span>
-                </motion.div>
-              ))}
-            </div>
-            <div className="flex items-center justify-between mt-auto pt-1" style={{ borderTop: "1px solid #F1F5F9" }}>
-              <span className="text-[5.5px] text-slate-400">Próximos 30 dias</span>
-              <span className="text-[5.5px] font-bold" style={{ color: BRAND.secondary }}>{UPCOMING_EXAMS.length} agendados</span>
-            </div>
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+// ─── KPIs que saltam pra fora do tablet (desktop) ───────────────────────────
+
+const POP_SHADOW = "0 24px 48px -14px rgba(15,23,42,0.30), 0 10px 20px -10px rgba(15,23,42,0.16)";
+
+// Sai do ponto de origem dentro da tela (deslocado por `from`), cresce e para
+// fora do aparelho; depois flutua. Parallax do mouse no wrapper externo.
+function PopOut({
+  className, from, delay, floatDur, parallaxX, parallaxY, dark = false, children,
+}: {
+  className: string; from: { x: number; y: number }; delay: number; floatDur: number; dark?: boolean;
+  parallaxX: MotionValue<number>; parallaxY: MotionValue<number>; children: React.ReactNode;
+}) {
+  return (
+    <motion.div className={`absolute z-20 pointer-events-none ${className}`} style={{ x: parallaxX, y: parallaxY }}>
+      <motion.div
+        initial={{ opacity: 0, scale: 0.45, x: from.x, y: from.y }}
+        animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
+        transition={{ delay, type: "spring", stiffness: 140, damping: 16 }}
+      >
+        <motion.div
+          className={`rounded-2xl px-3.5 py-2.5 border ${dark ? "border-white/10" : "bg-white border-[#EEF1F6]"}`}
+          style={{
+            boxShadow: POP_SHADOW,
+            ...(dark ? { background: "linear-gradient(150deg, #1B2142 0%, #0B1020 100%)" } : {}),
+          }}
+          animate={{ y: [0, -7, 0] }}
+          transition={{ duration: floatDur, repeat: Infinity, ease: "easeInOut", delay: delay + 0.8 }}
+        >
+          {children}
+        </motion.div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+function PopKicker({ color, children }: { color: string; children: React.ReactNode }) {
+  return <p className="text-[10px] font-bold uppercase tracking-[0.12em]" style={{ color }}>{children}</p>;
+}
+
+function PopAtivos() {
+  const ativos = useCountUp(612, 1400, 0, 1700);
+  const pct = 612 / 680;
+  const r = 17;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="flex items-center gap-3">
+      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden>
+        <circle cx="22" cy="22" r={r} fill="none" stroke="#EEF2FF" strokeWidth="5" />
+        <motion.circle
+          cx="22" cy="22" r={r} fill="none" stroke={BRAND.primary} strokeWidth="5" strokeLinecap="round"
+          strokeDasharray={c}
+          initial={{ strokeDashoffset: c }}
+          animate={{ strokeDashoffset: c * (1 - pct) }}
+          transition={{ delay: 1.7, duration: 1.4, ease: [0.16, 1, 0.3, 1] }}
+          style={{ rotate: -90, transformOrigin: "22px 22px" }}
+        />
+      </svg>
+      <div>
+        <PopKicker color={BRAND.primary}>Alunos ativos</PopKicker>
+        <p className="text-2xl font-black text-[#1A1A2E] tabular-nums leading-tight">
+          {ativos}<span className="text-sm font-bold text-slate-400">/680</span>
+        </p>
+        <p className="text-[11px] text-slate-500">Estudaram esta semana</p>
+      </div>
+    </div>
+  );
+}
+
+function PopMedia() {
+  const media = useCountUp(84, 1400, 0, 2100);
+  const max = Math.max(...SPARK_DATA);
+  const line = SPARK_DATA.map((v, i) => `${i === 0 ? "M" : "L"} ${((i / (SPARK_DATA.length - 1)) * 100).toFixed(1)} ${(26 - (v / max) * 22).toFixed(1)}`).join(" ");
+  return (
+    <div className="w-[168px]">
+      <PopKicker color="#4ADE80">Média de acertos</PopKicker>
+      <div className="flex items-baseline gap-2">
+        <p className="text-3xl font-black text-white tabular-nums leading-tight">{media}%</p>
+        <span className="flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-bold" style={{ color: "#4ADE80", background: "rgba(74,222,128,0.14)" }}>
+          <ArrowUpRight className="w-3 h-3" /> 12pp
+        </span>
+      </div>
+      <svg viewBox="0 0 100 28" width="100%" height="28" style={{ display: "block", overflow: "visible" }} aria-hidden>
+        <motion.path d={line} fill="none" stroke="#4ADE80" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
+          initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 2.2, duration: 1.2, ease: "easeOut" }} />
+      </svg>
+      <p className="text-[11px] text-white/55 mt-0.5">Em 7 semanas de estudo</p>
+    </div>
+  );
+}
+
+function PopPontoFraco() {
+  return (
+    <div className="w-[176px]">
+      <PopKicker color={BRAND.danger}>Ponto de atenção</PopKicker>
+      <div className="flex items-baseline justify-between">
+        <p className="text-lg font-black text-[#1A1A2E] leading-tight">Física</p>
+        <p className="text-lg font-black tabular-nums" style={{ color: BRAND.danger }}>{WEAK_STRONG.weak.pct.toLocaleString("pt-BR")}%</p>
+      </div>
+      <div className="mt-1.5 h-1.5 rounded-full overflow-hidden" style={{ background: "#FEE2E2" }}>
+        <motion.div className="h-full rounded-full" style={{ background: BRAND.danger }}
+          initial={{ width: 0 }} animate={{ width: `${WEAK_STRONG.weak.pct}%` }}
+          transition={{ delay: 2.6, duration: 1, ease: [0.16, 1, 0.3, 1] }} />
+      </div>
+      <p className="text-[11px] text-slate-500 mt-1.5">Reforço sugerido para a turma</p>
     </div>
   );
 }
@@ -568,36 +555,32 @@ function TabletMockup3D() {
       transition={{ duration: 0.8, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
     >
       {/* Ambient glow */}
+      {/* closest-side: o gradiente zera antes da borda do div — antes ele ainda
+          tinha cor no limite e desenhava um retângulo visível em volta do tablet. */}
       <div
-        className="absolute -inset-12 rounded-3xl pointer-events-none"
-        style={{ background: "radial-gradient(ellipse at 50% 45%, rgba(6,182,212,0.12) 0%, rgba(99,102,241,0.08) 55%, transparent 78%)" }}
+        className="absolute -inset-16 pointer-events-none"
+        style={{ background: "radial-gradient(closest-side, rgba(6,182,212,0.12) 0%, rgba(99,102,241,0.08) 55%, transparent 100%)" }}
         aria-hidden
       />
 
-      {/* Floating mini cards — outer: parallax, inner: float */}
-      {FLOAT_CARDS.map(({ text, dur, delay, pos }) => (
-        <motion.div key={text} className={`${pos} pointer-events-none`} style={{ x: floatX, y: floatY }}>
-          <motion.div
-            className="rounded-xl px-3 py-2 text-[11px] font-semibold text-[#1A1A2E] border border-[#E2E8F0] flex items-center gap-1.5 whitespace-nowrap"
-            style={{
-              background: "#FFFFFF",
-              backdropFilter: "blur(14px)",
-              boxShadow: "0 4px 20px rgba(0,0,0,0.10), 0 1px 3px rgba(0,0,0,0.06)",
-            }}
-            animate={{ y: [0, -8, 0] }}
-            transition={{ duration: dur, repeat: Infinity, ease: "easeInOut", delay }}
-          >
-            <span>{text}</span>
-          </motion.div>
-        </motion.div>
-      ))}
+      {/* KPIs que saltam pra fora da tela — outer: parallax, inner: pop + float */}
+      <PopOut className="-left-8 -top-16" from={{ x: 90, y: 50 }} delay={1.5} floatDur={4} parallaxX={floatX} parallaxY={floatY}>
+        <PopAtivos />
+      </PopOut>
+      <PopOut className="-right-8 top-[40%]" from={{ x: -110, y: 0 }} delay={1.9} floatDur={5} dark parallaxX={floatX} parallaxY={floatY}>
+        <PopMedia />
+      </PopOut>
+      <PopOut className="-left-10 -bottom-16" from={{ x: 100, y: -50 }} delay={2.3} floatDur={4.5} parallaxX={floatX} parallaxY={floatY}>
+        <PopPontoFraco />
+      </PopOut>
 
-      {/* 3-D tilt + float */}
+      {/* 3-D tilt + float — tablet a 86% da coluna: sobra borda pros KPIs que
+          saltam pra fora, sem cobrir o conteúdo da tela */}
       <motion.div
         style={{ rotateX, rotateY }}
         animate={{ y: [0, -7, 0] }}
         transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-        className="relative"
+        className="relative mx-auto w-[86%]"
       >
         {/* Projected shadow */}
         <div
@@ -607,7 +590,7 @@ function TabletMockup3D() {
         />
 
         <TabletFrame>
-          <DashboardContent />
+          <DashboardContent spotlight />
         </TabletFrame>
       </motion.div>
     </motion.div>

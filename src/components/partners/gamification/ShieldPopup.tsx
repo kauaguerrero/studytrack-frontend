@@ -4,6 +4,8 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { usePopupTheme } from './popupTheme';
+import { RewardIcon } from './RewardIcon';
+import { CtaArrow } from './PopupCta';
 
 interface Props {
   streakPreserved: number;
@@ -63,15 +65,9 @@ export function ShieldPopup({ streakPreserved, slug, onDismiss }: Props) {
           <X className="h-4 w-4" />
         </button>
 
-        <motion.div
-          className="mb-5 text-6xl sm:mb-6 sm:text-7xl"
-          role="img"
-          aria-hidden
-          animate={shouldReduce ? {} : { scale: [1, 1.15, 1], opacity: [1, 0.82, 1] }}
-          transition={shouldReduce ? {} : { duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
-        >
-          🛡️
-        </motion.div>
+        <div className="mb-5 flex justify-center sm:mb-6">
+          <RewardIcon variant="shield" size={96} animated={!shouldReduce} isDark={theme.isDark} />
+        </div>
 
         <motion.p
           className={`text-2xl font-extrabold tracking-wide text-center sm:text-3xl ${theme.titleClass}`}
@@ -106,13 +102,14 @@ export function ShieldPopup({ streakPreserved, slug, onDismiss }: Props) {
 
         <motion.button
           onClick={handleDashboard}
-          className={`mt-8 w-full rounded-2xl px-8 py-3 font-extrabold text-sm transition-opacity hover:opacity-80 active:scale-[0.98] ${theme.primaryButtonClass}`}
+          className={`group relative mt-8 w-full rounded-2xl px-12 py-3 font-extrabold text-sm transition-opacity hover:opacity-80 active:scale-[0.98] ${theme.primaryButtonClass}`}
           style={theme.primaryButtonStyle}
           initial={shouldReduce ? {} : { opacity: 0 }}
           animate={shouldReduce ? {} : { opacity: 1 }}
           transition={shouldReduce ? {} : { delay: 0.5 }}
         >
           Voltar ao dashboard
+          <CtaArrow />
         </motion.button>
       </motion.div>
     </motion.div>
