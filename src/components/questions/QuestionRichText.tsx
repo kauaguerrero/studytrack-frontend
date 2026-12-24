@@ -222,12 +222,9 @@ function shouldPreserveManualLineBreaks(paragraph: string, previousParagraph?: s
 
 function collapseSoftLineBreaks(paragraph: string): string {
   return paragraph
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join(' ')
-    .replace(/[ \t]{2,}/g, ' ')
-    .trim()
+    .split(/ {2,}\n/)
+    .map((segment) => segment.replace(/\s*\n\s*/g, ' ').replace(/[ \t]{2,}/g, ' ').trim())
+    .join('  \n')
 }
 
 function normalizeQuestionParagraphs(text: string): string[] {
