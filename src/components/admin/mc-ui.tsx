@@ -564,7 +564,7 @@ export function McModalHeader({ title, subtitle, icon: Icon, tone = 'indigo', on
         )}
         <div className="min-w-0">
           <p className="truncate text-sm font-bold" style={{ color: MC.textPrimary }}>{title}</p>
-          {subtitle && <p className="truncate text-xs" style={{ color: MC.textMuted }}>{subtitle}</p>}
+          {subtitle && <p className="line-clamp-2 text-xs leading-snug" style={{ color: MC.textMuted }}>{subtitle}</p>}
         </div>
       </div>
       <button onClick={onClose} className="shrink-0 transition-colors" style={{ color: MC.textMuted }}>
