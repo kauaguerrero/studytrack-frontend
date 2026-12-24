@@ -60,11 +60,19 @@ interface Overview {
 interface BatchRow {
   id: string;
   name: string;
+  filters?: Record<string, unknown>;
   status: BatchStatus;
   total_questions: number;
   expected_questions: number | null;
   updated_at: string;
   findings: { open: number; total: number; blocking: number };
+}
+
+interface BatchListView {
+  bank: string;
+  year: string;
+  status: string;
+  order: string;
 }
 
 interface BatchDetail extends Omit<BatchRow, 'findings'> {
@@ -179,6 +187,9 @@ export default function AuditCenterPage() {
   const [sources, setSources] = useState<SourceCoverage[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [batchListView, setBatchListView] = useState<BatchListView>({
+    bank: '', year: '', status: '', order: 'name-asc',
+  });
 
   const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000';
 
@@ -207,7 +218,7 @@ export default function AuditCenterPage() {
         api('/overview'), api('/batches'), api('/sources'),
       ]);
       setOverview(ov);
-      setBatches(bt.batches || []);
+      setBatches(((bt.batches || []) as BatchRow[]).filter((batch) => !batch.filters?.merged_into));
       setSources(sr.coverage || []);
     } catch (e) {
       void reportError('AuditCenterListError', String(e));
@@ -286,6 +297,8 @@ export default function AuditCenterPage() {
         <BatchesSection
           batches={batches}
           loading={loading}
+          view={batchListView}
+          onViewChange={setBatchListView}
           api={api}
           onSelect={setSelectedId}
           onCreated={() => void loadList()}
@@ -464,15 +477,47 @@ function SourcesWarning({ sources, loading }: { sources: SourceCoverage[]; loadi
 // ── Lotes ─────────────────────────────────────────────────────────────────
 
 function BatchesSection({
-  batches, loading, api, onSelect, onCreated,
+  batches, loading, view, onViewChange, api, onSelect, onCreated,
 }: {
   batches: BatchRow[];
   loading: boolean;
+  view: BatchListView;
+  onViewChange: (view: BatchListView) => void;
   api: ApiFn;
   onSelect: (id: string) => void;
   onCreated: () => void;
 }) {
   const [modal, setModal] = useState(false);
+  const { banks, years, visibleBatches } = useMemo(() => {
+    const byName = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { numeric: true });
+    const entries = batches.map((batch) => ({
+      batch,
+      bank: String(batch.filters?.bank ?? ''),
+      year: String(batch.filters?.exam_year ?? ''),
+    }));
+    const visibleBatches = entries
+      .filter(({ batch, bank, year }) =>
+        (!view.bank || view.bank === bank) &&
+        (!view.year || view.year === year) &&
+        (!view.status || view.status === batch.status),
+      )
+      .map(({ batch }) => batch)
+      .sort((a, b) => {
+        const names = byName(a.name, b.name);
+        if (view.order === 'name-desc') return -names;
+        if (view.order === 'updated-desc' || view.order === 'updated-asc') {
+          const updateOrder = (Date.parse(a.updated_at) || 0) - (Date.parse(b.updated_at) || 0);
+          return (view.order === 'updated-desc' ? -updateOrder : updateOrder) || names;
+        }
+        return names;
+      });
+
+    return {
+      banks: [...new Set(entries.map(({ bank }) => bank).filter(Boolean))].sort(byName),
+      years: [...new Set(entries.map(({ year }) => year).filter(Boolean))].sort(byName),
+      visibleBatches,
+    };
+  }, [batches, view]);
 
   return (
     <section>
@@ -491,6 +536,40 @@ function BatchesSection({
         </McCard>
       ) : (
         <McCard hover={false} padding="p-0">
+          <div className="grid grid-cols-1 gap-3 border-b p-4 sm:grid-cols-2 lg:grid-cols-4" style={{ borderColor: MC.border }}>
+            <div>
+              <McLabel>Banca</McLabel>
+              <McSelect aria-label="Banca" value={view.bank} onChange={(e) => onViewChange({ ...view, bank: e.target.value })}>
+                <option value="">Todas as bancas</option>
+                {banks.map((bank) => <option key={bank} value={bank}>{bank}</option>)}
+              </McSelect>
+            </div>
+            <div>
+              <McLabel>Ano</McLabel>
+              <McSelect aria-label="Ano" value={view.year} onChange={(e) => onViewChange({ ...view, year: e.target.value })}>
+                <option value="">Todos os anos</option>
+                {years.map((year) => <option key={year} value={year}>{year}</option>)}
+              </McSelect>
+            </div>
+            <div>
+              <McLabel>Situação</McLabel>
+              <McSelect aria-label="Situação" value={view.status} onChange={(e) => onViewChange({ ...view, status: e.target.value })}>
+                <option value="">Todas as situações</option>
+                {Object.entries(BATCH_LABEL).map(([status, { label }]) => (
+                  <option key={status} value={status}>{label}</option>
+                ))}
+              </McSelect>
+            </div>
+            <div>
+              <McLabel>Ordenar por</McLabel>
+              <McSelect aria-label="Ordenar por" value={view.order} onChange={(e) => onViewChange({ ...view, order: e.target.value })}>
+                <option value="name-asc">Nome do lote (A–Z)</option>
+                <option value="name-desc">Nome do lote (Z–A)</option>
+                <option value="updated-desc">Atualizados mais recentemente</option>
+                <option value="updated-asc">Atualizados há mais tempo</option>
+              </McSelect>
+            </div>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-left">
               <thead>
@@ -502,7 +581,14 @@ function BatchesSection({
                 </tr>
               </thead>
               <tbody>
-                {batches.map((b) => {
+                {visibleBatches.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-6 text-sm" style={{ color: MC.textMuted }}>
+                      Nenhum lote corresponde aos filtros selecionados.
+                    </td>
+                  </tr>
+                )}
+                {visibleBatches.map((b) => {
                   const meta = BATCH_LABEL[b.status] || { label: b.status, tone: 'slate' as McTone };
                   return (
                     <tr key={b.id} onClick={() => onSelect(b.id)}
@@ -525,9 +611,6 @@ function BatchesSection({
                           style={{ color: b.findings.blocking ? MC.rose : MC.textMuted }}>
                         {b.findings.open}
                         <span style={{ color: MC.textFaint }}> / {b.findings.total}</span>
-                        {b.findings.blocking > 0 && (
-                          <span className="ml-1.5 text-[10px]">({b.findings.blocking} bloqueiam)</span>
-                        )}
                       </td>
                       <td className="px-4 py-3 font-mono text-[11px]" style={{ color: MC.textMuted }}>
                         {formatDate(b.updated_at)}
@@ -557,10 +640,9 @@ function NewBatchModal({
   onClose: () => void;
   onCreated: () => void;
 }) {
-  const [options, setOptions] = useState<{ banks: string[]; years: Record<string, number[]>; subjects: Record<string, string[]> } | null>(null);
+  const [options, setOptions] = useState<{ banks: string[]; years: Record<string, number[]> } | null>(null);
   const [bank, setBank] = useState('');
   const [year, setYear] = useState('');
-  const [subject, setSubject] = useState('');
   const [preview, setPreview] = useState<{ count: number; suggested_name: string; label: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -571,14 +653,13 @@ function NewBatchModal({
   // Contagem ao vivo: ninguém deve gerar um caderno de 180 páginas sem saber
   // quantas questões entram.
   useEffect(() => {
-    if (!bank) { setPreview(null); return; }
-    const params = new URLSearchParams({ bank });
-    if (year) params.set('exam_year', year);
-    if (subject) params.set('subject', subject);
+    setPreview(null);
+    if (!bank || !year) return;
+    const params = new URLSearchParams({ bank, exam_year: year });
     let vivo = true;
     api(`/batches/preview?${params}`).then((r) => { if (vivo) setPreview(r); }).catch(() => {});
     return () => { vivo = false; };
-  }, [api, bank, year, subject]);
+  }, [api, bank, year]);
 
   const criar = async () => {
     setSaving(true);
@@ -586,7 +667,7 @@ function NewBatchModal({
       await api('/batches', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bank, exam_year: year || null, subject: subject || null }),
+        body: JSON.stringify({ bank, exam_year: year }),
       });
       toast.success('Lote criado. O PDF está sendo gerado.');
       onCreated();
@@ -604,26 +685,17 @@ function NewBatchModal({
       <div className="space-y-4 p-5">
         <div>
           <McLabel>Banca</McLabel>
-          <McSelect value={bank} onChange={(e) => { setBank(e.target.value); setYear(''); setSubject(''); }}>
+          <McSelect value={bank} onChange={(e) => { setBank(e.target.value); setYear(''); setPreview(null); }}>
             <option value="">Selecione…</option>
             {options?.banks.map((b) => <option key={b} value={b}>{b}</option>)}
           </McSelect>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <McLabel>Ano</McLabel>
-            <McSelect value={year} onChange={(e) => setYear(e.target.value)} disabled={!bank}>
-              <option value="">Todos</option>
-              {(options?.years[bank] || []).map((y) => <option key={y} value={y}>{y}</option>)}
-            </McSelect>
-          </div>
-          <div>
-            <McLabel>Matéria (opcional)</McLabel>
-            <McSelect value={subject} onChange={(e) => setSubject(e.target.value)} disabled={!bank}>
-              <option value="">Todas</option>
-              {(options?.subjects[bank] || []).map((s) => <option key={s} value={s}>{s}</option>)}
-            </McSelect>
-          </div>
+        <div>
+          <McLabel>Ano</McLabel>
+          <McSelect value={year} onChange={(e) => { setYear(e.target.value); setPreview(null); }} disabled={!bank}>
+            <option value="">Selecione…</option>
+            {(options?.years[bank] || []).map((y) => <option key={y} value={y}>{y}</option>)}
+          </McSelect>
         </div>
 
         {preview && (
@@ -665,6 +737,7 @@ function BatchDetailView({
   const [tipo, setTipo] = useState('');
   const [resolving, setResolving] = useState<Finding | null>(null);
   const [importing, setImporting] = useState(false);
+  const [approving, setApproving] = useState(false);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -694,31 +767,16 @@ function BatchDetailView({
     (filtro === 'todos' || f.status === 'aberto') && (!tipo || f.type === tipo),
   ), [findings, filtro, tipo]);
 
-  const historico = useMemo(() => {
-    // "Claude Code marcou 4 achados como corrigidos" — agrupa por quem fez e
-    // o que fez, em vez de uma lista de eventos crus.
-    const m = new Map<string, number>();
-    for (const f of findings) {
-      if (f.status === 'aberto') continue;
-      const k = `${originLabel(f.origin)}|${f.status}`;
-      m.set(k, (m.get(k) || 0) + 1);
-    }
-    const auto = findings.filter((f) => f.origin === 'sistema').length;
-    const linhas = [...m.entries()].map(([k, n]) => {
-      const [quem, st] = k.split('|');
-      return `${quem} marcou ${n} ${n === 1 ? 'achado' : 'achados'} como ${st === 'corrigido' ? 'corrigido' : 'descartado'}${n === 1 ? '' : 's'}.`;
-    });
-    if (auto) linhas.unshift(`As verificações automáticas abriram ${auto} ${auto === 1 ? 'achado' : 'achados'} na geração do lote.`);
-    return linhas;
-  }, [findings]);
-
   const aprovar = async () => {
+    setApproving(true);
     try {
-      const r = await api(`/batches/${batchId}/approve`, { method: 'POST' });
-      toast.success(`Lote aprovado: ${r.approved_questions} questões seguras para prova.`);
-      void load();
+      await api(`/batches/${batchId}/approve`, { method: 'POST' });
+      toast.success('Gerando o PDF corrigido para concluir a aprovação.');
+      await load(true);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Erro ao aprovar.');
+    } finally {
+      setApproving(false);
     }
   };
 
@@ -791,7 +849,7 @@ function BatchDetailView({
                 <div className="mt-4 flex flex-wrap gap-2">
                   {batch.pdf_url && (
                     <a href={batch.pdf_url} target="_blank" rel="noopener noreferrer">
-                      <McButton variant="ghost"><Download className="h-3.5 w-3.5" /> PDF</McButton>
+                      <McButton variant="ghost"><Download className="h-3.5 w-3.5" /> {batch.status === 'aprovado' ? 'PDF aprovado' : 'PDF'}</McButton>
                     </a>
                   )}
                   {batch.manifest_url && (
@@ -815,7 +873,7 @@ function BatchDetailView({
                      style={{ color: MC.textSecondary }}>Mandar auditar</p>
                   <p className="mb-3 text-[11.5px]" style={{ color: MC.textMuted }}>
                     {batch.progress?.last_page
-                      ? `Uma sessão já auditou até a página ${batch.progress.last_page} de ${batch.pdf_pages ?? '?'}. O prompt manda a próxima continuar dali.`
+                      ? `Uma sessão já auditou até a página ${batch.progress.last_page} de ${batch.pdf_pages ?? '?'}. O agente confere a cobertura antes de retomar dali.`
                       : 'O prompt vai com o caderno, o manifest, a prova original e o gabarito da variante certa já preenchidos.'}
                   </p>
                   <CopyPromptButton batchId={batch.id} api={api} />
@@ -834,27 +892,26 @@ function BatchDetailView({
                   <>
                     <p className="text-[13px]" style={{ color: batch.approval.can_approve ? MC.textPrimary : MC.textMuted }}>
                       {batch.approval.can_approve
-                        ? 'Nenhuma pendência bloqueante. O lote pode ser aprovado.'
+                        ? 'Todos os achados foram encerrados. O lote pode ser aprovado.'
                         : batch.approval.reason}
                     </p>
+                    {batch.status === 'em_correcao' && batch.error_message && (
+                      <p className="mt-2 text-[12px]" style={{ color: MC.rose }}>{batch.error_message}</p>
+                    )}
                     <p className="mt-2 text-[11px]" style={{ color: MC.textFaint }}>
-                      Achados estéticos (gravidade 1) podem ficar abertos — eles não bloqueiam.
+                      Qualquer achado aberto bloqueia a aprovação, inclusive os estéticos.
                     </p>
                     <div className="mt-4">
-                      <McButton onClick={() => void aprovar()} disabled={!batch.approval.can_approve}>
+                      <McButton onClick={() => void aprovar()} disabled={approving || !batch.approval.can_approve}>
                         <Check className="h-3.5 w-3.5" /> Aprovar lote
                       </McButton>
                     </div>
                   </>
                 )}
-                {historico.length > 0 && (
-                  <div className="mt-4 border-t pt-3" style={{ borderColor: MC.border }}>
-                    <p className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-wider"
-                       style={{ color: MC.textSecondary }}>Histórico</p>
-                    {historico.map((l) => (
-                      <p key={l} className="text-[11.5px]" style={{ color: MC.textMuted }}>{l}</p>
-                    ))}
-                  </div>
+                {batch.findings.total > 0 && (
+                  <p className="mt-4 border-t pt-3 text-[11.5px]" style={{ borderColor: MC.border, color: MC.textMuted }}>
+                    {batch.findings.corrigido} corrigidos · {batch.findings.descartado} descartados
+                  </p>
                 )}
               </McCard>
             </div>
