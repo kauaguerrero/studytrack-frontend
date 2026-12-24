@@ -33,7 +33,7 @@ import {
 import {
   ShieldCheck, Clock3, AlertTriangle, CircleDashed, ArrowLeft, Plus,
   FileText, Download, Upload, Loader2, Check, X, ChevronRight,
-  ClipboardCopy, Info,
+  ClipboardCopy, Info, RotateCcw,
 } from 'lucide-react';
 
 // ── Tipos ─────────────────────────────────────────────────────────────────
@@ -296,6 +296,8 @@ export default function AuditCenterPage() {
         <CoverageSection overview={overview} sources={sources} loading={loading} />
         <BatchesSection
           batches={batches}
+          grid={overview?.grid || []}
+          sources={sources}
           loading={loading}
           view={batchListView}
           onViewChange={setBatchListView}
@@ -477,9 +479,11 @@ function SourcesWarning({ sources, loading }: { sources: SourceCoverage[]; loadi
 // ── Lotes ─────────────────────────────────────────────────────────────────
 
 function BatchesSection({
-  batches, loading, view, onViewChange, api, onSelect, onCreated,
+  batches, grid, sources, loading, view, onViewChange, api, onSelect, onCreated,
 }: {
   batches: BatchRow[];
+  grid: GridCell[];
+  sources: SourceCoverage[];
   loading: boolean;
   view: BatchListView;
   onViewChange: (view: BatchListView) => void;
@@ -626,40 +630,103 @@ function BatchesSection({
       )}
 
       {modal && (
-        <NewBatchModal api={api} onClose={() => setModal(false)}
-                       onCreated={() => { setModal(false); onCreated(); }} />
+        <NewBatchModal grid={grid} sources={sources} batches={batches} api={api}
+                       onClose={() => setModal(false)}
+                       onCreated={() => { setModal(false); onCreated(); }}
+                       onOpenBatch={(id) => { setModal(false); onSelect(id); }} />
       )}
     </section>
   );
 }
 
+/** Situação de um ano no modal de novo lote, cruzando a grade de cobertura
+ *  com os lotes que já existem (o backend aceita um lote por banca e ano). */
+interface YearOption {
+  year: number;
+  cell: GridCell;
+  pct: number;
+  complete: boolean;
+  batch: BatchRow | null;
+  source?: SourceCoverage;
+}
+
+function pctAprovado(c: { aprovada: number; total: number }): number {
+  return c.total ? Math.round((c.aprovada / c.total) * 100) : 0;
+}
+
 function NewBatchModal({
-  api, onClose, onCreated,
+  grid, sources, batches, api, onClose, onCreated, onOpenBatch,
 }: {
+  grid: GridCell[];
+  sources: SourceCoverage[];
+  batches: BatchRow[];
   api: ApiFn;
   onClose: () => void;
   onCreated: () => void;
+  onOpenBatch: (id: string) => void;
 }) {
-  const [options, setOptions] = useState<{ banks: string[]; years: Record<string, number[]> } | null>(null);
   const [bank, setBank] = useState('');
-  const [year, setYear] = useState('');
+  const [year, setYear] = useState<number | null>(null);
   const [preview, setPreview] = useState<{ count: number; suggested_name: string; label: string } | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    api('/batches/options').then(setOptions).catch(() => toast.error('Erro ao carregar as opções.'));
-  }, [api]);
+  // Bancas e anos saem da própria grade de cobertura (já carregada na tela),
+  // assim o modal mostra o mesmo progresso do gráfico lá em cima.
+  const banks = useMemo(() => {
+    const m = new Map<string, { aprovada: number; total: number; anos: number; completos: number }>();
+    for (const c of grid) {
+      if (!c.exam_year) continue;
+      const acc = m.get(c.bank) || { aprovada: 0, total: 0, anos: 0, completos: 0 };
+      acc.aprovada += c.aprovada;
+      acc.total += c.total;
+      acc.anos += 1;
+      if (c.total && c.aprovada === c.total) acc.completos += 1;
+      m.set(c.bank, acc);
+    }
+    return [...m.entries()]
+      .map(([nome, v]) => ({ nome, ...v, pct: pctAprovado(v) }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }, [grid]);
+
+  const years = useMemo<YearOption[]>(() => {
+    if (!bank) return [];
+    const fontes = new Map(sources.map((s) => [`${s.bank}|${s.exam_year}`, s]));
+    const lotes = new Map<string, BatchRow>();
+    for (const b of batches) {
+      const k = `${String(b.filters?.bank ?? '').toUpperCase()}|${String(b.filters?.exam_year ?? '')}`;
+      if (!lotes.has(k)) lotes.set(k, b);
+    }
+    return grid
+      .filter((c) => c.bank === bank && c.exam_year)
+      .map((c) => ({
+        year: c.exam_year as number,
+        cell: c,
+        pct: pctAprovado(c),
+        complete: c.total > 0 && c.aprovada === c.total,
+        batch: lotes.get(`${bank.toUpperCase()}|${c.exam_year}`) || null,
+        source: fontes.get(`${c.bank}|${c.exam_year}`),
+      }))
+      .sort((a, b) => b.year - a.year);
+  }, [bank, grid, sources, batches]);
+
+  const escolhido = years.find((y) => y.year === year) || null;
+  const loteExistente = escolhido?.batch || null;
 
   // Contagem ao vivo: ninguém deve gerar um caderno de 180 páginas sem saber
-  // quantas questões entram.
+  // quantas questões entram. Só faz sentido quando o lote ainda não existe.
   useEffect(() => {
     setPreview(null);
-    if (!bank || !year) return;
-    const params = new URLSearchParams({ bank, exam_year: year });
+    if (!bank || !year || loteExistente) return;
+    const params = new URLSearchParams({ bank, exam_year: String(year) });
     let vivo = true;
-    api(`/batches/preview?${params}`).then((r) => { if (vivo) setPreview(r); }).catch(() => {});
+    setPreviewLoading(true);
+    api(`/batches/preview?${params}`)
+      .then((r) => { if (vivo) setPreview(r); })
+      .catch(() => {})
+      .finally(() => { if (vivo) setPreviewLoading(false); });
     return () => { vivo = false; };
-  }, [api, bank, year]);
+  }, [api, bank, year, loteExistente]);
 
   const criar = async () => {
     setSaving(true);
@@ -667,7 +734,7 @@ function NewBatchModal({
       await api('/batches', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bank, exam_year: year }),
+        body: JSON.stringify({ bank, exam_year: String(year) }),
       });
       toast.success('Lote criado. O PDF está sendo gerado.');
       onCreated();
@@ -678,46 +745,299 @@ function NewBatchModal({
     }
   };
 
+  const reabrir = async () => {
+    if (!loteExistente) return;
+    setSaving(true);
+    try {
+      await api(`/batches/${loteExistente.id}/reopen`, { method: 'POST' });
+      toast.success('Lote reaberto. O caderno está sendo gerado de novo.');
+      onCreated();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Erro ao reabrir o lote.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const loteAprovado = loteExistente?.status === 'aprovado';
+  const loteGerando = loteExistente?.status === 'gerando';
+  const semProva = !!escolhido?.source && !escolhido.source.nao_se_aplica && !escolhido.source.has_prova;
+  const semGabarito = !!escolhido?.source && !escolhido.source.nao_se_aplica
+    && escolhido.source.has_prova && !escolhido.source.has_gabarito;
+
   return (
-    <McModal onClose={onClose} widthClass="max-w-md">
-      <McModalHeader title="Gerar lote de auditoria" icon={FileText} onClose={onClose}
-                     subtitle="O caderno sai no mesmo motor da prova, com metadados por cima." />
-      <div className="space-y-4 p-5">
-        <div>
-          <McLabel>Banca</McLabel>
-          <McSelect value={bank} onChange={(e) => { setBank(e.target.value); setYear(''); setPreview(null); }}>
-            <option value="">Selecione…</option>
-            {options?.banks.map((b) => <option key={b} value={b}>{b}</option>)}
-          </McSelect>
+    <McModal onClose={onClose} widthClass="max-w-2xl">
+      {/* Cabeçalho próprio: o subtítulo quebra linha em vez de ser cortado. */}
+      <div className="flex items-start justify-between gap-4 border-b px-6 py-5" style={{ borderColor: MC.border }}>
+        <div className="flex items-start gap-3.5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+               style={{ background: `color-mix(in srgb, ${MC.indigo} 14%, transparent)` }}>
+            <FileText className="h-[18px] w-[18px]" style={{ color: MC.indigo }} />
+          </div>
+          <div>
+            <p className="font-display text-[17px] font-bold leading-tight" style={{ color: MC.textPrimary }}>
+              Gerar lote de auditoria
+            </p>
+            <p className="mt-1 text-[12.5px] leading-snug" style={{ color: MC.textMuted }}>
+              Um caderno por banca e ano, impresso no mesmo motor da prova e com os metadados de cada questão por cima.
+            </p>
+          </div>
         </div>
+        <button onClick={onClose} aria-label="Fechar"
+                className="-mr-1 shrink-0 rounded-lg p-1.5 transition-colors hover:bg-[rgb(var(--mc-wash-rgb)/0.08)]"
+                style={{ color: MC.textMuted }}>
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="space-y-6 px-6 py-5">
+        {/* ── Passo 1: banca ── */}
         <div>
-          <McLabel>Ano</McLabel>
-          <McSelect value={year} onChange={(e) => { setYear(e.target.value); setPreview(null); }} disabled={!bank}>
-            <option value="">Selecione…</option>
-            {(options?.years[bank] || []).map((y) => <option key={y} value={y}>{y}</option>)}
-          </McSelect>
+          <StepTitle n={1} done={!!bank}>Banca</StepTitle>
+          {!banks.length ? (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="h-[58px] animate-pulse rounded-xl" style={{ background: MC.wash(0.06) }} />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {banks.map((b) => {
+                const ativo = b.nome === bank;
+                return (
+                  <button
+                    key={b.nome}
+                    type="button"
+                    aria-pressed={ativo}
+                    onClick={() => { setBank(b.nome); setYear(null); }}
+                    className="group rounded-xl border px-3 py-2.5 text-left transition-all duration-150 hover:-translate-y-px"
+                    style={{
+                      borderColor: ativo ? MC.indigo : MC.border,
+                      background: ativo ? `color-mix(in srgb, ${MC.indigo} 10%, transparent)` : MC.wash(0.025),
+                      boxShadow: ativo ? `0 0 0 1px ${MC.indigo}` : undefined,
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[12.5px] font-bold" style={{ color: MC.textPrimary }}>{b.nome}</span>
+                      {b.completos === b.anos
+                        ? <ShieldCheck className="h-3.5 w-3.5" style={{ color: MC.emerald }} />
+                        : <span className="font-mono text-[10px] tabular-nums" style={{ color: MC.textMuted }}>{b.pct}%</span>}
+                    </div>
+                    <div className="mt-2 h-1 overflow-hidden rounded-full" style={{ background: MC.wash(0.08) }}>
+                      <div className="h-full rounded-full" style={{ width: `${b.pct}%`, background: MC.emerald }} />
+                    </div>
+                    <p className="mt-1.5 font-mono text-[9.5px]" style={{ color: MC.textFaint }}>
+                      {b.completos}/{b.anos} {b.anos === 1 ? 'ano aprovado' : 'anos aprovados'}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {preview && (
-          <div className="rounded-xl p-3" style={{ background: MC.wash(0.05), border: `1px solid ${MC.border}` }}>
-            <p className="font-mono text-[11px]" style={{ color: MC.textSecondary }}>{preview.label}</p>
-            <p className="mt-1 font-mono text-[22px] font-bold tabular-nums">
-              <McNum value={preview.count} /> <span className="text-[12px] font-normal" style={{ color: MC.textMuted }}>questões</span>
+        {/* ── Passo 2: ano ── */}
+        <div className={bank ? '' : 'pointer-events-none opacity-40'}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <StepTitle n={2} done={!!year}>Ano</StepTitle>
+            {bank && (
+              <span className="mb-2.5 inline-flex items-center gap-1.5 text-[11px]" style={{ color: MC.textMuted }}>
+                <ShieldCheck className="h-3 w-3" style={{ color: MC.emerald }} />
+                Já 100% aprovado no gráfico. Ainda pode ser reaberto.
+              </span>
+            )}
+          </div>
+          {!bank ? (
+            <p className="rounded-xl border border-dashed px-4 py-5 text-center text-[12.5px]"
+               style={{ borderColor: MC.border, color: MC.textMuted }}>
+              Escolha uma banca para ver os anos disponíveis.
             </p>
-            <p className="mt-1 font-mono text-[10.5px]" style={{ color: MC.textMuted }}>
-              Lote: {preview.suggested_name}
-            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {years.map((y) => (
+                <YearOptionCard key={y.year} option={y} active={y.year === year}
+                                onClick={() => setYear(y.year)} />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* ── Resumo do que vai acontecer ── */}
+        {escolhido && (
+          <div className="mc-modal-in rounded-2xl border p-4"
+               style={{
+                 borderColor: loteAprovado || escolhido.complete
+                   ? `color-mix(in srgb, ${MC.emerald} 35%, transparent)` : MC.border,
+                 background: loteAprovado || escolhido.complete
+                   ? `color-mix(in srgb, ${MC.emerald} 7%, transparent)` : MC.wash(0.035),
+               }}>
+            {loteExistente ? (
+              <div className="flex items-start gap-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                     style={{ background: `color-mix(in srgb, ${loteAprovado ? MC.emerald : MC.amber} 16%, transparent)` }}>
+                  {loteAprovado
+                    ? <ShieldCheck className="h-4 w-4" style={{ color: MC.emerald }} />
+                    : <Clock3 className="h-4 w-4" style={{ color: MC.amber }} />}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-mono text-[13px] font-bold" style={{ color: MC.textPrimary }}>{loteExistente.name}</p>
+                    <McBadge tone={BATCH_LABEL[loteExistente.status]?.tone || 'slate'}>
+                      {BATCH_LABEL[loteExistente.status]?.label || loteExistente.status}
+                    </McBadge>
+                  </div>
+                  <p className="mt-1.5 text-[12.5px] leading-relaxed" style={{ color: MC.textSecondary }}>
+                    {loteAprovado
+                      ? `As ${escolhido.cell.total} questões de ${bank} ${escolhido.year} já passaram pela auditoria. Reabrir gera o caderno de novo com o banco atual para uma nova rodada: os achados antigos continuam no histórico e as questões seguem aprovadas até a próxima aprovação.`
+                      : loteGerando
+                        ? 'O caderno deste lote está sendo gerado agora. Abra o lote para acompanhar.'
+                        : 'Já existe um lote aberto para esta banca e ano. Continue a auditoria nele ou gere o caderno de novo para incluir as mudanças recentes do banco.'}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-wider" style={{ color: MC.textSecondary }}>
+                    Novo lote
+                  </p>
+                  <p className="mt-0.5 font-mono text-[15px] font-bold" style={{ color: MC.textPrimary }}>
+                    {preview?.suggested_name || `${bank}-${escolhido.year}`}
+                  </p>
+                  {escolhido.complete && (
+                    <p className="mt-1 text-[12px]" style={{ color: MC.emerald }}>
+                      Todas as questões já estão aprovadas. O lote serve para uma nova conferência.
+                    </p>
+                  )}
+                </div>
+                <div className="text-right">
+                  {previewLoading || !preview ? (
+                    <div className="ml-auto h-8 w-20 animate-pulse rounded" style={{ background: MC.wash(0.08) }} />
+                  ) : (
+                    <p className="font-mono text-[26px] font-bold leading-none tabular-nums" style={{ color: MC.textPrimary }}>
+                      <McNum value={preview.count} />
+                    </p>
+                  )}
+                  <p className="mt-1 text-[11px]" style={{ color: MC.textMuted }}>
+                    {preview?.count === 1 ? 'questão no caderno' : 'questões no caderno'}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {(semProva || semGabarito) && (
+              <p className="mt-3 flex items-start gap-1.5 border-t pt-3 text-[11.5px]"
+                 style={{ borderColor: MC.border, color: semProva ? MC.rose : MC.amber }}>
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                {semProva
+                  ? 'Falta a prova original deste ano: o caderno sai, mas a auditoria não fecha sem ela.'
+                  : 'Falta o gabarito deste ano: a chave de resposta não vai poder ser conferida.'}
+              </p>
+            )}
           </div>
         )}
       </div>
+
       <McModalFooter>
         <McButton variant="ghost" onClick={onClose}>Cancelar</McButton>
-        <McButton onClick={() => void criar()} disabled={!bank || !preview?.count || saving}>
-          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-          Gerar lote
-        </McButton>
+        {loteExistente ? (
+          <>
+            {!loteAprovado && (
+              <McButton variant="ghost" onClick={() => onOpenBatch(loteExistente.id)}>
+                <ChevronRight className="h-3.5 w-3.5" /> Abrir lote
+              </McButton>
+            )}
+            {!loteGerando && (
+              <McButton onClick={() => void reabrir()} disabled={saving}>
+                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+                {loteAprovado ? 'Reabrir para nova auditoria' : 'Gerar caderno de novo'}
+              </McButton>
+            )}
+            {loteGerando && (
+              <McButton onClick={() => onOpenBatch(loteExistente.id)}>
+                <ChevronRight className="h-3.5 w-3.5" /> Abrir lote
+              </McButton>
+            )}
+          </>
+        ) : (
+          <McButton onClick={() => void criar()} disabled={!bank || !year || !preview?.count || saving}>
+            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+            Gerar lote
+          </McButton>
+        )}
       </McModalFooter>
     </McModal>
+  );
+}
+
+function StepTitle({ n, done, children }: { n: number; done: boolean; children: React.ReactNode }) {
+  return (
+    <p className="mb-2.5 flex items-center gap-2 text-[12.5px] font-bold" style={{ color: MC.textPrimary }}>
+      <span className="flex h-5 w-5 items-center justify-center rounded-full font-mono text-[10px] font-bold transition-colors"
+            style={done
+              ? { background: MC.indigo, color: MC.onIndigo }
+              : { background: MC.wash(0.08), color: MC.textSecondary }}>
+        {done ? <Check className="h-3 w-3" /> : n}
+      </span>
+      {children}
+    </p>
+  );
+}
+
+function YearOptionCard({ option: y, active, onClick }: { option: YearOption; active: boolean; onClick: () => void }) {
+  const seg: { key: AuditStatus; n: number }[] = [
+    { key: 'aprovada', n: y.cell.aprovada },
+    { key: 'pendente', n: y.cell.pendente },
+    { key: 'invalidada', n: y.cell.invalidada },
+    { key: 'nunca_auditada', n: y.cell.nunca_auditada },
+  ];
+  const faltaFonte = !!y.source && !y.source.nao_se_aplica && (!y.source.has_prova || !y.source.has_gabarito);
+  const aberto = y.batch && y.batch.status !== 'aprovado';
+
+  const status = y.complete
+    ? { txt: '100% aprovado', cor: MC.emerald }
+    : aberto
+      ? { txt: BATCH_LABEL[y.batch!.status]?.label || 'Lote aberto', cor: MC.amber }
+      : y.pct > 0
+        ? { txt: `${y.pct}% aprovado`, cor: MC.textSecondary }
+        : { txt: 'Sem lote ainda', cor: MC.textMuted };
+
+  const borda = active ? MC.indigo
+    : y.complete ? `color-mix(in srgb, ${MC.emerald} 35%, transparent)` : MC.border;
+  const fundo = active ? `color-mix(in srgb, ${MC.indigo} 10%, transparent)`
+    : y.complete ? `color-mix(in srgb, ${MC.emerald} 6%, transparent)` : MC.wash(0.025);
+
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      title={`${y.cell.total} questões${faltaFonte ? (y.source!.has_prova ? ' · sem gabarito' : ' · sem prova original') : ''}`}
+      className="relative rounded-xl border px-3 py-2.5 text-left transition-all duration-150 hover:-translate-y-px"
+      style={{ borderColor: borda, background: fundo, boxShadow: active ? `0 0 0 1px ${MC.indigo}` : undefined }}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-display text-[16px] font-bold tabular-nums" style={{ color: MC.textPrimary }}>{y.year}</span>
+        {y.complete
+          ? <ShieldCheck className="h-4 w-4" style={{ color: MC.emerald }} />
+          : faltaFonte
+            ? <span className="h-1.5 w-1.5 rounded-full" style={{ background: MC.amber }} aria-label="Falta prova ou gabarito" />
+            : null}
+      </div>
+      <div className="mt-2 flex h-1 overflow-hidden rounded-full" style={{ background: MC.wash(0.08) }}>
+        {seg.filter((s) => s.n > 0).map((s) => (
+          <div key={s.key} className="h-full"
+               style={{
+                 width: `${(s.n / y.cell.total) * 100}%`,
+                 background: s.key === 'nunca_auditada' ? MC.wash(0.22) : `var(--mc-${STATUS_TONE[s.key]})`,
+               }} />
+        ))}
+      </div>
+      <p className="mt-1.5 truncate text-[10.5px] font-semibold" style={{ color: status.cor }}>{status.txt}</p>
+      <p className="font-mono text-[9.5px] tabular-nums" style={{ color: MC.textFaint }}>
+        {y.cell.total} {y.cell.total === 1 ? 'questão' : 'questões'}
+      </p>
+    </button>
   );
 }
 
