@@ -114,7 +114,7 @@ export default function Home() {
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            className="relative flex items-center gap-3 font-extrabold text-2xl tracking-tight text-[#1A1A2E] hover:opacity-80 transition-opacity min-[1360px]:gap-0"
+            className="relative flex items-center gap-2.5 font-extrabold text-xl sm:text-2xl sm:gap-3 tracking-tight text-[#1A1A2E] hover:opacity-80 transition-opacity min-[1360px]:gap-0"
             aria-label="StudyTrack — voltar ao topo"
           >
             <Image
@@ -122,7 +122,7 @@ export default function Home() {
               alt=""
               width={440}
               height={452}
-              className="h-9 w-auto min-[1360px]:absolute min-[1360px]:right-full min-[1360px]:mr-5"
+              className="h-8 sm:h-9 w-auto min-[1360px]:absolute min-[1360px]:right-full min-[1360px]:mr-5"
               priority
               unoptimized
             />

@@ -444,20 +444,23 @@ export default function LoginPage() {
     <div className="min-h-screen w-full flex bg-white font-sans text-slate-900 overflow-x-hidden">
       {/* ── Esquerda: formulário ── */}
       <div className="w-full min-w-0 min-[901px]:w-1/2 flex flex-col h-screen min-h-0 relative z-20 bg-white shrink-0">
-        <div className="flex-none shrink-0 p-4 sm:p-6 xl:p-8 min-w-0">
-          <div className="flex items-center gap-0 group cursor-pointer w-fit min-w-0 max-w-full flex-wrap" onClick={() => router.push('/')}>
-             <div className="group-hover:scale-110 transition-transform duration-300 flex items-center justify-center -mr-3 shrink-0">
+        {/* Mesmo padding horizontal do formulário abaixo: a logo começa na mesma
+            linha do texto. logost-mark já vem recortada (a versão com sombra tem
+            muita margem transparente e desalinhava). */}
+        <div className="flex-none shrink-0 px-4 sm:px-6 md:px-8 xl:px-12 pt-5 pb-4 sm:pt-6 sm:pb-2 xl:pt-8 min-w-0">
+          <div className="flex items-center gap-2.5 group cursor-pointer w-fit min-w-0 max-w-full" onClick={() => router.push('/')}>
+             <div className="group-hover:scale-110 transition-transform duration-300 flex items-center justify-center shrink-0">
                <Image
-                 src="/logost-transparente-sombra.png"
+                 src="/logost-mark.png"
                  alt="Logo StudyTrack"
-                 width={80}
-                 height={80}
-                 className="w-20 h-20 object-contain"
+                 width={440}
+                 height={452}
+                 className="h-8 w-auto"
                  priority={true}
                  unoptimized
                />
              </div>
-             <span className="font-extrabold text-xl tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors break-words min-w-0">
+             <span className="font-extrabold text-xl leading-none tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors min-w-0">
                Study<span className="text-blue-600 group-hover:text-slate-900 transition-colors">Track</span>
              </span>
           </div>
