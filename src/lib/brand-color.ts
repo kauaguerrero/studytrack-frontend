@@ -64,6 +64,7 @@ function contrast(a: [number, number, number], b: [number, number, number]): num
 // é escuro demais sobre fundo escuro. Por isso o ajuste vai até bater o contraste.
 const MIN_TEXT_CONTRAST = 4.5;
 const WHITE: [number, number, number] = [255, 255, 255];
+const MAX_DARK_SATURATION = 68;
 const DARK_SURFACE: [number, number, number] = [30, 37, 51]; // card escuro típico (~slate-800/900)
 
 /**
@@ -117,9 +118,11 @@ export function readableBrandTextOnDark(hex: string | undefined | null, cssVar: 
   // pura deixava marcas escuras (azul-marinho, vinho) ilegíveis no tema escuro.
   if (!hsl) return `color-mix(in oklab, ${cssVar} 45%, white)`;
   const rgb = hexToRgb(hex as string) as [number, number, number];
-  if (hsl.l >= minLightness && contrast(rgb, DARK_SURFACE) >= MIN_TEXT_CONTRAST) return cssVar;
+  // Saturação alta (ciano/verde/magenta "neon") vibra em fundo escuro e cansa a leitura,
+  // mesmo com contraste de sobra: no escuro o tom fica um pouco mais suave.
+  if (hsl.l >= minLightness && hsl.s <= MAX_DARK_SATURATION && contrast(rgb, DARK_SURFACE) >= MIN_TEXT_CONTRAST) return cssVar;
   if (isAchromatic(hsl)) return NEUTRAL_ON_DARK;
-  const s = Math.max(hsl.s, 45);
+  const s = Math.min(Math.max(hsl.s, 45), MAX_DARK_SATURATION);
   let l = Math.round(Math.max(hsl.l, minLightness));
   while (l < 90 && contrast(hslToRgb(hsl.h, s, l), DARK_SURFACE) < MIN_TEXT_CONTRAST) l += 2;
   return `hsl(${hsl.h.toFixed(1)} ${s.toFixed(0)}% ${l}%)`;

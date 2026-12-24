@@ -168,7 +168,7 @@ export function FilterDropdownButton({
           <SlidersHorizontal className="h-3.5 w-3.5" />
           {label}
           {activeCount > 0 && (
-            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brand-primary)] px-1 text-[10px] font-bold text-white">
+            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brand-primary)] px-1 text-[10px] font-bold text-[var(--on-brand-primary,#fff)]">
               {activeCount}
             </span>
           )}
@@ -404,7 +404,7 @@ export function EssayTypeAndPeriodFilter({
             onDateFilterChange(draftDate);
             close();
           }}
-          className="w-full rounded-lg bg-[var(--brand-primary)] py-2 text-xs font-bold text-white transition-opacity hover:opacity-90"
+          className="w-full rounded-lg bg-[var(--brand-primary)] py-2 text-xs font-bold text-[var(--on-brand-primary,#fff)] transition-opacity hover:opacity-90"
         >
           Salvar Filtros
         </button>
@@ -552,7 +552,7 @@ export function CorrectedEssaysFilterDropdown({
             onScoreRangeChange(draftScore);
             close();
           }}
-          className="w-full rounded-lg bg-[var(--brand-primary)] py-2 text-xs font-bold text-white transition-opacity hover:opacity-90"
+          className="w-full rounded-lg bg-[var(--brand-primary)] py-2 text-xs font-bold text-[var(--on-brand-primary,#fff)] transition-opacity hover:opacity-90"
         >
           Salvar Filtros
         </button>

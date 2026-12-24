@@ -128,7 +128,7 @@ export function CorrectedSortControl({
               onChange(draft);
               close();
             }}
-            className="w-full rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-110"
+            className="w-full rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-sm font-bold text-[var(--on-brand-primary,#fff)] transition hover:brightness-110"
           >
             Aplicar
           </button>

@@ -21,7 +21,7 @@ import { FounderPopupHost } from '@/components/partners/aulas-vivo/FounderPopupH
 import {
   associateCanOpen, associateHome, readAssociatePermissions, type RawAssociatePermissions,
 } from '@/lib/associate-permissions';
-import { readableBrandText, readableBrandTextOnDark, sidebarBrandBackground } from '@/lib/brand-color';
+import { onBrandText, readableBrandText, readableBrandTextOnDark, sidebarBrandBackground } from '@/lib/brand-color';
 import { normalizeOrgTypewriterTagline, type OrgTypewriterTagline } from '@/lib/org-typewriter-tagline';
 import { normalizeOrgApprovedPhotos, type OrgApprovedPhoto } from '@/lib/org-approved-photos';
 import { pingDemoOrgAccess } from '@/lib/demo-org-access';
@@ -246,6 +246,7 @@ export default async function PartnersLayout({ children, params }: PartnersLayou
           --brand-accent: ${safeAccent};
           --brand-sidebar: ${sidebarBrandBackground([safePrimary, safeSecondary, safeAccent])};
           --brand-ink: ${readableBrandText(safePrimary, 'var(--brand-primary)')};
+          --on-brand-primary: ${onBrandText(safePrimary)};
         }
         /* Cor da marca legível como texto/ícone: no escuro, uma versão clara do mesmo tom
            (marca azul-marinho/vinho sobre fundo escuro sumia). */

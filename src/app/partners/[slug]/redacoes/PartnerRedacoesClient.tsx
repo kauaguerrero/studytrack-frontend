@@ -387,7 +387,7 @@ function StudentAvatar({
 
   return (
     <div
-      className="flex shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+      className="flex shrink-0 items-center justify-center rounded-full text-xs font-bold text-[var(--on-brand-primary,#fff)]"
       style={{
         width: size,
         height: size,
@@ -762,7 +762,7 @@ function EssayQueueCard({
                 type="button"
                 disabled={archiving || mode === 'pending'}
                 onClick={() => onArchive(item)}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl bg-slate-100 px-2.5 py-2 text-xs font-bold text-slate-500 transition hover:bg-slate-200 dark:bg-white/5 dark:text-white/50 dark:hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none"
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl bg-slate-100 px-2.5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-200 dark:bg-white/5 dark:text-white/60 dark:hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none"
                 title={mode === 'pending' ? 'Somente redações corrigidas podem ser arquivadas' : 'Arquivar redação'}
               >
                 <Archive className="h-3.5 w-3.5" />

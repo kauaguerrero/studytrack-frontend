@@ -12,9 +12,7 @@ import { Input } from '@/components/ui/input';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import {
-  Sheet, SheetContent, SheetHeader, SheetTitle,
-} from '@/components/ui/sheet';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
@@ -173,6 +171,59 @@ function MetricChip({ icon: Icon, value, label, accent }: {
   );
 }
 
+// Menu de ações do aluno, aberto junto ao botão ⋮ (antes era um painel no rodapé da tela).
+function StudentActionsMenu({ student, customPlans, orgSlug, updatingPlan, statusBusy, onPlanChange, onDeactivate }: {
+  student: Student;
+  customPlans: PlanOption[];
+  orgSlug: string;
+  updatingPlan: boolean;
+  statusBusy: boolean;
+  onPlanChange: (value: string) => void;
+  onDeactivate: () => void;
+}) {
+  const item = 'flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50';
+  return (
+    <div>
+      <div className="px-2.5 pb-2 pt-1.5">
+        <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-white/55">
+          Mensalidade (turma)
+        </label>
+        <Select
+          value={student.plan_id ? `custom:${student.plan_id}` : 'none'}
+          onValueChange={onPlanChange}
+          disabled={updatingPlan}
+        >
+          <SelectTrigger className="h-9 w-full border-slate-200 text-[13px] dark:border-white/10">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">Sem mensalidade</SelectItem>
+            {customPlans.map(p => <SelectItem key={p.id} value={`custom:${p.id}`}>{p.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <p className="mt-1 text-[11px] leading-snug text-slate-500 dark:text-white/50">Escolher a mensalidade coloca o aluno na turma dela.</p>
+      </div>
+      <div className="my-1 h-px bg-slate-100 dark:bg-white/10" />
+      <Link href={`/partners/${orgSlug}/alunos/${student.id}`} className={cn(item, 'text-slate-700 hover:bg-slate-100 dark:text-white/85 dark:hover:bg-white/10')}>
+        <ExternalLink className="h-4 w-4 shrink-0 text-slate-400 dark:text-white/50" /> Ver perfil completo
+      </Link>
+      <button
+        type="button"
+        disabled={statusBusy}
+        onClick={onDeactivate}
+        title="O aluno não entra mais e libera a vaga. O histórico fica guardado e dá para reativar na aba Desativados."
+        className={cn(item, 'text-rose-600 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10')}
+      >
+        <UserX className="h-4 w-4 shrink-0" />
+        <span className="min-w-0">
+          Desativar aluno
+          <span className="block text-[11px] font-medium text-slate-500 dark:text-white/50">Libera a vaga; dá para reativar depois.</span>
+        </span>
+      </button>
+    </div>
+  );
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AlunosPage() {
@@ -201,7 +252,6 @@ export default function AlunosPage() {
   const [statusBusy, setStatusBusy]     = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Student | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState('');
-  const actionsStudent = students.find(s => s.id === actionsStudentId) ?? null;
 
   const today = toBrtDateKey(new Date());
 
@@ -758,13 +808,32 @@ export default function AlunosPage() {
                               </div>
                             )}
                             {!isAssociate && !isDeactivatedView && (
-                              <button
-                                onClick={() => setActionsStudentId(s.id)}
-                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-white/30 dark:hover:bg-white/10 dark:hover:text-white"
-                                title="Mais ações"
+                              <Popover
+                                open={actionsStudentId === s.id}
+                                onOpenChange={(open) => setActionsStudentId(open ? s.id : null)}
                               >
-                                <MoreVertical className="h-4 w-4" />
-                              </button>
+                                <PopoverTrigger asChild>
+                                  <button
+                                    type="button"
+                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 data-[state=open]:bg-slate-100 data-[state=open]:text-slate-700 dark:text-white/40 dark:hover:bg-white/10 dark:hover:text-white dark:data-[state=open]:bg-white/10 dark:data-[state=open]:text-white"
+                                    title="Mais ações"
+                                    aria-label={`Mais ações de ${s.full_name || 'aluno'}`}
+                                  >
+                                    <MoreVertical className="h-4 w-4" />
+                                  </button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-64 p-1.5">
+                                  <StudentActionsMenu
+                                    student={s}
+                                    customPlans={customPlans}
+                                    orgSlug={org.slug}
+                                    updatingPlan={updatingPlan === s.id}
+                                    statusBusy={statusBusy}
+                                    onPlanChange={(v) => handlePlanChange(s, v)}
+                                    onDeactivate={() => { setActionsStudentId(null); handleDeactivate([s.id]); }}
+                                  />
+                                </PopoverContent>
+                              </Popover>
                             )}
                           </div>
 
@@ -853,67 +922,6 @@ export default function AlunosPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ── Sheet de ações do aluno (plano / perfil / desativar) ─────────────── */}
-      <Sheet open={!isAssociate && !!actionsStudent} onOpenChange={(open) => { if (!open) setActionsStudentId(null); }}>
-        <SheetContent
-          side="bottom"
-          className="rounded-t-2xl border-t bg-white p-5 dark:border-white/10 dark:bg-slate-900 sm:mx-auto sm:max-w-md"
-        >
-          {actionsStudent && (
-            <>
-              <SheetHeader className="mb-4 flex-row items-center gap-3 space-y-0 text-left">
-                <StudentAvatar student={actionsStudent} brandHex={org.brand_primary} />
-                <div className="min-w-0">
-                  <SheetTitle className="truncate text-base dark:text-white">
-                    {actionsStudent.full_name || '—'}
-                  </SheetTitle>
-                  <p className="truncate text-xs text-slate-400 dark:text-white/40">{actionsStudent.email}</p>
-                </div>
-              </SheetHeader>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-white/50">
-                    Mensalidade (turma)
-                  </label>
-                  <Select
-                    value={actionsStudent.plan_id ? `custom:${actionsStudent.plan_id}` : 'none'}
-                    onValueChange={(v) => handlePlanChange(actionsStudent, v)}
-                    disabled={updatingPlan === actionsStudent.id}
-                  >
-                    <SelectTrigger className="w-full border-slate-200 dark:border-white/10">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">Sem mensalidade</SelectItem>
-                      {customPlans.map(p => <SelectItem key={p.id} value={`custom:${p.id}`}>{p.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <p className="mt-1 text-[11px] text-slate-400 dark:text-white/40">Escolher a mensalidade coloca o aluno na turma dela.</p>
-                </div>
-
-                <Button variant="outline" className="w-full justify-start gap-2 border-slate-200 dark:border-white/10" asChild>
-                  <Link href={`/partners/${org.slug}/alunos/${actionsStudent.id}`}>
-                    <ExternalLink className="h-4 w-4" /> Ver perfil completo
-                  </Link>
-                </Button>
-
-                <Button
-                  variant="outline"
-                  className="w-full justify-start gap-2 border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/40 dark:text-rose-400 dark:hover:bg-rose-950/30"
-                  disabled={statusBusy}
-                  onClick={() => handleDeactivate([actionsStudent.id])}
-                >
-                  <UserX className="h-4 w-4" /> Desativar aluno
-                </Button>
-                <p className="-mt-2 text-[11px] text-slate-400 dark:text-white/40">
-                  O aluno não entra mais e libera a vaga. O histórico fica guardado e dá para reativar na aba Desativados.
-                </p>
-              </div>
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
     </PartnerLayout>
   );
 }

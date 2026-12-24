@@ -1026,7 +1026,7 @@ export default function CorrecaoRedacaoPage() {
         type="button"
         onClick={handleSubmitClick}
         disabled={!canSubmit}
-        className="mt-4 hidden min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 lg:inline-flex"
+        className="mt-4 hidden min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--on-brand-primary,#fff)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 lg:inline-flex"
       >
         <Send className="h-4 w-4" />
         {submitLabel}
@@ -1103,7 +1103,7 @@ export default function CorrecaoRedacaoPage() {
                     className={cn(
                       'inline-flex min-h-10 items-center gap-2 rounded-xl border px-4 text-sm font-bold shadow-sm transition',
                       showHelp
-                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white hover:brightness-105'
+                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-[var(--on-brand-primary,#fff)] hover:brightness-105'
                         : 'border-[color:color-mix(in_srgb,var(--brand-primary)_45%,transparent)] bg-[color:color-mix(in_srgb,var(--brand-primary)_10%,white)] text-slate-900 hover:bg-[color:color-mix(in_srgb,var(--brand-primary)_18%,white)] dark:bg-[color:color-mix(in_srgb,var(--brand-primary)_18%,#0f172a)] dark:text-white dark:hover:bg-[color:color-mix(in_srgb,var(--brand-primary)_28%,#0f172a)]',
                     )}
                   >
@@ -1232,7 +1232,7 @@ export default function CorrecaoRedacaoPage() {
                 className={cn(
                   'inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition',
                   mobileView === key
-                    ? 'bg-[var(--brand-primary)] text-white'
+                    ? 'bg-[var(--brand-primary)] text-[var(--on-brand-primary,#fff)]'
                     : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
                 )}
               >
@@ -1449,7 +1449,7 @@ export default function CorrecaoRedacaoPage() {
                       <button
                         type="button"
                         onClick={addAnnotation}
-                        className="rounded-md bg-[var(--brand-primary)] px-2 py-1 text-xs font-semibold text-white"
+                        className="rounded-md bg-[var(--brand-primary)] px-2 py-1 text-xs font-semibold text-[var(--on-brand-primary,#fff)]"
                       >
                         Confirmar
                       </button>
@@ -1703,7 +1703,7 @@ export default function CorrecaoRedacaoPage() {
                         secondCorrectorId: secondCorrectorMode === 'specific' ? selectedCorrectorId : null,
                       });
                     }}
-                    className="mt-1 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="mt-1 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-sm font-semibold text-[var(--on-brand-primary,#fff)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Users className="h-4 w-4" />
                     {submitting ? 'Enviando...' : 'Confirmar segunda correção'}
@@ -1732,7 +1732,7 @@ export default function CorrecaoRedacaoPage() {
               type="button"
               onClick={handleSubmitClick}
               disabled={!canSubmit}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--on-brand-primary,#fff)] transition disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
               {submitLabel}

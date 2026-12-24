@@ -72,9 +72,11 @@ const juntar = (nomes: string[]) => (nomes.length <= 1 ? nomes.join('') : `${nom
 
 function Numero({ label, valor, testid, negativo }: { label: string; valor: string; testid?: string; negativo?: boolean }) {
   return (
-    <div className="min-w-0 rounded-xl px-2.5 py-2 sm:px-3 sm:py-2.5" style={{ background: MC.wash(0.04) }}>
-      <p className="text-[10.5px] font-semibold leading-tight sm:text-[11px]" style={{ color: MC.textMuted }}>{label}</p>
-      <p className="mt-0.5 truncate text-[14px] font-bold tabular-nums sm:text-[17px]" style={{ color: negativo ? MC.rose : MC.textPrimary }} data-testid={testid}>{valor}</p>
+    // Card estreito (zoom alto, coluna lateral): rótulo à esquerda e valor à direita, um por linha.
+    // Com espaço (@[26rem]), volta aos três quadradinhos lado a lado. O valor nunca é cortado.
+    <div className="flex min-w-0 items-baseline justify-between gap-3 rounded-xl px-3 py-2 @[26rem]:block @[26rem]:py-2.5" style={{ background: MC.wash(0.04) }}>
+      <p className="text-[11px] font-semibold leading-tight" style={{ color: MC.textMuted }}>{label}</p>
+      <p className="whitespace-nowrap text-[15px] font-bold leading-tight tabular-nums @[26rem]:mt-0.5 @[26rem]:text-[17px]" style={{ color: negativo ? MC.rose : MC.textPrimary }} data-testid={testid}>{valor}</p>
     </div>
   );
 }
@@ -117,10 +119,12 @@ export function ContaPjCard({ pj, loading }: { pj: PjSummary | null; loading?: b
         </p>
       ) : (
         <>
-          <div className="mt-4 grid grid-cols-3 gap-2">
+          <div className="@container mt-4">
+          <div className="grid grid-cols-1 gap-1.5 @[26rem]:grid-cols-3 @[26rem]:gap-2">
             <Numero label="Saldo" valor={pj.saldo_brl != null ? brl(pj.saldo_brl) : '—'} testid="pj-saldo" negativo={(pj.saldo_brl ?? 0) < 0} />
             <Numero label="Recebido" valor={brl(recebidoMes)} testid="pj-recebido" />
             <Numero label="Cartão" valor={brl(pj.cartao_total_brl)} testid="pj-cartao" />
+          </div>
           </div>
 
           <div className="mt-5 flex items-baseline justify-between gap-2">
