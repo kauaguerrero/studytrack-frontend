@@ -507,7 +507,7 @@ export function NovoSimuladoAleatorioWizard({
                             onClick={() => setForm((f) => ({ ...f, ueg_weight_group: grp, weights: UEG_GROUP_PRESETS[grp] }))}
                             className={`rounded-xl border px-3 py-2 text-left text-xs transition-colors ${
                               form.ueg_weight_group === grp
-                                ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]'
+                                ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-ink)]'
                                 : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'
                             }`}
                           >

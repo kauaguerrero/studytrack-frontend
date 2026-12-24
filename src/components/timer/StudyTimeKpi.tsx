@@ -101,7 +101,7 @@ export function StudyTimeKpi({ slug, accent }: { slug: string; accent: string })
         <div>
           <DayBarsChart days={w?.cur ?? Array.from({ length: 7 }, (_, i) => ({ date: String(i), seconds: 0 }))} color={accent} height={112} wide />
           <div className="mt-3 flex justify-end">
-            <Link href={`/partners/${slug}/student/timer`} className="inline-flex items-center gap-1 text-xs font-semibold hover:underline" style={{ color: accent }}>
+            <Link href={`/partners/${slug}/student/timer`} className="inline-flex items-center gap-1 text-xs font-semibold hover:underline" style={{ color: `var(--brand-ink, ${accent})` }}>
               Abrir o timer <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>

@@ -255,6 +255,8 @@ export default function AlunosPage() {
   }, [org.slug]);
 
   const fetchPlans = useCallback(async () => {
+    // /plans é só do gestor (403 para associado): nem pede.
+    if (isAssociate) return;
     const supabase = createClient();
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return;
@@ -267,7 +269,7 @@ export default function AlunosPage() {
       const data = await res.json();
       setCustomPlans(Array.isArray(data?.items) ? data.items : []);
     } catch { /* silêncio */ }
-  }, [org.slug]);
+  }, [org.slug, isAssociate]);
 
   const fetchDeactivatedCount = useCallback(async () => {
     if (isAssociate) return;

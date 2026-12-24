@@ -980,7 +980,7 @@ export default function CorrecaoRedacaoPage() {
                   className={cn(
                     'rounded-md border px-2 py-1 text-xs font-semibold transition',
                     item.score === option
-                      ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/15 text-[var(--brand-primary)] dark:text-white'
+                      ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/15 text-[var(--brand-ink)] dark:text-white'
                       : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-500',
                   )}
                 >
@@ -1107,7 +1107,7 @@ export default function CorrecaoRedacaoPage() {
                         : 'border-[color:color-mix(in_srgb,var(--brand-primary)_45%,transparent)] bg-[color:color-mix(in_srgb,var(--brand-primary)_10%,white)] text-slate-900 hover:bg-[color:color-mix(in_srgb,var(--brand-primary)_18%,white)] dark:bg-[color:color-mix(in_srgb,var(--brand-primary)_18%,#0f172a)] dark:text-white dark:hover:bg-[color:color-mix(in_srgb,var(--brand-primary)_28%,#0f172a)]',
                     )}
                   >
-                    <HelpCircle className={cn('h-4 w-4', !showHelp && 'text-[var(--brand-primary)] dark:text-white')} />
+                    <HelpCircle className={cn('h-4 w-4', !showHelp && 'text-[var(--brand-ink)] dark:text-white')} />
                     {showHelp ? 'Fechar guia' : 'Como corrigir?'}
                   </button>
                 )}
@@ -1637,7 +1637,7 @@ export default function CorrecaoRedacaoPage() {
                 )}
               >
                 <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-[color:color-mix(in_srgb,var(--brand-primary)_15%,white)] dark:bg-[color:color-mix(in_srgb,var(--brand-primary)_20%,#1e293b)]">
-                  <Users className="h-4 w-4 text-[var(--brand-primary)]" />
+                  <Users className="h-4 w-4 text-[var(--brand-ink)]" />
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-slate-900 dark:text-white">Solicitar segunda correção</p>

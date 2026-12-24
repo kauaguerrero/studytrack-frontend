@@ -39,6 +39,33 @@ function hexToHsl(hex: string): { h: number; s: number; l: number } | null {
   return rgbToHsl(...rgb);
 }
 
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  const sn = s / 100;
+  const ln = l / 100;
+  const k = (n: number) => (n + h / 30) % 12;
+  const a = sn * Math.min(ln, 1 - ln);
+  const f = (n: number) => ln - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return [f(0) * 255, f(8) * 255, f(4) * 255];
+}
+
+function luminance([r, g, b]: [number, number, number]): number {
+  const c = (v: number) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * c(r) + 0.7152 * c(g) + 0.0722 * c(b);
+}
+
+function contrast(a: [number, number, number], b: [number, number, number]): number {
+  const la = luminance(a);
+  const lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+// Contraste mínimo para texto (WCAG AA). A luminosidade HSL sozinha engana:
+// verde e amarelo a 40% ainda são claros demais sobre branco; azul a 62% ainda
+// é escuro demais sobre fundo escuro. Por isso o ajuste vai até bater o contraste.
+const MIN_TEXT_CONTRAST = 4.5;
+const WHITE: [number, number, number] = [255, 255, 255];
+const DARK_SURFACE: [number, number, number] = [30, 37, 51]; // card escuro típico (~slate-800/900)
+
 /**
  * Preto, branco e cinza puro (ou quase) não carregam matiz nenhum — tentar
  * "clarear preservando o matiz" nesses casos inventa uma cor que não existe
@@ -65,9 +92,14 @@ const NEUTRAL_ON_DARK = '#e2e8f0'; // slate-200 — neutro claro seguindo o desi
  */
 export function readableBrandText(hex: string | undefined | null, cssVar: string, maxLightness = 40): string {
   const hsl = hex ? hexToHsl(hex) : null;
-  if (!hsl || hsl.l <= maxLightness) return cssVar;
+  if (!hsl) return cssVar;
+  const rgb = hexToRgb(hex as string) as [number, number, number];
+  if (hsl.l <= maxLightness && contrast(rgb, WHITE) >= MIN_TEXT_CONTRAST) return cssVar;
   if (isAchromatic(hsl)) return NEUTRAL_ON_LIGHT;
-  return `hsl(${hsl.h.toFixed(1)} ${Math.max(hsl.s, 55).toFixed(0)}% ${maxLightness}%)`;
+  const s = Math.max(hsl.s, 55);
+  let l = Math.round(Math.min(hsl.l, maxLightness));
+  while (l > 15 && contrast(hslToRgb(hsl.h, s, l), WHITE) < MIN_TEXT_CONTRAST) l -= 2;
+  return `hsl(${hsl.h.toFixed(1)} ${s.toFixed(0)}% ${l}%)`;
 }
 
 /**
@@ -79,11 +111,41 @@ export function readableBrandText(hex: string | undefined | null, cssVar: string
  * matiz/saturação (não estoura pra branco puro). Se a cor for acromática
  * (preto/branco/cinza), não inventa matiz — cai pra um neutro claro.
  */
-export function readableBrandTextOnDark(hex: string | undefined | null, cssVar: string, minLightness = 62): string {
+export function readableBrandTextOnDark(hex: string | undefined | null, cssVar: string, minLightness = 72): string {
   const hsl = hex ? hexToHsl(hex) : null;
-  if (!hsl || hsl.l >= minLightness) return cssVar;
+  // Sem o hex não dá para calcular aqui: clareia no próprio CSS. Devolver a cor
+  // pura deixava marcas escuras (azul-marinho, vinho) ilegíveis no tema escuro.
+  if (!hsl) return `color-mix(in oklab, ${cssVar} 45%, white)`;
+  const rgb = hexToRgb(hex as string) as [number, number, number];
+  if (hsl.l >= minLightness && contrast(rgb, DARK_SURFACE) >= MIN_TEXT_CONTRAST) return cssVar;
   if (isAchromatic(hsl)) return NEUTRAL_ON_DARK;
-  return `hsl(${hsl.h.toFixed(1)} ${Math.max(hsl.s, 45).toFixed(0)}% ${minLightness}%)`;
+  const s = Math.max(hsl.s, 45);
+  let l = Math.round(Math.max(hsl.l, minLightness));
+  while (l < 90 && contrast(hslToRgb(hsl.h, s, l), DARK_SURFACE) < MIN_TEXT_CONTRAST) l += 2;
+  return `hsl(${hsl.h.toFixed(1)} ${s.toFixed(0)}% ${l}%)`;
+}
+
+/**
+ * Cor de marca para texto/ícone que se ajusta sozinha ao tema, num valor só:
+ * `light-dark()` escolhe entre a versão escurecida (claro) e a clareada (escuro)
+ * pelo `color-scheme` do elemento — o gestor define no <html> e o aluno na raiz
+ * do tema. Use direto em `style={{ color }}`; não serve para concatenar alfa.
+ */
+export function adaptiveBrandText(hex: string | undefined | null, cssVar: string, maxLightness = 40): string {
+  return `light-dark(${readableBrandText(hex, cssVar, maxLightness)}, ${readableBrandTextOnDark(hex, cssVar)})`;
+}
+
+/**
+ * Tom fixo (âmbar, verde, azul-céu…) usado como texto: escurece só no tema claro,
+ * onde esses tons médios ficam fracos sobre branco; no escuro mantém o original.
+ */
+export function readableTone(color: string): string {
+  return `light-dark(color-mix(in oklab, ${color} 62%, black), ${color})`;
+}
+
+/** Tom fixo que já é escuro (índigo, roxo…): mantém no claro e clareia no escuro. */
+export function readableToneOnDark(color: string): string {
+  return `light-dark(${color}, color-mix(in oklab, ${color} 55%, white))`;
 }
 
 /**

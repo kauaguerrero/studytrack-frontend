@@ -13,7 +13,7 @@ import {
 import { TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ElevatedCard, CHART_TOOLTIP_STYLE_DARK } from '@/components/partners/founder-ui';
-import { readableBrandText } from '@/lib/brand-color';
+import { readableTone, readableBrandText } from '@/lib/brand-color';
 import {
   EXTERNAL_AREAS, areaResult, formatDayBR, totalResult, type ExternalSimulado,
 } from '@/lib/external-simulados';
@@ -132,7 +132,7 @@ export function SimuladoEvolutionChart({ external, platform, brandPrimary }: Pro
             <span
               key={key}
               className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
-              style={{ backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)`, color }}
+              style={{ backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)`, color: readableTone(color) }}
             >
               <span className="h-0.5 w-3 rounded-full" style={{ backgroundColor: color }} />
               {label}

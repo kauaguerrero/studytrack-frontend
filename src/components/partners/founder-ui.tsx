@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { motion, type Variants } from 'framer-motion';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { readableBrandText, readableBrandTextOnDark, onBrandText } from '@/lib/brand-color';
+import { adaptiveBrandText, readableBrandText, readableBrandTextOnDark, onBrandText } from '@/lib/brand-color';
 import { SmokeBackground } from '@/components/ui/spooky-smoke-animation';
 
 /** CSS vars prontas pra `.brand-text-adaptive` decidir claro/escuro via seletor `.dark`. */
@@ -139,6 +139,7 @@ export function KpiCard({
   empty?: { text: string; cta?: string } | null;
 }) {
   const iconBg = `color-mix(in srgb, ${accentColor} 16%, white)`;
+  // Ícone fica num quadradinho claro também no escuro: mantém a versão escura da marca.
   const iconColor = readableBrandText(accentHex, accentColor, 46);
   const glowBg = `radial-gradient(circle at top right, color-mix(in srgb, ${accentColor} 14%, transparent), transparent 70%)`;
 
@@ -214,7 +215,7 @@ export function KpiCard({
             <>
               <p className="mt-1 text-[13px] font-semibold leading-snug text-slate-600 dark:text-white/65">{empty.text}</p>
               {empty.cta && (
-                <p className="mt-1.5 inline-flex items-center gap-1 text-[12px] font-bold" style={{ color: iconColor }}>
+                <p className="mt-1.5 inline-flex items-center gap-1 text-[12px] font-bold" style={{ color: adaptiveBrandText(accentHex, accentColor, 46) }}>
                   {empty.cta} <span aria-hidden>→</span>
                 </p>
               )}
@@ -284,6 +285,7 @@ export function KpiCardCompact({
   accentHex?: string;
 }) {
   const iconBg = `color-mix(in srgb, ${accentColor} 16%, white)`;
+  // Ícone fica num quadradinho claro também no escuro: mantém a versão escura da marca.
   const iconColor = readableBrandText(accentHex, accentColor, 46);
 
   return (

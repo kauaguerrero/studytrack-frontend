@@ -18,7 +18,7 @@ import { MOCK_STUDENT_DASHBOARD_STATE } from '../../../../../../studytrack-tutor
 import { getProgressTierMeta, getAccountLevel } from '@/components/partners/gamification/titleSystem';
 import { summarizePodiumStreaks } from '@/lib/podium-streak';
 import { useOrg } from '@/contexts/OrgContext';
-import { readableBrandText, readableBrandTextOnDark, resolveAccentColor } from '@/lib/brand-color';
+import { adaptiveBrandText, brandTextOutline, readableToneOnDark, readableBrandText, readableBrandTextOnDark, resolveAccentColor } from '@/lib/brand-color';
 import { normalizeOrgTypewriterTagline } from '@/lib/org-typewriter-tagline';
 import { normalizeOrgApprovedPhotos, type OrgApprovedPhoto } from '@/lib/org-approved-photos';
 import {
@@ -1082,7 +1082,10 @@ export function DashboardClient({
                     style={{
                       background: 'var(--brand-accent)',
                       color: '#ffffff',
-                      textShadow: '0 1px 1px rgba(0,0,0,0.3), 0 2px 5px rgba(0,0,0,0.3)',
+                      // Destaque claro (âmbar, amarelo): branco puro some; o contorno escuro mantém a leitura.
+                      textShadow: brandTextOutline(org.brand_accent) !== 'none'
+                        ? brandTextOutline(org.brand_accent)
+                        : '0 1px 1px rgba(0,0,0,0.3), 0 2px 5px rgba(0,0,0,0.3)',
                     }}
                   >
                     <Play className="h-4 w-4" fill="currentColor" strokeWidth={0} />
@@ -1126,7 +1129,7 @@ export function DashboardClient({
                         <span className={`text-[13.5px] font-medium ${step.done ? 'text-slate-400 line-through dark:text-white/30' : 'text-slate-700 dark:text-white/70'}`}>
                           {step.title}
                         </span>
-                        <span className="ml-auto flex items-center gap-1 text-[12px] font-bold text-emerald-500">
+                        <span className="ml-auto flex items-center gap-1 text-[12px] font-bold text-emerald-600 dark:text-emerald-400">
                           <PartyPopper className="h-3 w-3" />
                           +{step.bonus_points}
                         </span>
@@ -1427,10 +1430,10 @@ export function DashboardClient({
                     'Carregando…'
                   ) : nextTierMeta ? (
                     <>
-                      <nextTierMeta.Icon className="h-3.5 w-3.5 shrink-0" style={{ color: nextTierMeta.color }} />
+                      <nextTierMeta.Icon className="h-3.5 w-3.5 shrink-0" style={{ color: readableToneOnDark(nextTierMeta.color) }} />
                       <span>
-                        Faltam <span className="font-bold tabular-nums" style={{ color: nextTierMeta.color }}>{pointsToNextTier.toLocaleString('pt-BR')} pts</span> para atingir o nível{' '}
-                        <span className="font-bold" style={{ color: nextTierMeta.color }}>{nextTierMeta.title}</span>
+                        Faltam <span className="font-bold tabular-nums" style={{ color: readableToneOnDark(nextTierMeta.color) }}>{pointsToNextTier.toLocaleString('pt-BR')} pts</span> para atingir o nível{' '}
+                        <span className="font-bold" style={{ color: readableToneOnDark(nextTierMeta.color) }}>{nextTierMeta.title}</span>
                       </span>
                     </>
                   ) : (
