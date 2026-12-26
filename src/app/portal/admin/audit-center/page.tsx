@@ -49,6 +49,7 @@ interface GridCell {
   pendente: number;
   invalidada: number;
   nunca_auditada: number;
+  expected_questions: number | null;
 }
 
 interface Overview {
@@ -413,8 +414,17 @@ function YearCell({ cell, source }: { cell: GridCell; source?: SourceCoverage })
     { key: 'invalidada', n: cell.invalidada },
     { key: 'nunca_auditada', n: cell.nunca_auditada },
   ];
-  const titulo = `${cell.bank} ${cell.exam_year ?? 'n/c'} — ${cell.total} questões: `
-    + seg.filter((s) => s.n).map((s) => `${s.n} ${STATUS_LABEL[s.key].toLowerCase()}`).join(', ');
+  // Com total esperado conhecido e maior que o cadastrado, a barra escala pelo
+  // esperado — assim um acervo quase vazio (1 de 160) aparece como um risco
+  // verde num fundo em branco, não como 100% preenchido.
+  const denom = cell.expected_questions && cell.expected_questions > cell.total
+    ? cell.expected_questions : cell.total;
+  const faltamDoEsperado = denom - cell.total;
+
+  const titulo = `${cell.bank} ${cell.exam_year ?? 'n/c'} — ${cell.total}`
+    + (faltamDoEsperado > 0 ? ` de ${denom} esperadas` : ' questões') + ': '
+    + seg.filter((s) => s.n).map((s) => `${s.n} ${STATUS_LABEL[s.key].toLowerCase()}`).join(', ')
+    + (faltamDoEsperado > 0 ? `, ${faltamDoEsperado} ainda não importadas` : '');
 
   // Falta de prova original ou gabarito é marcada na própria célula: sem isso
   // a auditoria do lote não fecha, e descobrir só na hora de copiar o prompt
@@ -431,7 +441,7 @@ function YearCell({ cell, source }: { cell: GridCell; source?: SourceCoverage })
         {seg.filter((s) => s.n > 0).map((s) => (
           <McBar
             key={s.key}
-            pct={(s.n / cell.total) * 100}
+            pct={(s.n / denom) * 100}
             color={s.key === 'nunca_auditada' ? MC.wash(0.22) : `var(--mc-${STATUS_TONE[s.key]})`}
           />
         ))}
