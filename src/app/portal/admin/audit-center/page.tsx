@@ -161,10 +161,11 @@ const SEV: Record<number, { label: string; tone: McTone }> = {
 
 const POLL_MS = 5000;
 
-/** Mesmo limite do backend (`STALE_RENDER_SECONDS`): acima do timeout do
- *  worker, um lote em `gerando` não tem mais ninguém trabalhando nele — a
- *  thread que acionou o worker morreu (deploy no meio, por exemplo). */
-const STALE_RENDER_MS = 20 * 60 * 1000;
+/** Mesmo limite do backend (`STALE_RENDER_SECONDS`): o worker renova o lote
+ *  a cada minuto enquanto renderiza, então um `gerando` parado há mais que
+ *  isso não tem mais ninguém trabalhando nele (deploy no meio, por exemplo).
+ *  O próprio polling da lista faz o backend retomar a geração sozinho. */
+const STALE_RENDER_MS = 5 * 60 * 1000;
 
 function isStaleRender(b: { status: string; updated_at: string }): boolean {
   return b.status === 'gerando' && Date.now() - (Date.parse(b.updated_at) || Date.now()) > STALE_RENDER_MS;
