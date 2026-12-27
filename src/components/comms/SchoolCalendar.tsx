@@ -227,8 +227,8 @@ export function SchoolCalendar({ manage = false }: { manage?: boolean }) {
         </span>
       ) : undefined}
     >
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <section className={`${pageCard} p-3 sm:p-5`}>
+      <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <section className={`${pageCard} min-w-0 p-3 sm:p-5`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-1">
               <button type="button" aria-label="Mês anterior" onClick={() => move(-1)} className="rounded-full p-2 hover:bg-slate-100 dark:hover:bg-white/10"><ChevronLeft className="h-4 w-4" /></button>
@@ -241,10 +241,10 @@ export function SchoolCalendar({ manage = false }: { manage?: boolean }) {
                 className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/10">Hoje</button>
             </div>
           </div>
-          <div className="mt-4 grid grid-cols-7 gap-1 text-center text-[11px] font-bold uppercase tracking-wide text-slate-400 sm:gap-1.5">
+          <div className="mt-4 grid grid-cols-[repeat(7,minmax(0,1fr))] gap-1 text-center text-[11px] font-bold uppercase tracking-wide text-slate-400 sm:gap-1.5">
             {WD.map((w) => <span key={w}>{w}</span>)}
           </div>
-          <div className="mt-1.5 grid grid-cols-7 gap-1 sm:gap-1.5">
+          <div className="mt-1.5 grid grid-cols-[repeat(7,minmax(0,1fr))] gap-1 sm:gap-1.5">
             {visibleGrid.map((d) => {
               const k = iso(d);
               const its = byDay.get(k) ?? [];

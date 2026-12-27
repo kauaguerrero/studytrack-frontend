@@ -398,6 +398,8 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
   // Links da escola no menu do aluno (fase 9) — uma leitura por montagem do layout.
   const schoolLinks = useMyLinks(org.slug, isPartnerStudent && org.permissions?.links_enabled === true);
   const layoutPath = usePathname() ?? '';
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => { mainRef.current?.scrollTo({ top: 0, left: 0 }); }, [layoutPath]);
   // Timer flutuante: fora do timer, do simulado (cronômetro próprio) e do Início (o botão do topo já mostra o relógio).
   const showTimerWidget = isPartnerStudent && org.permissions?.timer_enabled === true
     && !/\/student\/(timer|simulado|dashboard)(\/|$)/.test(layoutPath);
@@ -960,7 +962,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
         )}
 
         {/* Page content — extra bottom padding on mobile for bottom tab bar */}
-        <main className={cn('partner-main min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 pb-24 md:pb-8', compactSidebar ? 'md:p-5' : 'md:p-8')}>
+        <main ref={mainRef} className={cn('partner-main min-w-0 min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 pb-24 md:pb-8', compactSidebar ? 'md:p-5' : 'md:p-8')}>
           {/* Aluno: largura máxima em telas muito largas (zoom 50–67%, monitor ultrawide) para as
               linhas de texto e os cards não se esticarem por 2.000+ px. Até ~1900 px nada muda. */}
           {isPartnerStudent ? <div className="mx-auto w-full max-w-[1760px]">{children}</div> : children}

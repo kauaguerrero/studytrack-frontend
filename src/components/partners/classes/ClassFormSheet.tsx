@@ -121,7 +121,7 @@ export function ClassFormSheet({
                 placeholder="Ex.: Pré-Med manhã" className="h-11" autoFocus />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid min-w-0 grid-cols-1 gap-3 min-[400px]:grid-cols-2">
               <div className="space-y-1.5">
                 <label htmlFor="class-goal" className={labelCls}>Objetivo</label>
                 <select id="class-goal" className={selectCls} value={goal} onChange={(e) => setGoal(e.target.value as ClassGoal)}>
@@ -132,7 +132,7 @@ export function ClassFormSheet({
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="class-exam" className={labelCls}>Data da prova</label>
-                <Input id="class-exam" type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} className="h-11" />
+                <Input id="class-exam" type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} className="h-11 min-w-0 max-w-full" />
               </div>
             </div>
             {showTracks && (

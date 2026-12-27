@@ -116,7 +116,7 @@ export function SingleStudentForm({ slug, brandHex }: { slug: string; brandHex?:
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="single-cpf" className="text-xs font-semibold">CPF (opcional)</Label>
           <Input id="single-cpf" inputMode="numeric" value={cpf} maxLength={14} onChange={(e) => setCpf(e.target.value)}
-            placeholder="Liga o aluno ao financeiro do Galileu" className="sm:max-w-xs" />
+            placeholder="CPF para o Galileu" className="sm:max-w-xs" />
         </div>
       </div>
 

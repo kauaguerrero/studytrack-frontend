@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   Upload, Copy, Check, AlertCircle, FileSpreadsheet,
-  RefreshCw, Eye, EyeOff,
+  RefreshCw, Eye, EyeOff, UserPlus, KeyRound, ClipboardCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { UnlinkedNotice, type UnlinkedStudent } from '@/components/partners/UnlinkedNotice';
@@ -238,16 +238,18 @@ export default function ConvidarAlunosPage() {
           <div className="p-5">
             <SectionTitle kicker="Convite" title="Link de Convite" hex={org.brand_primary} />
             <div className="space-y-3">
-              <div className="flex gap-2">
-                <Input readOnly value={inviteUrl} className="text-xs text-slate-500 font-mono flex-1" />
+              <p className="text-sm text-slate-600 dark:text-slate-300">Para alunos que vão criar a própria conta.</p>
+              <div className="flex min-w-0 flex-wrap gap-2 sm:flex-nowrap">
+                <Input readOnly value={inviteUrl} aria-label="Link de convite" className="w-full min-w-0 font-mono text-xs text-slate-500 sm:flex-1" />
                 <Button
                   variant="outline"
-                  size="icon"
                   onClick={handleCopyInvite}
-                  className="shrink-0"
+                  className="flex-1 sm:flex-none"
                   title="Copiar link"
+                  aria-label="Copiar link de convite"
                 >
                   {copiedInvite ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
+                  {copiedInvite ? 'Copiado' : 'Copiar link'}
                 </Button>
                 {canRefreshCode && (
                   <Button
@@ -257,16 +259,16 @@ export default function ConvidarAlunosPage() {
                     disabled={refreshingCode}
                     className="shrink-0"
                     title="Gerar novo código (invalida o anterior)"
+                    aria-label="Gerar novo código e invalidar o link anterior"
                   >
                     <RefreshCw className={`h-4 w-4 ${refreshingCode ? 'animate-spin' : ''}`} />
                   </Button>
                 )}
               </div>
-              <p className="text-xs text-slate-400">
-                Ao clicar no link, o aluno é direcionado para criar uma conta vinculada a {org.name}.
-                {' '}Use só com quem vai criar a própria conta: para os alunos cadastrados aqui, mande o link de entrada que aparece depois do cadastro.
-                {canRefreshCode && ' Gere um novo código para invalidar o link atual.'}
-              </p>
+              <div className="flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">
+                <UserPlus className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                <p>Já cadastrou o aluno? Envie o <span className="font-semibold">link de entrada</span> exibido após o cadastro.{canRefreshCode && ' Gerar um novo código invalida o convite anterior.'}</p>
+              </div>
             </div>
           </div>
         </ElevatedCard>
@@ -276,21 +278,32 @@ export default function ConvidarAlunosPage() {
         <RevealItem>
         <ElevatedCard accentColor="var(--brand-secondary)" className="edificar-major-surface">
           <div className="p-5">
-            <SectionTitle
-              kicker="Importação"
-              title="Importação em Massa (Excel ou CSV)"
-              hex={org.brand_secondary}
-              action={
-                <p className="max-w-[240px] text-right text-[11px] text-slate-400 dark:text-white/40">
-                  Colunas <code className="rounded bg-slate-100 px-1 text-[10px] dark:bg-slate-800">nome</code> e{' '}
-                  <code className="rounded bg-slate-100 px-1 text-[10px] dark:bg-slate-800">email</code> (opcionais: <code className="rounded bg-slate-100 px-1 text-[10px] dark:bg-slate-800">turma</code> e <code className="rounded bg-slate-100 px-1 text-[10px] dark:bg-slate-800">cpf</code>, que liga ao financeiro do Galileu). Alunos com conta são vinculados automaticamente.
-                </p>
-              }
-            />
+            <SectionTitle kicker="Importação" title="Importar alunos" hex={org.brand_secondary} />
+            <ol aria-label="Passos para importar alunos" className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {[
+                { icon: FileSpreadsheet, label: '1. Escolha a planilha' },
+                { icon: KeyRound, label: '2. Defina a senha' },
+                { icon: ClipboardCheck, label: '3. Confira e importe' },
+              ].map(({ icon: Icon, label }) => (
+                <li key={label} className="flex min-w-0 items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 dark:bg-white/5 dark:text-slate-200">
+                  <Icon className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
+                  {label}
+                </li>
+              ))}
+            </ol>
             <div className="space-y-4">
+            <div className="space-y-1 text-xs text-slate-600 dark:text-slate-300">
+              <p>Colunas: <strong>nome</strong> e <strong>email</strong>.</p>
+              <p>Opcionais: <strong>turma</strong> e <strong>cpf</strong> (para o Galileu).</p>
+              <p>Contas existentes são vinculadas automaticamente.</p>
+            </div>
             {/* Drop zone */}
             <div
-              className="cursor-pointer rounded-xl border-2 border-dashed border-slate-300 p-8 text-center transition-colors hover:border-[var(--brand-primary)] dark:border-slate-700 dark:bg-white/5"
+              role="button"
+              tabIndex={0}
+              aria-label="Selecionar planilha de alunos"
+              className="cursor-pointer rounded-xl border-2 border-dashed border-slate-300 p-6 text-center transition-colors hover:border-[var(--brand-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-primary)] dark:border-slate-700 dark:bg-white/5"
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click(); } }}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => { e.preventDefault(); pickFile(e.dataTransfer.files[0]); }}
               onClick={() => fileInputRef.current?.click()}
@@ -300,10 +313,10 @@ export default function ConvidarAlunosPage() {
                 <p className="break-words text-sm font-medium text-slate-700 dark:text-slate-200">{file.name}</p>
               ) : (
                 <p className="text-sm text-slate-400">
-                  Arraste a planilha aqui ou <span className="underline" style={{ color: 'var(--brand-ink)' }}>clique para selecionar</span>
+                  <span className="font-semibold underline" style={{ color: 'var(--brand-ink)' }}>Selecionar planilha</span> ou arrastar arquivo
                 </p>
               )}
-              <p className="text-xs text-slate-400 mt-1">{checking ? 'Conferindo a planilha...' : 'Excel (.xlsx ou .xls) ou CSV. Nada é gravado antes de você clicar em Importar.'}</p>
+              <p className="text-xs text-slate-400 mt-1">{checking ? 'Conferindo a planilha...' : 'Excel (.xlsx ou .xls) ou CSV · Confira antes de importar.'}</p>
             </div>
             <input
               ref={fileInputRef}
@@ -388,11 +401,12 @@ export default function ConvidarAlunosPage() {
 
             {/* Senha padrão */}
             <div className="space-y-1.5 rounded-xl bg-slate-50 p-3 dark:bg-white/5">
-              <Label className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide">
+              <Label htmlFor="import-password" className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide">
                 Senha padrão para os alunos
               </Label>
               <div className="relative">
                 <Input
+                  id="import-password"
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Mínimo 8 caracteres"
                   value={defaultPassword}
@@ -401,6 +415,7 @@ export default function ConvidarAlunosPage() {
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
                   onClick={() => setShowPassword(v => !v)}
                   className="absolute right-3 top-1/2 -translate-y-1/2
                              text-slate-400 hover:text-slate-600"
@@ -409,8 +424,7 @@ export default function ConvidarAlunosPage() {
                 </button>
               </div>
               <p className="text-xs text-slate-400">
-                Todos os alunos importados receberão essa senha.
-                Eles serão solicitados a trocar no primeiro acesso.
+                Novas contas usam essa senha e deverão trocá-la no primeiro acesso. Contas existentes mantêm a senha atual.
               </p>
             </div>
 

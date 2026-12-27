@@ -99,9 +99,9 @@ export function SchoolFlashcards() {
           secondary={<button type="button" onClick={() => void downloadFlashcardsTemplate(slug)} className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-600 underline-offset-2 hover:underline dark:text-white/70"><Download className="h-4 w-4" /> Baixar planilha modelo</button>}
           preview={<FlashcardPreview />} />
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {decks.map((d) => (
-            <li key={d.id}>
+            <li key={d.id} className="min-w-0">
               <button type="button" aria-label={`Editar ${d.title}`} onClick={() => setEditing(d)}
                 className={`${pageCard} group flex w-full items-center gap-4 p-4 text-left transition-transform hover:-translate-y-0.5`}>
                 <span aria-hidden className="relative h-[60px] w-[54px] shrink-0">
@@ -113,12 +113,12 @@ export function SchoolFlashcards() {
                   </span>
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14.5px] font-bold text-slate-900 dark:text-white">{d.title}</span>
-                  <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-white/55">
+                  <span className="block break-words text-[14.5px] font-bold text-slate-900 dark:text-white">{d.title}</span>
+                  <span className="mt-0.5 block break-words text-xs text-slate-500 dark:text-white/55">
                     {d.card_count ?? 0} {(d.card_count ?? 0) === 1 ? 'cartão' : 'cartões'}{d.subject ? ` · ${d.subject}` : ''}{d.discipline ? ` · ${d.discipline}` : ''}
                   </span>
-                  <span className="mt-1.5 inline-flex max-w-full items-center gap-1 truncate rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-white/60">
-                    <Users className="h-3 w-3 shrink-0" /> {className(d.visible_class_ids)}
+                  <span className="mt-1.5 flex w-fit max-w-full items-start gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-white/60">
+                    <Users className="h-3 w-3 shrink-0" /> <span className="min-w-0 break-words">{className(d.visible_class_ids)}</span>
                   </span>
                 </span>
                 <Pencil className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:text-slate-600 dark:text-white/30" />

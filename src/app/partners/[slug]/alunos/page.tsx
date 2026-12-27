@@ -580,7 +580,7 @@ export default function AlunosPage() {
               {/* Linha 1: Período + Ordenação */}
               <div className="flex flex-wrap items-center gap-3">
                 {/* Período */}
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <span className="text-xs font-semibold text-slate-500 dark:text-white/50 uppercase tracking-wide">Período:</span>
                   <Segmented options={segmentedOptions} value={metricWindow} onChange={setMetricWindow} hex={org.brand_primary} />
                 </div>
@@ -625,7 +625,7 @@ export default function AlunosPage() {
                     onBlur={() => { setSearch(searchInput); setPage(1); }}
                   />
                 </div>
-                <div className="flex gap-2 sm:contents">
+                <div className="flex min-w-0 flex-col gap-2 sm:contents">
                   <Select value={planFilter} onValueChange={(v) => { setPlanFilter(v); setPage(1); }}>
                     <SelectTrigger className="w-full bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10 sm:w-40">
                       <SelectValue placeholder="Mensalidade" />
