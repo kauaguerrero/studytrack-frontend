@@ -28,7 +28,7 @@ export function DeckMetaFields({ slug, inputCls, title, subject, topic, onTitle,
     <div className="grid gap-3 sm:grid-cols-3">
       <label className="block">
         <span className={label}>Nome</span>
-        <input aria-label="Nome do baralho" className={inputCls} placeholder={titlePlaceholder} value={title} maxLength={120} onChange={(e) => onTitle(e.target.value)} />
+        <input aria-label="Nome do flashcard" className={inputCls} placeholder={titlePlaceholder} value={title} maxLength={120} onChange={(e) => onTitle(e.target.value)} />
       </label>
       <label className="block">
         <span className={label}>Matéria <span className="font-medium text-slate-400">(opcional)</span></span>

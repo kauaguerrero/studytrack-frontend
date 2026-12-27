@@ -68,7 +68,7 @@ export function ReviewQueue({ slug, onChange }: { slug: string; onChange?: (pend
     return (
       <div className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-white/5 dark:text-white/70">
         <p className="font-bold text-slate-800 dark:text-white">Nada aguardando aprovação.</p>
-        <p className="mt-1">Os alunos também podem criar baralhos. Quando um deles pedir para compartilhar com a turma, o pedido aparece aqui para você revisar os cartões antes de liberar.</p>
+        <p className="mt-1">Os alunos também podem criar flashcards. Quando um deles pedir para compartilhar com a turma, o pedido aparece aqui para você revisar os cartões antes de liberar.</p>
       </div>
     );
   }
@@ -105,7 +105,7 @@ export function ReviewQueue({ slug, onChange }: { slug: string; onChange?: (pend
                   <div className="flex items-start justify-between gap-3">
                     <span className="min-w-0">
                       <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                        {g.deck.published_title ? 'Novo nome do baralho' : 'Nome do baralho'}
+                        {g.deck.published_title ? 'Novo nome do flashcard' : 'Nome do flashcard'}
                       </span>
                       <b className="text-slate-900 dark:text-white">{g.deck.title}</b>
                       {g.deck.subject && <span className="text-slate-500 dark:text-white/55"> · {g.deck.subject}</span>}

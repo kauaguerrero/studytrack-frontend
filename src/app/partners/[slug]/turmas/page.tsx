@@ -195,6 +195,11 @@ export default function TurmasPage() {
   }, [students, assignments, search, filterClass]);
 
   const withoutClass = students.filter((s) => !assignments[s.id]).length;
+  const countByClass = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const s of students) { const c = assignments[s.id]; if (c) m[c] = (m[c] ?? 0) + 1; }
+    return m;
+  }, [students, assignments]);
 
   return (
     <PartnerLayout variant="founder">
@@ -343,22 +348,32 @@ export default function TurmasPage() {
             <RevealItem>
               <SectionTitle kicker="Alunos" title="Quem está em cada turma" hex={org.brand_primary} />
               <ElevatedCard className="p-4">
-                <div className="mb-3 flex flex-col gap-2 sm:flex-row">
-                  <div className="relative flex-1">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <input className={`${inputCls} pl-9`} placeholder="Buscar aluno por nome ou e-mail"
-                      value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Buscar aluno" />
-                    {search && (
-                      <button type="button" aria-label="Limpar busca" onClick={() => setSearch('')}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400"><X className="h-4 w-4" /></button>
-                    )}
-                  </div>
-                  <select className={`${inputCls} sm:w-56`} value={filterClass} onChange={(e) => setFilterClass(e.target.value)}
-                    aria-label="Filtrar por turma">
-                    <option value="all">Todos os alunos</option>
-                    <option value="none">Sem turma ({withoutClass})</option>
-                    {activeClasses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
+                <div className="relative mb-3">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input className={`${inputCls} pl-9`} placeholder="Buscar aluno por nome ou e-mail"
+                    value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Buscar aluno" />
+                  {search && (
+                    <button type="button" aria-label="Limpar busca" onClick={() => setSearch('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400"><X className="h-4 w-4" /></button>
+                  )}
+                </div>
+                {/* Filtro em chips: o nome inteiro da turma quebra linha em vez de ser cortado. */}
+                <div className="mb-3 flex max-h-44 flex-wrap gap-1.5 overflow-y-auto" role="group" aria-label="Filtrar por turma">
+                  {([
+                    { id: 'all', name: 'Todos os alunos', n: students.length },
+                    { id: 'none', name: 'Sem turma', n: withoutClass },
+                    ...activeClasses.map((c) => ({ id: c.id, name: c.name, n: countByClass[c.id] ?? 0 })),
+                  ]).map((f) => {
+                    const on = filterClass === f.id;
+                    return (
+                      <button key={f.id} type="button" aria-pressed={on} onClick={() => setFilterClass(f.id)}
+                        className={`inline-flex max-w-full items-start gap-1.5 rounded-xl px-3 py-1.5 text-left text-[12.5px] font-semibold transition ${on ? 'text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'}`}
+                        style={on ? { background: org.brand_primary } : undefined}>
+                        <span className="min-w-0 break-words">{f.name}</span>
+                        <span className={`shrink-0 tabular-nums ${on ? 'text-white/80' : 'text-slate-400'}`}>{f.n}</span>
+                      </button>
+                    );
+                  })}
                 </div>
                 <p className="mb-2 text-[11px] text-slate-500 dark:text-slate-400">
                   Para importar vários de uma vez, use a coluna <strong>turma</strong> na planilha de Adicionar Alunos.
@@ -370,23 +385,32 @@ export default function TurmasPage() {
                   <p className="py-4 text-sm text-slate-500">Nenhum aluno encontrado.</p>
                 ) : (
                   <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {visibleStudents.map((s) => (
-                      <li key={s.id} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{s.full_name || 'Sem nome'}</p>
-                          <p className="break-all text-xs text-slate-500 dark:text-slate-400">{s.email}</p>
-                        </div>
-                        <div className="flex items-center gap-2 sm:w-56">
-                          {movingId === s.id && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-slate-400" />}
-                          <select className={inputCls} value={assignments[s.id] ?? ''} disabled={movingId === s.id}
-                            onChange={(e) => void moveStudent(s.id, e.target.value)}
-                            aria-label={`Turma de ${s.full_name || s.email}`}>
-                            <option value="">Sem turma</option>
-                            {activeClasses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                          </select>
-                        </div>
-                      </li>
-                    ))}
+                    {visibleStudents.map((s) => {
+                      const current = activeClasses.find((c) => c.id === assignments[s.id]);
+                      return (
+                        <li key={s.id} className="grid gap-2 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:items-center md:gap-4">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{s.full_name || 'Sem nome'}</p>
+                            <p className="break-all text-xs text-slate-500 dark:text-slate-400">{s.email}</p>
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              {movingId === s.id && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-slate-400" />}
+                              <select id={`turma-${s.id}`} className={`${inputCls} truncate`} value={assignments[s.id] ?? ''} disabled={movingId === s.id}
+                                title={current?.name ?? 'Sem turma'}
+                                onChange={(e) => void moveStudent(s.id, e.target.value)}
+                                aria-label={`Turma de ${s.full_name || s.email}`}>
+                                <option value="">Sem turma</option>
+                                {activeClasses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                              </select>
+                            </div>
+                            {current && current.name.length > 32 && (
+                              <p className="mt-1 break-words text-[11px] leading-snug text-slate-500 dark:text-slate-400">{current.name}</p>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </ElevatedCard>

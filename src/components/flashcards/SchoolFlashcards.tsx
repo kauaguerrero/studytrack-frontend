@@ -1,6 +1,6 @@
 'use client';
 
-// Coordenação: baralhos da escola (criar, importar planilha, segmentar por turma,
+// Coordenação: flashcards da escola (criar, importar planilha, segmentar por turma,
 // editar e arquivar cartões).
 
 import { DeckMetaFields } from '@/components/flashcards/DeckMetaFields';
@@ -72,30 +72,41 @@ export function SchoolFlashcards() {
         </button>
         <button type="button" onClick={() => setEditing('new')}
           className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-extrabold text-white shadow-sm transition-transform hover:scale-[1.02]" style={{ background: 'var(--brand-primary)' }}>
-          <Plus className="h-4 w-4" /> Novo baralho
+          <Plus className="h-4 w-4" /> Novo Flashcard
         </button>
       </>}
     >
-      <div className="flex flex-wrap gap-1.5" role="tablist">
-        {([['decks', 'Baralhos da escola'], ['reviews', `Aprovar baralhos dos alunos${pending ? ` (${pending})` : ''}`]] as const).map(([k, label]) => (
+      <div className="inline-flex w-full max-w-md rounded-full bg-slate-100 p-1 dark:bg-white/5 sm:w-auto" role="tablist" aria-label="De quem são os flashcards">
+        {([
+          ['decks', 'Flashcards da escola', null],
+          ['reviews', 'Flashcards dos alunos', pending || null],
+        ] as const).map(([k, label, badge]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-bold transition ${tab === k ? 'text-white shadow-sm' : 'bg-white text-slate-600 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-white/5 dark:text-white/70 dark:ring-white/10'}`}
-            style={tab === k ? { background: 'var(--brand-primary)' } : undefined}>
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-bold transition sm:flex-none ${tab === k ? 'bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white' : 'text-slate-500 hover:text-slate-800 dark:text-white/60 dark:hover:text-white'}`}>
             {label}
+            {badge ? (
+              <span className="rounded-full px-1.5 py-px text-[11px] font-extrabold text-white" style={{ background: 'var(--brand-primary)' }}
+                aria-label={`${badge} ${badge === 1 ? 'pendente' : 'pendentes'} de aprovação`}>{badge}</span>
+            ) : null}
           </button>
         ))}
       </div>
+      <p className="-mt-1 text-[12.5px] text-slate-500 dark:text-white/55">
+        {tab === 'decks'
+          ? 'Criados pela coordenação e liberados para as turmas que você escolher.'
+          : 'Criados pelos alunos. O que eles pedem para compartilhar com a turma passa por você antes.'}
+      </p>
       {tab === 'reviews' ? (
         <ReviewQueue slug={slug} onChange={setPending} />
       ) : decks.length === 0 ? (
-        <EmptyState icon={Layers} tone="violet" title="Monte o primeiro baralho"
-          description="Um baralho é um conjunto de cartões de um assunto: pergunta na frente, resposta no verso. O aluno revisa um pouco por dia e memoriza de verdade."
+        <EmptyState icon={Layers} tone="violet" title="Monte o primeiro flashcard"
+          description="Um flashcard é um conjunto de cartões de um assunto: pergunta na frente, resposta no verso. O aluno revisa um pouco por dia e memoriza de verdade."
           steps={[
-            <span key="1" className="inline-flex items-center gap-1.5"><Users className="h-4 w-4 shrink-0 text-violet-500" /> Crie o baralho e escolha as turmas que vão ver</span>,
+            <span key="1" className="inline-flex items-center gap-1.5"><Users className="h-4 w-4 shrink-0 text-violet-500" /> Crie o flashcard e escolha as turmas que vão ver</span>,
             <span key="2" className="inline-flex items-center gap-1.5"><FileSpreadsheet className="h-4 w-4 shrink-0 text-emerald-500" /> <span>Digite os cartões ou importe uma planilha com as colunas <b>frente</b> e <b>verso</b></span></span>,
             <span key="3" className="inline-flex items-center gap-1.5"><Repeat className="h-4 w-4 shrink-0 text-sky-500" /> O aluno marca se lembrou; o que ele erra volta antes</span>,
           ]}
-          action={<button type="button" onClick={() => setEditing('new')} className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-bold text-white shadow-sm" style={{ background: 'var(--brand-primary)' }}><Plus className="h-4 w-4" /> Criar baralho</button>}
+          action={<button type="button" onClick={() => setEditing('new')} className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-bold text-white shadow-sm" style={{ background: 'var(--brand-primary)' }}><Plus className="h-4 w-4" /> Criar Flashcard</button>}
           secondary={<button type="button" onClick={() => void downloadFlashcardsTemplate(slug)} className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-600 underline-offset-2 hover:underline dark:text-white/70"><Download className="h-4 w-4" /> Baixar planilha modelo</button>}
           preview={<FlashcardPreview />} />
       ) : (
@@ -154,7 +165,7 @@ function DeckEditor({ slug, deck, classes, onDone }: {
 
   const save = async () => {
     const cards = cleanDrafts(drafts);
-    const p = !title.trim() ? 'Dê um nome ao baralho.' : draftsProblem(cards);
+    const p = !title.trim() ? 'Dê um nome ao flashcard.' : draftsProblem(cards);
     if (p) { toast.error(p); return; }
     setSaving(true);
     try {
@@ -165,7 +176,7 @@ function DeckEditor({ slug, deck, classes, onDone }: {
         await fcFetch(slug, base, { method: 'PATCH', body: JSON.stringify(meta) });
         if (cards.length) await fcFetch(slug, `${base}/cards`, { method: 'POST', body: JSON.stringify({ cards }) });
       }
-      toast.success('Baralho salvo.');
+      toast.success('Flashcard salvo.');
       onDone();
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao salvar.'); } finally { setSaving(false); }
   };
@@ -187,15 +198,15 @@ function DeckEditor({ slug, deck, classes, onDone }: {
   };
 
   const archive = async () => {
-    if (!deck || !window.confirm('Arquivar este baralho? Os alunos deixam de vê-lo.')) return;
+    if (!deck || !window.confirm('Arquivar este flashcard? Os alunos deixam de vê-lo.')) return;
     try { await fcFetch(slug, base, { method: 'DELETE' }); onDone(); }
     catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao arquivar.'); }
   };
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4">
-      <button type="button" onClick={onDone} className="text-xs font-semibold text-slate-500 hover:text-slate-700">← Baralhos</button>
-      <h1 className="text-xl font-black text-slate-900 dark:text-white">{deck ? 'Editar baralho' : 'Novo baralho'}</h1>
+      <button type="button" onClick={onDone} className="text-xs font-semibold text-slate-500 hover:text-slate-700">← Flashcards</button>
+      <h1 className="text-xl font-black text-slate-900 dark:text-white">{deck ? 'Editar Flashcard' : 'Novo Flashcard'}</h1>
       <DeckMetaFields slug={slug} inputCls={inputCls} title={title} subject={subject} topic={topic}
         onTitle={setTitle} onSubject={setSubject} onTopic={setTopic} titlePlaceholder="Nome (ex.: Funções orgânicas)" />
       <ClassVisibilityPicker classes={classes} value={visible} onChange={setVisible} />
@@ -227,7 +238,7 @@ function DeckEditor({ slug, deck, classes, onDone }: {
       )}
       <CardsEditor slug={slug} csvPath="/flashcard-decks/parse-csv" cards={drafts} onChange={setDrafts} />
       <div className="flex items-center justify-between">
-        {deck ? <button type="button" onClick={() => void archive()} className="text-xs font-semibold text-red-500">Arquivar baralho</button> : <span />}
+        {deck ? <button type="button" onClick={() => void archive()} className="text-xs font-semibold text-red-500">Arquivar flashcard</button> : <span />}
         <button type="button" onClick={() => void save()} disabled={saving}
           className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50" style={{ background: 'var(--brand-primary)' }}>
           {saving && <Loader2 className="h-4 w-4 animate-spin" />} Salvar

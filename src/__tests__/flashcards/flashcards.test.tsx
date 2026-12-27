@@ -138,7 +138,7 @@ describe('Aprovação de cartões de aluno', () => {
     }] }).mockResolvedValueOnce({}).mockResolvedValueOnce({ groups: [] });
     render(<ReviewQueue slug="cenas" />);
     const title = await screen.findByTestId('title-review');
-    expect(title).toHaveTextContent('Novo nome do baralho');
+    expect(title).toHaveTextContent('Novo nome do flashcard');
     expect(title).toHaveTextContent('Hoje a turma vê: Física');
     expect(screen.getByText('Incluir na turma T2')).toBeInTheDocument();
     expect(screen.getByText(/4 cartões aprovados passariam/)).toBeInTheDocument();

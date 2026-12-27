@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Typewriter } from '@/components/ui/typewriter';
-import { ArrowLeft, Save, Palette, Upload, Camera, Loader2, Trash2, Plus, X, UsersRound, Clock, Check, Search, TimerReset } from 'lucide-react';
+import { ArrowLeft, Save, Palette, Upload, Camera, Loader2, Trash2, Plus, X, Clock, Check, Search, TimerReset } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BRAZIL_TIMEZONES, DEFAULT_BRAZIL_TIMEZONE } from '@/lib/brazil-timezones';
 import { cn } from '@/lib/utils';
@@ -790,7 +790,7 @@ export default function ConfiguracoesPage() {
   return (
     <PartnerLayout>
       <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
-        <RevealGroup className="edificar-page-frame mx-auto w-full max-w-4xl p-3 md:p-4">
+        <RevealGroup className="edificar-page-frame mx-auto w-full max-w-6xl p-3 md:p-4">
 
         <RevealItem className="mb-3">
           <Button variant="ghost" size="sm" asChild className="gap-1.5 -ml-2">
@@ -815,7 +815,8 @@ export default function ConfiguracoesPage() {
 
         <div className="flex flex-col gap-5">
 
-        {org.permissions?.planos_enabled !== false && <RevenueViewersCard slug={org.slug} />}
+        {/* Desktop: marca à esquerda; contato + salvar na lateral direita (fixa ao rolar). */}
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:items-start">
 
         {/* Identidade Visual */}
         <RevealItem>
@@ -832,6 +833,7 @@ export default function ConfiguracoesPage() {
               }
             />
             <div className="space-y-6">
+            <div className="grid gap-3 md:grid-cols-2">
             <div className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-white/5">
               <Label className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide">
                 Modo de visualização do Founder
@@ -913,7 +915,9 @@ export default function ConfiguracoesPage() {
                 onChange={handleAvatarUpload}
               />
             </div>
+            </div>
 
+            <div className="grid gap-6 md:grid-cols-[minmax(0,200px)_minmax(0,1fr)] md:items-start">
             {/* Upload de logo */}
             <div className="space-y-3">
               <Label className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide">
@@ -963,6 +967,7 @@ export default function ConfiguracoesPage() {
               <ColorPicker label="Cor Principal" value={primary} onChange={setPrimary} />
               <ColorPicker label="Cor Secundária" value={secondary} onChange={setSecondary} />
               <ColorPicker label="Cor de Destaque" value={accent} onChange={setAccent} />
+            </div>
             </div>
 
             {/* Preview */}
@@ -1186,6 +1191,7 @@ export default function ConfiguracoesPage() {
         </ElevatedCard>
         </RevealItem>
 
+        <div className="flex flex-col gap-5 lg:sticky lg:top-4">
         {/* Contato */}
         <RevealItem>
         <ElevatedCard accentColor="var(--brand-secondary)" className="edificar-major-surface">
@@ -1236,34 +1242,18 @@ export default function ConfiguracoesPage() {
         </BrandButton>
         </RevealItem>
 
-        <RevealItem>
-        <ElevatedCard accentColor="var(--brand-accent)" className="edificar-major-surface">
-          <div className="p-5 flex flex-col items-center gap-4 text-center">
-            <div
-              className="flex h-12 w-12 items-center justify-center rounded-full"
-              style={{ backgroundColor: `color-mix(in srgb, var(--brand-accent) 14%, white)` }}
-            >
-              <UsersRound className="h-6 w-6" style={{ color: `var(--brand-accent)` }} />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Gestão de Associados</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xs">
-                Adicione correctores, configure permissões e acompanhe métricas do time no dashboard de associados.
-              </p>
-            </div>
-            <Button asChild variant="outline" size="sm" className="gap-2">
-              <Link href={`/partners/${org.slug}/associados`}>
-                <UsersRound className="h-3.5 w-3.5" />
-                Ir para o Dashboard de Associados
-              </Link>
-            </Button>
-          </div>
-        </ElevatedCard>
-        </RevealItem>
+        </div>
+        </div>
+
+        {/* Abaixo: blocos de regras, em duas colunas no desktop. */}
+        <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+        {org.permissions?.planos_enabled !== false && (
+          <div className="lg:col-span-2"><RevenueViewersCard slug={org.slug} /></div>
+        )}
 
         {/* Boletim e notas: só escola com Ensino Fundamental */}
         {(org.focus_areas ?? []).includes('fundamental') && (
-          <RevealItem>
+          <RevealItem className="lg:col-span-2">
             <ReportCardSettingsCard />
           </RevealItem>
         )}
@@ -1517,6 +1507,7 @@ export default function ConfiguracoesPage() {
           </div>
         </ElevatedCard>
         </RevealItem>
+        </div>
 
         </div>
         </RevealGroup>
