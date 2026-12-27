@@ -258,7 +258,7 @@ export default function TurmasPage() {
                   <ElevatedCard key={c.id} className={`p-4 ${c.archived_at ? 'opacity-60' : ''}`}>
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="truncate text-[15px] font-bold text-slate-900 dark:text-white">{c.name}</p>
+                          <p className="break-words text-[15px] font-bold text-slate-900 dark:text-white">{c.name}</p>
                           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                             {CLASS_GOAL_LABELS[c.goal]}
                             {c.exam_date ? ` · prova em ${formatDate(c.exam_date)}` : ''}
@@ -374,7 +374,7 @@ export default function TurmasPage() {
                       <li key={s.id} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{s.full_name || 'Sem nome'}</p>
-                          <p className="truncate text-xs text-slate-500 dark:text-slate-400">{s.email}</p>
+                          <p className="break-all text-xs text-slate-500 dark:text-slate-400">{s.email}</p>
                         </div>
                         <div className="flex items-center gap-2 sm:w-56">
                           {movingId === s.id && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-slate-400" />}

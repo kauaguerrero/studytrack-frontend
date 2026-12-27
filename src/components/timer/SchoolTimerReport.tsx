@@ -42,9 +42,9 @@ export function SchoolTimerReport() {
       title="Tempo de estudo"
       description="Tempo que os alunos cronometraram no timer ou registraram no cronograma, por aluno e por matéria."
       actions={<>
-        <div className="flex gap-2">
+        <div className="flex w-full min-w-0 flex-wrap gap-2">
           {classes.length > 0 && (
-            <select aria-label="Turma" className={sel} value={classId} onChange={(e) => setClassId(e.target.value)}>
+            <select aria-label="Turma" className={`${sel} min-w-0 max-w-full flex-1`} value={classId} onChange={(e) => setClassId(e.target.value)}>
               <option value="">Todas as turmas</option>
               {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
@@ -80,8 +80,21 @@ export function SchoolTimerReport() {
               Por matéria: {report.by_subject.map((s) => `${s.subject} ${formatDuration(s.seconds)}`).join(' · ')}
             </p>
           )}
-          <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5">
-            <table className="w-full text-left text-sm">
+          <ul className="mt-4 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white sm:hidden dark:divide-white/10 dark:border-white/10 dark:bg-white/5">
+            {report.students.map((s) => (
+              <li key={s.user_id} className="space-y-2 p-4 text-sm">
+                <p className="break-words font-bold text-slate-900 dark:text-white">{s.name ?? 'Aluno'}</p>
+                <div className="flex flex-wrap gap-x-5 gap-y-1 text-slate-600 dark:text-white/65">
+                  <span>Tempo: <strong>{formatDuration(s.seconds)}</strong></span>
+                  <span>Sessões: <strong>{s.sessions}</strong></span>
+                </div>
+                {(s.manual_seconds ?? 0) > 0 && <p className="text-xs text-slate-500 dark:text-white/50">{formatSplit(s.timer_seconds, s.manual_seconds)}</p>}
+                <p className="break-words text-xs text-slate-500 dark:text-white/50">Matérias: {s.subjects.slice(0, 3).map((x) => `${x.subject} ${formatDuration(x.seconds)}`).join(' · ') || '—'}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 hidden min-w-0 max-w-full overflow-x-auto rounded-2xl sm:block border border-slate-200 bg-white dark:border-white/10 dark:bg-white/5">
+            <table className="w-full min-w-[560px] text-left text-sm">
               <thead className="text-xs text-slate-500 dark:text-white/50">
                 <tr><th className="px-4 py-2 font-semibold">Aluno</th><th className="px-4 py-2 font-semibold">Tempo</th>
                   <th className="px-4 py-2 font-semibold">Sessões</th><th className="px-4 py-2 font-semibold">Matérias</th></tr>

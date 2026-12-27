@@ -587,7 +587,7 @@ export default function FounderDashboardClient({
           >
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
               <div className="min-w-0 lg:max-w-[calc(100%-190px)] xl:max-w-[calc(100%-220px)]">
-                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/50">
+                <p className="truncate text-[9px] font-semibold uppercase tracking-[0.08em] text-white/40 sm:text-[10px]">
                   Central de Inteligência · {org.name}
                 </p>
                 <h1 className="font-display text-[32px] font-black text-white lg:text-[42px]">
@@ -599,7 +599,7 @@ export default function FounderDashboardClient({
                     Div (não <p>) porque o Typewriter renderiza uma <div> internamente,
                     e <div> dentro de <p> é HTML inválido (quebra a hidratação). */}
                 <div
-                  className="font-script mt-1 text-[20px] leading-tight text-white lg:text-[24px]"
+                  className={`font-script mt-1 leading-tight text-white ${Math.max(...typewriterTagline.animatedTexts.map((text) => text.length), 0) + typewriterTagline.staticText.length > 40 ? "text-[clamp(14px,3.5vw,18px)] lg:text-[21px]" : "text-[clamp(16px,4vw,20px)] lg:text-[24px]"}`}
                   style={{ ['--hero-accent' as string]: HERO_ACCENT_COLOR }}
                 >
                   {typewriterTagline.staticText}{' '}
@@ -631,7 +631,7 @@ export default function FounderDashboardClient({
           <div className="contents lg:flex lg:flex-col lg:gap-5">
 
             {/* KPIs */}
-            <RevealItem className={`order-1 grid grid-cols-2 gap-3 lg:order-none lg:gap-4 ${showRevenue || !planosOn ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
+            <RevealItem className="order-1 grid grid-cols-2 gap-3 lg:order-none lg:grid-cols-4 lg:gap-4">
               <KpiCard
                 title={`Alunos ativos · ${metricLabel}`}
                 value={`${activeValue ?? '—'}/${students.length}`}
@@ -679,7 +679,7 @@ export default function FounderDashboardClient({
                   />
                 );
               })()}
-              {!planosOn && (
+              {!showRevenue && (
                 <KpiCard
                   title={`Taxa de acerto · ${metricLabel}`}
                   value={accuracyPct === null ? '—' : `${accuracyPct}%`}

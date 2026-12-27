@@ -42,7 +42,7 @@ export function FounderPage({ kicker, title, description, icon: Icon, actions, c
   const { org } = useOrg();
   return (
       <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
-        <RevealGroup className={cn('edificar-page-frame flex flex-col gap-4 p-3 md:gap-5 md:p-4', className)}>
+        <RevealGroup className={cn('edificar-page-frame flex min-w-0 flex-col gap-4 p-3 md:gap-5 md:p-4', className)}>
           <RevealItem className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400 dark:text-white/40">
@@ -54,7 +54,7 @@ export function FounderPage({ kicker, title, description, icon: Icon, actions, c
             </div>
             {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
           </RevealItem>
-          <RevealItem className="flex flex-col gap-4 md:gap-5">{children}</RevealItem>
+          <RevealItem className="flex min-w-0 flex-col gap-4 md:gap-5">{children}</RevealItem>
         </RevealGroup>
       </div>
   );

@@ -532,7 +532,7 @@ export default function PartnerPlansPage() {
                       </Select>
                     </div>
                   </div>
-                  <div role="tablist" aria-label="Situação" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
+                  <div role="tablist" aria-label="Situação" className="flex flex-wrap gap-1.5">
                     {FILTERS.filter((f) => !['ferias', 'standby', 'inativo'].includes(f.value) || counts[f.value] > 0 || filter === f.value).map((f) => {
                       const on = filter === f.value;
                       const n = counts[f.value];
@@ -691,7 +691,7 @@ function StudentRow({
   const exclusive = row.billing?.custom_price_cents;
 
   return (
-    <li className={cn('grid grid-cols-[28px_1fr] gap-x-3 gap-y-2 px-4 py-3 transition-colors lg:grid-cols-[28px_minmax(180px,1.4fr)_minmax(160px,1fr)_96px_150px_minmax(150px,0.9fr)_116px] lg:items-center',
+    <li className={cn('grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 py-3 transition-colors lg:grid-cols-[28px_minmax(180px,1.4fr)_minmax(160px,1fr)_96px_150px_minmax(150px,0.9fr)_116px] lg:items-center',
       selected && 'bg-[color-mix(in_srgb,var(--brand-primary)_6%,transparent)]', busy && 'opacity-60')}>
       <input type="checkbox" aria-label={`Selecionar ${student.full_name}`} checked={selected} onChange={onToggle}
         className="mt-2.5 h-4 w-4 accent-[var(--brand-primary)] lg:mt-0" />
@@ -707,13 +707,13 @@ function StudentRow({
         )}
         <div className="min-w-0">
           <p className="truncate text-[13.5px] font-bold text-slate-900 dark:text-white">{student.full_name}</p>
-          <p className="truncate text-[12px] text-slate-500 dark:text-white/45">{credits ?? student.email}</p>
+          <p className="break-all text-[12px] text-slate-500 dark:text-white/45">{credits ?? student.email}</p>
         </div>
       </div>
 
-      <div className="col-start-2 lg:col-start-auto">
+      <div className="col-start-2 min-w-0 lg:col-start-auto">
         <Select value={classId || 'none'} disabled={busy} onValueChange={(v) => onClass(v === 'none' ? '' : v)}>
-          <SelectTrigger className="h-9" aria-label={`Turma de ${student.full_name}`}>
+          <SelectTrigger className="min-h-9 w-full min-w-0 whitespace-normal text-left data-[size=default]:h-auto [&_[data-slot=select-value]]:block [&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:break-words" aria-label={`Turma de ${student.full_name}`}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -744,10 +744,10 @@ function StudentRow({
         <Input type="date" value={plan ? date : (galileuDate ?? '')} max={today} disabled={busy || !plan} aria-label={`Último pagamento de ${student.full_name}`}
           onChange={(e) => setDraftDate(e.target.value)} onBlur={commitDate}
           onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-          className="h-9 w-[150px] disabled:opacity-40" />
+          className="h-9 min-w-0 max-w-full w-[150px] disabled:opacity-40" />
       </div>
 
-      <div className="col-start-2 flex items-center justify-between gap-2 lg:contents">
+      <div className="col-start-2 flex min-w-0 flex-wrap items-center justify-between gap-2 lg:contents">
       <div className="flex min-w-0 items-center gap-1">
         <span className={cn('inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-bold', STATUS_STYLE[status.situation])}
           title={row.billing?.note ?? undefined}>
