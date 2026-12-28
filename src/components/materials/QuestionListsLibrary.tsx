@@ -8,14 +8,14 @@ import { useQuestionListsApi } from '@/lib/demo/question-lists';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { Check, Download, FileQuestion, ListChecks, Loader2, PencilLine, Plus, Search, Send, Trash2 } from 'lucide-react';
+import { Check, Download, FileQuestion, ListChecks, Loader2, PencilLine, Plus, Search, Send, Settings, Trash2 } from 'lucide-react';
 import { EmptyState } from '@/components/partners/PageShell';
 import { useOrg } from '@/contexts/OrgContext';
 import type { QuestionList } from '@/lib/question-lists';
 import { AudienceBadges } from '@/components/partners/AudiencePicker';
 import { QuestionListPdfProgressModal } from './QuestionListPdfProgressModal';
 
-export function QuestionListsLibrary({ manage = false }: { manage?: boolean }) {
+export function QuestionListsLibrary({ manage = false, onVisualSettings }: { manage?: boolean; onVisualSettings?: () => void }) {
   const { listQuestionLists, archiveQuestionList, createQuestionListPdfJob } = useQuestionListsApi();
   const { org } = useOrg();
   const slug = org.slug;
@@ -62,16 +62,17 @@ export function QuestionListsLibrary({ manage = false }: { manage?: boolean }) {
 
   return (
     <div>
-      {items?.length !== 0 && (
+      {(manage || items?.length !== 0) && (
       <div className="flex flex-wrap items-end justify-between gap-3">
         <p className="text-sm text-slate-500 dark:text-white/55">
           {manage ? 'Monte listas a partir do banco de questões — o aluno responde online ou baixa o PDF.' : 'Responda online ou baixe o PDF para imprimir.'}
         </p>
         {manage && (
-          <Link href={`${base}/novo`}
+          <div className="flex items-center gap-2"><Link href={`${base}/novo`}
             className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold text-white" style={{ background: 'var(--brand-primary)' }}>
             <Plus className="h-4 w-4" /> Nova lista de exercícios
           </Link>
+          {onVisualSettings && <button type="button" onClick={onVisualSettings} aria-label="Configurar visual do caderno" title="Configurar visual do caderno" className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-slate-500 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10"><Settings className="h-4 w-4" /></button>}</div>
         )}
       </div>
       )}
