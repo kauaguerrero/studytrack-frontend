@@ -283,7 +283,32 @@ function PromptPreview() {
   );
 }
 
-const EMPTY_PRIMARY_BTN = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[14px] font-bold text-white shadow-sm transition-transform hover:scale-[1.02] [background:var(--brand-primary)]';
+function MetricsGhostPreview({ competencies }: { competencies: string[] }) {
+  // Estrutura do gráfico (eixo de barras + linhas do ranking) em baixa opacidade,
+  // sem valores fictícios — só a "moldura" do que vai aparecer com dados reais.
+  return (
+    <div className="space-y-5">
+      <div className="space-y-2">
+        {competencies.slice(0, 4).map((name, i) => (
+          <div key={name} className="flex items-center gap-3 opacity-50">
+            <span className="w-5 shrink-0 text-xs font-black text-slate-300 dark:text-slate-700">C{i + 1}</span>
+            <div className="h-2 flex-1 rounded-full bg-slate-100 dark:bg-slate-800" />
+          </div>
+        ))}
+      </div>
+      <div className="space-y-2.5">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className={cn(PREVIEW_CARD, 'flex items-center gap-3 opacity-50')}>
+            <span className="h-9 w-9 shrink-0 rounded-full bg-slate-100 dark:bg-white/10" />
+            <span className="block h-1.5 w-1/2 rounded-full bg-slate-100 dark:bg-white/10" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const EMPTY_PRIMARY_BTN ='inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[14px] font-bold text-white shadow-sm transition-transform hover:scale-[1.02] [background:var(--brand-primary)]';
 const EMPTY_SECONDARY_BTN = 'inline-flex items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-[13.5px] font-bold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200';
 
 // ─── Card padrão da página (mesmo estilo em todas as seções) ───────────────
@@ -1495,7 +1520,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
 
   return (
     <PartnerLayout>
-      <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
+      <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-2 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-3 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
         <RevealGroup className="edificar-page-frame space-y-5 p-3 md:p-4">
         {/* ── Hero ── */}
         <RevealItem>
@@ -1662,6 +1687,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                 accentColor="var(--brand-accent)"
                 accentHex={org.brand_accent}
                 loading={metricsLoading}
+                empty={!metricsLoading && metrics.avg_score === null ? { text: 'Nenhuma nota ainda' } : null}
                 footer={
                   activeTypeFilter === 'all' && scoreRefType && !metricsLoading
                     ? <BancaReferenceNote typeLabel={ESSAY_TYPE_CONFIGS[scoreRefType as EssayType]?.label ?? scoreRefType.toUpperCase()} />
@@ -1677,6 +1703,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                 accentColor="#8b5cf6"
                 accentHex="#8b5cf6"
                 loading={metricsLoading}
+                empty={!metricsLoading && (metrics.lowest_score === null || metrics.highest_score === null) ? { text: 'Sem notas registradas' } : null}
               />
             </div>
             {showSecondCorrectionsCard && (
@@ -1710,23 +1737,19 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                 accentColor="#3b82f6"
                 accentHex="#3b82f6"
                 loading={metricsLoading}
+                empty={!metricsLoading && metrics.avg_correction_days === null ? { text: 'Nenhuma correção ainda' } : null}
               />
             </div>
             <div className="grow basis-[190px] min-w-[150px]">
               <KpiCard
                 title="Taxa de melhoria"
-                value={
-                  metricsLoading
-                    ? '...'
-                    : metrics.improvement_rate === null
-                      ? '—'
-                      : `${metrics.improvement_rate}%`
-                }
+                value={metricsLoading ? '...' : metrics.improvement_rate === null ? '—' : `${metrics.improvement_rate}%`}
                 subtitle="Alunos que melhoraram a nota"
                 icon={Trophy}
                 accentColor={improvementRateColor}
                 accentHex={improvementRateColor}
                 loading={metricsLoading}
+                empty={!metricsLoading && metrics.improvement_rate === null ? { text: 'Dados insuficientes' } : null}
                 footer={
                   !metricsLoading && metrics.improvement_rate !== null ? (
                     <p className="text-[10px] text-slate-400 dark:text-slate-500">
@@ -1916,7 +1939,16 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
           )}
         </div>
 
-          {noMetrics ? null : (<>
+          {noMetrics ? (
+            <EssayEmpty
+              icon={TrendingUp}
+              tone="sky"
+              framed
+              title="As métricas aparecem após a primeira correção"
+              description="Desempenho por competência e ranking da turma ficam disponíveis assim que houver redações corrigidas neste período."
+              preview={<MetricsGhostPreview competencies={competencyNames} />}
+            />
+          ) : (<>
           <div className={cn('grid gap-5 xl:items-start', hasCompetencyScores && 'xl:grid-cols-2')}>
           {/* ── Desempenho por competência ──────────────────────────── */}
           {!metricsLoading && metrics.competency_scores.some((c) => c.avg !== null) && (
@@ -1999,7 +2031,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                 ))}
               </div>
             ) : metrics.ranking.length === 0 ? (
-              <p className="text-sm text-slate-500 dark:text-slate-400">Sem dados de ranking ainda.</p>
+              <EssayEmpty icon={Trophy} tone="brand" title="Ranking ainda vazio" />
             ) : (
               <>
                 <div className="space-y-2 md:hidden">
