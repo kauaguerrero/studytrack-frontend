@@ -359,24 +359,21 @@ export default function ImportarRedacaoPage() {
   return (
     <ModuleGuard permKey="redacoes_enabled">
       <PartnerLayout>
-        <RevealGroup className="mx-auto max-w-7xl space-y-5">
+        <RevealGroup className="mx-auto -mt-4 max-w-7xl space-y-3 pt-2 md:-mt-8 md:pt-3">
           <RevealItem>
-            <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/55">
-                    <Upload className="mr-1.5 inline h-3.5 w-3.5" style={{ color: HERO_ACCENT_COLOR }} />
-                    Redação feita fora da plataforma
-                  </p>
-                  <h1 className="font-display mt-1 text-[28px] font-black leading-tight text-white lg:text-[34px]">Importar redação</h1>
-                  <p className="mt-0.5 max-w-2xl text-[13px] text-white/60">
-                    Registre uma redação em papel, já corrigida ou para corrigir aqui. Ela entra no histórico do aluno.
-                  </p>
+            <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft" className="p-3 lg:p-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 flex items-center gap-2.5">
+                  <Upload className="h-4 w-4 shrink-0" style={{ color: HERO_ACCENT_COLOR }} />
+                  <div className="min-w-0">
+                    <h1 className="font-display truncate text-[18px] font-black leading-tight text-white lg:text-[20px]">Importar redação</h1>
+                    <p className="truncate text-[11.5px] text-white/55">Redação feita fora da plataforma — entra no histórico do aluno.</p>
+                  </div>
                 </div>
                 {importedNow.length > 0 && (
-                  <div className="shrink-0 rounded-2xl bg-white/[0.07] px-4 py-2 text-center ring-1 ring-white/10">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-white/50">Importadas agora</p>
-                    <p className="text-[20px] font-black tabular-nums text-white">{importedNow.length}</p>
+                  <div className="shrink-0 rounded-xl bg-white/[0.07] px-3 py-1.5 text-center ring-1 ring-white/10">
+                    <p className="text-[9px] font-bold uppercase tracking-wider text-white/50">Importadas</p>
+                    <p className="text-[16px] font-black leading-tight tabular-nums text-white">{importedNow.length}</p>
                   </div>
                 )}
               </div>
@@ -390,15 +387,15 @@ export default function ImportarRedacaoPage() {
                 <div key={s.id} className="flex flex-1 items-center gap-2">
                   <div
                     className={cn(
-                      'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-black transition',
+                      'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black transition',
                       i < stepIndex
                         ? 'bg-[var(--brand-primary)] text-white'
                         : i === stepIndex
-                          ? 'bg-[var(--brand-primary)] text-white ring-4 ring-[color-mix(in_srgb,var(--brand-primary)_18%,transparent)]'
+                          ? 'bg-[var(--brand-primary)] text-white ring-[3px] ring-[color-mix(in_srgb,var(--brand-primary)_18%,transparent)]'
                           : 'bg-slate-100 text-slate-400 dark:bg-white/10 dark:text-white/40',
                     )}
                   >
-                    {i < stepIndex ? <Check className="h-3.5 w-3.5" /> : i + 1}
+                    {i < stepIndex ? <Check className="h-3 w-3" /> : i + 1}
                   </div>
                   {i < steps.length - 1 && (
                     <div className={cn('h-0.5 flex-1 rounded-full transition', i < stepIndex ? 'bg-[var(--brand-primary)]' : 'bg-slate-100 dark:bg-white/10')} />
@@ -406,18 +403,18 @@ export default function ImportarRedacaoPage() {
                 </div>
               ))}
             </div>
-            <p className="mx-auto mt-2 max-w-xl px-1 text-[12px] font-bold text-slate-400">
-              Passo {stepIndex + 1} de {steps.length} · {currentStep.title}
-            </p>
           </RevealItem>
 
           {/* ── Etapa atual ── */}
           <RevealItem>
-            <ElevatedCard className="p-5 sm:p-6 md:p-8">
+            <ElevatedCard className="p-4 sm:p-5 md:p-6">
             <div className="mx-auto max-w-2xl">
-              <div className="mb-5">
-                <h2 className="text-[17px] font-bold text-slate-900 dark:text-white">{currentStep.title}</h2>
-                <p className="text-[13px] text-slate-500 dark:text-slate-400">{currentStep.hint}</p>
+              <div className="mb-3 flex items-baseline justify-between gap-3">
+                <div>
+                  <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">{currentStep.title}</h2>
+                  <p className="text-[12.5px] text-slate-500 dark:text-slate-400">{currentStep.hint}</p>
+                </div>
+                <p className="shrink-0 text-[11px] font-bold text-slate-400">Passo {stepIndex + 1}/{steps.length}</p>
               </div>
 
               {/* 1. Aluno */}
@@ -437,7 +434,7 @@ export default function ImportarRedacaoPage() {
                     </button>
                   </div>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-2">
                     <div className="relative">
                       <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <input
@@ -447,31 +444,31 @@ export default function ImportarRedacaoPage() {
                         onChange={(e) => setStudentSearch(e.target.value)}
                         disabled={studentsLoading || students.length === 0}
                         placeholder={studentsLoading ? 'Carregando alunos...' : students.length === 0 ? 'Nenhum aluno cadastrado' : 'Buscar aluno por nome ou e-mail'}
-                        className={cn(field, 'h-12 pl-10 text-[15px] disabled:cursor-not-allowed disabled:opacity-60')}
+                        className={cn(field, 'h-10 pl-10 text-[14px] disabled:cursor-not-allowed disabled:opacity-60')}
                       />
                       {studentsLoading && <Loader2 className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-300" />}
                     </div>
 
                     {!studentsLoading && students.length > 0 && (
                       <>
-                        <p className="px-0.5 text-xs text-slate-400">
+                        <p className="px-0.5 text-[11px] text-slate-400">
                           {studentSearch
                             ? `${filteredStudents.length} ${filteredStudents.length === 1 ? 'aluno encontrado' : 'alunos encontrados'}.`
                             : `${students.length} ${students.length === 1 ? 'aluno cadastrado' : 'alunos cadastrados'}.`}
                         </p>
-                        <div className="max-h-[22rem] space-y-1 overflow-y-auto rounded-2xl border border-slate-100 p-1.5 dark:border-white/10">
+                        <div className="max-h-[min(30rem,60vh)] space-y-0.5 overflow-y-auto rounded-2xl border border-slate-100 p-1.5 dark:border-white/10">
                           {filteredStudents.length === 0 ? (
                             <p className="px-3 py-6 text-center text-sm text-slate-400">Nenhum aluno encontrado para &quot;{studentSearch}&quot;.</p>
                           ) : (
                             filteredStudents.map((student) => (
                               <button key={student.id} type="button" onClick={() => selectStudent(student)}
-                                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-slate-50 dark:hover:bg-white/5">
-                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[12px] font-black text-slate-600 dark:bg-white/10 dark:text-white/70">
+                                className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition hover:bg-slate-50 dark:hover:bg-white/5">
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-black text-slate-600 dark:bg-white/10 dark:text-white/70">
                                   {(student.full_name || student.email || '?').split(' ').slice(0, 2).map((p) => p[0]).join('').toUpperCase()}
                                 </span>
                                 <span className="min-w-0 flex-1">
-                                  <span className="block truncate text-sm font-semibold text-slate-800 dark:text-white">{student.full_name || student.email || 'Aluno sem nome'}</span>
-                                  {student.email && <span className="block truncate text-xs text-slate-400">{student.email}</span>}
+                                  <span className="block truncate text-[13.5px] font-semibold text-slate-800 dark:text-white">{student.full_name || student.email || 'Aluno sem nome'}</span>
+                                  {student.email && <span className="block truncate text-[11.5px] text-slate-400">{student.email}</span>}
                                 </span>
                               </button>
                             ))
@@ -672,7 +669,7 @@ export default function ImportarRedacaoPage() {
               )}
 
               {/* ── Navegação ── */}
-              <div className="mt-7 flex items-center justify-between gap-3 border-t border-slate-100 pt-5 dark:border-white/10">
+              <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/10">
                 {!isFirstStep ? (
                   <button type="button" onClick={goBack}
                     className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-bold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white">
