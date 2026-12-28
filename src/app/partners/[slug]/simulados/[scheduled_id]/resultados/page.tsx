@@ -9,6 +9,7 @@ import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import {
   ArrowRight,
   Award,
+  BarChart2,
   BarChart3,
   CalendarDays,
   CheckCircle2,
@@ -20,12 +21,16 @@ import {
   Loader2,
   Plus,
   RefreshCw,
+  Search,
   TrendingDown,
   TrendingUp,
+  Trophy,
   User,
   Users,
+  X,
   XCircle,
 } from 'lucide-react';
+import { QuestionRichText } from '@/components/questions/QuestionRichText';
 
 interface PrintedExam {
   id: string;
@@ -77,6 +82,53 @@ interface FailedStudent {
   name: string;
 }
 
+// Ranking + análise por questão (desempenho da turma): dados agregados do
+// simulado agendado, vivem aqui desde que saíram do card em /simulados (que
+// os escondia atrás de dois acordeões soltos) — agora acessíveis direto por
+// "Ver Resultados", junto com a lista de participantes.
+interface QuestionDistributionItem {
+  question_id: string;
+  position: number;
+  subject: string | null;
+  discipline: string | null;
+  difficulty?: string | null;
+  context: string | null;
+  statement: string | null;
+  alternatives: Array<{ letter?: string; label?: string; text?: string; image?: string | null; file?: string | null }>;
+  images: Array<string | { url?: string; src?: string; file?: string }>;
+  correct_option: string | null;
+  attempts: number;
+  correct_count: number;
+  omitted_count: number;
+  omission_pct: number;
+  avg_time_secs?: number | null;
+  accuracy_pct: number;
+  option_distribution: Record<string, number>;
+}
+
+interface StudentAnalyticsItem {
+  position: number;
+  student_id: string;
+  full_name: string | null;
+  score: number;
+  total_questions: number;
+  score_pct: number;
+  time_taken_secs: number | null;
+  best_subject?: { name: string; correct: number; total: number; pct: number } | null;
+  worst_subject?: { name: string; correct: number; total: number; pct: number } | null;
+}
+
+interface SimAnalytics {
+  kpis: {
+    participants: number;
+    completion_rate_pct: number;
+    avg_score_pct: number;
+    best_score_pct: number;
+  };
+  question_distribution: QuestionDistributionItem[];
+  students: StudentAnalyticsItem[];
+}
+
 interface IndividualReportsJob {
   jobId: string;
   status: 'pending' | 'processing' | 'completed' | 'failed';
@@ -112,6 +164,13 @@ function formatDateBR(iso?: string | null) {
 
 function roundOne(value: number) {
   return Math.round(value * 10) / 10;
+}
+
+function formatDuration(secs: number): string {
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  if (h > 0) return `${h}h ${m}min`;
+  return `${m} min`;
 }
 
 // Estimativa de tempo restante do job de relatórios individuais — calculada
@@ -188,6 +247,10 @@ export default function PrintedExamResultsPage() {
   const [creatingIndividualJob, setCreatingIndividualJob] = useState(false);
   const [individualJob, setIndividualJob] = useState<IndividualReportsJob | null>(null);
   const [retryJob, setRetryJob] = useState<IndividualReportsJob | null>(null);
+  const [search, setSearch] = useState('');
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'printed' | 'online'>('all');
+  const [analytics, setAnalytics] = useState<SimAnalytics | null>(null);
+  const [selectedQuestion, setSelectedQuestion] = useState<QuestionDistributionItem | null>(null);
 
   // Relatorio geral da turma e uma unica requisicao sincrona (nao um job
   // com progresso real como o individual) — o unico numero honesto que da
@@ -307,6 +370,18 @@ export default function PrintedExamResultsPage() {
       }));
 
       setParticipants(allParticipants);
+
+      // KPIs da turma e distribuição por questão: melhor esforço, não
+      // bloqueia a tela principal se a análise agregada ainda não existir
+      // pra esse simulado (ex.: nenhuma sessão concluída, ou org demo).
+      if (!org.is_mock) {
+        try {
+          const analyticsRes = await fetchWithAuth(`/api/partners/${slug}/scheduled-simulados/${scheduledId}/analytics`);
+          if (analyticsRes.ok) setAnalytics(await analyticsRes.json());
+        } catch {
+          // silencioso — a lista de participantes já carregou normalmente
+        }
+      }
     } catch {
       setError('Erro de conexão. Tente novamente.');
     } finally {
@@ -546,6 +621,20 @@ export default function PrintedExamResultsPage() {
     return { total, average, best, worst };
   }, [participants]);
 
+  // Busca por nome + filtro de origem — necessários a partir do momento em
+  // que a turma passa de uma dúzia de participantes (cards avulsos não
+  // escalam pra encontrar um aluno específico).
+  const filteredParticipants = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return participants.filter((participant) => {
+      if (sourceFilter !== 'all' && participant.source !== sourceFilter) return false;
+      if (!term) return true;
+      return (participant.student_name ?? 'aluno sem nome').toLowerCase().includes(term);
+    });
+  }, [participants, search, sourceFilter]);
+
+  const hasPrintedParticipants = participants.some((p) => p.source === 'printed');
+
   const latestGradedAt = participants
     .map((participant) => participant.graded_at)
     .filter(Boolean)
@@ -553,7 +642,7 @@ export default function PrintedExamResultsPage() {
 
   return (
     <PartnerLayout>
-      <div className="min-h-full -mx-4 -mt-4 px-4 pt-4 pb-24 md:-mx-8 md:-mt-8 md:px-8 md:pt-8">
+      <div className="min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8">
         <div className="mb-6 flex items-start gap-3">
           <button
             type="button"
@@ -580,6 +669,15 @@ export default function PrintedExamResultsPage() {
               {latestGradedAt ? `Última correção em ${formatDateBR(latestGradedAt)}` : 'Sem correções lançadas'}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => router.push(`/partners/${slug}/simulados/${scheduledId}/corrigir`)}
+            className="mt-1 inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:brightness-110"
+            style={{ backgroundColor: 'var(--brand-primary)' }}
+          >
+            <Plus className="h-4 w-4" />
+            <span className="hidden sm:inline">Nova Correção</span>
+          </button>
         </div>
 
         {!loading && !error && participants.length > 0 && (
@@ -917,7 +1015,45 @@ export default function PrintedExamResultsPage() {
             </div>
 
             <div className="max-w-4xl space-y-3">
-              {participants.map((participant, index) => {
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <label className="relative flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Buscar aluno por nome"
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  />
+                </label>
+                {hasPrintedParticipants && (
+                  <div className="flex shrink-0 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+                    {([
+                      ['all', 'Todos'],
+                      ['online', 'Online'],
+                      ['printed', 'Presencial'],
+                    ] as const).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setSourceFilter(value)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                          sourceFilter === value
+                            ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                            : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {filteredParticipants.length === 0 && (
+                <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                  Nenhum aluno encontrado com esses filtros.
+                </p>
+              )}
+              {filteredParticipants.map((participant, index) => {
                 const score = participant.score ?? 0;
                 const total = participant.total_questions ?? 0;
                 const percentage = resolvePercentage(participant);
@@ -1051,21 +1187,148 @@ export default function PrintedExamResultsPage() {
                 );
               })}
             </div>
+
+            {analytics && (
+              <div className="max-w-4xl space-y-6">
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                    Desempenho da turma
+                  </p>
+                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {[
+                      { label: 'Participantes', value: analytics.kpis.participants },
+                      { label: 'Conclusão', value: `${analytics.kpis.completion_rate_pct}%` },
+                      { label: 'Média de acerto', value: `${analytics.kpis.avg_score_pct}%` },
+                      { label: 'Melhor acerto', value: `${analytics.kpis.best_score_pct}%` },
+                    ].map((item) => (
+                      <div key={item.label} className="rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/5">
+                        <p className="text-[10px] uppercase tracking-wide text-slate-400">{item.label}</p>
+                        <p className="text-lg font-extrabold text-slate-900 dark:text-white">{item.value}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {analytics.question_distribution.length > 0 && (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+                    <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                      Distribuição de acertos por questão
+                    </p>
+                    <div className="mt-3 space-y-2">
+                      {[...analytics.question_distribution]
+                        .sort((a, b) => (b.accuracy_pct !== a.accuracy_pct ? b.accuracy_pct - a.accuracy_pct : a.position - b.position))
+                        .map((q) => (
+                          <button
+                            key={q.question_id}
+                            type="button"
+                            onClick={() => setSelectedQuestion(q)}
+                            className="w-full rounded-xl border border-slate-200 p-3 text-left transition-colors hover:border-[var(--brand-primary)] dark:border-slate-700"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                                Q{q.position} · {q.subject ?? 'Geral'}
+                              </p>
+                              <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{q.accuracy_pct}%</p>
+                            </div>
+                            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                              <div
+                                className={`h-full ${q.accuracy_pct < 30 ? 'bg-red-500' : q.accuracy_pct < 60 ? 'bg-amber-500' : 'bg-emerald-500'}`}
+                                style={{ width: `${Math.max(2, q.accuracy_pct)}%` }}
+                              />
+                            </div>
+                            <p className="mt-1 text-[11px] text-slate-500">
+                              Tentativas: {q.attempts} · Tempo médio: {q.avg_time_secs ? formatDuration(q.avg_time_secs) : '—'} · Dificuldade: {q.difficulty ?? '—'}
+                            </p>
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
-        {/* A bottom nav do PartnerLayout é fixed bottom-0 z-40 com min-h-[56px]
-            e só some em md+. Com bottom-5 o FAB caía inteiro atrás dela e, no
-            mesmo z-index, a nav (posterior no DOM) ganhava o empilhamento. */}
-        <button
-          type="button"
-          onClick={() => router.push(`/partners/${slug}/simulados/${scheduledId}/corrigir`)}
-          className="fixed right-5 z-40 inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-black text-white shadow-lg transition hover:brightness-110 bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-5"
-          style={{ backgroundColor: 'var(--brand-primary)' }}
-        >
-          <Plus className="h-4 w-4" />
-          Nova Correção
-        </button>
+        {selectedQuestion && (
+          <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4">
+            <div className="max-h-[88vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+              <div className="sticky top-0 z-10 border-b border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-xs uppercase tracking-wide text-slate-500">Questão {selectedQuestion.position}</p>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{selectedQuestion.subject ?? 'Geral'}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedQuestion(null)}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+              <div className="max-h-[calc(88vh-80px)] overflow-y-auto p-5">
+                <div className="space-y-2">
+                  <QuestionRichText
+                    text={selectedQuestion.context || selectedQuestion.statement || 'Enunciado indisponível.'}
+                    className="whitespace-pre-wrap break-words text-sm text-slate-700 dark:text-slate-200"
+                  />
+                  {Array.isArray(selectedQuestion.images) && selectedQuestion.images.length > 0 && (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {selectedQuestion.images.map((img, idx) => {
+                        const src = typeof img === 'string' ? img : (img?.url || img?.src || img?.file || '');
+                        if (!src) return null;
+                        return (
+                          <img
+                            key={`${src}-${idx}`}
+                            src={src}
+                            alt={`Imagem da questão ${selectedQuestion.position} #${idx + 1}`}
+                            className="max-h-[45vh] w-full rounded-lg border border-slate-200 bg-slate-50 object-contain dark:border-slate-700 dark:bg-slate-800"
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
+                  {Array.isArray(selectedQuestion.alternatives) && selectedQuestion.alternatives.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      {selectedQuestion.alternatives.map((alt, idx) => {
+                        const letter = alt.letter || alt.label || String.fromCharCode(65 + idx);
+                        const imageSrc = alt.image || alt.file || null;
+                        return (
+                          <div key={`${letter}-${idx}`} className="rounded-lg border border-slate-200 p-2.5 dark:border-slate-700">
+                            <div className="whitespace-pre-wrap break-words text-sm text-slate-700 dark:text-slate-200">
+                              <span className="mr-1 font-bold">{letter})</span>
+                              <QuestionRichText text={alt.text || '—'} className="inline" />
+                            </div>
+                            {imageSrc && (
+                              <img
+                                src={imageSrc}
+                                alt={`Alternativa ${letter}`}
+                                className="mt-2 max-h-[40vh] w-full rounded-md border border-slate-200 bg-slate-50 object-contain dark:border-slate-700 dark:bg-slate-800"
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <p className="text-xs text-slate-500">Gabarito: {selectedQuestion.correct_option ?? '—'}</p>
+                  <p className="text-xs text-slate-500">
+                    Acerto: {selectedQuestion.accuracy_pct}% · Tempo médio: {selectedQuestion.avg_time_secs ? formatDuration(selectedQuestion.avg_time_secs) : '—'} · Dificuldade: {selectedQuestion.difficulty ?? '—'}
+                  </p>
+                  <div className="grid grid-cols-5 gap-2 pt-2">
+                    {Object.entries(selectedQuestion.option_distribution).map(([opt, count]) => (
+                      <div key={opt} className="rounded-lg border border-slate-200 p-2 text-center dark:border-slate-700">
+                        <p className="text-[10px] text-slate-500">{opt}</p>
+                        <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{count}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </PartnerLayout>
   );
