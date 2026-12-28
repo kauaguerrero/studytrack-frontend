@@ -27,6 +27,36 @@ import {
   Tooltip, ResponsiveContainer,
 } from 'recharts';
 
+// ─── Estado vazio dos gráficos ────────────────────────────────────────────────
+
+/** Gráfico sem pontos — mesma linguagem do EmptyState de Materiais (ícone no quadrado
+ * tingido, brilho suave, título forte + frase curta), em versão compacta para caber no card.
+ * Atrás, uma prévia esmaecida das barras mostra o que vai aparecer ali. Mantém a altura do
+ * gráfico para o card não pular ao trocar de período. */
+function ChartEmptyState({ icon: Icon, title, hint, color, height, dark = false }: {
+  icon: React.ElementType; title: string; hint: string; color: string; height: number; dark?: boolean;
+}) {
+  const tint = `color-mix(in srgb, ${color} ${dark ? 22 : 13}%, transparent)`;
+  const bars = [34, 52, 40, 66, 48, 74, 58, 82, 62];
+  return (
+    <div className="relative flex items-center justify-center overflow-hidden rounded-xl" style={{ height }}>
+      <div className="pointer-events-none absolute -left-10 -top-12 h-40 w-40 rounded-full blur-3xl" style={{ background: tint }} />
+      <div aria-hidden className="pointer-events-none absolute inset-x-3 bottom-0 flex h-[70%] items-end gap-1.5 opacity-60 [mask-image:linear-gradient(0deg,transparent,#000_70%)]">
+        {bars.map((h, i) => (
+          <span key={i} className="flex-1 rounded-t-md" style={{ height: `${h}%`, background: `color-mix(in srgb, ${color} ${dark ? 18 : 10}%, transparent)` }} />
+        ))}
+      </div>
+      <div className="relative flex flex-col items-center px-4 text-center">
+        <div className="flex h-11 w-11 items-center justify-center rounded-[16px]" style={{ background: tint }}>
+          <Icon className="h-5 w-5" style={{ color }} />
+        </div>
+        <p className={`font-display mt-2.5 text-[15px] font-black leading-tight ${dark ? 'text-white' : 'text-slate-900 dark:text-white'}`}>{title}</p>
+        <p className={`mt-1 max-w-[230px] text-[12px] leading-snug ${dark ? 'text-white/55' : 'text-slate-500 dark:text-slate-400'}`}>{hint}</p>
+      </div>
+    </div>
+  );
+}
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 /** GET /api/partners/<slug>/revenue — só para quem o gestor liberou. */
@@ -461,6 +491,13 @@ export default function FounderDashboardClient({
     month: 'Este mês',
     total: 'Total',
   }[metricWindow];
+  // Frase do período para os estados vazios ("Nenhuma questão respondida esta semana").
+  const periodPhrase = {
+    today: 'hoje',
+    week: 'esta semana',
+    month: 'este mês',
+    total: 'até agora',
+  }[metricWindow];
 
   const getQuestionsByWindow = (s: Student) => (
     metricWindow === 'today' ? s.questions_today
@@ -660,6 +697,9 @@ export default function FounderDashboardClient({
                   stats.prev_active_month,
                 ) : null}
                 deltaLabel={deltaLabel}
+                empty={!loading && students.length > 0 && !activeValue
+                  ? { text: `Ninguém estudou ${periodPhrase}`, cta: 'Ver alunos' }
+                  : null}
               />
               {showRevenue && revenue && (() => {
                 const expected = revenue.expected_cents ?? 0;
@@ -703,6 +743,7 @@ export default function FounderDashboardClient({
                   accentColor="#10b981"
                   accentHex="#10b981"
                   delta={null}
+                  empty={accuracyPct === null ? { text: 'Aparece quando a turma responder questões' } : null}
                 />
               )}
               <KpiCard
@@ -720,6 +761,7 @@ export default function FounderDashboardClient({
                   stats.prev_questions_month,
                 ) : null}
                 deltaLabel={deltaLabel}
+                empty={!loading && !questionsValue ? { text: `Nenhuma questão respondida ${periodPhrase}` } : null}
               />
               <KpiCard
                 title={`Simulados · ${metricLabel}`}
@@ -736,6 +778,7 @@ export default function FounderDashboardClient({
                   stats.prev_simulados_month,
                 ) : null}
                 deltaLabel={deltaLabel}
+                empty={!loading && !simuladosValue ? { text: `Nenhum simulado feito ${periodPhrase}` } : null}
               />
             </RevealItem>
 
@@ -764,7 +807,13 @@ export default function FounderDashboardClient({
                           % de acertos
                         </p>
                         {(analyticsData?.accuracy_series ?? []).every((d) => d.accuracy_pct === null) ? (
-                          <p className="py-10 text-center text-xs text-slate-400 dark:text-white/25">Sem dados no período</p>
+                          <ChartEmptyState
+                            icon={Target}
+                            title={`Sem questões ${periodPhrase}`}
+                            hint="Quando a turma responder, a evolução dos acertos aparece aqui."
+                            color="#22c55e"
+                            height={160}
+                          />
                         ) : (
                           <ResponsiveContainer width="100%" height={160}>
                             <AreaChart data={analyticsData?.accuracy_series ?? []} margin={{ top: 8, right: 4, left: -22, bottom: 0 }}>
@@ -827,7 +876,7 @@ export default function FounderDashboardClient({
                                   <p className="mt-0.5 text-[10.5px] text-red-500 dark:text-red-400/80">{pontoFraco.accuracy_pct}% de acertos · {pontoFraco.total} questões</p>
                                 </>
                               ) : (
-                                <p className="mt-1 text-[10.5px] text-red-400 dark:text-red-500/60">Sem dados suficientes</p>
+                                <p className="mt-1 text-[11.5px] leading-snug text-red-500/80 dark:text-red-300/60">A matéria com menos acertos aparece aqui.</p>
                               )}
                             </div>
                             <div className="rounded-xl bg-green-50/80 p-3.5 dark:bg-green-900/15">
@@ -841,7 +890,7 @@ export default function FounderDashboardClient({
                                   <p className="mt-0.5 text-[10.5px] text-green-700 dark:text-green-400/80">{pontoForte.accuracy_pct}% de acertos · {pontoForte.total} questões</p>
                                 </>
                               ) : (
-                                <p className="mt-1 text-[10.5px] text-green-400 dark:text-green-500/60">Sem dados suficientes</p>
+                                <p className="mt-1 text-[11.5px] leading-snug text-green-700/80 dark:text-green-300/60">A matéria com mais acertos aparece aqui.</p>
                               )}
                             </div>
                           </div>
@@ -1156,7 +1205,14 @@ export default function FounderDashboardClient({
                 {analyticsLoading ? (
                     <div className="h-[150px] w-full animate-pulse rounded-xl bg-white/10" />
                   ) : (analyticsData?.questions_series ?? []).every((d) => d.total === 0) ? (
-                    <p className="py-12 text-center text-xs text-white/40">Sem dados no período</p>
+                    <ChartEmptyState
+                      icon={BookOpen}
+                      title={`Nenhuma questão ${periodPhrase}`}
+                      hint="O ritmo de questões da turma, dia a dia, aparece aqui."
+                      color="var(--brand-accent)"
+                      height={150}
+                      dark
+                    />
                   ) : (
                     <ResponsiveContainer width="100%" height={150}>
                       <AreaChart data={analyticsData?.questions_series ?? []} margin={{ top: 8, right: 4, left: -22, bottom: 0 }}>
