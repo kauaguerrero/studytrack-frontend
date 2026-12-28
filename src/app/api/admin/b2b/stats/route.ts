@@ -148,13 +148,15 @@ export async function GET(request: NextRequest) {
 
   const { data: b2bProfiles } = await db
     .from('profiles')
-    .select('id, organization_id, last_activity_date')
+    .select('id, organization_id, last_activity_date, must_change_password')
     .in('organization_id', orgIds)
     .eq('role', 'student')
-    .eq('must_change_password', false)
     .neq('plan_tier', 'b2b_test');
 
-  const profiles: any[] = b2bProfiles ?? [];
+  // Quem ainda está com a senha padrão conta no total, mas não como ativo: a
+  // last_activity_date dele é a data de criação da conta (default CURRENT_DATE).
+  const profiles: any[] = (b2bProfiles ?? []).map((p: any) =>
+    p.must_change_password ? { ...p, last_activity_date: null } : p);
   const total_students = profiles.length;
   const profileIds = profiles.map((p: any) => p.id);
   const profileOrgById = new Map<string, string>();
