@@ -398,7 +398,11 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
 
   const modalityLabel = modality === 'printed' ? 'Impresso' : modality === 'hybrid' ? 'Híbrido' : 'Online';
   const methodLabel = methodTabs.find((m) => m.id === method)?.title ?? '—';
-  const visibleTabs = methodTabs.filter((item) => item.id !== 'quotas' || Boolean(org.permissions?.concursos_enabled));
+  const aiEnabled = org.permissions?.simulados_ai_enabled === true;
+  const concursosEnabled = org.permissions?.concursos_enabled === true;
+  const visibleTabs = methodTabs.filter((item) =>
+    item.id !== 'quotas' && (item.id !== 'ai' || aiEnabled)
+  );
 
   const toolContent = useMemo(() => {
     if (method === 'quotas') {
@@ -418,9 +422,12 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
       );
     }
     if (method === 'bank') {
-      return <QuestionBankExplorer ref={bankRef} slug={slug} selectedIds={pool.map((item) => item.id)} onSelectQuestion={addToPool} lockedQuestionType={simuladoFormat} />;
+      return <>
+        {concursosEnabled && <button type="button" onClick={() => setMethod('quotas')} className="mb-3 inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"><Layers className="h-4 w-4" /> Compor por matérias e assuntos</button>}
+        <QuestionBankExplorer ref={bankRef} slug={slug} selectedIds={pool.map((item) => item.id)} onSelectQuestion={addToPool} lockedQuestionType={simuladoFormat} />
+      </>;
     }
-    if (method === 'ai') {
+    if (method === 'ai' && aiEnabled) {
       return <AiQuestionChat slug={slug} onQuestionSaved={addToPool} />;
     }
     if (method === 'manual') {
@@ -428,7 +435,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
     }
     return null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [method, pool, slug]);
+  }, [method, pool, slug, aiEnabled, concursosEnabled]);
 
   function handleAdvanceFromDetalhes() {
     if (!title.trim() || (!printedMode && !startsAt)) {
@@ -460,7 +467,9 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
             </button>
             <div className="min-w-0 flex-1">
               <h1 className="text-lg font-bold text-slate-900 dark:text-white lg:text-xl">Novo Simulado — Personalizado</h1>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50 lg:text-sm">Monte o simulado selecionando questões do banco, usando IA, criando do zero ou por composição.</p>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50 lg:text-sm">
+                {aiEnabled ? 'Monte o simulado com questões do banco, crie com IA ou comece do zero.' : 'Monte o simulado com questões do banco ou crie do zero.'}
+              </p>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -512,7 +521,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
               <div className="flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 dark:border-white/10 dark:bg-white/5">
                 {visibleTabs.map((tab) => {
                   const Icon = tab.icon;
-                  const active = method === tab.id;
+                  const active = method === tab.id || (tab.id === 'bank' && method === 'quotas');
                   return (
                     <button
                       key={tab.id}

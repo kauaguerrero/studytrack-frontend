@@ -22,7 +22,7 @@ import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import { adaptiveBrandText, readableBrandText, onBrandText } from '@/lib/brand-color';
 import {
-  RevealGroup, RevealItem, ElevatedCard, SectionTitle, BrandButton, BrandPill,
+  RevealGroup, RevealItem, ElevatedCard, SectionTitle, BrandButton, BrandPill, BrandHero, HERO_ACCENT_COLOR,
 } from '@/components/partners/founder-ui';
 import {
   Plus, ChevronDown, Trophy, Users, BarChart2, BarChart3,
@@ -975,32 +975,34 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
 
   return (
     <PartnerLayout>
-      <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
-        <RevealGroup className="edificar-page-frame space-y-5 p-3 md:p-4">
+      <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
+        <RevealGroup className="edificar-page-frame space-y-5 px-3 pb-3 md:px-4 md:pb-4">
 
           {/* Header */}
           <RevealItem>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+            <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false}>
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div className="min-w-0">
-                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400 dark:text-white/40">
-                  <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" /> Avaliações · {org.name}
+                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-white/55">
+                  <ClipboardCheck className="h-3.5 w-3.5" style={{ color: HERO_ACCENT_COLOR }} aria-hidden="true" /> Avaliações · {org.name}
                 </p>
-                <h1 className="font-display text-[26px] font-black text-slate-900 dark:text-white lg:text-[30px]">Simulados da turma</h1>
-                <p className="mt-1 text-[13px] text-slate-500 dark:text-white/50">
+                <h1 className="font-display mt-1 text-[28px] font-black leading-tight text-white lg:text-[34px]">Simulados da turma</h1>
+                <p className="mt-1 text-[13px] text-white/60">
                   Agende e acompanhe simulados para seus alunos.
                 </p>
               </div>
               {!showForm && (
-                <BrandButton
+                <button
+                  type="button"
                   onClick={() => { setShowTypeSelector(true); setTypeSelectorStep(concursosEnabled ? 1 : 2); setSimuladoFormat('vestibular'); setEditingId(null); setEditingSim(null); setForm(EMPTY_FORM); setPreviewQuestions(null); }}
-                  hex={org.brand_primary}
-                  className="w-full sm:w-auto"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-white px-4 text-sm font-bold text-slate-900 shadow-sm transition hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto"
                 >
                   <Plus className="h-4 w-4" />
                   Novo Simulado
-                </BrandButton>
+                </button>
               )}
             </div>
+            </BrandHero>
           </RevealItem>
 
           {/* Formulário */}

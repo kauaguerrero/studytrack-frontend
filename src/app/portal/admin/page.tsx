@@ -77,6 +77,7 @@ interface ModuleDef {
 
 const MODULE_DEFS: ModuleDef[] = [
   { key: 'simulados_enabled',      label: 'Simulados',          description: 'Provas e simulados com correção automática.',                icon: ClipboardCheck, defaultEnabled: true,  affectsFounder: true,  affectsStudent: true  },
+  { key: 'simulados_ai_enabled', label: 'Criação de questões com IA', description: 'Permite gerar questões e variações com IA em simulados e listas de exercícios.', icon: Sparkles, defaultEnabled: false, affectsFounder: true, affectsStudent: false },
   { key: 'redacoes_enabled',       label: 'Redações',            description: 'Envio e correção de redações pelos alunos.',                  icon: PenLine,        defaultEnabled: true,  affectsFounder: true,  affectsStudent: true, subConfig: 'allow_multiple_pending_essays'  },
   { key: 'ranking_enabled',        label: 'Ranking',             description: 'Classificação de alunos por desempenho e gamificação.',       icon: Trophy,         defaultEnabled: true,  affectsFounder: true,  affectsStudent: true  },
   { key: 'planos_enabled',         label: 'Planos',              description: 'Gestão de planos e assinaturas dos alunos.',                  icon: WalletCards,    defaultEnabled: true,  affectsFounder: true,  affectsStudent: false },
@@ -409,7 +410,7 @@ export default function SuperAdminDashboard() {
   const [savingSettings, setSavingSettings] = useState(false);
   const [modulesModal, setModulesModal]   = useState<{ open: boolean; org: Org | null }>({ open: false, org: null });
   const [modulesForm, setModulesForm]     = useState({
-    simulados_enabled: true, redacoes_enabled: true, ranking_enabled: true,
+    simulados_enabled: true, simulados_ai_enabled: false, redacoes_enabled: true, ranking_enabled: true,
     planos_enabled: true, banco_questoes_enabled: true, desempenho_enabled: true,
     titulos_enabled: true, suporte_enabled: true, video_lessons_enabled: false, concursos_enabled: false, cronograma_enabled: false, lista_magica_enabled: false, flashcards_enabled: false, timer_enabled: false, materiais_enabled: false, plurall_enabled: false, integracoes_enabled: false, calendario_enabled: true, links_enabled: false,
     resultados_externos_enabled: true, chamada_enabled: false,
@@ -635,6 +636,7 @@ export default function SuperAdminDashboard() {
     const p = org.permissions ?? {};
     setModulesForm({
       simulados_enabled:      p.simulados_enabled      !== undefined ? Boolean(p.simulados_enabled)      : true,
+      simulados_ai_enabled:   p.simulados_ai_enabled === true,
       redacoes_enabled:       p.redacoes_enabled       !== undefined ? Boolean(p.redacoes_enabled)       : true,
       ranking_enabled:        p.ranking_enabled        !== undefined ? Boolean(p.ranking_enabled)        : true,
       planos_enabled:         p.planos_enabled         !== undefined ? Boolean(p.planos_enabled)         : true,
@@ -673,6 +675,7 @@ export default function SuperAdminDashboard() {
       const permissions: Record<string, boolean> = {
         ...(modulesModal.org.permissions ?? {}),
         simulados_enabled:      modulesForm.simulados_enabled,
+        simulados_ai_enabled:   modulesForm.simulados_ai_enabled,
         redacoes_enabled:       modulesForm.redacoes_enabled,
         ranking_enabled:        modulesForm.ranking_enabled,
         planos_enabled:         modulesForm.planos_enabled,
