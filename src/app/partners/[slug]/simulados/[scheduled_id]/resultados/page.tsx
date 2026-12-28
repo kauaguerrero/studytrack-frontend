@@ -1,6 +1,7 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -263,6 +264,10 @@ const SCORE_BUCKETS = [
 // primária (Nova Correção). Componente top-level (não uma função declarada
 // dentro da página) de propósito: se fosse interno, React recriaria o tipo a
 // cada render do pai e o estado `open` nunca sobreviveria a um re-render.
+// O painel vai num portal no <body> (mesmo padrão do PrintedExamMenu): o
+// botão mora dentro do BrandHero, que tem `overflow-hidden` pro halftone/
+// smoke decorativos — um dropdown absoluto comum ficaria cortado pela borda
+// do hero em vez de flutuar por cima.
 function ReportsMenu({
   isMock,
   classReportJob,
@@ -281,30 +286,71 @@ function ReportsMenu({
   onGenerateIndividualReports: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open || !pos || !btnRef.current || !menuRef.current) return;
+    const anchor = btnRef.current.getBoundingClientRect();
+    const margin = 8;
+    const height = Math.min(menuRef.current.scrollHeight + 2, window.innerHeight - margin * 2);
+    const below = anchor.bottom + 6;
+    const top = below + height <= window.innerHeight - margin
+      ? below
+      : anchor.top - 6 - height >= margin
+        ? anchor.top - 6 - height
+        : Math.max(margin, window.innerHeight - margin - height);
+    menuRef.current.style.top = `${top}px`;
+    menuRef.current.style.maxHeight = `${window.innerHeight - top - margin}px`;
+  }, [open, pos]);
 
   useEffect(() => {
     if (!open) return;
-    const onClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    const close = (e: Event) => {
+      const t = e.target as Node;
+      if (menuRef.current?.contains(t) || btnRef.current?.contains(t)) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('mousedown', onClick);
+    const onScroll = () => setOpen(false);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('touchstart', close);
     document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onScroll);
     return () => {
-      document.removeEventListener('mousedown', onClick);
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('touchstart', close);
       document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onScroll);
     };
   }, [open]);
+
+  function toggle() {
+    const r = btnRef.current?.getBoundingClientRect();
+    if (r) {
+      const margin = 8;
+      const width = Math.min(320, window.innerWidth - margin * 2);
+      const left = Math.min(
+        Math.max(r.right - width, margin),
+        window.innerWidth - width - margin,
+      );
+      setPos({ top: Math.max(margin, Math.min(r.bottom + 6, window.innerHeight - 160)), left, width });
+    }
+    setOpen((v) => !v);
+  }
 
   const classReady = classReportJob?.status === 'completed' && !!classReportJob.downloadUrl;
   const indivReady = individualJob?.status === 'completed' && !!individualJob.downloadUrl;
 
   return (
-    <div className="relative" ref={ref}>
+    <>
       <button
+        ref={btnRef}
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggle}
         aria-haspopup="menu"
         aria-expanded={open}
         className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-white/10 px-4 text-sm font-bold text-white ring-1 ring-white/15 transition hover:bg-white/15"
@@ -313,10 +359,12 @@ function ReportsMenu({
         <span className="hidden sm:inline">Relatórios</span>
         <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && (
+      {open && pos && createPortal(
         <div
+          ref={menuRef}
           role="menu"
-          className="absolute right-0 top-full z-30 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+          className="fixed z-50 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+          style={{ top: pos.top, left: pos.left, width: pos.width }}
         >
           <div className="flex items-center justify-between gap-2 rounded-xl px-2.5 py-2.5">
             <div className="min-w-0">
@@ -399,9 +447,10 @@ function ReportsMenu({
               </div>
             </>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
-    </div>
+    </>
   );
 }
 
@@ -904,7 +953,7 @@ export default function PrintedExamResultsPage() {
 
   return (
     <PartnerLayout>
-      <div className="min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8">
+      <div className="min-h-full -mx-4 -mt-4 px-4 pt-2 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-3">
         <RevealGroup className="space-y-5">
         <RevealItem>
           <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft">
