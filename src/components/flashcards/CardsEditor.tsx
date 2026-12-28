@@ -68,6 +68,10 @@ export function CardsEditor({ slug, csvPath, cards, onChange }: {
           Baixar modelo em Excel
         </button>
       </div>
+      <p className="text-[11.5px] leading-relaxed text-slate-500 dark:text-white/50">
+        Sem planilha: escreva cada cartão aqui e clique em <b>+ Cartão</b> para o próximo. Com muitos cartões, a planilha
+        (colunas Frente e Verso) adiciona todos de uma vez.
+      </p>
       {rejected.length > 0 && (
         <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-100">
           <p className="font-bold">Linhas da planilha que ficaram de fora:</p>

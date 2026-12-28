@@ -23,13 +23,15 @@ const chip = (on: boolean) => cn('rounded-full border px-3 py-1.5 text-[12px] fo
 
 const EMPTY: PlanDraft = { class_id: null, subject: '', teacher: '', label: '', starts_on: '', ends_on: '', content: '' };
 
-export function TeachingPlansManager({ slug, classes, hex, plans, onChanged, onImport }: {
+export function TeachingPlansManager({ slug, classes, hex, plans, onChanged, onImport, newRequest = 0 }: {
   slug: string;
   classes: OrgClass[];
   hex?: string;
   plans: TeachingPlan[];
   onChanged: () => void;
   onImport: () => void;
+  /** Muda de valor quando a gaveta de importação pede "Novo planejamento" (caminho sem planilha). */
+  newRequest?: number;
 }) {
   const [filter, setFilter] = useState<string>('all');
   const [editing, setEditing] = useState<{ id?: string; draft: PlanDraft } | null>(null);
@@ -65,6 +67,13 @@ export function TeachingPlansManager({ slug, classes, hex, plans, onChanged, onI
     const last = plans[plans.length - 1];
     setEditing({ draft: { ...EMPTY, class_id: filter !== 'all' && filter !== 'school' ? filter : classes[0]?.id ?? null,
       starts_on: last?.starts_on ?? '', ends_on: last?.ends_on ?? '', label: last?.label ?? '' } });
+  }
+
+  // Pedido de fora (gaveta de importação → "Novo planejamento"): abre o formulário uma vez por pedido.
+  const [handledRequest, setHandledRequest] = useState(newRequest);
+  if (newRequest !== handledRequest) {
+    setHandledRequest(newRequest);
+    openNew();
   }
 
   async function save() {
@@ -113,7 +122,7 @@ export function TeachingPlansManager({ slug, classes, hex, plans, onChanged, onI
         {plans.length === 0 ? (
           <div className="mt-4 flex items-start gap-3 rounded-2xl bg-slate-50 px-4 py-3.5 dark:bg-white/5">
             <BookOpenText className="mt-0.5 h-5 w-5 shrink-0 text-slate-400" />
-            <p className="text-[13px] text-slate-500 dark:text-white/55">Nenhum planejamento cadastrado. Para lançar vários de uma vez, use <b>Importar planilha</b>.</p>
+            <p className="text-[13px] text-slate-500 dark:text-white/55">Nenhum planejamento cadastrado. Use <b>Novo planejamento</b> para escrever direto aqui, ou <b>Importar planilha</b> para lançar vários de uma vez.</p>
           </div>
         ) : (
           <>

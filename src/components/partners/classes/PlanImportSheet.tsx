@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { AlertTriangle, Download, FileSpreadsheet, Loader2, School, Upload, Users } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { BrandButton } from '@/components/partners/founder-ui';
+import { ManualEntryHint, manualActionCls } from '@/components/partners/ManualEntryHint';
 import type { OrgClass } from '@/lib/org-classes';
 import { downloadPlansTemplate, groupByWeek, importPlans, readPlansSpreadsheet, type PlansPreview } from '@/lib/teaching-plans';
 import { cn } from '@/lib/utils';
@@ -18,13 +19,15 @@ const title = 'text-[13px] font-bold text-slate-800 dark:text-white/85';
 const hint = 'text-[12px] leading-relaxed text-slate-500 dark:text-white/50';
 
 /** Monte com `key` novo a cada abertura (o estado nasce vazio). */
-export function PlanImportSheet({ open, onOpenChange, slug, classes, hex, onImported }: {
+export function PlanImportSheet({ open, onOpenChange, slug, classes, hex, onImported, onManual }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   slug: string;
   classes: OrgClass[];
   hex?: string;
   onImported: () => void;
+  /** Fecha a gaveta e abre o "Novo planejamento". */
+  onManual?: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [templateClass, setTemplateClass] = useState(classes.length === 1 ? classes[0].id : '');
@@ -99,8 +102,14 @@ export function PlanImportSheet({ open, onOpenChange, slug, classes, hex, onImpo
               className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-4 py-2 text-[13px] font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-white/15 dark:text-white/80 dark:hover:bg-white/5">
               {busy === 'template' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar modelo em Excel
             </button>
-            <p className={hint}>Uma linha para cada matéria em cada semana. Cole o texto do professor na coluna <b>Conteúdo</b>. A aba <b>Leia primeiro</b> explica tudo, com exemplo.</p>
+            <p className={hint}>Uma linha para cada matéria em cada semana. Cole o texto do professor na coluna <b>Conteúdo</b>. O quadro <b>Como preencher</b>, ao lado da tabela, tem um exemplo.</p>
           </section>
+
+          {!preview && onManual && (
+            <ManualEntryHint action={<button type="button" className={manualActionCls} onClick={onManual}>Novo planejamento</button>}>
+              Escreva o planejamento direto na plataforma: escolha a matéria, as semanas e cole o conteúdo.
+            </ManualEntryHint>
+          )}
 
           <section className="space-y-3">
             <p className={title}>2. Envie a planilha preenchida</p>

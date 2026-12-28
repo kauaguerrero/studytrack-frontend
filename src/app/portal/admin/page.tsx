@@ -12,6 +12,7 @@ import { PartnerUsageChart, type PartnerUsageRow } from "@/components/admin/Part
 import { RevenueCostChart, type FinanceMonth } from "@/components/admin/RevenueCostChart";
 import { SupabaseInfraCard, type InfraUsage } from "@/components/admin/SupabaseInfraCard";
 import { ContaPjCard, type PjSummary } from "@/components/admin/ContaPjCard";
+import { GalileuKeyAdmin } from "@/components/admin/GalileuKeyAdmin";
 import {
   MC, type McTone, McGridBackdrop, McCard, McKpiTile, McKpiHero, McBadge,
   McButton, McSegmented, McSectionHeading, McLabel, McInput, McTextarea, McSelect, McToggle, McModal,
@@ -70,7 +71,7 @@ interface ModuleDef {
   description: string;
   defaultEnabled: boolean;
   icon: React.ElementType;
-  subConfig?: 'allow_multiple_pending_essays';
+  subConfig?: 'allow_multiple_pending_essays' | 'galileu_key';
   affectsStudent: boolean;
   affectsFounder: boolean;
 }
@@ -91,7 +92,7 @@ const MODULE_DEFS: ModuleDef[] = [
   { key: 'flashcards_enabled', label: 'Flashcards', description: 'Baralhos da escola e do aluno com revisão espaçada.', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
   { key: 'links_enabled', label: 'Links no menu', description: 'Links da escola no menu do aluno, abertos dentro do portal quando o site permite.', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
   { key: 'calendario_enabled', label: 'Calendário', description: 'Avisos, eventos (com repetição) e simulados num calendário por turma. Vem ligado.', icon: BarChart3, defaultEnabled: true, affectsFounder: true, affectsStudent: true },
-  { key: 'integracoes_enabled', label: 'Integrações (Galileu)', description: 'Libera a tela de Integrações: a escola liga o financeiro e cola a própria chave do Galileu.', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
+  { key: 'integracoes_enabled', label: 'Integrações (Galileu)', description: 'Libera a tela de Integrações: a escola liga o financeiro e vincula os alunos. A chave do Galileu é cadastrada aqui.', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: true, subConfig: 'galileu_key' },
   { key: 'materiais_enabled', label: 'Material em PDF', description: 'PDFs por turma; o aluno lê, grifa e comenta (anotações só dele).', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
   { key: 'plurall_enabled', label: 'Atividades do Plurall', description: 'Links do Plurall por assunto/tema e na grade da turma; aparecem no card de estudo e na aula do cronograma.', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
   { key: 'chamada_enabled', label: 'Chamada', description: 'Chamada pela professora por turma e dia, dias letivos e painel de frequência.', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: false },
@@ -1823,6 +1824,11 @@ export default function SuperAdminDashboard() {
                     </label>
 
                     {/* Sub-configs (visíveis apenas quando o módulo está ativo) */}
+                    {enabled && mod.subConfig === 'galileu_key' && (
+                      <div className="ml-7 border-t px-4 pb-3 pt-3" style={{ borderColor: MC.border }}>
+                        <GalileuKeyAdmin orgId={mOrg.id} />
+                      </div>
+                    )}
                     {enabled && mod.subConfig === 'allow_multiple_pending_essays' && (
                       <div className="ml-7 border-t px-4 pb-3 pt-3" style={{ borderColor: MC.border }}>
                         <label className="flex cursor-pointer items-center gap-3">

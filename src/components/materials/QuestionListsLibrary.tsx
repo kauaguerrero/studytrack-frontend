@@ -8,14 +8,15 @@ import { useQuestionListsApi } from '@/lib/demo/question-lists';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { Check, Download, FileQuestion, ListChecks, Loader2, PencilLine, Plus, Search, Send, Settings, Trash2 } from 'lucide-react';
-import { EmptyState } from '@/components/partners/PageShell';
+import { Check, Download, ListChecks, Loader2, Pencil, PencilLine, Plus, Search, Send, Trash2 } from 'lucide-react';
+import { EmptyState, pageCard } from '@/components/partners/PageShell';
 import { useOrg } from '@/contexts/OrgContext';
 import type { QuestionList } from '@/lib/question-lists';
 import { AudienceBadges } from '@/components/partners/AudiencePicker';
 import { QuestionListPdfProgressModal } from './QuestionListPdfProgressModal';
 
-export function QuestionListsLibrary({ manage = false, onVisualSettings }: { manage?: boolean; onVisualSettings?: () => void }) {
+/** Botões "Nova lista" e visual do caderno ficam no cabeçalho da página (MaterialsLibrary). */
+export function QuestionListsLibrary({ manage = false }: { manage?: boolean }) {
   const { listQuestionLists, archiveQuestionList, createQuestionListPdfJob } = useQuestionListsApi();
   const { org } = useOrg();
   const slug = org.slug;
@@ -61,27 +62,12 @@ export function QuestionListsLibrary({ manage = false, onVisualSettings }: { man
   }
 
   return (
-    <div>
-      {(manage || items?.length !== 0) && (
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="text-sm text-slate-500 dark:text-white/55">
-          {manage ? 'Monte listas a partir do banco de questões — o aluno responde online ou baixa o PDF.' : 'Responda online ou baixe o PDF para imprimir.'}
-        </p>
-        {manage && (
-          <div className="flex items-center gap-2"><Link href={`${base}/novo`}
-            className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold text-white" style={{ background: 'var(--brand-primary)' }}>
-            <Plus className="h-4 w-4" /> Nova lista de exercícios
-          </Link>
-          {onVisualSettings && <button type="button" onClick={onVisualSettings} aria-label="Configurar visual do caderno" title="Configurar visual do caderno" className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-slate-500 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10"><Settings className="h-4 w-4" /></button>}</div>
-        )}
-      </div>
-      )}
-
+    <div className="space-y-6">
       {usedSubjects.length > 1 && (
-        <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por matéria">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por matéria">
           {['', ...usedSubjects.filter(Boolean)].map((s) => (
             <button key={s || 'all'} type="button" aria-pressed={filter === s} onClick={() => setFilter(s)}
-              className={`rounded-full px-3 py-1 text-xs font-semibold ${filter === s ? 'text-white' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-white/70'}`}
+              className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-bold transition ${filter === s ? 'text-white shadow-sm' : 'bg-white text-slate-600 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-white/5 dark:text-white/70 dark:ring-white/10'}`}
               style={filter === s ? { background: 'var(--brand-primary)' } : undefined}>
               {s ? label(s) : 'Todas'}
             </button>
@@ -89,62 +75,72 @@ export function QuestionListsLibrary({ manage = false, onVisualSettings }: { man
         </div>
       )}
 
-      <div className="mt-5 space-y-5">
-        {items === null ? (
-          <div className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div>
-        ) : items.length === 0 ? (
-          manage ? (
-            <EmptyState icon={ListChecks} tone="brand" title="Nenhuma lista criada ainda"
-              description="Monte listas a partir do banco de questões. O aluno responde online ou baixa o PDF para imprimir."
-              steps={[
-                <span key="1" className="inline-flex items-center gap-1.5"><Search className="h-4 w-4 text-sky-500" /> Escolha as questões no banco</span>,
-                <span key="2" className="inline-flex items-center gap-1.5"><Send className="h-4 w-4 text-violet-500" /> Publique para a turma</span>,
-                <span key="3" className="inline-flex items-center gap-1.5"><Download className="h-4 w-4 text-emerald-500" /> O aluno responde online ou baixa o PDF</span>,
-              ]}
-              action={<Link href={`${base}/novo`} className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-bold text-white shadow-sm" style={{ background: 'var(--brand-primary)' }}><Plus className="h-4 w-4" /> Criar a primeira lista</Link>}
-              preview={<QuestionListPreview />} />
-          ) : (
-            <EmptyState icon={ListChecks} tone="brand" title="Suas listas chegam aqui"
-              description="Quando a escola publicar listas de exercícios para a sua turma, elas aparecem nesta tela, separadas por matéria."
-              steps={[
-                <span key="1" className="inline-flex items-center gap-1.5"><PencilLine className="h-4 w-4 text-sky-500" /> Responda as questões online</span>,
-                <span key="2" className="inline-flex items-center gap-1.5"><Download className="h-4 w-4 text-emerald-500" /> Ou baixe o PDF para imprimir</span>,
-              ]}
-              preview={<QuestionListPreview />} />
-          )
-        ) : groups.map(([subject, list]) => (
-          <section key={subject || 'geral'} aria-label={label(subject || null)}>
-            <h2 className="mb-2 text-xs font-black uppercase tracking-wider text-slate-500 dark:text-white/50">{label(subject || null)}</h2>
-            <ul className="space-y-2">
-              {list.map((l) => (
-                <li key={l.id} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-white/5">
-                  <Link href={manage ? `${base}/${l.id}` : `${base}/${l.id}`} className="flex min-w-0 flex-1 items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10"><FileQuestion className="h-5 w-5" /></span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">{l.title}</span>
-                      <span className="block truncate text-xs text-slate-500 dark:text-white/55">
-                        {[l.discipline, `${l.question_count} questões`, manage && l.pdf_layout === 'lista' ? 'Lista simples' : null].filter(Boolean).join(' · ')}
-                      </span>
-                      {manage && <AudienceBadges row={l} hiddenField="is_published" />}
+      {items === null ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((i) => <div key={i} className="h-28 animate-pulse rounded-[20px] bg-white dark:bg-white/5" />)}
+        </div>
+      ) : items.length === 0 ? (
+        manage ? (
+          <EmptyState icon={ListChecks} tone="brand" title="Nenhuma lista criada ainda"
+            description="Monte listas a partir do banco de questões. O aluno responde online ou baixa o PDF para imprimir."
+            steps={[
+              <span key="1" className="inline-flex items-center gap-1.5"><Search className="h-4 w-4 text-sky-500" /> Escolha as questões no banco</span>,
+              <span key="2" className="inline-flex items-center gap-1.5"><Send className="h-4 w-4 text-violet-500" /> Publique para a turma</span>,
+              <span key="3" className="inline-flex items-center gap-1.5"><Download className="h-4 w-4 text-emerald-500" /> O aluno responde online ou baixa o PDF</span>,
+            ]}
+            action={<Link href={`${base}/novo`} className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-bold text-white shadow-sm" style={{ background: 'var(--brand-primary)' }}><Plus className="h-4 w-4" /> Criar a primeira lista</Link>}
+            preview={<QuestionListPreview />} />
+        ) : (
+          <EmptyState icon={ListChecks} tone="brand" title="Suas listas chegam aqui"
+            description="Quando a escola publicar listas de exercícios para a sua turma, elas aparecem nesta tela, separadas por matéria."
+            steps={[
+              <span key="1" className="inline-flex items-center gap-1.5"><PencilLine className="h-4 w-4 text-sky-500" /> Responda as questões online</span>,
+              <span key="2" className="inline-flex items-center gap-1.5"><Download className="h-4 w-4 text-emerald-500" /> Ou baixe o PDF para imprimir</span>,
+            ]}
+            preview={<QuestionListPreview />} />
+        )
+      ) : groups.map(([subject, list]) => (
+        <section key={subject || 'geral'} aria-label={label(subject || null)}>
+          <div className="mb-3 flex items-center gap-2">
+            <h2 className="font-display text-[15px] font-black text-slate-900 dark:text-white">{label(subject || null)}</h2>
+            <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300">{list.length}</span>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {list.map((l) => (
+              <li key={l.id} className={`${pageCard} group flex items-stretch transition-transform hover:-translate-y-0.5`}>
+                <Link href={`${base}/${l.id}`} className="flex min-w-0 flex-1 items-center gap-4 p-4">
+                  <ListSheet count={l.question_count} />
+                  <span className="min-w-0">
+                    <span className="block line-clamp-2 text-[14.5px] font-bold leading-snug text-slate-900 dark:text-white">{l.title}</span>
+                    <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-white/55">
+                      {[l.discipline, `${l.question_count} ${l.question_count === 1 ? 'questão' : 'questões'}`,
+                        manage ? (l.pdf_layout === 'lista' ? 'Lista simples' : 'Caderno ENEM') : null].filter(Boolean).join(' · ')}
                     </span>
-                  </Link>
-                  <span className="flex shrink-0 gap-1">
-                    <button type="button" aria-label="Baixar PDF" disabled={downloadingId === l.id || l.question_count === 0}
-                      onClick={() => void download(l)} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-white/10">
-                      {downloadingId === l.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                    </button>
-                    {manage && (
-                      <button type="button" aria-label="Arquivar" onClick={() => void archive(l)} className="rounded-full p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600">
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
+                    {manage && <AudienceBadges row={l} hiddenField="is_published" />}
                   </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+                </Link>
+                <span className="flex shrink-0 flex-col justify-center gap-1 pr-3">
+                  {manage && (
+                    <Link href={`${base}/${l.id}`} aria-label="Editar" title="Editar"
+                      className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10">
+                      <Pencil className="h-4 w-4" />
+                    </Link>
+                  )}
+                  <button type="button" aria-label="Baixar PDF" title="Baixar PDF" disabled={downloadingId === l.id || l.question_count === 0}
+                    onClick={() => void download(l)} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-white/10">
+                    {downloadingId === l.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                  </button>
+                  {manage && (
+                    <button type="button" aria-label="Arquivar" title="Arquivar" onClick={() => void archive(l)} className="rounded-full p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
 
       {pdfJob && (
         <QuestionListPdfProgressModal
@@ -157,6 +153,23 @@ export function QuestionListsLibrary({ manage = false, onVisualSettings }: { man
         />
       )}
     </div>
+  );
+}
+
+/** "Folha" da lista no card: uma questão com alternativas e o número de questões. */
+function ListSheet({ count }: { count: number }) {
+  return (
+    <span aria-hidden className="relative flex h-[68px] w-[54px] shrink-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-sm dark:border-white/10 dark:bg-slate-800">
+      <span className="h-1 w-3/4 rounded-full bg-slate-300 dark:bg-white/25" />
+      {[0, 1, 2].map((i) => (
+        <span key={i} className="flex items-center gap-1">
+          <span className={`h-1.5 w-1.5 rounded-full ${i === 1 ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-white/15'}`} />
+          <span className="h-1 flex-1 rounded-full bg-slate-200 dark:bg-white/10" />
+        </span>
+      ))}
+      <span className="absolute -bottom-1.5 -right-1.5 rounded-md px-1 py-px text-[8.5px] font-black tabular-nums text-white"
+        style={{ background: 'var(--brand-primary)' }}>{count}</span>
+    </span>
   );
 }
 
