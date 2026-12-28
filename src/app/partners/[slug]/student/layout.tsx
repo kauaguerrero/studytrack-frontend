@@ -3,6 +3,7 @@
  */
 
 import { ReactNode } from 'react';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -129,6 +130,16 @@ export default async function PartnerStudentLayout({ children, params }: Student
   }
   if (!['student', 'founder', 'admin'].includes(role)) {
     redirect(`/partners/${slug}/login?next=/partners/${slug}/student/dashboard`);
+  }
+  // Founder não usa a área do aluno: só o admin (suporte) entra aqui com a
+  // própria sessão. Exceção: org de demonstração, onde o founder alterna entre
+  // as visões sem trocar de sessão. Link antigo de "Ver como aluno" nas aulas
+  // vai para a prévia dentro do portal da escola.
+  if (role === 'founder' && !(org.is_mock && profile.organization_id === org.id)) {
+    const path = (await headers()).get('x-pathname') ?? '';
+    const aulas = `/partners/${slug}/student/aulas`;
+    const rest = path === aulas || path.startsWith(`${aulas}/`) ? path.slice(aulas.length) : null;
+    redirect(rest !== null ? `/partners/${slug}/aulas/previa${rest}` : `/partners/${slug}/dashboard`);
   }
 
   // Matrícula inativa (Planos → cobrança): o aluno não usa o portal, só vê o recado do

@@ -790,7 +790,7 @@ export default function AlunosPage() {
               <KpiCard
                 title="Nunca acessaram"
                 value={ld ? '—' : (st?.never_accessed ?? '—')}
-                subtitle="Cadastrados que ainda não entraram"
+                subtitle="Ainda com a senha padrão"
                 icon={UserRoundX}
                 loading={ld}
                 accentColor="#e11d48"

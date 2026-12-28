@@ -252,7 +252,10 @@ export default function AulasFounderClient({ slug }: { slug: string }) {
         actions={
           <>
             {!isAssociate && (
-              <Link href={`/partners/${slug}/student/aulas`} target="_blank"
+              // Admin abre a área do aluno de verdade; o founder, a prévia
+              // dentro do portal da escola (só o catálogo publicado).
+              <Link href={userProfile.role === 'admin' ? `/partners/${slug}/student/aulas` : `/partners/${slug}/aulas/previa`}
+                target={userProfile.role === 'admin' ? '_blank' : undefined}
                 className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[13px] font-bold text-slate-700 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 dark:bg-white/5 dark:text-white/80 dark:ring-white/10 dark:hover:bg-white/10">
                 <ExternalLink className="h-4 w-4" /> Ver como aluno
               </Link>
