@@ -982,8 +982,11 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
           <RevealItem>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
               <div className="min-w-0">
-                <SectionTitle kicker="Avaliações" title="Simulados da Turma" hex={org.brand_primary} />
-                <p className="-mt-2 text-sm text-slate-500 dark:text-white/50">
+                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400 dark:text-white/40">
+                  <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" /> Avaliações · {org.name}
+                </p>
+                <h1 className="font-display text-[26px] font-black text-slate-900 dark:text-white lg:text-[30px]">Simulados da turma</h1>
+                <p className="mt-1 text-[13px] text-slate-500 dark:text-white/50">
                   Agende e acompanhe simulados para seus alunos.
                 </p>
               </div>
