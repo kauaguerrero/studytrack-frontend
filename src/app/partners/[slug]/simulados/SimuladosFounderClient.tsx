@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useOrg } from '@/contexts/OrgContext';
 import {
   BANK_LABELS, DIFFICULTY_LABELS, FORMATS_BY_BANK, resolveQty, isQtyLocked,
@@ -25,7 +26,7 @@ import {
   RevealGroup, RevealItem, ElevatedCard, SectionTitle, BrandButton, BrandPill, BrandHero, HERO_ACCENT_COLOR,
 } from '@/components/partners/founder-ui';
 import {
-  Plus, ChevronDown, Trophy, Users, BarChart2, BarChart3,
+  Plus, ArrowLeft, ChevronDown, Trophy, Users, BarChart2, BarChart3,
   CalendarDays, Pencil, Trash2, Play, Timer, BookOpen, X, SlidersHorizontal,
   Shuffle, ListChecks, Monitor, Printer, FileText, Download,
   MapPin, Camera, Eye, RefreshCw, GraduationCap, Shield, ClipboardCheck, Layers, FileSpreadsheet,
@@ -102,6 +103,17 @@ interface ScheduledSimulado {
     worst_score_pct: number | null;
   };
 }
+
+type EditSection = 'menu' | 'identificacao' | 'questoes' | 'regras' | 'agendamento' | 'publico' | 'pdf';
+
+const EDIT_SECTIONS: { id: Exclude<EditSection, 'menu'>; label: string; icon: typeof Pencil }[] = [
+  { id: 'identificacao', label: 'Identificação', icon: Pencil },
+  { id: 'questoes', label: 'Questões', icon: ListChecks },
+  { id: 'regras', label: 'Regras da prova', icon: SlidersHorizontal },
+  { id: 'agendamento', label: 'Data e local', icon: CalendarDays },
+  { id: 'publico', label: 'Público', icon: Users },
+  { id: 'pdf', label: 'PDF e instruções', icon: FileText },
+];
 
 interface PrintedExam {
   id: string;
@@ -245,6 +257,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
   const [printedExams, setPrintedExams] = useState<PrintedExam[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [editSection, setEditSection] = useState<EditSection>('menu');
   const [showTypeSelector, setShowTypeSelector] = useState(false);
   const [showAleatorioWizard, setShowAleatorioWizard] = useState(false);
   const [showPersonalizedWizard, setShowPersonalizedWizard] = useState(false);
@@ -694,6 +707,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
   // custom_question_ids/question_ids no submit final (handleSave/handleSaveImpresso).
   async function handleGeneratePreview(overrides?: { overrideSubject?: string; overrideDifficulty?: string; forcePartial?: boolean }) {
     if (form.starts_at && form.ends_at && form.ends_at <= form.starts_at) {
+      if (editingId) setEditSection('agendamento');
       toast.error('O fim deve ser depois do início.');
       return;
     }
@@ -937,6 +951,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
   }
 
   function openEdit(sim: ScheduledSimulado) {
+    setEditSection('menu');
     setEditingId(sim.id);
     setEditingSim(sim);
     setPreviewQuestions(null);
@@ -987,13 +1002,13 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
 
   return (
     <PartnerLayout>
-      <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
+      <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
         <RevealGroup className="edificar-page-frame space-y-5 p-3 md:p-4">
 
           {/* Header */}
           <RevealItem>
             <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false}>
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-white/55">
                   <ClipboardCheck className="h-3.5 w-3.5" style={{ color: HERO_ACCENT_COLOR }} aria-hidden="true" /> Avaliações · {org.name}
@@ -1030,17 +1045,16 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
           </RevealItem>
 
           {/* Formulário */}
-          {showForm && (
+          {showForm && createPortal(
             <div className="fixed inset-0 z-[95] bg-black/55 backdrop-blur-[2px]">
               <div className="h-full w-full overflow-y-auto md:flex md:items-center md:justify-center md:p-6">
-                <div className="flex min-h-full w-full flex-col overflow-hidden bg-white dark:bg-slate-950 md:min-h-0 md:max-h-[92vh] md:max-w-5xl md:rounded-3xl md:border md:border-slate-200 md:dark:border-slate-800 md:shadow-2xl">
+                <div role="dialog" aria-modal="true" aria-labelledby="edit-simulado-title" onKeyDown={(event) => { if (event.key === 'Escape' && !weightsModalOpen && !showReviewApproval) { setShowForm(false); setEditingId(null); setEditingSim(null); setForm(EMPTY_FORM); setPreviewQuestions(null); } }} className="flex min-h-full w-full flex-col overflow-hidden bg-white dark:bg-slate-950 md:min-h-0 md:max-h-[92vh] md:max-w-3xl md:rounded-3xl md:border md:border-slate-200 md:dark:border-slate-800 md:shadow-2xl">
                   <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 dark:border-slate-800 md:px-6 md:py-5">
                     <div className="min-w-0">
-                      <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: 'var(--brand-ink)' }}>
-                        {editingId ? 'Editar simulado' : 'Novo simulado'}
-                      </p>
-                      <h2 className="mt-1 text-lg font-extrabold text-slate-900 dark:text-white sm:text-xl">Configuração do Simulado</h2>
-                      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Defina banca, formato, período e regras da turma.</p>
+                      <h2 id="edit-simulado-title" className="text-lg font-extrabold text-slate-900 dark:text-white sm:text-xl">
+                        {editSection === 'menu' ? 'O que deseja editar?' : EDIT_SECTIONS.find((section) => section.id === editSection)?.label}
+                      </h2>
+                      <p className="mt-1 truncate text-sm text-slate-500 dark:text-slate-400">{form.title}</p>
                     </div>
                     <button
                       type="button"
@@ -1051,10 +1065,22 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                     </button>
                   </div>
 
-                  <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 md:px-6">
+                  <div className="flex-1 space-y-4 overflow-y-auto px-4 py-5 md:px-6">
+              {editSection === 'menu' && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {EDIT_SECTIONS.map(({ id, label, icon: Icon }, index) => (
+                    <button key={id} type="button" autoFocus={index === 0} onClick={() => setEditSection(id)}
+                      className="group flex min-h-16 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left text-sm font-bold text-slate-800 transition hover:border-[var(--brand-primary)] hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-slate-100 dark:hover:bg-white/10">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300"><Icon className="h-5 w-5" /></span>
+                      <span className="min-w-0 flex-1">{label}</span>
+                      <ChevronDown className="h-4 w-4 -rotate-90 text-slate-400 transition group-hover:translate-x-0.5" />
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Título */}
-              <div>
+              <div hidden={editSection !== 'identificacao'}>
                 <label className={labelCls}>Título</label>
                 <input
                   value={form.title}
@@ -1064,10 +1090,10 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 />
               </div>
 
+              <div hidden={editSection !== 'questoes'}>
               <section aria-label="Composição do simulado" className="space-y-4 rounded-2xl bg-slate-50 p-4 dark:bg-white/5">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">Composição da prova</h3>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Defina a origem, o formato e a quantidade de questões.</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {/* Banca */}
@@ -1162,14 +1188,13 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 )}
               </div>
               </section>
+              </div>
 
+              <div hidden={editSection !== 'regras'} className="space-y-4">
               <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">Permitir refazer simulado</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Quando desativado, o aluno só poderá concluir este simulado uma vez.
-                    </p>
                   </div>
                   <button
                     type="button"
@@ -1188,7 +1213,6 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   <input type="checkbox" className="mt-0.5" checked={Boolean(form.is_leveling)}
                     onChange={(e) => setForm((f) => ({ ...f, is_leveling: e.target.checked }))} />
                   <span><span className="font-semibold">É um nivelamento</span>
-                    <span className="block text-[11px] text-slate-500 dark:text-slate-400">Cada aluno recebe uma faixa por matéria; a matriz fica em Resultados.</span>
                   </span>
                 </label>
               </div>
@@ -1203,9 +1227,6 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">Mesmo simulado para toda a turma</p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Ativado: todos recebem o mesmo conjunto de questões. Desativado: cada aluno recebe um conjunto próprio.
-                      </p>
                     </div>
                     <button
                       type="button"
@@ -1222,10 +1243,12 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   </div>
                 </div>
               )}
+              </div>
 
+              <div hidden={editSection !== 'pdf'} className="space-y-4">
               {standardInstructionItems.length > 0 && (
-                <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 px-3.5 py-3">
-                  <p className={`${labelCls} mb-1.5`}>Instruções padrão desta banca (somente leitura)</p>
+                <details className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 px-3.5 py-3">
+                  <summary className="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">Instruções padrão da banca</summary>
                   <ol className="space-y-1 text-xs text-slate-600 dark:text-slate-300 list-decimal list-inside">
                     {standardInstructionItems.map((item, idx) => (
                       <li key={idx}>
@@ -1238,14 +1261,11 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                       </li>
                     ))}
                   </ol>
-                  <p className="mt-1.5 text-[11px] text-slate-400 dark:text-slate-500">
-                    Geradas automaticamente a partir da banca/formato/tempo — não editáveis aqui. Aparecem na capa do PDF e na tela de instruções do aluno antes da prova.
-                  </p>
-                </div>
+                </details>
               )}
 
               <div>
-                <label className={labelCls}>Item {standardInstructionItems.length + 1} — Instrução Adicional do Founder (Opcional)</label>
+                <label className={labelCls}>Instrução adicional (opcional)</label>
                 <textarea
                   value={form.instructions ?? ''}
                   onChange={(e) => setForm((f) => ({ ...f, instructions: e.target.value }))}
@@ -1265,9 +1285,6 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                     maxLength={120}
                     className="h-10 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-[var(--brand-primary)]"
                   />
-                  <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                    Substitui &quot;EXAME NACIONAL DO ENSINO MÉDIO&quot; na capa e no cabeçalho da prova impressa. Deixe em branco para manter o cabeçalho padrão.
-                  </p>
                 </div>
               )}
 
@@ -1281,13 +1298,14 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                     maxLength={40}
                     className="h-10 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-[var(--brand-primary)]"
                   />
-                  <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                    Substitui o nome da organização na marca &quot;{'{'}nome{'}'} {new Date().getFullYear()}&quot; que aparece em destaque na capa e no topo de cada página da prova. Deixe em branco para usar o nome da organização.
-                  </p>
                 </div>
               )}
+              {modality !== 'online' && (
+                <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa e caderno no padrão da banca escolhida." />
+              )}
+              </div>
 
-              {bankHasForeignLanguageBlock(form.bank, form.format, form.subject) && (
+              {editSection === 'questoes' && bankHasForeignLanguageBlock(form.bank, form.format, form.subject) && (
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 px-3.5 py-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">Incluir Língua Estrangeira</p>
@@ -1310,6 +1328,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 </div>
               )}
 
+              <div hidden={editSection !== 'regras'}>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className={labelCls}>Pontuação total da prova (opcional)</label>
@@ -1337,7 +1356,9 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   />
                 </div>
               </div>
+              </div>
 
+              <div hidden={editSection !== 'agendamento'} className="space-y-4">
               {/* Modalidade — decidida uma única vez, na escolha inicial ("Como
                   este simulado será aplicado?"), antes mesmo deste formulário
                   (que só existe pra edição). Mostrada aqui só como texto: não
@@ -1350,11 +1371,6 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   {modality === 'printed' ? 'Presencial' : modality === 'hybrid' ? 'Híbrido' : 'Online'}
                   <span className="normal-case font-normal text-slate-400">— definida na criação, não pode ser alterada</span>
                 </p>
-                {modality === 'hybrid' && (
-                  <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                    Híbrido: alunos podem realizar online OU presencialmente. O resultado presencial prevalece.
-                  </p>
-                )}
               </div>
 
               <AnimatePresence>
@@ -1393,15 +1409,16 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   </motion.div>
                 )}
               </AnimatePresence>
+              </div>
 
+              <div hidden={editSection !== 'publico'}>
               <AudiencePicker slug={slug} classes={orgClasses} value={audience} onChange={setAudience} />
-              {modality !== 'online' && (
-                <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa e caderno no padrão da banca escolhida." />
-              )}
+              </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div hidden={editSection !== 'questoes' && editSection !== 'agendamento'}>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {/* Matéria — só para custom */}
-                {form.format === 'custom' && (
+                {form.format === 'custom' && editSection === 'questoes' && (
                   <div>
                     <label className={labelCls}>Matéria</label>
                     <select
@@ -1418,6 +1435,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   </div>
                 )}
 
+                {editSection === 'agendamento' && <>
                 {/* Duração da prova */}
                 <div>
                   <label className={labelCls}>
@@ -1458,9 +1476,11 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   labelClassName={labelCls}
                   inputClassName={inputCls}
                 />
+                </>}
+              </div>
               </div>
 
-              {form.format === 'completo' && buildDistributionHintLines(form.bank, form.qty) && (
+              {editSection === 'questoes' && form.format === 'completo' && buildDistributionHintLines(form.bank, form.qty) && (
                 <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 p-3">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                     Distribuição estimada do completo ({form.bank}) para {form.qty} questões
@@ -1475,36 +1495,33 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 </div>
               )}
 
-              <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+                {editSection !== 'menu' && <button type="button" onClick={() => setEditSection('menu')} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"><ArrowLeft className="h-4 w-4" /> Etapas</button>}
                 <button
                   type="button"
                   onClick={() => {
                     if (!form.title.trim()) {
+                      setEditSection('identificacao');
                       toast.error('Título é obrigatório');
                       return;
                     }
                     if (modality !== 'printed' && !form.starts_at) {
+                      setEditSection('agendamento');
                       toast.error('Data de início é obrigatória');
                       return;
                     }
                     if (modality !== 'printed' && (!form.ends_at || !form.time_limit_secs)) {
+                      setEditSection('agendamento');
                       toast.error('Data de encerramento e duração da prova são obrigatórias');
                       return;
                     }
                     void handleGeneratePreview();
                   }}
                   disabled={saving || previewLoading}
-                  className="min-h-11 rounded-xl px-5 py-2.5 text-sm font-bold text-white transition disabled:opacity-50"
+                  className="ml-auto min-h-11 rounded-xl px-5 py-2.5 text-sm font-bold text-white transition disabled:opacity-50"
                   style={{ backgroundColor: 'var(--brand-primary)' }}
                 >
-                  {editingId ? 'Revisar e salvar' : 'Revisar e criar'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setShowForm(false); setEditingId(null); setEditingSim(null); setForm(EMPTY_FORM); setPreviewQuestions(null); }}
-                  className="min-h-11 rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  Cancelar
+                  Revisar e salvar
                 </button>
               </div>
               {saving && (
@@ -1514,16 +1531,10 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
               )}
                   </div>
 
-                  <div className="shrink-0 border-t border-slate-200 dark:border-slate-800 px-5 py-3 md:px-6 bg-slate-50/80 dark:bg-slate-900/50">
-                    <div className="flex flex-col gap-1 text-xs text-slate-500 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-                      <span className="min-w-0">Fluxo com revisão e aprovação antes de publicar.</span>
-                      <span className="shrink-0">{form.bank} · {formatLabel(form.bank, form.format)}</span>
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>
-          )}
+          , document.body)}
 
           {showTypeSelector && (
             <div className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-[2px]">
@@ -2523,7 +2534,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
         </div>
       )}
 
-      {weightsModalOpen && (
+      {weightsModalOpen && createPortal(
         <div className="fixed inset-0 z-[120] bg-black/60 flex items-center justify-center p-4">
           <div className="w-full max-w-2xl max-h-[88vh] overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex flex-col">
             <div className="shrink-0 p-5 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-2">
@@ -2624,9 +2635,9 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
             </div>
           </div>
         </div>
-      )}
+      , document.body)}
 
-      {showReviewApproval && (
+      {showReviewApproval && createPortal(
         <div className="fixed inset-0 z-[120] bg-black/60 flex items-center justify-center p-4">
           <div role="dialog" aria-modal="true" aria-labelledby="review-simulado-title" className="max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
             <div className="flex items-start justify-between gap-2">
@@ -2843,11 +2854,11 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
             )}
           </div>
         </div>
-      )}
+      , document.body)}
 
       <NamedAnswerSheetsModal slug={slug} exam={namedSheetsExam} fetchWithAuth={fetchWithAuth} onClose={() => setNamedSheetsExam(null)} />
 
-      {showAleatorioPreview && previewQuestions && (
+      {showAleatorioPreview && previewQuestions && createPortal(
         <SimuladoPreviewModal
           questions={previewQuestions}
           brandPrimary={org.brand_primary}
@@ -2865,7 +2876,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
               {downloadingPreviewPdf ? 'Gerando PDF...' : 'Baixar PDF'}
             </button>
           }
-        />
+        />,
+        document.body,
       )}
     </PartnerLayout>
   );
