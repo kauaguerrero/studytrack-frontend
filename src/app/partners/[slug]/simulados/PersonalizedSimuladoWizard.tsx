@@ -10,14 +10,13 @@ import {
   RevealGroup, RevealItem, ElevatedCard, BrandButton,
 } from '@/components/partners/founder-ui';
 import {
-  ArrowLeft, ArrowRight, BookOpen, Eye, FileText, Layers, MapPin, PenTool, Sparkles, Trash2,
+  ArrowLeft, ArrowRight, BookOpen, Eye, FileText, Layers, MapPin, PenTool, Trash2,
 } from 'lucide-react';
 import { WizardStepper, type WizardStepperStep } from '@/components/partners/simulado/WizardStepper';
 import { DateTimeField } from '@/components/partners/simulado/DateTimeField';
 import { DurationTimerField } from '@/components/partners/simulado/DurationTimerField';
 import { formatDateTime } from '@/lib/simuladoFounderForm';
 import { QuestionBankExplorer, type QuestionBankExplorerHandle } from '@/components/assessments/QuestionBankExplorer';
-import { AiQuestionChat } from '@/components/assessments/AiQuestionChat';
 import { ManualQuestionForm } from '@/components/assessments/ManualQuestionForm';
 import { ContestQuotaBuilder } from './ContestQuotaBuilder';
 import SimuladoPreviewModal from '@/components/partners/simulados/SimuladoPreviewModal';
@@ -30,7 +29,7 @@ import type { SelectedQuestion } from '@/types/simulado-preview';
 import { toCustomQuestionSnapshot } from '@/types/simulado-preview';
 import { useQuestionPool } from '@/hooks/useQuestionPool';
 
-type Method = 'bank' | 'ai' | 'manual' | 'quotas';
+type Method = 'bank' | 'manual' | 'quotas';
 type Step = 'montagem' | 'detalhes' | 'revisao';
 
 function formatDuration(secs: number): string {
@@ -64,7 +63,6 @@ const methodTabs: Array<{
   icon: typeof BookOpen;
 }> = [
   { id: 'bank', title: 'Banco de questões', icon: BookOpen },
-  { id: 'ai', title: 'Criação com IA', icon: Sparkles },
   { id: 'manual', title: 'Do zero', icon: PenTool },
   { id: 'quotas', title: 'Composição por matérias e assuntos', icon: Layers },
 ];
@@ -398,11 +396,8 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
 
   const modalityLabel = modality === 'printed' ? 'Impresso' : modality === 'hybrid' ? 'Híbrido' : 'Online';
   const methodLabel = methodTabs.find((m) => m.id === method)?.title ?? '—';
-  const aiEnabled = org.permissions?.simulados_ai_enabled === true;
   const concursosEnabled = org.permissions?.concursos_enabled === true;
-  const visibleTabs = methodTabs.filter((item) =>
-    item.id !== 'quotas' && (item.id !== 'ai' || aiEnabled)
-  );
+  const visibleTabs = methodTabs.filter((item) => item.id !== 'quotas');
 
   const toolContent = useMemo(() => {
     if (method === 'quotas') {
@@ -427,15 +422,12 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
         <QuestionBankExplorer ref={bankRef} slug={slug} selectedIds={pool.map((item) => item.id)} onSelectQuestion={addToPool} lockedQuestionType={simuladoFormat} />
       </>;
     }
-    if (method === 'ai' && aiEnabled) {
-      return <AiQuestionChat slug={slug} onQuestionSaved={addToPool} />;
-    }
     if (method === 'manual') {
       return <ManualQuestionForm slug={slug} onSuccess={addManyToPool} />;
     }
     return null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [method, pool, slug, aiEnabled, concursosEnabled]);
+  }, [method, pool, slug, concursosEnabled]);
 
   function handleAdvanceFromDetalhes() {
     if (!title.trim() || (!printedMode && !startsAt)) {
@@ -468,7 +460,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
             <div className="min-w-0 flex-1">
               <h1 className="text-lg font-bold text-slate-900 dark:text-white lg:text-xl">Novo Simulado — Personalizado</h1>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50 lg:text-sm">
-                {aiEnabled ? 'Monte o simulado com questões do banco, crie com IA ou comece do zero.' : 'Monte o simulado com questões do banco ou crie do zero.'}
+                Monte o simulado com questões do banco ou crie do zero.
               </p>
             </div>
           </div>
@@ -554,7 +546,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           )}
 
           {step === 'detalhes' && (
-            <ElevatedCard accentColor={org.brand_primary} className="mx-auto max-w-2xl p-4 md:p-6">
+            <ElevatedCard accentColor={org.brand_primary} className="max-w-3xl p-4 md:p-6">
               <p className="text-sm font-bold text-slate-900 dark:text-white">Detalhes do simulado</p>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">{pool.length} questões selecionadas, mesmo caderno pra toda a turma.</p>
               <div className="mt-5 space-y-5">
@@ -698,7 +690,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           )}
 
           {step === 'revisao' && (
-            <ElevatedCard accentColor={org.brand_primary} className="mx-auto max-w-2xl p-4 md:p-6">
+            <ElevatedCard accentColor={org.brand_primary} className="max-w-3xl p-4 md:p-6">
               <p className="text-sm font-bold text-slate-900 dark:text-white">Revisão do simulado</p>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Confira os detalhes antes de publicar.</p>
               <dl className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/10 dark:border-white/10">
