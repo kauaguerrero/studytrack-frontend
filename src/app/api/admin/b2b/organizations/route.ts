@@ -37,7 +37,6 @@ export async function GET() {
         .select('organization_id')
         .in('organization_id', orgIds)
         .eq('role', 'student')
-        .eq('must_change_password', false)
         .neq('plan_tier', 'b2b_test'),
     ]);
 
