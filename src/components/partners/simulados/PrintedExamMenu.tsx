@@ -61,12 +61,12 @@ export function PrintedExamMenu({ onDownload, onDownloadSingle, onNamedSheets, d
         Math.max(r.right - width, margin),
         window.innerWidth - width - margin,
       );
-      setPos({ top: r.bottom + 6, left, width });
+      setPos({ top: Math.max(margin, Math.min(r.bottom + 6, window.innerHeight - 160)), left, width });
     }
     setOpen((v) => !v);
   }
 
-  const item = 'flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-slate-50 dark:hover:bg-white/5';
+  const item = 'flex w-full items-start gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-slate-500 dark:hover:bg-white/5';
 
   return (
     <>
@@ -90,21 +90,21 @@ export function PrintedExamMenu({ onDownload, onDownloadSingle, onNamedSheets, d
         <div
           ref={menuRef}
           role="menu"
-          className="fixed z-50 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-white/10 dark:bg-slate-900"
-          style={{ top: pos.top, left: pos.left, width: pos.width }}
+          className="fixed z-50 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-white/10 dark:bg-slate-900"
+          style={{ top: pos.top, left: pos.left, width: pos.width, maxHeight: `calc(100vh - ${pos.top + 8}px)` }}
         >
           <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onDownload(); }}>
             <FileText className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
             <span>
-              <span className="block text-sm font-semibold text-slate-800 dark:text-white">Baixar provas (.zip)</span>
-              <span className="block text-xs text-slate-500 dark:text-white/50">Prova + gabarito em branco + gabarito oficial</span>
+              <span className="block text-[13px] font-semibold text-slate-800 dark:text-white">Pacote completo (.zip)</span>
+              <span className="block text-xs leading-relaxed text-slate-500 dark:text-white/60">Prova, cartão em branco e respostas oficiais.</span>
             </span>
           </button>
           <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onNamedSheets(); }}>
             <IdCard className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
             <span>
-              <span className="block text-sm font-semibold text-slate-800 dark:text-white">Provas e cartões com nome</span>
-              <span className="block text-xs text-slate-500 dark:text-white/50">Cadastre os candidatos e baixe prova e cartão com o nome de cada um, ou a lista de presença</span>
+              <span className="block text-[13px] font-semibold text-slate-800 dark:text-white">Provas e cartões com nome</span>
+              <span className="block text-xs leading-relaxed text-slate-500 dark:text-white/60">Cadastre candidatos para imprimir arquivos individuais ou lista de presença.</span>
             </span>
           </button>
           <div className="my-1 border-t border-slate-100 dark:border-white/10" />
@@ -113,15 +113,15 @@ export function PrintedExamMenu({ onDownload, onDownloadSingle, onNamedSheets, d
           </p>
           <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onDownloadSingle('prova'); }}>
             <FileText className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-            <span className="block text-sm text-slate-700 dark:text-white/80">Só a prova</span>
+            <span><span className="block text-[13px] font-semibold text-slate-700 dark:text-white/80">Só a prova</span><span className="block text-xs text-slate-500 dark:text-white/60">Caderno de questões para aplicação.</span></span>
           </button>
           <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onDownloadSingle('gabarito'); }}>
             <ScrollText className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-            <span className="block text-sm text-slate-700 dark:text-white/80">Só o gabarito em branco</span>
+            <span><span className="block text-[13px] font-semibold text-slate-700 dark:text-white/80">Cartão de respostas em branco</span><span className="block text-xs text-slate-500 dark:text-white/60">Para os alunos preencherem.</span></span>
           </button>
           <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onDownloadSingle('gabarito-oficial'); }}>
             <FileCheck2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-            <span className="block text-sm text-slate-700 dark:text-white/80">Só o gabarito oficial</span>
+            <span><span className="block text-[13px] font-semibold text-slate-700 dark:text-white/80">Gabarito oficial</span><span className="block text-xs text-slate-500 dark:text-white/60">Respostas corretas para conferência.</span></span>
           </button>
         </div>,
         document.body,

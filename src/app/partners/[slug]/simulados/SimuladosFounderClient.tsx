@@ -1629,14 +1629,12 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                       <button
                         type="button"
                         onClick={() => { resetTypeSelectorState(); router.push(`/partners/${slug}/simulados/gabarito/novo`); }}
-                        className="mt-4 flex w-full items-center gap-4 rounded-3xl border border-slate-200 bg-slate-50 p-5 text-left transition hover:-translate-y-0.5 hover:border-slate-300 dark:bg-white/5 dark:border-white/10"
+                        className="mt-5 flex w-full items-start gap-3 rounded-xl px-2 py-3 text-left transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-slate-500 dark:hover:bg-white/5"
                       >
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-slate-700 shadow-sm dark:bg-slate-900 dark:text-slate-200">
-                          <ClipboardCheck className="h-5 w-5" />
-                        </div>
+                        <ClipboardCheck className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" />
                         <div>
-                          <h3 className="text-base font-bold text-slate-900 dark:text-white">Só o gabarito</h3>
-                          <p className="mt-1 text-sm text-slate-500">A prova é sua (papel, PDF, apostila). Cadastre as respostas certas e o aluno marca A–E no app; a nota sai na hora.</p>
+                          <h3 className="text-sm font-bold text-slate-900 dark:text-white">Já tem uma prova? Cadastre apenas o gabarito</h3>
+                          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Para uma prova externa em papel, PDF ou apostila, cadastre as respostas para os alunos responderem no app.</p>
                         </div>
                       </button>
                     </>
@@ -1887,17 +1885,18 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                             <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300">Lista simples</span>
                           )}
                           <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                            {sim.title}
+                            {sim.modality === 'gabarito' ? (sim.title.replace(/\s*\(gabarito\)\s*$/i, '').trim() || sim.title) : sim.title}
                           </h2>
                           <AudienceBadges row={sim} className="mt-0" />
                         </div>
                         <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                           <span className="flex items-center gap-1">
                             <BookOpen className="h-3.5 w-3.5" />
-                            {sim.config.bank === 'CUSTOM' ? 'Personalizado' : (BANK_LABELS[sim.config.bank] ?? sim.config.bank)} ·{' '}
-                            {sim.config.qty}q · {DIFFICULTY_LABELS[sim.config.difficulty] ?? sim.config.difficulty}
+                            {sim.modality !== 'gabarito' && <>{sim.config.bank === 'CUSTOM' ? 'Personalizado' : (BANK_LABELS[sim.config.bank] ?? sim.config.bank)} · </>}
+                            {sim.config.qty} questões
+                            {sim.modality !== 'gabarito' && <> · {DIFFICULTY_LABELS[sim.config.difficulty] ?? sim.config.difficulty}</>}
                           </span>
-                          {sim.config.format !== 'custom' && (
+                          {sim.modality !== 'gabarito' && sim.config.format !== 'custom' && (
                             <span>{formatLabel(sim.config.bank, sim.config.format)}</span>
                           )}
                           {sim.config.subject && <span>{sim.config.subject}</span>}
