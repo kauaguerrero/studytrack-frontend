@@ -1021,7 +1021,8 @@ export default function SuperAdminDashboard() {
         </div>
         {/* Alunos e custo de IA (1/3) ao lado do uso de cada parceiro (2/3); o ticket
             médio foi para o card de receita. Embaixo, renda − custos e o Supabase. */}
-        <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4">
+        <div className="min-[1800px]:mt-4 min-[1800px]:grid min-[1800px]:grid-cols-2 min-[1800px]:gap-4">
+        <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4 min-[1800px]:mt-0">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-1 lg:gap-4">
             <McKpiTile title="Alunos B2B" value={b2bStats?.total_students ?? 0} icon={Users} tone="violet" loading={loadingMetrics} />
             <McKpiTile
@@ -1044,11 +1045,12 @@ export default function SuperAdminDashboard() {
             />
           </div>
         </div>
-        <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4">
+        <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4 min-[1800px]:mt-0">
           <div className="lg:col-span-2">
             <RevenueCostChart months={finance?.months ?? []} loading={loadingFinance} />
           </div>
           <ContaPjCard pj={finance?.pj ?? null} loading={loadingFinance} />
+        </div>
         </div>
         <div className="mt-3 lg:mt-4">
           <SupabaseInfraCard infra={finance?.infra ?? null} loading={loadingFinance} />
@@ -1132,7 +1134,7 @@ export default function SuperAdminDashboard() {
         })()}
 
         {activeOrgsOpen && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 min-[2200px]:grid-cols-5 gap-4">
             {activeOrgs.map((org) => (
               <OrgCard
                 key={org.id}
@@ -1157,7 +1159,7 @@ export default function SuperAdminDashboard() {
               <ChevronDown className={`w-3.5 h-3.5 transition-transform ${inactiveOrgsOpen ? 'rotate-180' : ''}`} />
             </button>
             {inactiveOrgsOpen && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 opacity-80">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 min-[2200px]:grid-cols-5 gap-4 opacity-80">
               {inactiveOrgs.map((org) => (
                 <OrgCard
                   key={org.id}

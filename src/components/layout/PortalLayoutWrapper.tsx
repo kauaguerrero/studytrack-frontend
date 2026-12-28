@@ -57,7 +57,7 @@ export function PortalLayoutWrapper({
             <div
               className={isFullBleed
                 ? 'flex-1 min-h-0 w-full'
-                : 'flex-1 p-4 md:p-8 max-w-[1600px] w-full mx-auto animate-in fade-in duration-150 pb-8'}
+                : 'flex-1 p-4 md:p-8 2xl:px-10 w-full animate-in fade-in duration-150 pb-8'}
             >
               {children}
             </div>
