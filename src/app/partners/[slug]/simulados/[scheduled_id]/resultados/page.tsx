@@ -956,7 +956,7 @@ export default function PrintedExamResultsPage() {
       <div className="min-h-full -mx-4 -mt-4 px-4 pt-2 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-3">
         <RevealGroup className="space-y-5">
         <RevealItem>
-          <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft">
+          <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft" className="p-3 lg:p-3.5">
             <Link
               href={`/partners/${slug}/simulados`}
               className="mb-2 flex w-fit items-center gap-1 text-xs font-semibold text-white/60 transition-colors hover:text-white"

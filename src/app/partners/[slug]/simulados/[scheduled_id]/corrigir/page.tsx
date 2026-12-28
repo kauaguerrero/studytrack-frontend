@@ -304,9 +304,9 @@ export default function CorrigirGabaritoPage() {
   return (
     <PartnerLayout>
       <div className="min-h-full -mx-4 -mt-4 px-4 pt-2 pb-10 md:-mx-8 md:-mt-8 md:px-8 md:pt-3">
-        <RevealGroup className="mx-auto max-w-7xl space-y-5">
+        <RevealGroup className="mx-auto max-w-7xl space-y-3">
           <RevealItem>
-            <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft">
+            <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft" className="p-3 lg:p-3.5">
               <Link href={`/partners/${slug}/simulados`} className="mb-2 flex w-fit items-center gap-1 text-xs font-semibold text-white/60 hover:text-white">
                 <ChevronLeft size={14} /> Simulados
               </Link>
@@ -339,15 +339,15 @@ export default function CorrigirGabaritoPage() {
                   <div key={st.key} className="flex flex-1 items-center gap-2">
                     <div
                       className={cn(
-                        'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-black transition',
+                        'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black transition',
                         i < stepIndex
                           ? 'bg-[var(--brand-primary)] text-white'
                           : i === stepIndex
-                            ? 'bg-[var(--brand-primary)] text-white ring-4 ring-[color-mix(in_srgb,var(--brand-primary)_18%,transparent)]'
+                            ? 'bg-[var(--brand-primary)] text-white ring-[3px] ring-[color-mix(in_srgb,var(--brand-primary)_18%,transparent)]'
                             : 'bg-slate-100 text-slate-400 dark:bg-white/10 dark:text-white/40',
                       )}
                     >
-                      {i < stepIndex ? <Check className="h-3.5 w-3.5" /> : i + 1}
+                      {i < stepIndex ? <Check className="h-3 w-3" /> : i + 1}
                     </div>
                     {i < STEPS.length - 1 && (
                       <div className={cn('h-0.5 flex-1 rounded-full transition', i < stepIndex ? 'bg-[var(--brand-primary)]' : 'bg-slate-100 dark:bg-white/10')} />
@@ -355,9 +355,6 @@ export default function CorrigirGabaritoPage() {
                   </div>
                 ))}
               </div>
-              <p className="mx-auto mt-2 max-w-xl px-1 text-[12px] font-bold text-slate-400">
-                Passo {stepIndex + 1} de {STEPS.length} · {currentStepMeta.title}
-              </p>
             </RevealItem>
           )}
 
@@ -367,7 +364,7 @@ export default function CorrigirGabaritoPage() {
               {/* ── Nota lançada ── */}
               {successData ? (
                 <motion.div key="success" {...SLIDE}>
-                  <ElevatedCard className="p-5 sm:p-6 md:p-8">
+                  <ElevatedCard className="p-4 sm:p-5 md:p-6">
                     <div className="mx-auto max-w-2xl">
                       <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
                         <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 dark:bg-emerald-500/20">
@@ -399,23 +396,26 @@ export default function CorrigirGabaritoPage() {
                 </motion.div>
               ) : (
                 <motion.div key={step} {...SLIDE}>
-                  <ElevatedCard className="p-5 sm:p-6 md:p-8">
+                  <ElevatedCard className="p-4 sm:p-5 md:p-6">
                     <div className="mx-auto max-w-2xl">
-                      <div className="mb-5 flex items-start justify-between gap-3">
+                      <div className="mb-3 flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <h2 className="text-[17px] font-bold text-slate-900 dark:text-white">{currentStepMeta.title}</h2>
-                          <p className="text-[13px] text-slate-500 dark:text-slate-400">{currentStepMeta.hint}</p>
+                          <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">{currentStepMeta.title}</h2>
+                          <p className="text-[12.5px] text-slate-500 dark:text-slate-400">{currentStepMeta.hint}</p>
                         </div>
-                        {step === 'review' && imagePreview && (
-                          <button
-                            type="button"
-                            onClick={() => setShowPhoto((v) => !v)}
-                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-slate-100 px-3 text-[12px] font-bold text-slate-600 transition hover:bg-slate-200 dark:bg-white/10 dark:text-white/70 dark:hover:bg-white/15"
-                          >
-                            {showPhoto ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                            {showPhoto ? 'Ocultar foto' : 'Ver foto'}
-                          </button>
-                        )}
+                        <div className="flex shrink-0 items-center gap-2">
+                          {step === 'review' && imagePreview && (
+                            <button
+                              type="button"
+                              onClick={() => setShowPhoto((v) => !v)}
+                              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-slate-100 px-3 text-[12px] font-bold text-slate-600 transition hover:bg-slate-200 dark:bg-white/10 dark:text-white/70 dark:hover:bg-white/15"
+                            >
+                              {showPhoto ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                              {showPhoto ? 'Ocultar foto' : 'Ver foto'}
+                            </button>
+                          )}
+                          <p className="shrink-0 text-[11px] font-bold text-slate-400">Passo {stepIndex + 1}/{STEPS.length}</p>
+                        </div>
                       </div>
 
                       {/* 1. Foto */}
@@ -552,7 +552,7 @@ export default function CorrigirGabaritoPage() {
                       )}
 
                       {/* ── Navegação ── */}
-                      <div className="mt-7 flex items-center justify-between gap-3 border-t border-slate-100 pt-5 dark:border-white/10">
+                      <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/10">
                         {step !== 'upload' ? (
                           <button type="button" onClick={goBack} className={navBtnBack}>
                             <ChevronLeft className="h-4 w-4" /> Voltar
@@ -585,7 +585,7 @@ export default function CorrigirGabaritoPage() {
 
           {launched.length > 0 && (
             <RevealItem>
-              <ElevatedCard className="p-5">
+              <ElevatedCard className="p-4">
                 <div className="mx-auto max-w-2xl">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-white/50">
                     Lançadas agora · {launched.length}
