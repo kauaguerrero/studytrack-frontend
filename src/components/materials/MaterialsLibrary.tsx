@@ -18,6 +18,8 @@ import { MAX_PDF_BYTES, formatBytes, materialsFetch as productionmaterialsFetch,
 import { EmptyState, PageShell, pageCard } from '@/components/partners/PageShell';
 import { QuestionListsLibrary } from '@/components/materials/QuestionListsLibrary';
 import { CadernoVisualCard } from '@/components/materials/CadernoVisualCard';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { getSubjects } from '@/constants/taxonomy';
 
 const input = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
 
@@ -42,6 +44,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
   // Lista de exercícios sai do banco de questões: associado só de mídia fica com os PDFs.
   const showLists = !manage || userProfile.role !== 'associate' || userProfile.associatePermissions?.can_manage_content === true;
   const [tab, setTab] = useState<'pdf' | 'listas'>('pdf');
+  const [visualOpen, setVisualOpen] = useState(false);
   const [items, setItems] = useState<Material[] | null>(null);
   const [subjects, setSubjects] = useState<{ subject: string; display_name: string | null }[]>([]);
   const [filter, setFilter] = useState('');
@@ -139,9 +142,14 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
       )}
 
       {tab === 'listas' ? (<>
-        <QuestionListsLibrary manage={manage} />
-        {/* Visual do PDF do caderno (faixa, destaque e logo do cabeçalho): só a gestão */}
-        {manage && <CadernoVisualCard slug={slug} />}
+        <QuestionListsLibrary manage={manage} onVisualSettings={manage ? () => setVisualOpen(true) : undefined} />
+        {manage && <Dialog open={visualOpen} onOpenChange={setVisualOpen}>
+          <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto p-3 sm:p-5">
+            <DialogTitle className="sr-only">Configurar visual do caderno</DialogTitle>
+            <button type="button" onClick={() => setVisualOpen(false)} aria-label="Fechar configurações" className="absolute right-5 top-5 z-10 rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"><X className="h-4 w-4" /></button>
+            <CadernoVisualCard slug={slug} />
+          </DialogContent>
+        </Dialog>}
       </>) : (<>
 
       {usedSubjects.length > 1 && (
@@ -171,7 +179,8 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
           <div className="grid gap-3 sm:grid-cols-2">
             <select aria-label="Matéria" className={input} value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })}>
               <option value="">Geral (sem matéria)</option>
-              {subjects.map((s) => <option key={s.subject} value={s.subject}>{s.display_name || s.subject}</option>)}
+              {draft.subject && !getSubjects().includes(draft.subject) && <option value={draft.subject}>{draft.subject} (existente)</option>}
+              {getSubjects().map((subject) => <option key={subject} value={subject}>{subject}</option>)}
             </select>
             <input aria-label="Disciplina" className={input} placeholder="Disciplina (opcional)" maxLength={80} value={draft.discipline}
               onChange={(e) => setDraft({ ...draft, discipline: e.target.value })} />
