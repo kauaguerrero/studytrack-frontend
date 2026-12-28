@@ -57,6 +57,7 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
 ) {
   const fetch = useOrgFetch();
   const { org } = useOrg();
+  const aiEnabled = org.permissions?.simulados_ai_enabled === true;
   const concursosEnabled = Boolean(org.permissions?.concursos_enabled);
   const [questionType, setQuestionType] = useState<string>(lockedQuestionType ?? 'vestibular');
   const [role, setRole] = useState('all');
@@ -298,7 +299,7 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
         )}
       </div>
 
-      {preview && (
+      {aiEnabled && preview && (
         <div className="rounded-3xl border border-amber-200 bg-amber-50 p-5 shadow-sm">
           <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-amber-800">
             <Sparkles className="h-4 w-4" />
@@ -394,7 +395,7 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
                 {selectedIds.includes(current.id) ? <CheckCircle2 className="h-4 w-4" /> : <PlusCircle className="h-4 w-4" />}
                 {selectedIds.includes(current.id) ? 'Adicionada' : 'Adicionar'}
               </button>
-              <button
+              {aiEnabled && <button
                 type="button"
                 onClick={() => void handleGenerateVariation(current)}
                 disabled={varyingId === current.id}
@@ -402,7 +403,7 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
               >
                 {varyingId === current.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
                 Gerar variação via IA
-              </button>
+              </button>}
             </div>
           </div>
 
