@@ -975,8 +975,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
 
   return (
     <PartnerLayout>
-      <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
-        <RevealGroup className="edificar-page-frame space-y-5 px-3 pb-3 md:px-4 md:pb-4">
+      <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
+        <RevealGroup className="edificar-page-frame space-y-5 p-3 md:p-4">
 
           {/* Header */}
           <RevealItem>
@@ -2563,12 +2563,10 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
 
       {showReviewApproval && (
         <div className="fixed inset-0 z-[120] bg-black/60 flex items-center justify-center p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="review-simulado-title" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 sm:p-6">
+          <div role="dialog" aria-modal="true" aria-labelledby="review-simulado-title" className="max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="text-xs uppercase tracking-wide text-slate-500">Etapa final</p>
-                <h2 id="review-simulado-title" className="mt-1 text-xl font-bold text-slate-900 dark:text-slate-100">Revisar e aprovar simulado</h2>
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Confira os detalhes e visualize as questões antes de continuar.</p>
+                <h2 id="review-simulado-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">Revisar e aprovar simulado</h2>
               </div>
               <button
                 type="button"
@@ -2680,11 +2678,10 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 </div>
               </div>
             ) : (
-              <div className="mt-5 space-y-4 text-sm">
-                <div className="rounded-xl bg-slate-50 p-4 dark:bg-white/5">
-                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Simulado</p>
-                  <p className="mt-1 break-words text-base font-bold text-slate-900 dark:text-white">{form.title || 'Sem título'}</p>
-                  <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+              <div className="mt-3 space-y-2 text-sm">
+                <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5">
+                  <p className="break-words text-sm font-bold text-slate-900 dark:text-white">{form.title || 'Sem título'}</p>
+                  <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
                     {[
                       ['Banca', BANK_LABELS[form.bank] ?? form.bank],
                       ['Formato', formatLabel(form.bank, form.format)],
@@ -2700,11 +2697,14 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   <p><span className="font-semibold">Grupo UEG:</span> {form.ueg_weight_group ?? 'Não definido'}</p>
                 )}
                 {form.instructions?.trim() && (
-                  <p><span className="font-semibold">Instruções:</span> {form.instructions.trim()}</p>
+                  <details className="text-xs text-slate-600 dark:text-slate-300">
+                    <summary className="cursor-pointer font-semibold">Ver instruções</summary>
+                    <p className="mt-1 whitespace-pre-wrap break-words">{form.instructions.trim()}</p>
+                  </details>
                 )}
                 {Object.keys(form.weights || {}).filter((k) => Number(form.weights?.[k]) > 0).length > 0 && (
-                  <div className="pt-1">
-                    <p className="font-semibold">Pesos aplicados:</p>
+                  <details className="text-xs text-slate-600 dark:text-slate-300">
+                    <summary className="cursor-pointer font-semibold">Ver pesos aplicados</summary>
                     <div className="mt-1 space-y-1">
                       {Object.entries(form.weights || {})
                         .filter(([, v]) => Number(v) > 0)
@@ -2712,16 +2712,14 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                           <p key={k} className="text-xs text-slate-600 dark:text-slate-300">• {k}: {v}</p>
                         ))}
                     </div>
-                  </div>
+                  </details>
                 )}
 
                 {previewQuestions && (
-                  <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-700">
-                    <p className="font-semibold text-slate-800 dark:text-slate-100">Conferir questões</p>
+                  <div className="space-y-2 border-t border-slate-200 pt-2 dark:border-slate-700">
                     {!isCreatingPrinted && !form.same_for_all_students && (
                       <p className="text-xs text-amber-700 dark:text-amber-400">
-                        Prévia ilustrativa: como &quot;sorteio individual por aluno&quot; está ativo, cada aluno vai
-                        receber uma seleção diferente de questões ao iniciar — este preview mostra só um exemplo.
+                        Prévia ilustrativa: cada aluno recebe uma seleção diferente de questões.
                       </p>
                     )}
                     <div className="flex flex-wrap gap-2">
@@ -2757,7 +2755,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
             )}
 
             {!previewLoading && !saving && !noQuestionsError && !distributionShortfall && (
-              <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-700">
+              <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
                 <button
                   type="button"
                   onClick={() => { setShowReviewApproval(false); setNoQuestionsError(false); setDistributionShortfall(null); setPreviewQuestions(null); }}
