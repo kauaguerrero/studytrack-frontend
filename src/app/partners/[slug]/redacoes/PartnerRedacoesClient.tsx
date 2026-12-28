@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useOrg } from '@/contexts/OrgContext';
+import { EssayWindowSettings } from '@/components/partners/essays/EssayWindowSettings';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -1409,9 +1410,15 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
             title="Redações"
             hex={org.brand_primary}
             action={
-              displayPendingCount > 0 ? (
-                <span className="rounded-full bg-red-500 px-2.5 py-1 text-xs font-bold text-white">
-                  {displayPendingCount} {displayPendingCount === 1 ? 'pendente' : 'pendentes'}
+              (displayPendingCount > 0 || canManagePrompts) ? (
+                <span className="flex flex-wrap items-center justify-end gap-2">
+                  {displayPendingCount > 0 && (
+                    <span className="rounded-full bg-red-500 px-2.5 py-1 text-xs font-bold text-white">
+                      {displayPendingCount} {displayPendingCount === 1 ? 'pendente' : 'pendentes'}
+                    </span>
+                  )}
+                  {/* Founder/admin: janela de envio e exceções por aluno */}
+                  {canManagePrompts && <EssayWindowSettings />}
                 </span>
               ) : undefined
             }
