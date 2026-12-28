@@ -1713,7 +1713,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                             <ListChecks className="h-5 w-5" />
                           </div>
                           <h3 className="text-base font-bold text-slate-900 dark:text-white">Simulado Personalizado</h3>
-                          <p className="mt-2 text-sm text-slate-500">Monte questão por questão: escolha do banco, gere com IA ou crie do zero.</p>
+                          <p className="mt-2 text-sm text-slate-500">Monte questão por questão: escolha do banco ou crie do zero.</p>
                         </button>
                       </div>
                     </>
