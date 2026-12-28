@@ -1587,95 +1587,168 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
 
         {/* ── Aba Redações: correção e desempenho na mesma tela ── */}
         <div hidden={pageTab !== 'redacoes'} className="space-y-5">
-          <div className={cn('grid grid-cols-2 gap-3 lg:gap-4', showSecondCorrectionsCard ? 'lg:grid-cols-5' : 'lg:grid-cols-4')}>
-            <KpiCard
-              title={receivedKpiTitle}
-              value={metricsLoading ? '...' : metrics.received_week}
-              subtitle={
-                !metricsLoading && (metrics.historical_received_week ?? 0) > 0
-                  ? `${metrics.historical_received_week} importada${(metrics.historical_received_week ?? 0) > 1 ? 's' : ''}`
-                  : undefined
-              }
-              icon={FileText}
-              accentColor="var(--brand-primary)"
-              accentHex={org.brand_primary}
-              loading={metricsLoading}
-            />
-            <KpiCard
-              title="Aguardando correção"
-              value={metricsLoading ? '...' : displayPendingCount}
-              icon={Clock}
-              accentColor={otherTypesPending.length > 0 ? '#ef4444' : 'var(--brand-secondary)'}
-              accentHex={otherTypesPending.length > 0 ? '#ef4444' : org.brand_secondary}
-              loading={metricsLoading}
-              topRightBadge={
-                !metricsLoading && otherTypesPending.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setOtherTypesAlertOpen(true);
-                    }}
-                    title="Redações pendentes em outras bancas"
-                    className="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold text-white"
-                    style={{
-                      background: 'linear-gradient(90deg, #ef4444, color-mix(in srgb, #ef4444 40%, white))',
-                      boxShadow: '0 2px 8px color-mix(in srgb, #ef4444 30%, transparent)',
-                    }}
-                  >
-                    <AlertTriangle className="h-3 w-3" />
-                    +{otherTypesPendingTotal}
-                  </button>
-                ) : undefined
-              }
-              iconAdornment={
-                dateFilter.preset ? (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toast.info('Este número segue o filtro de período', {
-                        description: 'Mostra as redações enviadas dentro do período selecionado que ainda estão aguardando correção. Redações pendentes enviadas fora desse período não entram nessa contagem.',
-                      });
-                    }}
-                    title="Como o filtro de período afeta esse número?"
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400 transition hover:bg-slate-200 hover:text-slate-600 dark:bg-white/10 dark:text-white/40 dark:hover:bg-white/20"
-                  >
-                    <Info className="h-3 w-3" />
-                  </button>
-                ) : undefined
-              }
-            />
-            <KpiCard
-              title="Nota média geral"
-              value={metricsLoading ? '...' : avgScoreLabel}
-              icon={TrendingUp}
-              accentColor="var(--brand-accent)"
-              accentHex={org.brand_accent}
-              loading={metricsLoading}
-              footer={
-                activeTypeFilter === 'all' && scoreRefType && !metricsLoading
-                  ? <BancaReferenceNote typeLabel={ESSAY_TYPE_CONFIGS[scoreRefType as EssayType]?.label ?? scoreRefType.toUpperCase()} />
-                  : undefined
-              }
-            />
-            <KpiCard
-              title="Intervalo de notas"
-              value={metricsLoading ? '...' : rangeLabel}
-              icon={BarChart2}
-              accentColor="#8b5cf6"
-              accentHex="#8b5cf6"
-              loading={metricsLoading}
-            />
-            {showSecondCorrectionsCard && (
+          {/* Grade única de KPIs: todos os cards usam o mesmo componente (KpiCard) e o
+             * container é flex-wrap com `grow` em cada card, então a última linha
+             * sempre preenche a largura toda — não importa se são 6, 7 ou 8 cards
+             * (Duplas correções e Foco pedagógico só aparecem quando há dado). */}
+          <div className="flex flex-wrap gap-3 lg:gap-4">
+            <div className="grow basis-[190px] min-w-[150px]">
               <KpiCard
-                title="Duplas correções"
-                value={metricsLoading ? '...' : (metrics.second_corrections_count ?? 0)}
-                icon={CheckCircle2}
-                accentColor="#0ea5e9"
-                accentHex="#0ea5e9"
+                title={receivedKpiTitle}
+                value={metricsLoading ? '...' : metrics.received_week}
+                subtitle={
+                  !metricsLoading && (metrics.historical_received_week ?? 0) > 0
+                    ? `${metrics.historical_received_week} importada${(metrics.historical_received_week ?? 0) > 1 ? 's' : ''}`
+                    : undefined
+                }
+                icon={FileText}
+                accentColor="var(--brand-primary)"
+                accentHex={org.brand_primary}
                 loading={metricsLoading}
               />
+            </div>
+            <div className="grow basis-[190px] min-w-[150px]">
+              <KpiCard
+                title="Aguardando correção"
+                value={metricsLoading ? '...' : displayPendingCount}
+                icon={Clock}
+                accentColor={otherTypesPending.length > 0 ? '#ef4444' : 'var(--brand-secondary)'}
+                accentHex={otherTypesPending.length > 0 ? '#ef4444' : org.brand_secondary}
+                loading={metricsLoading}
+                topRightBadge={
+                  !metricsLoading && otherTypesPending.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOtherTypesAlertOpen(true);
+                      }}
+                      title="Redações pendentes em outras bancas"
+                      className="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold text-white"
+                      style={{
+                        background: 'linear-gradient(90deg, #ef4444, color-mix(in srgb, #ef4444 40%, white))',
+                        boxShadow: '0 2px 8px color-mix(in srgb, #ef4444 30%, transparent)',
+                      }}
+                    >
+                      <AlertTriangle className="h-3 w-3" />
+                      +{otherTypesPendingTotal}
+                    </button>
+                  ) : undefined
+                }
+                iconAdornment={
+                  dateFilter.preset ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toast.info('Este número segue o filtro de período', {
+                          description: 'Mostra as redações enviadas dentro do período selecionado que ainda estão aguardando correção. Redações pendentes enviadas fora desse período não entram nessa contagem.',
+                        });
+                      }}
+                      title="Como o filtro de período afeta esse número?"
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400 transition hover:bg-slate-200 hover:text-slate-600 dark:bg-white/10 dark:text-white/40 dark:hover:bg-white/20"
+                    >
+                      <Info className="h-3 w-3" />
+                    </button>
+                  ) : undefined
+                }
+              />
+            </div>
+            <div className="grow basis-[190px] min-w-[150px]">
+              <KpiCard
+                title="Nota média geral"
+                value={metricsLoading ? '...' : avgScoreLabel}
+                icon={TrendingUp}
+                accentColor="var(--brand-accent)"
+                accentHex={org.brand_accent}
+                loading={metricsLoading}
+                footer={
+                  activeTypeFilter === 'all' && scoreRefType && !metricsLoading
+                    ? <BancaReferenceNote typeLabel={ESSAY_TYPE_CONFIGS[scoreRefType as EssayType]?.label ?? scoreRefType.toUpperCase()} />
+                    : undefined
+                }
+              />
+            </div>
+            <div className="grow basis-[190px] min-w-[150px]">
+              <KpiCard
+                title="Intervalo de notas"
+                value={metricsLoading ? '...' : rangeLabel}
+                icon={BarChart2}
+                accentColor="#8b5cf6"
+                accentHex="#8b5cf6"
+                loading={metricsLoading}
+              />
+            </div>
+            {showSecondCorrectionsCard && (
+              <div className="grow basis-[190px] min-w-[150px]">
+                <KpiCard
+                  title="Duplas correções"
+                  value={metricsLoading ? '...' : (metrics.second_corrections_count ?? 0)}
+                  icon={CheckCircle2}
+                  accentColor="#0ea5e9"
+                  accentHex="#0ea5e9"
+                  loading={metricsLoading}
+                />
+              </div>
+            )}
+            <div className="grow basis-[190px] min-w-[150px]">
+              <KpiCard
+                title="Tempo médio de correção"
+                value={
+                  metricsLoading
+                    ? '...'
+                    : metrics.avg_correction_days === null
+                      ? '—'
+                      : metrics.avg_correction_days === 0
+                        ? '< 1 dia'
+                        : metrics.avg_correction_days === 1
+                          ? '1 dia'
+                          : `${metrics.avg_correction_days} dias`
+                }
+                subtitle="Entre envio e correção"
+                icon={Clock}
+                accentColor="#3b82f6"
+                accentHex="#3b82f6"
+                loading={metricsLoading}
+              />
+            </div>
+            <div className="grow basis-[190px] min-w-[150px]">
+              <KpiCard
+                title="Taxa de melhoria"
+                value={
+                  metricsLoading
+                    ? '...'
+                    : metrics.improvement_rate === null
+                      ? '—'
+                      : `${metrics.improvement_rate}%`
+                }
+                subtitle="Alunos que melhoraram a nota"
+                icon={Trophy}
+                accentColor={improvementRateColor}
+                accentHex={improvementRateColor}
+                loading={metricsLoading}
+                footer={
+                  !metricsLoading && metrics.improvement_rate !== null ? (
+                    <p className="text-[10px] text-slate-400 dark:text-slate-500">
+                      {metrics.improvement_students_improved ?? 0} de {metrics.improvement_students_eligible ?? 0}{' '}
+                      aluno{(metrics.improvement_students_eligible ?? 0) === 1 ? '' : 's'} com 2+ redações corrigidas melhoraram a nota
+                    </p>
+                  ) : undefined
+                }
+              />
+            </div>
+            {!metricsLoading && weakestCompetency && (
+              <div className="grow basis-[190px] min-w-[150px]">
+                <KpiCard
+                  title="Foco pedagógico"
+                  value={`C${weakestCompetency.competency}`}
+                  subtitle={`${competencyNames[weakestCompetency.competency - 1] ?? `Critério ${weakestCompetency.competency}`} · Média ${weakestCompetency.avg}/${weakestCompetency.compMax}`}
+                  icon={AlertTriangle}
+                  accentColor="#f59e0b"
+                  accentHex="#f59e0b"
+                  loading={metricsLoading}
+                />
+              </div>
             )}
           </div>
 
@@ -1844,92 +1917,6 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
         </div>
 
           {noMetrics ? null : (<>
-          {/* ── Métricas expandidas ─────────────────────────────────── */}
-          <div className={cn('grid gap-3 sm:grid-cols-2', !metricsLoading && weakestCompetency && 'lg:grid-cols-3')}>
-
-            {/* Tempo médio de correção */}
-            <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <div
-                className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
-                style={{ background: 'linear-gradient(90deg, #3b82f6, color-mix(in srgb, #3b82f6 40%, white))' }}
-              />
-              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Tempo médio de correção
-              </p>
-              <p className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white">
-                {metricsLoading
-                  ? '...'
-                  : metrics.avg_correction_days === null
-                    ? '—'
-                    : metrics.avg_correction_days === 0
-                      ? '< 1 dia'
-                      : metrics.avg_correction_days === 1
-                        ? '1 dia'
-                        : `${metrics.avg_correction_days} dias`}
-              </p>
-              <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
-                Entre envio e correção
-              </p>
-            </div>
-
-            {/* Taxa de melhoria */}
-            <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <div
-                className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
-                style={{ background: `linear-gradient(90deg, ${improvementRateColor}, color-mix(in srgb, ${improvementRateColor} 40%, white))` }}
-              />
-              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Taxa de melhoria
-              </p>
-              <p className={`mt-2 text-2xl font-extrabold ${
-                !metricsLoading && metrics.improvement_rate !== null
-                  ? metrics.improvement_rate >= 60
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : metrics.improvement_rate >= 40
-                      ? 'text-amber-600 dark:text-amber-400'
-                      : 'text-red-600 dark:text-red-400'
-                  : 'text-slate-900 dark:text-white'
-              }`}>
-                {metricsLoading
-                  ? '...'
-                  : metrics.improvement_rate === null
-                    ? '—'
-                    : `${metrics.improvement_rate}%`}
-              </p>
-              <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
-                Alunos que melhoraram a nota
-              </p>
-              {!metricsLoading && metrics.improvement_rate !== null && (
-                <p className="mt-2 text-[10px] text-slate-400 dark:text-slate-500">
-                  {metrics.improvement_students_improved ?? 0} de {metrics.improvement_students_eligible ?? 0}{' '}
-                  aluno{(metrics.improvement_students_eligible ?? 0) === 1 ? '' : 's'} com 2+ redações corrigidas melhoraram a nota
-                </p>
-              )}
-            </div>
-
-            {/* Competência mais fraca */}
-            {!metricsLoading && weakestCompetency && (
-              <div className="relative overflow-hidden rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-500/10">
-                <div
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
-                  style={{ background: 'linear-gradient(90deg, #f59e0b, color-mix(in srgb, #f59e0b 40%, white))' }}
-                />
-                <p className="text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">
-                  Foco pedagógico
-                </p>
-                <p className="mt-2 text-base font-extrabold text-amber-900 dark:text-amber-200">
-                  C{weakestCompetency.competency} — {competencyNames[weakestCompetency.competency - 1] ?? `Critério ${weakestCompetency.competency}`}
-                </p>
-                <p className="mt-0.5 text-sm font-bold text-amber-700 dark:text-amber-300">
-                  Média: {weakestCompetency.avg} / {weakestCompetency.compMax}
-                </p>
-                <p className="mt-0.5 text-[10px] text-amber-600 dark:text-amber-400">
-                  Competência com menor desempenho da turma
-                </p>
-              </div>
-            )}
-          </div>
-
           <div className={cn('grid gap-5 xl:items-start', hasCompetencyScores && 'xl:grid-cols-2')}>
           {/* ── Desempenho por competência ──────────────────────────── */}
           {!metricsLoading && metrics.competency_scores.some((c) => c.avg !== null) && (
