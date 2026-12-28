@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { refreshOrgCache } from '@/lib/org-cache';
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Typewriter } from '@/components/ui/typewriter';
 import { ArrowLeft, Save, Palette, Upload, Camera, Loader2, Trash2, Plus, X } from 'lucide-react';
+import { avatarCoverSize, clampAvatarPosition, cropAvatarToBlob } from '@/lib/avatar-crop';
 import { toast } from 'sonner';
 import { RevenueViewersCard } from '@/components/partners/RevenueViewersCard';
 import { ReportCardSettingsCard } from '@/components/partners/report-card/ReportCardSettingsCard';
@@ -264,10 +266,10 @@ export default function ConfiguracoesPage() {
     if (!avatarCropDragging) return;
     const dx = e.clientX - avatarCropDragStart.current.x;
     const dy = e.clientY - avatarCropDragStart.current.y;
-    setAvatarCropPosition({
+    setAvatarCropPosition(clampAvatarPosition({
       x: avatarCropDragStart.current.posX + dx,
       y: avatarCropDragStart.current.posY + dy,
-    });
+    }, avatarCropImageSize, avatarCropScale, CROP_SIZE));
   }
 
   function handleAvatarCropPointerUp(e: React.PointerEvent<HTMLDivElement>) {
@@ -276,44 +278,7 @@ export default function ConfiguracoesPage() {
   }
 
   function getCroppedAvatarBlob(): Promise<Blob> {
-    return new Promise((resolve, reject) => {
-      const img = avatarCropImageRef.current;
-      const w = avatarCropImageSize?.w ?? img?.naturalWidth ?? 0;
-      const h = avatarCropImageSize?.h ?? img?.naturalHeight ?? 0;
-      if (!img || !w || !h) {
-        reject(new Error('Imagem não carregada'));
-        return;
-      }
-
-      const scale = avatarCropScale;
-      const min = Math.min(w, h);
-      const visibleSide = min / scale;
-      const centerX = w / 2 - (avatarCropPosition.x * min) / (CROP_SIZE * scale);
-      const centerY = h / 2 - (avatarCropPosition.y * min) / (CROP_SIZE * scale);
-      const sx = Math.max(0, Math.min(w - visibleSide, centerX - visibleSide / 2));
-      const sy = Math.max(0, Math.min(h - visibleSide, centerY - visibleSide / 2));
-      const sw = Math.min(visibleSide, w - sx);
-      const sh = Math.min(visibleSide, h - sy);
-
-      const canvas = document.createElement('canvas');
-      canvas.width = CROP_SIZE;
-      canvas.height = CROP_SIZE;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        reject(new Error('Canvas não disponível'));
-        return;
-      }
-
-      ctx.beginPath();
-      ctx.arc(CROP_SIZE / 2, CROP_SIZE / 2, CROP_SIZE / 2, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, CROP_SIZE, CROP_SIZE);
-      canvas.toBlob((blob) => {
-        if (blob) resolve(blob);
-        else reject(new Error('Falha ao gerar imagem'));
-      }, 'image/jpeg', 0.92);
-    });
+    return cropAvatarToBlob(avatarCropImageRef.current, avatarCropImageSize, avatarCropPosition, avatarCropScale, CROP_SIZE);
   }
 
   async function handleAvatarUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -453,6 +418,7 @@ export default function ConfiguracoesPage() {
 
       if (res.ok) {
         toast.success('Configurações salvas!');
+        void refreshOrgCache(org.slug);
       } else {
         const data = await res.json().catch(() => ({} as { error?: string }));
         toast.error(data.error || 'Erro ao salvar.');
@@ -1037,6 +1003,7 @@ export default function ConfiguracoesPage() {
                   draggable={false}
                   className="pointer-events-none absolute left-1/2 top-1/2 max-w-none select-none"
                   style={{
+                    ...avatarCoverSize(avatarCropImageSize, CROP_SIZE),
                     transform: `translate(calc(-50% + ${avatarCropPosition.x}px), calc(-50% + ${avatarCropPosition.y}px)) scale(${avatarCropScale})`,
                     transformOrigin: 'center center',
                   }}
@@ -1053,7 +1020,7 @@ export default function ConfiguracoesPage() {
                 max={3}
                 step={0.01}
                 value={avatarCropScale}
-                onChange={(e) => setAvatarCropScale(Number(e.target.value))}
+                onChange={(e) => { const v = Number(e.target.value); setAvatarCropScale(v); setAvatarCropPosition((pos) => clampAvatarPosition(pos, avatarCropImageSize, v, CROP_SIZE)); }}
                 className="w-full"
               />
             </div>

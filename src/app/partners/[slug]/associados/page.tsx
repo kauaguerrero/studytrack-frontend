@@ -236,6 +236,8 @@ export default function AssociadosPage() {
   const [summary, setSummary] = useState<OrgSummary | null>(null);
   const [trend, setTrend] = useState<TrendPoint[]>([]);
   const [loading, setLoading] = useState(true);
+  // A lista aparece assim que chega, sem esperar as estatísticas (que são mais pesadas).
+  const [listLoading, setListLoading] = useState(true);
   const [statsLoading, setStatsLoading] = useState(false);
 
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -257,12 +259,17 @@ export default function AssociadosPage() {
         { id: 'assoc-demo-02', full_name: 'Prof. Ricardo Souza',   email: 'ricardo.souza@studytrack.com.br',   avatar_url: null, active: true, associate_permissions: { can_correct: true,  can_import: false, can_view_students: true  } },
         { id: 'assoc-demo-03', full_name: 'Prof. Mariana Teixeira', email: 'mariana.teixeira@studytrack.com.br', avatar_url: null, active: true, associate_permissions: { can_correct: true,  can_import: false, can_view_students: false } },
       ] as Associate[]);
+      setListLoading(false);
       return;
     }
-    const res = await fetch(`/api/partners/${org.slug}/associates`);
-    if (res.ok) {
-      const d = await res.json() as { associates?: Associate[] };
-      setAssociates(Array.isArray(d.associates) ? d.associates : []);
+    try {
+      const res = await fetch(`/api/partners/${org.slug}/associates`);
+      if (res.ok) {
+        const d = await res.json() as { associates?: Associate[] };
+        setAssociates(Array.isArray(d.associates) ? d.associates : []);
+      }
+    } finally {
+      setListLoading(false);
     }
   }, [org.slug, org.is_mock]);
 
@@ -695,7 +702,7 @@ export default function AssociadosPage() {
                   )}
                 </div>
 
-                {loading ? (
+                {listLoading ? (
                   <div className="space-y-3">
                     {[1, 2].map(i => (
                       <div key={i} className="h-24 animate-pulse rounded-xl bg-slate-100 dark:bg-white/5" />

@@ -101,7 +101,8 @@ function PodiumCard({ entry }: { entry: PartnerRankingEntry }) {
   const theme = RANK_THEMES[rank];
   const isFirst = rank === 1;
   const Icon = theme.icon;
-  const pedestal = isFirst ? 'h-24 sm:h-28' : rank === 2 ? 'h-16 sm:h-20' : 'h-12 sm:h-14';
+  // Pedestal com folga embaixo dos pontos (no 3º lugar o texto encostava na base).
+  const pedestal = isFirst ? 'h-28 sm:h-32' : rank === 2 ? 'h-20 sm:h-24' : 'h-16 sm:h-[72px]';
   const tier = getProgressTierMeta(entry.progress_tier);
 
   return (
@@ -125,7 +126,7 @@ function PodiumCard({ entry }: { entry: PartnerRankingEntry }) {
       <p className="mt-0.5 hidden items-center gap-1 text-[11px] font-semibold sm:flex" style={{ color: tier.color }}>
         <tier.Icon className="h-3 w-3" /> {tier.title}
       </p>
-      <div className={`mt-2.5 flex w-full flex-col items-center justify-start rounded-t-2xl pt-2 ${pedestal}`}
+      <div className={`mt-2.5 flex w-full flex-col items-center justify-start rounded-t-2xl pt-2.5 ${pedestal}`}
         style={{ background: theme.gradient, boxShadow: `inset 0 1px 0 rgba(255,255,255,0.45), 0 -8px 24px -12px ${theme.color}` }}>
         <span className="text-[18px] font-black tabular-nums text-white sm:text-[22px]" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.35)' }}>
           {formatPoints(entry.monthly_points)}
@@ -170,9 +171,11 @@ function RankRow({ entry, leaderPoints, isPrize, index, accent }: {
       <Avatar entry={entry} size={44} ring={theme?.ring} />
 
       <div className="min-w-0">
-        <div className="flex min-w-0 items-center gap-2">
-          <p className="truncate text-[14px] font-bold text-slate-900 dark:text-white sm:text-[15px]">{getRankingDisplayName(entry)}</p>
+        {/* Nome + sequência + destaques do mês (Mais questões, Maior acerto…) na mesma linha */}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="min-w-0 max-w-full truncate text-[14px] font-bold text-slate-900 dark:text-white sm:text-[15px]">{getRankingDisplayName(entry)}</p>
           <StreakTag entry={entry} />
+          <LeaderBadges entry={entry} />
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-slate-500 dark:text-white/50">
           <span className="inline-flex items-center gap-1 font-semibold" style={{ color: tier.color }}>
@@ -188,9 +191,8 @@ function RankRow({ entry, leaderPoints, isPrize, index, accent }: {
         <div className="mt-2 max-w-md">
           <MiniBar pct={pct} color={theme?.color ?? accent} height={5} />
         </div>
-        {(history.length > 0 || entry.has_questions_leader_badge || entry.has_accuracy_leader_badge || entry.has_streak_leader_badge) && (
+        {history.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <LeaderBadges entry={entry} />
             {history.map((h) => (
               <span key={h.position} className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-white/70">
                 {describePodiumStreak(h, { positionLabel: getPodiumLabel(h.position), monthLabel: formatMonthLabel(h.latestMonth) })}
@@ -259,14 +261,13 @@ export default function FounderRankingPage() {
                       Ranking mensal · {org.name}
                     </p>
                     <h1 className="font-display mt-1 text-[28px] font-black leading-tight text-white lg:text-[34px]">{monthLabel}</h1>
-                    <p className="mt-1 text-[13px] text-white/60">Quem mais estudou no mês. O placar zera no dia 1 — qualquer um pode virar o jogo.</p>
+                    <p className="mt-1 text-[13px] text-white/60">Quem mais estudou no mês. O placar zera no dia 1, então qualquer um pode virar o jogo.</p>
                   </div>
                   {!effectiveLoading && leader && (
-                    <dl className="grid shrink-0 grid-cols-3 gap-2 text-center">
+                    <dl className="grid shrink-0 grid-cols-2 gap-2 text-center">
                       {[
                         ['Líder', formatPoints(leader.monthly_points), 'pontos'],
                         [`Top ${visibleList.length}`, formatPoints(totalPoints), 'pontos somados'],
-                        ['Líderes', String(Math.min(topCutoff, visibleList.length)), 'do mês'],
                       ].map(([k, v, s]) => (
                         <div key={k} className="rounded-2xl bg-white/[0.07] px-3 py-2 ring-1 ring-white/10">
                           <dt className="text-[10px] font-bold uppercase tracking-wider text-white/50">{k}</dt>
@@ -311,9 +312,6 @@ export default function FounderRankingPage() {
                       <Flame className="h-4 w-4 text-orange-500" />
                       <h2 className="text-[15px] font-bold text-slate-900 dark:text-white">Top {TOP_LIMIT} do mês</h2>
                     </div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800">
-                      <Gift className="h-3 w-3" /> Top {topCutoff} lideram o mês
-                    </span>
                   </div>
                   {effectiveLoading ? (
                     <div className="space-y-1 p-3">

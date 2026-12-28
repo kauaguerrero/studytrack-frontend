@@ -146,10 +146,12 @@ export default function AdminTasksPage() {
     filters.status.length === 1 ? (filters.status[0] as TaskStatus) : ('' as TaskStatus);
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
+    // Tela cheia: topo fixo (título, números, filtros) e o quadro ocupa o resto da altura.
+    // No celular a página rola normalmente e as colunas deslizam de lado.
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-slate-100 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 md:overflow-hidden">
 
       {/* Header */}
-      <div className="sticky top-0 z-20 flex items-center justify-between px-6 py-3.5 border-b border-zinc-200 dark:border-white/[0.06] bg-slate-100/95 dark:bg-zinc-950/95 backdrop-blur-md">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-4 py-3.5 dark:border-white/[0.06] sm:px-6 2xl:px-8">
         <div className="flex items-center gap-3">
           <Link
             href={homeHref}
@@ -169,7 +171,7 @@ export default function AdminTasksPage() {
         </div>
 
         {userId && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {isAdmin && (
               <button
                 onClick={() => setShowInsights(true)}
@@ -218,7 +220,7 @@ export default function AdminTasksPage() {
         )}
       </div>
 
-      <div className="px-6 pt-4 pb-3">
+      <div className="shrink-0 px-4 pt-4 pb-3 sm:px-6 2xl:px-8">
         {isAdmin && (
           <div className="mb-2 flex justify-end">
             <Link
@@ -230,10 +232,10 @@ export default function AdminTasksPage() {
             </Link>
           </div>
         )}
-        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+        <div>
 
           {/* ── Tiles de métricas ── */}
-          <div className="grid grid-cols-3 md:grid-cols-5 gap-px bg-zinc-100 dark:bg-zinc-800/40">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5 lg:gap-3">
             {[
               {
                 label: 'Total',
@@ -272,10 +274,10 @@ export default function AdminTasksPage() {
                 tabIndex={onClick ? 0 : undefined}
                 onClick={onClick ?? undefined}
                 onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } } : undefined}
-                className={`flex flex-col px-3 py-2 bg-white dark:bg-zinc-900${onClick ? ' cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors duration-150' : ''}`}
+                className={`flex flex-col rounded-2xl border border-zinc-200/80 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/[0.06] dark:bg-zinc-900${onClick ? ' cursor-pointer transition-colors duration-150 hover:border-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800/50' : ''}`}
               >
-                <p className="text-[10px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500 mb-1.5">{label}</p>
-                <p className={`text-xl font-bold tabular-nums leading-none ${num}${(value === 0 || value === '0%') ? ' opacity-30' : ''}`}>{value}</p>
+                <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">{label}</p>
+                <p className={`text-2xl font-black tabular-nums leading-none ${num}${(value === 0 || value === '0%') ? ' opacity-30' : ''}`}>{value}</p>
               </div>
             ))}
           </div>
@@ -293,7 +295,7 @@ export default function AdminTasksPage() {
       )}
 
       {/* Filters bar */}
-      <div className="px-6 py-3 border-b border-zinc-100 dark:border-white/[0.04] flex-shrink-0 bg-zinc-50/50 dark:bg-white/[0.01]">
+      <div className="shrink-0 px-4 py-2 sm:px-6 2xl:px-8">
         <TaskFilters
           filters={filters}
           onChange={setFilters}
@@ -303,7 +305,7 @@ export default function AdminTasksPage() {
       </div>
 
       {/* Body: Kanban */}
-      <div className="overflow-x-auto px-6 pt-5 pb-10">
+      <div className="min-h-[420px] flex-1 overflow-x-auto px-4 pb-4 pt-2 sm:px-6 md:min-h-0 2xl:px-8">
         {isLoading ? (
           <div className="flex items-center justify-center py-20">
             <div className="flex flex-col items-center gap-4">

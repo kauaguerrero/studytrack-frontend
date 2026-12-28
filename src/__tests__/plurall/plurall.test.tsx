@@ -15,7 +15,7 @@ vi.mock('@/components/partners/PageShell', () => ({
 }));
 
 import { PlurallLinksManager } from '@/components/plurall/PlurallLinksManager';
-import { ExternalResultsManager } from '@/components/plurall/ExternalResultsManager';
+import { ExternalResultDialog } from '@/components/plurall/ExternalResultsManager';
 import { isValidPlurallUrl } from '@/lib/plurall-results';
 
 const CATALOG = [
@@ -63,22 +63,23 @@ describe('resultados externos', () => {
       if (path === '/external-results' && init?.method === 'POST') return Promise.resolve({ batch_id: 'b1', saved: 1, removed: 0 });
       return Promise.reject(new Error(path));
     });
-    render(<ExternalResultsManager />);
-    fireEvent.click(await screen.findByRole('button', { name: /Lançar o primeiro/ }));
-    expect(screen.getByLabelText('Nome da prova')).toHaveValue('');
+    const onSaved = vi.fn();
+    render(<ExternalResultDialog open batchId={null} onOpenChange={() => {}} onSaved={onSaved} />);
+    expect(await screen.findByLabelText('Nome da prova')).toHaveValue('');
     fireEvent.change(screen.getByLabelText('Nome da prova'), { target: { value: 'Evolucional 3' } });
     fireEvent.change(screen.getByLabelText('Adicionar alunos da turma'), { target: { value: 'c1' } });
     const ana = await screen.findByLabelText('Linguagens de Ana');
     fireEvent.change(ana, { target: { value: '50' } });
-    expect(screen.getByText(/confira os campos em vermelho/)).toBeInTheDocument();
+    expect(screen.getByText(/Confira os campos em vermelho/)).toBeInTheDocument();
     fireEvent.change(ana, { target: { value: '30' } });
     fireEvent.change(screen.getByLabelText('Redação de Ana'), { target: { value: '820' } });
     expect(screen.getByText('67%')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Salvar lançamento/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Salvar resultado/ }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('cenas', '/external-results', expect.objectContaining({ method: 'POST' })));
     const body = JSON.parse(fetchMock.mock.calls.find((c) => c[2]?.method === 'POST')![2].body);
     expect(body.title).toBe('Evolucional 3');
     expect(body.rows[0]).toMatchObject({ student_id: 'u1', linguagens_correct: 30, essay_score: 820 });
     expect(body.rows[0].full_name).toBeUndefined();
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
   });
 });

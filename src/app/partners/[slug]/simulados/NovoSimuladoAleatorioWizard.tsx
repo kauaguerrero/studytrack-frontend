@@ -693,7 +693,7 @@ export function NovoSimuladoAleatorioWizard({
                       <input
                         value={form.masthead_title}
                         onChange={(e) => setForm((f) => ({ ...f, masthead_title: e.target.value }))}
-                        placeholder='Ex: "PROVA DE SELEÇÃO DE BOLSISTAS 2027"'
+                        placeholder='Ex: "SIMULADO GERAL"'
                         maxLength={120}
                         className={inputCls}
                       />
@@ -709,7 +709,7 @@ export function NovoSimuladoAleatorioWizard({
                       <input
                         value={form.cover_label}
                         onChange={(e) => setForm((f) => ({ ...f, cover_label: e.target.value }))}
-                        placeholder='Ex: "Cenas Pré-Vestibular"'
+                        placeholder='Ex: "Pré-Vestibular Exemplo"'
                         maxLength={40}
                         className={inputCls}
                       />

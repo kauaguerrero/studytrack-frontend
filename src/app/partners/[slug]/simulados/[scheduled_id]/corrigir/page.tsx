@@ -1,15 +1,17 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
+import { useOrg } from '@/contexts/OrgContext';
+import { BrandButton, BrandHero, ElevatedCard, HERO_ACCENT_COLOR, RevealGroup, RevealItem } from '@/components/partners/founder-ui';
 import {
-  Upload, ChevronLeft, CheckCircle2, AlertCircle,
-  Loader2, UserCheck, User, RotateCcw, ClipboardList, AlertTriangle,
-  PartyPopper, ArrowRight,
+  Upload, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, Check, Camera, Search,
+  Loader2, UserCheck, User, RotateCcw, ClipboardList, AlertTriangle, PartyPopper, Sun, ScanLine,
 } from 'lucide-react';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -46,7 +48,7 @@ function scoreColor(pct: number) {
 // ── Component ──────────────────────────────────────────────────────────────────
 export default function CorrigirGabaritoPage() {
   const { slug, scheduled_id } = useParams<{ slug: string; scheduled_id: string }>();
-  const router = useRouter();
+  const { org } = useOrg();
 
   const [step, setStep] = useState<Step>('upload');
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -70,6 +72,9 @@ export default function CorrigirGabaritoPage() {
 
   // Success screen
   const [successData, setSuccessData] = useState<SuccessData | null>(null);
+  // Notas lançadas nesta visita (lista lateral, para conferir sem sair do fluxo).
+  const [launched, setLaunched] = useState<SuccessData[]>([]);
+  const [simTitle, setSimTitle] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -106,6 +111,7 @@ export default function CorrigirGabaritoPage() {
         (s: { id: string }) => s.id === scheduled_id,
       );
       if (!sim) return;
+      setSimTitle(sim.title ?? '');
 
       const examsRes = await fetchWithAuth(`/api/partners/${slug}/printed-exams?scheduled_simulado_id=${scheduled_id}`);
       if (!examsRes.ok) return;
@@ -236,12 +242,14 @@ export default function CorrigirGabaritoPage() {
         return;
       }
       const sub = data.submission ?? {};
-      setSuccessData({
+      const done: SuccessData = {
         score:        sub.score  ?? 0,
         total:        sub.total_questions ?? Object.keys(answers).length,
         studentName:  isExternal ? externalName.trim() : (selectedStudent?.full_name ?? 'Aluno'),
         submissionId: sub.id ?? '',
-      });
+      };
+      setSuccessData(done);
+      setLaunched((prev) => [done, ...prev]);
     } catch {
       toast.error('Erro de conexão ao lançar nota');
     } finally {
@@ -270,427 +278,325 @@ export default function CorrigirGabaritoPage() {
   const answeredCount = Object.values(answers).filter((v) => v !== null).length;
   const totalCount   = totalQuestions || Object.keys(answers).length;
 
-  // ── Success screen ─────────────────────────────────────────────────────────
-  if (successData) {
-    const pct = totalCount > 0 ? Math.round((successData.score / successData.total) * 100) : 0;
-    return (
-      <PartnerLayout>
-        <div className="min-h-full -mx-4 -mt-4 px-4 pt-4 pb-10 md:-mx-8 md:-mt-8 md:px-8 md:pt-8 flex items-center justify-center">
-          <motion.div
-            className="w-full max-w-md"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <div className="space-y-5 rounded-3xl border border-emerald-200 bg-white p-5 text-center shadow-xl dark:border-emerald-700/40 dark:bg-slate-900 sm:p-8">
-              <motion.div
-                initial={{ scale: 0.6, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ delay: 0.1, type: 'spring', stiffness: 260, damping: 18 }}
-                className="flex justify-center"
-              >
-                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-500/20">
-                  <PartyPopper className="h-8 w-8 text-emerald-600 dark:text-emerald-400" />
-                </div>
-              </motion.div>
+  const STEPS: { key: Step; title: string; hint: string }[] = [
+    { key: 'upload',  title: 'Foto',    hint: 'Do cartão-resposta' },
+    { key: 'review',  title: 'Revisar', hint: 'Respostas lidas' },
+    { key: 'student', title: 'Aluno',   hint: 'De quem é a prova' },
+  ];
+  const stepIndex = STEPS.findIndex((x) => x.key === step);
+  const pct = successData && successData.total > 0 ? Math.round((successData.score / successData.total) * 100) : 0;
+  const pickFile = (file: File) => { setImageFile(file); setImagePreview(URL.createObjectURL(file)); setReadError(null); };
 
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-1">
-                  Nota Lançada
-                </p>
-                <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
-                  {successData.studentName}
-                </h2>
-              </div>
+  const secondaryBtn = 'inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-slate-900 dark:text-white/80 dark:hover:bg-white/5';
 
-              <div className="flex flex-col items-center justify-center gap-4 py-2 sm:flex-row sm:gap-6">
-                <div className="text-center">
-                  <p className={`text-4xl font-black tabular-nums ${scoreColor(pct)}`}>
-                    {successData.score}<span className="text-xl text-slate-400">/{successData.total}</span>
-                  </p>
-                  <p className="text-xs font-semibold text-slate-400 mt-1">Acertos</p>
-                </div>
-                <div className="h-10 w-px bg-slate-200 dark:bg-slate-700" />
-                <div className="text-center">
-                  <p className={`text-4xl font-black tabular-nums ${scoreColor(pct)}`}>{pct}%</p>
-                  <p className="text-xs font-semibold text-slate-400 mt-1">Aproveitamento</p>
-                </div>
-              </div>
+  // Coluna da direita: foto, contagem e a ação do passo — fica fixa no desktop.
+  const sidePanel = (
+    <div className="space-y-4 lg:sticky lg:top-4">
+      {imagePreview && step !== 'upload' && !successData && (
+        <ElevatedCard className="overflow-hidden p-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={imagePreview} alt="Foto do cartão-resposta" className="max-h-64 w-full bg-slate-50 object-contain dark:bg-slate-900" />
+        </ElevatedCard>
+      )}
 
-              <div className="flex flex-col gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={handleCorrigirProximo}
-                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white transition hover:brightness-110"
-                  style={{ backgroundColor: 'var(--brand-primary)' }}
-                >
-                  <RotateCcw className="h-4 w-4" /> Corrigir próximo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => router.push(`/partners/${slug}/simulados/${scheduled_id}/resultados`)}
-                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  <ArrowRight className="h-4 w-4" /> Ver todos os resultados
-                </button>
-              </div>
+      {(step === 'review' || step === 'student') && !successData && (
+        <ElevatedCard className="p-5">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-white/50">Respostas</p>
+          <div className="mt-2 flex items-end gap-2">
+            <span className="text-[32px] font-black leading-none tabular-nums text-slate-900 dark:text-white">{answeredCount}</span>
+            <span className="pb-1 text-sm font-semibold text-slate-400">de {totalCount} marcadas</span>
+          </div>
+          {nullCount > 0 && (
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+              <AlertTriangle className="h-3 w-3" /> {nullCount} {nullCount === 1 ? 'em branco ou ilegível' : 'em branco ou ilegíveis'}
+            </p>
+          )}
+          {step === 'review' ? (
+            <div className="mt-5 flex flex-col gap-2">
+              <BrandButton hex={org.brand_primary} className="w-full justify-center" onClick={() => setStep('student')}>
+                Confirmar respostas <ChevronRight className="h-4 w-4" />
+              </BrandButton>
+              <button type="button" onClick={() => setStep('upload')} className={secondaryBtn}>
+                <RotateCcw className="h-4 w-4" /> Refazer foto
+              </button>
             </div>
-          </motion.div>
-        </div>
-      </PartnerLayout>
-    );
-  }
+          ) : (
+            <div className="mt-5 flex flex-col gap-2">
+              <p className="text-[13px] text-slate-600 dark:text-white/70">
+                {isExternal
+                  ? (externalName.trim() ? <>Nota para <b>{externalName.trim()}</b></> : 'Digite o nome do aluno externo.')
+                  : (selectedStudent ? <>Nota para <b>{selectedStudent.full_name ?? 'Aluno'}</b></> : 'Escolha o aluno na lista.')}
+              </p>
+              <BrandButton hex={org.brand_primary} className="w-full justify-center" onClick={() => void handleLancarNota()}
+                disabled={submitting || (!isExternal && !selectedStudent) || (isExternal && !externalName.trim())}>
+                {submitting ? <><Loader2 className="h-4 w-4 animate-spin" /> Lançando…</> : <><CheckCircle2 className="h-4 w-4" /> Lançar nota</>}
+              </BrandButton>
+              <button type="button" onClick={() => setStep('review')} className={secondaryBtn}>
+                <ChevronLeft className="h-4 w-4" /> Voltar à revisão
+              </button>
+            </div>
+          )}
+        </ElevatedCard>
+      )}
 
-  // ── Main wizard ────────────────────────────────────────────────────────────
+      {step === 'upload' && !successData && (
+        <ElevatedCard className="p-5">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-white/50">Para a leitura dar certo</p>
+          <ul className="mt-3 space-y-3 text-[13px] text-slate-600 dark:text-white/70">
+            <li className="flex gap-2.5"><Sun className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-primary)]" /> Luz boa, sem sombra em cima das bolinhas.</li>
+            <li className="flex gap-2.5"><ScanLine className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-primary)]" /> O cartão inteiro na foto, reto e sem cortar as bordas.</li>
+            <li className="flex gap-2.5"><Camera className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-primary)]" /> Foto nítida: sem tremer e de perto.</li>
+          </ul>
+          <BrandButton hex={org.brand_primary} className="mt-5 w-full justify-center" onClick={() => void handleReadGabarito()} disabled={!imageFile || readingLoading}>
+            {readingLoading ? <><Loader2 className="h-4 w-4 animate-spin" /> Lendo o cartão…</> : <><ClipboardList className="h-4 w-4" /> Ler gabarito</>}
+          </BrandButton>
+        </ElevatedCard>
+      )}
+
+      {launched.length > 0 && (
+        <ElevatedCard className="p-5">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-white/50">
+            Lançadas agora · {launched.length}
+          </p>
+          <ul className="mt-3 divide-y divide-slate-100 dark:divide-white/10">
+            {launched.slice(0, 8).map((l) => {
+              const lp = l.total > 0 ? Math.round((l.score / l.total) * 100) : 0;
+              return (
+                <li key={l.submissionId || l.studentName} className="flex items-center justify-between gap-3 py-2 text-[13px]">
+                  <span className="min-w-0 truncate font-semibold text-slate-800 dark:text-white/90">{l.studentName}</span>
+                  <span className={`shrink-0 font-bold tabular-nums ${scoreColor(lp)}`}>{l.score}/{l.total}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </ElevatedCard>
+      )}
+    </div>
+  );
+
   return (
     <PartnerLayout>
       <div className="min-h-full -mx-4 -mt-4 px-4 pt-4 pb-10 md:-mx-8 md:-mt-8 md:px-8 md:pt-8">
-        {/* Header */}
-        <div className="mb-6 flex items-start gap-3">
-          <button
-            type="button"
-            onClick={() => router.push(`/partners/${slug}/simulados`)}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--brand-ink)]">
-              Correção por Câmera
-            </p>
-            <h1 className="text-lg font-extrabold text-slate-900 dark:text-white sm:text-xl">
-              Lançar Nota — Gabarito Impresso
-            </h1>
-          </div>
-        </div>
-
-        {/* Step indicator */}
-        <div className="mb-6 flex w-full items-center overflow-x-auto pb-1">
-          {(['upload', 'review', 'student'] as Step[]).map((s, i) => (
-            <div key={s} className="flex shrink-0 items-center gap-2">
-              <div
-                className={`flex h-9 w-9 items-center justify-center rounded-full text-xs font-extrabold transition-colors sm:h-7 sm:w-7 ${
-                  step === s
-                    ? 'bg-[var(--brand-primary)] text-white'
-                    : s === 'upload' || (s === 'review' && step === 'student')
-                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
-                      : 'bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
-                }`}
-              >
-                {(step === 'review' && s === 'upload') || (step === 'student' && s !== 'student') ? (
-                  <CheckCircle2 className="h-4 w-4" />
-                ) : (
-                  i + 1
+        <RevealGroup className="mx-auto max-w-7xl space-y-5">
+          <RevealItem>
+            <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft">
+              <Link href={`/partners/${slug}/simulados`} className="mb-2 flex w-fit items-center gap-1 text-xs font-semibold text-white/60 hover:text-white">
+                <ChevronLeft size={14} /> Simulados
+              </Link>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/55">
+                    <Camera className="mr-1.5 inline h-3.5 w-3.5" style={{ color: HERO_ACCENT_COLOR }} />
+                    Correção do cartão-resposta
+                  </p>
+                  <h1 className="font-display mt-1 text-[28px] font-black leading-tight text-white lg:text-[34px]">Lançar nota</h1>
+                  <p className="mt-0.5 max-w-2xl truncate text-[13px] text-white/60">
+                    {simTitle ? simTitle : 'Fotografe o cartão do aluno, confira as respostas e lance a nota.'}
+                  </p>
+                </div>
+                {launched.length > 0 && (
+                  <div className="shrink-0 rounded-2xl bg-white/[0.07] px-4 py-2 text-center ring-1 ring-white/10">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-white/50">Lançadas agora</p>
+                    <p className="text-[20px] font-black tabular-nums text-white">{launched.length}</p>
+                  </div>
                 )}
               </div>
-              <span className={`hidden text-xs font-semibold sm:block ${step === s ? 'text-slate-900 dark:text-white' : 'text-slate-400 dark:text-slate-500'}`}>
-                {s === 'upload' ? 'Foto' : s === 'review' ? 'Revisar' : 'Aluno'}
-              </span>
-              {i < 2 && <div className="h-px w-6 bg-slate-200 dark:bg-slate-700" />}
-            </div>
-          ))}
-        </div>
+            </BrandHero>
+          </RevealItem>
 
-        <div className="max-w-2xl">
-          <AnimatePresence mode="wait">
+          {/* Passos */}
+          {!successData && (
+            <RevealItem>
+              <ol className="grid grid-cols-3 gap-2" aria-label="Passos">
+                {STEPS.map((st, i) => {
+                  const active = i === stepIndex;
+                  const done = i < stepIndex;
+                  return (
+                    <li key={st.key}>
+                      <div aria-current={active ? 'step' : undefined}
+                        className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 ${active
+                          ? 'border-[var(--brand-primary)] bg-white shadow-sm dark:bg-slate-900'
+                          : 'border-slate-200 bg-white/60 dark:border-white/10 dark:bg-white/[0.03]'}`}>
+                        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[13px] font-black ${active || done ? 'bg-[var(--brand-primary)] text-white' : 'bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-white/60'}`}>
+                          {done ? <Check className="h-4 w-4" /> : i + 1}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-[13.5px] font-bold text-slate-900 dark:text-white">{st.title}</span>
+                          <span className="hidden truncate text-[11.5px] text-slate-500 dark:text-white/50 sm:block">{st.hint}</span>
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </RevealItem>
+          )}
 
-            {/* ── STEP 1: UPLOAD ──────────────────────────────────────────── */}
-            {step === 'upload' && (
-              <motion.div key="upload" {...SLIDE} className="space-y-4">
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900 sm:p-5">
-                  <p className="mb-1 text-sm font-bold text-slate-800 dark:text-slate-100">
-                    Fotografe o gabarito preenchido pelo aluno
-                  </p>
-                  <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
-                    Certifique-se de que as bolhas estão nítidas e bem iluminadas.
-                  </p>
-
-                  {imagePreview ? (
-                    <div className="relative overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={imagePreview} alt="Gabarito" className="w-full object-contain max-h-72" />
-                      <button
-                        type="button"
-                        onClick={() => { setImageFile(null); setImagePreview(null); setReadError(null); }}
-                      className="absolute right-2 top-2 flex min-h-11 items-center gap-1.5 rounded-lg bg-white/90 px-3 py-2 text-xs font-semibold text-slate-600 shadow transition-colors hover:bg-white dark:bg-slate-800/90 dark:text-slate-300 dark:hover:bg-slate-800"
-                      >
-                        <RotateCcw className="h-3 w-3" /> Trocar foto
-                      </button>
+          <RevealItem className="grid gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:items-start">
+            <AnimatePresence mode="wait">
+              {/* ── Nota lançada ── */}
+              {successData ? (
+                <motion.div key="success" {...SLIDE}>
+                  <ElevatedCard className="p-6 sm:p-8">
+                    <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+                      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 dark:bg-emerald-500/20">
+                        <PartyPopper className="h-8 w-8 text-emerald-600 dark:text-emerald-400" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">Nota lançada</p>
+                        <h2 className="truncate text-2xl font-extrabold text-slate-900 dark:text-white">{successData.studentName}</h2>
+                        <p className="mt-0.5 text-sm text-slate-500 dark:text-white/50">O aluno já vê o resultado no app.</p>
+                      </div>
                     </div>
-                  ) : (
-                    <div
-                      className="flex min-h-[180px] cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-5 transition hover:border-[var(--brand-primary)] dark:border-slate-600 dark:bg-slate-800/40 sm:min-h-[220px] sm:p-8"
-                      onClick={() => fileInputRef.current?.click()}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        const file = e.dataTransfer.files?.[0];
-                        if (file) { setImageFile(file); setImagePreview(URL.createObjectURL(file)); setReadError(null); }
-                      }}
-                    >
-                      <Upload className="h-8 w-8 text-slate-300 dark:text-slate-500" />
-                      <p className="text-sm text-slate-500 dark:text-slate-400 text-center">
-                        Arraste a foto aqui ou clique para selecionar
-                      </p>
+                    <div className="mt-6 grid grid-cols-2 gap-3">
+                      <div className="rounded-2xl bg-slate-50 p-4 dark:bg-white/5">
+                        <p className={`text-4xl font-black tabular-nums ${scoreColor(pct)}`}>
+                          {successData.score}<span className="text-xl text-slate-400">/{successData.total}</span>
+                        </p>
+                        <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-white/50">Acertos</p>
+                      </div>
+                      <div className="rounded-2xl bg-slate-50 p-4 dark:bg-white/5">
+                        <p className={`text-4xl font-black tabular-nums ${scoreColor(pct)}`}>{pct}%</p>
+                        <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-white/50">Aproveitamento</p>
+                      </div>
                     </div>
-                  )}
-
-                  {/* Botão de seleção */}
-                  <div className="mt-4">
-                    <input ref={fileInputRef}   type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                    >
-                      <Upload className="h-4 w-4" /> Selecionar arquivo
-                    </button>
-                  </div>
-
-                  {readError && (
-                    <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 p-3">
-                      <AlertCircle className="h-4 w-4 shrink-0 text-red-500 mt-0.5" />
-                      <p className="text-sm text-red-700 dark:text-red-300">{readError}</p>
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleReadGabarito}
-                  disabled={!imageFile || readingLoading}
-                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white transition hover:brightness-110 disabled:opacity-50"
-                  style={{ backgroundColor: 'var(--brand-primary)' }}
-                >
-                  {readingLoading ? (
-                    <><Loader2 className="h-4 w-4 animate-spin" /> Lendo gabarito automaticamente...</>
-                  ) : (
-                    <><ClipboardList className="h-4 w-4" /> Ler Gabarito</>
-                  )}
-                </button>
-              </motion.div>
-            )}
-
-            {/* ── STEP 2: REVIEW ──────────────────────────────────────────── */}
-            {step === 'review' && (
-              <motion.div key="review" {...SLIDE} className="space-y-0">
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900 sm:p-5">
-                  <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-900 dark:text-white">Revise as respostas lidas</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Corrija manualmente qualquer leitura incorreta antes de continuar.
-                      </p>
-                    </div>
-                    {nullCount > 0 && (
-                      <span className="flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
-                        <AlertTriangle className="h-3 w-3" />
-                        {nullCount} ilegível{nullCount > 1 ? 'is' : ''}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                    {Array.from({ length: totalQuestions || Object.keys(answers).length }, (_, i) => {
-                      const key = String(i + 1);
-                      const val = answers[key] ?? null;
-                      const isNull = val === null;
-                      return (
-                        <div
-                          key={key}
-                          className={`rounded-xl border p-2 ${isNull ? 'border-amber-300 bg-amber-50/50 dark:border-amber-500/50 dark:bg-amber-500/10' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'}`}
-                        >
-                          <div className="flex items-center justify-between mb-1.5">
-                            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                              Q{key}
-                            </p>
-                            {isNull && <AlertTriangle className="h-3 w-3 text-amber-500" />}
-                          </div>
-                          <div className="grid grid-cols-5 gap-1">
-                            {LETTERS.map((l) => (
-                              <button
-                                key={l}
-                                type="button"
-                                onClick={() => setAnswers((prev) => ({ ...prev, [key]: l }))}
-                                className={`flex h-11 min-w-0 items-center justify-center rounded-md text-xs font-extrabold transition-colors sm:h-8 ${
-                                  val === l
-                                    ? 'text-white'
-                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
-                                }`}
-                                style={val === l ? { backgroundColor: 'var(--brand-primary)' } : {}}
-                              >
-                                {l}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Sticky footer on mobile */}
-                <div className="sticky bottom-0 -mx-4 border-t border-slate-100 bg-white/95 px-4 pb-2 pt-3 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-950/95 sm:static sm:mx-0 sm:mt-4 sm:border-0 sm:bg-transparent sm:px-0 sm:pb-0 sm:backdrop-blur-none dark:sm:bg-transparent">
-                  <div className="flex flex-col gap-3 sm:flex-row">
-                    <button
-                      type="button"
-                      onClick={() => setStep('upload')}
-                      className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                    >
-                      <ChevronLeft className="h-4 w-4" /> Refazer foto
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setStep('student')}
-                      className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white transition hover:brightness-110"
-                      style={{ backgroundColor: 'var(--brand-primary)' }}
-                    >
-                      Confirmar Respostas <ChevronLeft className="h-4 w-4 rotate-180" />
-                    </button>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-
-            {/* ── STEP 3: STUDENT ─────────────────────────────────────────── */}
-            {step === 'student' && (
-              <motion.div key="student" {...SLIDE} className="space-y-4">
-                <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900 sm:p-5">
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">Selecione o aluno</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      Associe este resultado a um aluno cadastrado ou informe um nome externo.
-                    </p>
-                  </div>
-
-                  {/* Toggle externo — pill style */}
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={!isExternal}
-                      onClick={() => { setIsExternal(false); setExternalName(''); }}
-                      className={`flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold transition-colors ${!isExternal ? 'text-white shadow' : 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700'}`}
-                      style={!isExternal ? { backgroundColor: 'var(--brand-primary)' } : {}}
-                    >
-                      <UserCheck className="h-3.5 w-3.5" /> Aluno cadastrado
-                    </button>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={isExternal}
-                      onClick={() => { setIsExternal(true); setSelectedStudent(null); }}
-                      className={`flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold transition-colors ${isExternal ? 'text-white shadow' : 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700'}`}
-                      style={isExternal ? { backgroundColor: 'var(--brand-primary)' } : {}}
-                    >
-                      <User className="h-3.5 w-3.5" /> Aluno externo
-                    </button>
-                  </div>
-
-                  <AnimatePresence mode="wait">
-                    {isExternal ? (
-                      <motion.div key="external" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
-                        <input
-                          value={externalName}
-                          onChange={(e) => setExternalName(e.target.value)}
-                          placeholder="Nome completo do aluno externo"
-                          className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[var(--brand-primary)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                        />
-                      </motion.div>
+                    <BrandButton hex={org.brand_primary} className="mt-6 w-full justify-center sm:w-auto" onClick={handleCorrigirProximo}>
+                      <Camera className="h-4 w-4" /> Corrigir o próximo
+                    </BrandButton>
+                  </ElevatedCard>
+                </motion.div>
+              ) : step === 'upload' ? (
+                /* ── Passo 1: foto ── */
+                <motion.div key="upload" {...SLIDE}>
+                  <ElevatedCard className="p-4 sm:p-5">
+                    <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
+                    {imagePreview ? (
+                      <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-slate-900">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={imagePreview} alt="Foto do cartão-resposta" className="mx-auto max-h-[520px] w-full object-contain" />
+                        <button type="button" onClick={() => fileInputRef.current?.click()}
+                          className="absolute right-3 top-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-white/95 px-3.5 text-xs font-semibold text-slate-700 shadow hover:bg-white dark:bg-slate-800/95 dark:text-white/80">
+                          <RotateCcw className="h-3.5 w-3.5" /> Trocar foto
+                        </button>
+                      </div>
                     ) : (
-                      <motion.div key="internal" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="space-y-2">
-                        <input
-                          value={studentSearch}
-                          onChange={(e) => setStudentSearch(e.target.value)}
-                          placeholder="Buscar aluno pelo nome..."
-                          className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[var(--brand-primary)] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                        />
-                        {studentsLoading ? (
-                          <div className="flex items-center gap-2 py-3 text-xs text-slate-400">
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Carregando alunos...
+                      <button type="button"
+                        className="flex min-h-[320px] w-full flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-8 text-center transition hover:border-[var(--brand-primary)] hover:bg-white dark:border-white/15 dark:bg-white/[0.03] dark:hover:bg-white/5 lg:min-h-[440px]"
+                        onClick={() => fileInputRef.current?.click()}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) pickFile(f); }}
+                      >
+                        <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--brand-primary)_12%,white)] dark:bg-white/10">
+                          <Upload className="h-7 w-7 text-[var(--brand-primary)]" />
+                        </span>
+                        <span>
+                          <span className="block text-base font-bold text-slate-800 dark:text-white">Envie a foto do cartão-resposta</span>
+                          <span className="mt-1 block text-sm text-slate-500 dark:text-white/50">Arraste aqui ou clique para escolher. No celular, abre a câmera.</span>
+                        </span>
+                      </button>
+                    )}
+                    {readError && (
+                      <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-500/30 dark:bg-red-500/10">
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+                        <p className="text-sm text-red-700 dark:text-red-300">{readError}</p>
+                      </div>
+                    )}
+                  </ElevatedCard>
+                </motion.div>
+              ) : step === 'review' ? (
+                /* ── Passo 2: revisar ── */
+                <motion.div key="review" {...SLIDE}>
+                  <ElevatedCard className="p-4 sm:p-5">
+                    <div className="mb-4">
+                      <p className="text-[15px] font-bold text-slate-900 dark:text-white">Confira as respostas lidas</p>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Toque na letra certa para corrigir. As amarelas ficaram em branco ou não deu para ler.</p>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                      {Array.from({ length: totalCount }, (_, i) => {
+                        const key = String(i + 1);
+                        const val = answers[key] ?? null;
+                        const isNull = val === null;
+                        return (
+                          <div key={key} className={`flex items-center gap-2 rounded-xl border p-2 ${isNull ? 'border-amber-300 bg-amber-50/60 dark:border-amber-500/50 dark:bg-amber-500/10' : 'border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900'}`}>
+                            <span className="w-8 shrink-0 text-center text-[12px] font-black tabular-nums text-slate-400 dark:text-white/40">{key}</span>
+                            <div className="grid flex-1 grid-cols-5 gap-1">
+                              {LETTERS.map((l) => (
+                                <button key={l} type="button" aria-label={`Questão ${key}: ${l}`} aria-pressed={val === l}
+                                  onClick={() => setAnswers((prev) => ({ ...prev, [key]: l }))}
+                                  className={`flex h-9 items-center justify-center rounded-lg text-xs font-extrabold transition-colors ${val === l ? 'text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-white/5 dark:text-white/50 dark:hover:bg-white/10'}`}
+                                  style={val === l ? { backgroundColor: 'var(--brand-primary)' } : {}}>
+                                  {l}
+                                </button>
+                              ))}
+                            </div>
                           </div>
+                        );
+                      })}
+                    </div>
+                  </ElevatedCard>
+                </motion.div>
+              ) : (
+                /* ── Passo 3: aluno ── */
+                <motion.div key="student" {...SLIDE}>
+                  <ElevatedCard className="p-4 sm:p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-[15px] font-bold text-slate-900 dark:text-white">De quem é esta prova?</p>
+                        <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Escolha um aluno da escola ou digite o nome de quem é de fora.</p>
+                      </div>
+                      <div className="inline-flex rounded-full bg-slate-100 p-1 dark:bg-white/5" role="tablist">
+                        {([[false, 'Aluno da escola', UserCheck], [true, 'Aluno externo', User]] as const).map(([ext, label, Icon]) => (
+                          <button key={label} type="button" role="tab" aria-selected={isExternal === ext}
+                            onClick={() => { setIsExternal(ext); if (ext) setSelectedStudent(null); else setExternalName(''); }}
+                            className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-bold transition-colors ${isExternal === ext ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white' : 'text-slate-500 hover:text-slate-800 dark:text-white/50'}`}>
+                            <Icon className="h-3.5 w-3.5" /> {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {isExternal ? (
+                      <input value={externalName} onChange={(e) => setExternalName(e.target.value)} autoFocus
+                        placeholder="Nome completo do aluno"
+                        className="mt-4 h-11 w-full rounded-full border border-slate-200 bg-slate-50/80 px-4 text-sm text-slate-900 outline-none focus:border-[var(--brand-primary)] focus:bg-white dark:border-white/10 dark:bg-white/5 dark:text-white" />
+                    ) : (
+                      <div className="mt-4 space-y-3">
+                        <div className="relative">
+                          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <input value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} autoFocus
+                            placeholder="Buscar aluno pelo nome"
+                            className="h-11 w-full rounded-full border border-slate-200 bg-slate-50/80 pl-10 pr-4 text-sm text-slate-900 outline-none focus:border-[var(--brand-primary)] focus:bg-white dark:border-white/10 dark:bg-white/5 dark:text-white" />
+                        </div>
+                        {studentsLoading ? (
+                          <div className="flex items-center gap-2 py-6 text-sm text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Carregando alunos…</div>
+                        ) : filteredStudents.length === 0 ? (
+                          <p className="py-6 text-center text-sm text-slate-400">Nenhum aluno encontrado.</p>
                         ) : (
-                          <div className="max-h-52 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-800">
-                            {filteredStudents.length === 0 ? (
-                              <p className="px-3 py-3 text-xs text-slate-400">Nenhum aluno encontrado.</p>
-                            ) : filteredStudents.map((s) => (
-                              <button
-                                key={s.id}
-                                type="button"
-                                onClick={() => setSelectedStudent(s)}
-                                className={`flex min-h-11 w-full items-center gap-2 px-3 py-2.5 text-left text-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-800 ${selectedStudent?.id === s.id ? 'bg-slate-50 dark:bg-slate-800/80' : ''}`}
-                              >
-                                <div
-                                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${selectedStudent?.id === s.id ? 'text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}
-                                  style={selectedStudent?.id === s.id ? { backgroundColor: 'var(--brand-primary)' } : {}}
-                                >
-                                  {selectedStudent?.id === s.id ? <UserCheck className="h-3.5 w-3.5" /> : (s.full_name ?? 'A').charAt(0).toUpperCase()}
-                                </div>
-                                <span className="truncate font-medium text-slate-900 dark:text-slate-100">
-                                  {s.full_name ?? 'Aluno sem nome'}
-                                </span>
-                              </button>
-                            ))}
+                          <div className="grid max-h-[440px] gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                            {filteredStudents.map((st) => {
+                              const on = selectedStudent?.id === st.id;
+                              return (
+                                <button key={st.id} type="button" onClick={() => setSelectedStudent(st)} aria-pressed={on}
+                                  className={`flex min-h-11 items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-sm transition-colors ${on ? 'border-[var(--brand-primary)] bg-[color-mix(in_srgb,var(--brand-primary)_8%,white)] dark:bg-white/10' : 'border-slate-200 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5'}`}>
+                                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${on ? 'text-white' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-white/70'}`}
+                                    style={on ? { backgroundColor: 'var(--brand-primary)' } : {}}>
+                                    {on ? <Check className="h-4 w-4" /> : (st.full_name ?? 'A').charAt(0).toUpperCase()}
+                                  </span>
+                                  <span className="truncate font-medium text-slate-900 dark:text-white">{st.full_name ?? 'Aluno sem nome'}</span>
+                                </button>
+                              );
+                            })}
                           </div>
                         )}
-                      </motion.div>
+                      </div>
                     )}
-                  </AnimatePresence>
-                </div>
-
-                {/* Resumo das respostas */}
-                <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800/50 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    Respostas confirmadas
-                  </p>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="text-sm font-extrabold tabular-nums text-slate-900 dark:text-white">
-                      {answeredCount}/{totalCount}
-                    </span>
-                    {nullCount > 0 && (
-                      <span className="flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
-                        <AlertTriangle className="h-2.5 w-2.5" /> {nullCount} em branco
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <button
-                    type="button"
-                    onClick={() => setStep('review')}
-                    className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                  >
-                    <ChevronLeft className="h-4 w-4" /> Voltar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleLancarNota}
-                    disabled={submitting || (!isExternal && !selectedStudent) || (isExternal && !externalName.trim())}
-                    className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white transition hover:brightness-110 disabled:opacity-50"
-                    style={{ backgroundColor: 'var(--brand-primary)' }}
-                  >
-                    {submitting ? (
-                      <><Loader2 className="h-4 w-4 animate-spin" /> Lançando...</>
-                    ) : (
-                      <><CheckCircle2 className="h-4 w-4" /> Lançar Nota</>
-                    )}
-                  </button>
-                </div>
-
-                <div className="text-center">
-                  <button
-                    type="button"
-                    onClick={() => router.push(`/partners/${slug}/simulados`)}
-                    className="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-xs font-semibold text-slate-400 transition-colors hover:text-slate-600 dark:hover:text-slate-300"
-                  >
-                    Ver todos os resultados
-                  </button>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+                  </ElevatedCard>
+                </motion.div>
+              )}
+            </AnimatePresence>
+            {sidePanel}
+          </RevealItem>
+        </RevealGroup>
       </div>
     </PartnerLayout>
   );

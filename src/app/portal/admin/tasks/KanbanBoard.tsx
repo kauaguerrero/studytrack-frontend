@@ -126,7 +126,7 @@ export default function KanbanBoard({ tasks, onTaskClick, statusFilter }: Props)
 
   return (
     <>
-      <div className="flex gap-4 items-start pb-3">
+      <div className="flex h-full snap-x snap-mandatory gap-3 pb-2 md:snap-none lg:gap-4">
         {visibleColumns.map(status => (
           <KanbanColumn
             key={status}

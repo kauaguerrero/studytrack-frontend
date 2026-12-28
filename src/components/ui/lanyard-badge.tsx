@@ -283,6 +283,8 @@ export default function LanyardBadge({
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null)
   const cardRef = React.useRef<HTMLDivElement | null>(null)
   const innerRef = React.useRef<HTMLDivElement | null>(null)
+  const frontFaceRef = React.useRef<HTMLDivElement | null>(null)
+  const backFaceRef = React.useRef<HTMLDivElement | null>(null)
   const reduced = usePrefersReducedMotion()
   const flipRef = React.useRef<() => void>(() => {})
   // which face is turned toward the viewer; the effect owns the physics, this
@@ -310,8 +312,10 @@ export default function LanyardBadge({
     const canvas = canvasRef.current
     const card = cardRef.current
     const inner = innerRef.current
+    const frontFace = frontFaceRef.current
+    const backFace = backFaceRef.current
     const ctx = canvas?.getContext("2d")
-    if (!root || !canvas || !card || !inner || !ctx) return
+    if (!root || !canvas || !card || !inner || !frontFace || !backFace || !ctx) return
 
     const sw = Math.max(14, Math.round(cw * 0.1)) // strap width
     const lowLen = sw * 2.2 // buckle to ring
@@ -495,6 +499,12 @@ export default function LanyardBadge({
       card.style.transform =
         "translate3d(" + (T.x - cw / 2).toFixed(2) + "px," + (T.y + ringR).toFixed(2) + "px,0) rotate(" + (-swing).toFixed(4) + "rad)"
       inner.style.transform = "perspective(1100px) rotateY(" + spin.a.toFixed(4) + "rad)"
+      // backface-visibility sozinho não basta: no Chrome, um <img> dentro da
+      // face vira camada própria e escapa do "hidden" (e do overflow/radius),
+      // aparecendo solto ao lado do cartão. Esconder a face de costas à mão.
+      const facingFront = Math.cos(spin.a) >= 0
+      frontFace.style.visibility = facingFront ? "visible" : "hidden"
+      backFace.style.visibility = facingFront ? "hidden" : "visible"
       const edge = 1 - Math.abs(Math.cos(spin.a))
       inner.style.setProperty("--lyd-dim", (edge * 0.5).toFixed(3))
       inner.style.setProperty("--lyd-shine", (50 + Math.sin(spin.a) * 70 + swing * 90).toFixed(1) + "%")
@@ -512,6 +522,17 @@ export default function LanyardBadge({
       setShowBack(spinTarget !== 0)
     }
     flipRef.current = flip
+    // fim do arrasto sem virar o cartão: captura perdida, janela sem foco etc.
+    // Sem isso o anel ficava preso (w=0) seguindo o mouse e o cartão "grudava"
+    // longe da faixa, esticando a corda pelo meio da página.
+    const endDrag = () => {
+      if (!drag) return
+      drag = null
+      pts[iT].w = 0.8
+      card.style.cursor = "grab"
+    }
+    // quanto o anel pode se afastar da raiz da faixa (comprimento total da corda)
+    const maxReach = () => strandRest * N + lowLen + 8
     const onDown = (e: PointerEvent) => {
       if (e.button > 0) return
       const [x, y] = local(e)
@@ -524,21 +545,37 @@ export default function LanyardBadge({
     const onMove = (e: PointerEvent) => {
       if (!drag || e.pointerId !== drag.id) return
       const [x, y] = local(e)
-      drag.tx = x + drag.ox
-      drag.ty = y + drag.oy
+      let tx = x + drag.ox
+      let ty = y + drag.oy
+      // não deixa puxar o anel além do que a corda alcança
+      const dx = tx - W / 2
+      const dy = ty
+      const d = Math.hypot(dx, dy)
+      const reach = maxReach()
+      if (d > reach) {
+        tx = W / 2 + (dx * reach) / d
+        ty = (dy * reach) / d
+      }
+      drag.tx = tx
+      drag.ty = ty
       if (Math.hypot(x - drag.sx, y - drag.sy) > 5) drag.moved = true
     }
     const onUp = (e: PointerEvent) => {
       if (!drag || e.pointerId !== drag.id) return
-      if (!drag.moved) flip()
-      drag = null
-      pts[iT].w = 0.8
-      card.style.cursor = "grab"
+      const moved = drag.moved
+      endDrag()
+      if (!moved && e.type === "pointerup") flip()
+    }
+    const onLost = (e: PointerEvent) => {
+      if (drag && e.pointerId === drag.id) endDrag()
     }
     card.addEventListener("pointerdown", onDown)
     card.addEventListener("pointermove", onMove)
     card.addEventListener("pointerup", onUp)
     card.addEventListener("pointercancel", onUp)
+    card.addEventListener("lostpointercapture", onLost)
+    window.addEventListener("pointerup", onUp)
+    window.addEventListener("blur", endDrag)
 
     // turns on its own every autoFlipMs, skipping a beat while the viewer
     // has the card mid-drag so a manual grab is never fought
@@ -580,6 +617,13 @@ export default function LanyardBadge({
         }
         integrate(pts, STEP, GRAVITY, 0.992)
         solve(pts, links, ITER)
+        // rede de segurança: se a simulação degenerar (NaN, anel longe demais
+        // da raiz), remonta a corda em vez de deixar o cartão perdido na tela
+        const Tn = pts[iT]
+        if (!drag && (!Number.isFinite(Tn.x) || !Number.isFinite(Tn.y) || Math.hypot(Tn.x - W / 2, Tn.y) > maxReach() * 1.5)) {
+          build()
+          break
+        }
         const vx = (C.x - C.px) / STEP
         const drive = vx * 0.03 + (reduced ? 0 : 0.6 * Math.sin(t * 0.5) + (hover ? 0.9 * Math.sin(t * 2.1) : 0))
         spinStep(spin, spinTarget, STEP, drive)
@@ -609,6 +653,9 @@ export default function LanyardBadge({
       card.removeEventListener("pointermove", onMove)
       card.removeEventListener("pointerup", onUp)
       card.removeEventListener("pointercancel", onUp)
+      card.removeEventListener("lostpointercapture", onLost)
+      window.removeEventListener("pointerup", onUp)
+      window.removeEventListener("blur", endDrag)
     }
   }, [reduced, cw, ch, ringR, clipH, lookKey, autoFlipMs])
 
@@ -756,12 +803,12 @@ export default function LanyardBadge({
           ref={innerRef}
           style={{ position: "absolute", left: 0, right: 0, top: ringR + clipH * 0.6, height: ch, transformStyle: "preserve-3d" }}
         >
-          <div style={face}>
+          <div ref={frontFaceRef} style={face}>
             {front ?? defaultFront}
             {slot}
             {shade}
           </div>
-          <div style={{ ...face, transform: "rotateY(180deg)" }}>
+          <div ref={backFaceRef} style={{ ...face, transform: "rotateY(180deg)" }}>
             {back ?? defaultBack}
             {slot}
             {shade}

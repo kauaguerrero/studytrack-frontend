@@ -124,12 +124,21 @@ export async function GET(
   // Além dos associates, os founders da org também entram no painel — mas só
   // como corretores: contribuem para KPIs/gráficos e ganham página de análise,
   // sem serem "membros de gestão" (nada de permissões, desativar ou remover).
-  const { data, error } = await profilesTable
-    .select('id, full_name, email, avatar_url, organization_id, role, associate_permissions')
-    .eq('organization_id', auth.orgId)
-    .in('role', [ASSOCIATE_DB_ROLE, 'founder'])
-    .order('role', { ascending: true })
-    .order('full_name', { ascending: true });
+  // As duas consultas saem juntas (antes: a de correções esperava a lista
+  // terminar, uma ida a mais ao banco). Founder com correção = corretor da org
+  // com role founder, resolvido pelo join com profiles.
+  const [{ data, error }, { data: fcorr }] = await Promise.all([
+    profilesTable
+      .select('id, full_name, email, avatar_url, organization_id, role, associate_permissions')
+      .eq('organization_id', auth.orgId)
+      .in('role', [ASSOCIATE_DB_ROLE, 'founder'])
+      .order('role', { ascending: true })
+      .order('full_name', { ascending: true }),
+    (auth.adminClient.from('essay_corrections') as any)
+      .select('corrector_id, corrector:profiles!inner(organization_id, role)')
+      .eq('corrector.organization_id', auth.orgId)
+      .eq('corrector.role', 'founder'),
+  ]);
 
   if (error) {
     return NextResponse.json({ error: 'Não foi possível listar associados.' }, { status: 500 });
@@ -139,16 +148,9 @@ export async function GET(
 
   // Founder só aparece na lista quando já tem ao menos uma correção registrada —
   // caso contrário poluiria o painel com nomes sem nenhuma atividade de correção.
-  const founderIds = rows.filter(r => r.role === 'founder').map(r => r.id);
-  let foundersWithCorrections = new Set<string>();
-  if (founderIds.length > 0) {
-    const { data: fcorr } = await (auth.adminClient.from('essay_corrections') as any)
-      .select('corrector_id')
-      .in('corrector_id', founderIds);
-    foundersWithCorrections = new Set(
-      ((fcorr || []) as { corrector_id: string }[]).map(c => c.corrector_id),
-    );
-  }
+  const foundersWithCorrections = new Set(
+    ((fcorr || []) as { corrector_id: string }[]).map(c => c.corrector_id),
+  );
 
   const associates = rows
     .filter(item => item.role !== 'founder' || foundersWithCorrections.has(item.id))

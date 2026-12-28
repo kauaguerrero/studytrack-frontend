@@ -1003,7 +1003,7 @@ export function DashboardClient({
                     <img
                       src={orgLogoUrl}
                       alt={orgName}
-                      className="hidden h-7 w-7 object-contain lg:block"
+                      className="h-6 w-6 shrink-0 object-contain lg:h-7 lg:w-7"
                       // Sem caixa atrás: logo transparente fica integrada ao hero; o contorno
                       // suave mantém visível uma logo escura sobre o fundo da marca.
                       style={{ filter: 'drop-shadow(0 0 1px rgba(255,255,255,0.45))' }}

@@ -1,15 +1,16 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import * as PopoverPrimitive from '@radix-ui/react-popover';
 import {
   addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format,
   isBefore, isSameDay, isSameMonth, parse, startOfMonth, startOfWeek, subMonths,
 } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-// Calendário + horários em chips, no lugar do <input type="datetime-local">
+// Calendário + campo de horário (lista suspensa), no lugar do <input type="datetime-local">
 // nativo (feio e inconsistente entre navegadores/SOs). Usa só `date-fns`
 // (já é dependência do projeto) — sem puxar lib de date-picker nova.
 
@@ -52,6 +53,8 @@ export function LiveClassDateTimePicker({ value, onChange, minDateTime, brandHex
   const selected = parseLocal(value);
   const minimum = parseLocal(minDateTime) ?? new Date();
   const [viewMonth, setViewMonth] = useState(() => selected ?? minimum);
+  const [timeOpen, setTimeOpen] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const days = useMemo(() => {
     const start = startOfWeek(startOfMonth(viewMonth), { locale: ptBR });
@@ -76,6 +79,7 @@ export function LiveClassDateTimePicker({ value, onChange, minDateTime, brandHex
   const accent = brandHex || 'var(--brand-primary)';
 
   return (
+    <div className="space-y-3">
     <div className="overflow-hidden rounded-xl ring-1 ring-slate-200 dark:ring-white/10">
       {/* ── Calendário ──────────────────────────────────────────────────── */}
       <div className="bg-white p-3 dark:bg-slate-900">
@@ -88,8 +92,9 @@ export function LiveClassDateTimePicker({ value, onChange, minDateTime, brandHex
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <p className="text-[12.5px] font-bold capitalize text-slate-700 dark:text-white/80">
-            {format(viewMonth, 'MMMM yyyy', { locale: ptBR })}
+          {/* Só a primeira letra maiúscula (CSS capitalize deixaria "De" maiúsculo em "dezembro de 2026"). */}
+          <p className="text-[12.5px] font-bold text-slate-700 dark:text-white/80">
+            {(() => { const m = format(viewMonth, "MMMM 'de' yyyy", { locale: ptBR }); return m.charAt(0).toUpperCase() + m.slice(1); })()}
           </p>
           <button
             type="button"
@@ -131,33 +136,58 @@ export function LiveClassDateTimePicker({ value, onChange, minDateTime, brandHex
         </div>
       </div>
 
-      {/* ── Horário ─────────────────────────────────────────────────────── */}
-      <div className="border-t border-slate-100 bg-slate-50/60 p-2.5 dark:border-white/10 dark:bg-white/[0.03]">
-        <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
-          {TIME_SLOTS.map(({ hours, minutes, label }) => {
-            const candidateDay = selected ?? minimum;
-            const candidate = new Date(candidateDay);
-            candidate.setHours(hours, minutes, 0, 0);
-            const disabled = isBefore(candidate, minimum);
-            const isSelected = selected && selected.getHours() === hours && selected.getMinutes() === minutes;
-            return (
-              <button
-                key={label}
-                type="button"
-                disabled={disabled}
-                onClick={() => pickTime(hours, minutes)}
-                className={cn(
-                  'rounded-full px-2.5 py-1 text-[11.5px] font-bold transition',
-                  disabled && 'cursor-not-allowed text-slate-300 dark:text-white/15',
-                  !disabled && !isSelected && 'bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-slate-300 dark:bg-white/5 dark:text-white/70 dark:ring-white/10',
-                )}
-                style={isSelected ? { background: accent, color: '#fff' } : undefined}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+    </div>
+
+      {/* ── Horário: campo que abre a lista de horários empilhados ─────────── */}
+      <div>
+        <p className="mb-1 block text-xs font-bold text-slate-500 dark:text-white/50">Horário *</p>
+        <PopoverPrimitive.Root open={timeOpen} onOpenChange={setTimeOpen}>
+          <PopoverPrimitive.Trigger asChild>
+            <button type="button" aria-label="Horário"
+              className="flex h-10 w-full items-center justify-between gap-2 rounded-lg bg-white px-3 text-left text-sm outline-none ring-1 ring-slate-200 transition hover:ring-slate-300 data-[state=open]:ring-2 data-[state=open]:ring-[color:var(--brand-primary)] dark:bg-slate-900 dark:ring-white/10">
+              <span className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-slate-400" />
+                <span className={selected ? 'font-semibold text-slate-800 dark:text-white' : 'text-slate-400'}>
+                  {selected ? format(selected, 'HH:mm') : 'Escolha o horário'}
+                </span>
+              </span>
+              <ChevronDown className="h-4 w-4 text-slate-400" />
+            </button>
+          </PopoverPrimitive.Trigger>
+          {/* Sem Portal de propósito: dentro do Dialog a lista precisa estar na árvore dele para a rolagem funcionar. */}
+          <PopoverPrimitive.Content align="start" sideOffset={6} collisionPadding={12}
+            onOpenAutoFocus={(e) => {
+              e.preventDefault();
+              const el = listRef.current?.querySelector<HTMLElement>('[data-selected="true"]')
+                ?? listRef.current?.querySelector<HTMLElement>('button:not([disabled])');
+              el?.scrollIntoView({ block: 'center' });
+              el?.focus();
+            }}
+            className="z-50 w-[var(--radix-popover-trigger-width)] rounded-xl border border-slate-200 bg-white p-1 shadow-xl outline-none dark:border-white/10 dark:bg-slate-900">
+            <div ref={listRef} role="listbox" aria-label="Horários" className="max-h-60 overflow-y-auto overscroll-contain">
+              {TIME_SLOTS.map(({ hours, minutes, label }) => {
+                const candidate = new Date(selected ?? minimum);
+                candidate.setHours(hours, minutes, 0, 0);
+                const disabled = isBefore(candidate, minimum);
+                const isSelected = !!selected && selected.getHours() === hours && selected.getMinutes() === minutes;
+                return (
+                  <button key={label} type="button" role="option" aria-selected={isSelected} data-selected={isSelected}
+                    disabled={disabled}
+                    onClick={() => { pickTime(hours, minutes); setTimeOpen(false); }}
+                    className={cn(
+                      'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13px] font-semibold tabular-nums transition',
+                      disabled && 'cursor-not-allowed text-slate-300 dark:text-white/15',
+                      !disabled && !isSelected && 'text-slate-700 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none dark:text-white/80 dark:hover:bg-white/5 dark:focus:bg-white/5',
+                    )}
+                    style={isSelected ? { background: accent, color: '#fff' } : undefined}>
+                    {label}
+                    {isSelected && <Check className="h-4 w-4" />}
+                  </button>
+                );
+              })}
+            </div>
+          </PopoverPrimitive.Content>
+        </PopoverPrimitive.Root>
       </div>
     </div>
   );

@@ -191,7 +191,7 @@ export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto rounded-2xl sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-3xl sm:p-7">
         <DialogHeader>
           <DialogTitle>{isEditing ? 'Editar aula ao vivo' : 'Agendar aula ao vivo'}</DialogTitle>
           <DialogDescription>
@@ -199,7 +199,10 @@ export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          {/* Esquerda: dados da aula */}
+          <div className="space-y-4">
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-500 dark:text-white/50">Título *</label>
             <input
@@ -217,20 +220,8 @@ export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
               placeholder="Opcional"
-              className="min-h-20 w-full rounded-lg bg-white px-3 py-2 text-sm text-slate-700 outline-none ring-1 ring-slate-200 transition focus:ring-2 focus:ring-[color:var(--brand-primary)] dark:bg-slate-900 dark:text-white/80 dark:ring-white/10"
+              className="min-h-28 w-full rounded-lg bg-white px-3 py-2 text-sm text-slate-700 outline-none ring-1 ring-slate-200 transition focus:ring-2 focus:ring-[color:var(--brand-primary)] dark:bg-slate-900 dark:text-white/80 dark:ring-white/10"
             />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-bold text-slate-500 dark:text-white/50">Data e hora de início *</label>
-            <LiveClassDateTimePicker
-              value={form.startsAtLocal}
-              onChange={(v) => setForm((f) => ({ ...f, startsAtLocal: v }))}
-              minDateTime={minDatetimeLocalValue()}
-            />
-            <p className="mt-1 text-[10.5px] text-slate-400 dark:text-white/30">
-              Pelo menos {MIN_SCHEDULE_LEAD_MINUTES} min de antecedência.
-            </p>
           </div>
 
           <div>
@@ -245,26 +236,46 @@ export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass
           </div>
 
           {recordingAvailable && (
-            <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-white/5 dark:text-white/60">
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-slate-50 px-3.5 py-3 dark:bg-white/5">
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-slate-500 ring-1 ring-slate-200 dark:bg-white/10 dark:text-white/70 dark:ring-white/10">
+                  <Video className="h-4 w-4" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-bold text-slate-700 dark:text-white/85">Gravar automaticamente</span>
+                  <span className="block text-[11.5px] text-slate-500 dark:text-white/50">Dá para ligar ou desligar durante a aula.</span>
+                </span>
+              </span>
               <input
                 type="checkbox"
+                role="switch"
                 checked={form.autoStartRecording}
                 onChange={(e) => setForm((f) => ({ ...f, autoStartRecording: e.target.checked }))}
-                className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-[color:var(--brand-primary)] focus:ring-[color:var(--brand-primary)] dark:border-white/20"
+                className="peer sr-only"
               />
-              <span>
-                <span className="flex items-center gap-1 font-bold text-slate-700 dark:text-white/80">
-                  <Video className="h-3.5 w-3.5" /> Iniciar gravação automaticamente
-                </span>
-                Você (ou quem estiver moderando) sempre pode ligar/desligar a gravação de dentro da
-                aula, independente desta opção. Só vale dali pra frente — não grava o que já passou.
-              </span>
+              <span aria-hidden className="relative h-6 w-11 shrink-0 rounded-full bg-slate-300 transition peer-checked:bg-[color:var(--brand-primary)] peer-focus-visible:ring-2 peer-focus-visible:ring-[color:var(--brand-primary)]/40 dark:bg-white/20 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" />
             </label>
           )}
 
+          </div>
+
+          {/* Direita: quando */}
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-500 dark:text-white/50">Data de início *</label>
+            <LiveClassDateTimePicker
+              value={form.startsAtLocal}
+              onChange={(v) => setForm((f) => ({ ...f, startsAtLocal: v }))}
+              minDateTime={minDatetimeLocalValue()}
+            />
+            <p className="mt-1.5 text-[11px] text-slate-400 dark:text-white/40">
+              Pelo menos {MIN_SCHEDULE_LEAD_MINUTES} min de antecedência.
+            </p>
+          </div>
+          </div>
+
           {error && <p className="text-sm font-semibold text-red-600 dark:text-red-400">{error}</p>}
 
-          <div className="flex items-center justify-between gap-2 pt-1">
+          <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-white/10">
             {isEditing ? (
               <button
                 type="button"

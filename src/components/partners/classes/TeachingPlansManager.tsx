@@ -95,11 +95,11 @@ export function TeachingPlansManager({ slug, classes, hex, plans, onChanged, onI
   return (
     <>
       <ElevatedCard className="p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3">
           <p className="text-[13px] text-slate-600 dark:text-white/65">
             Conteúdo de cada matéria, semana a semana. O aluno vê no Calendário.
           </p>
-          <div className="flex shrink-0 gap-2">
+          <div className="flex flex-wrap gap-2">
             <button type="button" onClick={onImport}
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3.5 py-2 text-[12.5px] font-bold text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:text-white/80 dark:hover:bg-white/5">
               <Upload className="h-3.5 w-3.5" /> Importar planilha

@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { CalendarClock, Check, Clock, Loader2, Search, TimerReset, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
+import { refreshOrgCache } from '@/lib/org-cache';
 import { useOrg } from '@/contexts/OrgContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -134,6 +135,7 @@ export function EssayWindowSettings({ className }: { className?: string }) {
 
       if (res.ok) {
         toast.success('Janela de envio de redações salva!');
+        void refreshOrgCache(org.slug);
       } else {
         const data = await res.json().catch(() => ({} as { error?: string }));
         toast.error(data.error || 'Erro ao salvar.');

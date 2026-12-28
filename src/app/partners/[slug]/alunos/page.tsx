@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase/client';
+import { refreshOrgCache } from '@/lib/org-cache';
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import { StudentsTabs } from '@/components/partners/StudentsTabs';
@@ -21,13 +22,14 @@ import {
   UserPlus, Search, ChevronLeft, ChevronRight, ExternalLink,
   Users, Trash2, BookOpen, ClipboardList, FileText, Target,
   ArrowUp, ArrowDown, Activity, MoreVertical, UserX, UserCheck, Settings2, PlayCircle, Clock, Loader2,
+  SlidersHorizontal, ListChecks, ArrowUpDown, UserRoundX, MoonStar,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { brtDateDaysAgo, toBrtDateKey } from '@/lib/brt-date';
 import { onBrandText } from '@/lib/brand-color';
 import {
   RevealGroup, RevealItem, ElevatedCard, KpiCard, SectionTitle,
-  BrandPill, Segmented, BrandHero, HERO_ACCENT_COLOR,
+  BrandPill, Segmented, BrandHero,
 } from '@/components/partners/founder-ui';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -92,6 +94,10 @@ function readListStats(permissions: unknown): ListStat[] {
 }
 
 type MetricWindow = 'today' | 'week' | 'month' | 'total';
+// /stats (escola inteira) — usado nos KPIs de gestão.
+type OrgStats = Partial<Record<
+  'total_students' | 'never_accessed' | 'inactive_week'
+  | 'active_today' | 'active_week' | 'active_month' | 'prev_active_today' | 'prev_active_week' | 'prev_active_month', number>>;
 // API-backed sorts
 type ApiSortField = 'last_activity_date' | 'full_name' | 'joined_organization_at';
 // All sortable fields (includes client-side metric sorts)
@@ -196,6 +202,78 @@ function MetricChip({ icon: Icon, value, label, accent }: {
   );
 }
 
+// Visual único dos controles da barra (busca, ordenar, filtros, engrenagem).
+const CTRL = 'h-9 rounded-full border border-slate-200 bg-slate-50/80 text-slate-600 shadow-[0_1px_0_rgba(15,23,42,0.04)] transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900 data-[state=open]:border-[var(--brand-primary)] data-[state=open]:bg-white data-[state=open]:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white';
+
+// Botão "Filtros": mensalidade e atividade ficam guardadas aqui, fora da barra.
+type FilterOption = { value: string; label: string };
+function FilterChips({ options, value, onChange }: { options: FilterOption[]; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <button key={o.value} type="button" onClick={() => onChange(o.value)} aria-pressed={on}
+            className={cn(
+              'rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors',
+              on
+                ? 'border-[var(--brand-primary)] bg-[color-mix(in_srgb,var(--brand-primary)_10%,white)] text-slate-900 dark:bg-white/10 dark:text-white'
+                : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-white/10 dark:text-white/60',
+            )}>
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function StudentFilters({ planOptions, plan, onPlan, activity, onActivity }: {
+  planOptions: FilterOption[]; plan: string; onPlan: (v: string) => void;
+  activity: string; onActivity: (v: string) => void;
+}) {
+  const active = (plan !== 'all' ? 1 : 0) + (activity !== 'all' ? 1 : 0);
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" aria-label="Filtros"
+          className={cn(CTRL, 'flex shrink-0 items-center gap-1.5 px-3.5 text-[13px] font-semibold')}>
+          <SlidersHorizontal className="h-4 w-4" />
+          Filtros
+          {active > 0 && (
+            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brand-primary)] px-1 text-[10px] font-bold text-white">{active}</span>
+          )}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 p-3">
+        <div className="space-y-3">
+          <div>
+            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-white/50">Mensalidade</p>
+            <FilterChips options={planOptions} value={plan} onChange={onPlan} />
+          </div>
+          <div>
+            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-white/50">Atividade</p>
+            <FilterChips
+              options={[
+                { value: 'all', label: 'Qualquer atividade' },
+                { value: 'today', label: 'Ativos hoje' },
+                { value: 'week', label: 'Ativos esta semana' },
+                { value: 'inactive', label: 'Inativos há +7 dias' },
+              ]}
+              value={activity} onChange={onActivity} />
+          </div>
+          {active > 0 && (
+            <button type="button" onClick={() => { onPlan('all'); onActivity('all'); }}
+              className="text-xs font-semibold text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline dark:text-white/50 dark:hover:text-white">
+              Limpar filtros
+            </button>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 // Popover da engrenagem: liga/desliga os dados exibidos em cada aluno da lista.
 function ListStatsSettings({ value, saving, onChange }: { value: ListStat[]; saving: boolean; onChange: (next: ListStat[]) => void }) {
   const toggle = (k: ListStat) => onChange(value.includes(k) ? value.filter((x) => x !== k) : [...value, k]);
@@ -203,7 +281,7 @@ function ListStatsSettings({ value, saving, onChange }: { value: ListStat[]; sav
     <Popover>
       <PopoverTrigger asChild>
         <button type="button" title="Dados exibidos na lista" aria-label="Escolher dados exibidos na lista de alunos"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-colors hover:border-slate-300 hover:text-slate-800 data-[state=open]:text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white/50 dark:hover:text-white">
+          className={cn(CTRL, 'flex w-9 shrink-0 items-center justify-center')}>
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Settings2 className="h-4 w-4" />}
         </button>
       </PopoverTrigger>
@@ -293,6 +371,12 @@ export default function AlunosPage() {
   const [activeTotal, setActiveTotal]   = useState(0);
   const [page, setPage]                 = useState(1);
   const [loading, setLoading]           = useState(true);
+  // Alunos ativos guardados à parte: hero e KPIs não piscam nem mudam ao abrir "Desativados".
+  const [activeReady, setActiveReady]   = useState(false);
+  // Cache por consulta (aba + página + busca + ordem): voltar para uma aba já vista é instantâneo
+  // e a atualização acontece por trás, sem esvaziar a lista.
+  const listCache = useRef(new Map<string, { students: Student[]; total: number }>());
+  const lastReq = useRef(0);
   const [search, setSearch]             = useState('');
   const [searchInput, setSearchInput]   = useState('');
   const [planFilter, setPlanFilter]     = useState('all');
@@ -332,6 +416,7 @@ export default function AlunosPage() {
         body: JSON.stringify({ student_list_stats: next }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Não foi possível salvar.');
+      void refreshOrgCache(org.slug);
     } catch (e) {
       setListStats(prev);
       toast.error(e instanceof Error ? e.message : 'Não foi possível salvar.');
@@ -348,46 +433,62 @@ export default function AlunosPage() {
   // sortOrder só é relevante para o servidor quando o sort é uma coluna API
   const apiSortOrder = API_SORT_FIELDS.has(sortBy) ? sortOrder : ('desc' as const);
 
-  const fetchStudents = useCallback(async (
-    p: number, s: string, plan: string, sf: ApiSortField, order: 'asc' | 'desc', status: 'active' | 'deactivated',
-  ) => {
-    setLoading(true);
+  const applyPlan = (list: Student[], plan: string) => (
+    plan === 'all' ? list
+      : plan === 'none' ? list.filter((x) => !x.plan_id)
+      : list.filter((x) => x.plan_id === plan.replace('custom:', ''))
+  );
+
+  const requestStudents = useCallback(async (
+    p: number, s: string, sf: ApiSortField, order: 'asc' | 'desc', status: 'active' | 'deactivated',
+  ): Promise<{ students: Student[]; total: number } | null> => {
     const supabase = createClient();
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return;
-
+    if (!session) return null;
     const api = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
-    const params = new URLSearchParams({
-      page: String(p),
-      limit: String(PAGE_SIZE),
-      sort: sf,
-      order,
-    });
+    const params = new URLSearchParams({ page: String(p), limit: String(PAGE_SIZE), sort: sf, order });
     if (s) params.set('search', s);
     if (status === 'deactivated') params.set('status', 'deactivated');
-
     try {
       const res = await fetch(`${api}/api/partners/${org.slug}/students?${params}`, {
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
-      if (res.ok) {
-        const data = await res.json();
-        let list: Student[] = data.students ?? [];
-        if (plan !== 'all') {
-          list = plan === 'none'
-            ? list.filter((s) => !s.plan_id)
-            : list.filter((s) => s.plan_id === plan.replace('custom:', ''));
-        }
-        setStudents(list);
-        setTotal(data.total ?? list.length);
-        if (status === 'active') setActiveTotal(data.total ?? list.length);
-      }
+      if (!res.ok) return null;
+      const data = await res.json();
+      const list: Student[] = data.students ?? [];
+      const entry = { students: list, total: data.total ?? list.length };
+      listCache.current.set(`${status}|${p}|${s}|${sf}|${order}`, entry);
+      return entry;
     } catch {
-      // silêncio
-    } finally {
-      setLoading(false);
+      return null;
     }
   }, [org.slug]);
+
+  const fetchStudents = useCallback(async (
+    p: number, s: string, plan: string, sf: ApiSortField, order: 'asc' | 'desc', status: 'active' | 'deactivated',
+  ) => {
+    const req = ++lastReq.current;
+    const cached = listCache.current.get(`${status}|${p}|${s}|${sf}|${order}`);
+    if (cached) {
+      // Mostra na hora o que já tinha e atualiza por trás.
+      setStudents(applyPlan(cached.students, plan));
+      setTotal(cached.total);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    const entry = await requestStudents(p, s, sf, order, status);
+    if (req !== lastReq.current) return; // trocou de aba/página no meio: resposta velha não sobrescreve
+    if (entry) {
+      setStudents(applyPlan(entry.students, plan));
+      setTotal(entry.total);
+      if (status === 'active') {
+        setActiveTotal(entry.total);
+        setActiveReady(true);
+      }
+    }
+    setLoading(false);
+  }, [requestStudents]);
 
   const fetchPlans = useCallback(async () => {
     // /plans é só do gestor (403 para associado): nem pede.
@@ -425,6 +526,13 @@ export default function AlunosPage() {
   }, [page, search, planFilter, apiSort, apiSortOrder, view, fetchStudents]);
 
   useEffect(() => { fetchDeactivatedCount(); }, [fetchDeactivatedCount]);
+  // Deixa a 1ª página de "Desativados" pronta: a primeira troca de aba já abre sem esperar.
+  useEffect(() => {
+    if (!activeReady || isAssociate) return;
+    if (!listCache.current.has(`deactivated|1||${apiSort}|${apiSortOrder}`)) {
+      void requestStudents(1, '', apiSort, apiSortOrder, 'deactivated');
+    }
+  }, [activeReady, isAssociate, apiSort, apiSortOrder, requestStudents]);
   useEffect(() => { setSelected(new Set()); }, [view, page, search, planFilter]);
 
   async function callStatus(path: string, method: 'POST' | 'DELETE', body?: unknown) {
@@ -443,6 +551,15 @@ export default function AlunosPage() {
   }
 
   async function refreshAfterStatus() {
+    const keep = listCache.current.get(`${view}|${page}|${search}|${apiSort}|${apiSortOrder}`);
+    listCache.current.clear();
+    if (keep) listCache.current.set(`${view}|${page}|${search}|${apiSort}|${apiSortOrder}`, keep);
+    if (view === 'deactivated') {
+      // os ativos mudaram (reativação): atualiza hero/KPIs por trás
+      void requestStudents(1, '', 'last_activity_date', 'desc', 'active').then((e) => {
+        if (e) { setActiveTotal(e.total); }
+      });
+    }
     await Promise.all([
       fetchStudents(page, search, planFilter, apiSort, apiSortOrder, view),
       fetchDeactivatedCount(),
@@ -504,6 +621,24 @@ export default function AlunosPage() {
 
   useEffect(() => { fetchPlans(); }, [fetchPlans]);
 
+  // KPIs da escola inteira (não só da página da lista), por período.
+  const [orgStats, setOrgStats] = useState<OrgStats | null>(null);
+  useEffect(() => {
+    if (isAssociate) return;
+    let alive = true;
+    (async () => {
+      const supabase = createClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+      const api = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
+      try {
+        const res = await fetch(`${api}/api/partners/${org.slug}/stats`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+        if (res.ok && alive) setOrgStats(await res.json());
+      } catch { /* silêncio */ }
+    })();
+    return () => { alive = false; };
+  }, [org.slug, isAssociate]);
+
   function handleSortChange(field: SortByField) {
     if (field === sortBy) {
       setSortOrder(o => o === 'desc' ? 'asc' : 'desc');
@@ -548,8 +683,7 @@ export default function AlunosPage() {
 
   // ── Derived ─────────────────────────────────────────────────────────────────
 
-  const activeToday = students.filter(s => s.last_activity_date === today).length;
-  const activeWeek  = students.filter(s => s.last_activity_date && s.last_activity_date >= brtDateDaysAgo(7)).length;
+  const kpiLoading  = !activeReady;
   const totalPages  = Math.ceil(total / PAGE_SIZE);
   const weekAgo     = brtDateDaysAgo(7);
 
@@ -599,9 +733,9 @@ export default function AlunosPage() {
                 <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/50">Gestão de Turma</p>
                 <h1 className="font-display text-[28px] font-black text-white lg:text-[32px]">Alunos</h1>
                 <p className="mt-1 text-[13px] text-white/60">
-                  {loading && !activeTotal ? '...' : `${activeTotal} de ${org.max_students} vagas utilizadas`}
+                  {kpiLoading ? '...' : `${activeTotal} de ${org.max_students} vagas utilizadas`}
                 </p>
-                {!loading && (
+                {!kpiLoading && (
                   <div className="mt-2.5 h-1.5 w-48 overflow-hidden rounded-full bg-white/10">
                     <div
                       className="h-full rounded-full"
@@ -610,140 +744,61 @@ export default function AlunosPage() {
                   </div>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-3 py-1.5 backdrop-blur-sm">
-                  <Activity className="h-4 w-4" style={{ color: HERO_ACCENT_COLOR }} />
-                  <span className="text-[13px] font-bold tabular-nums text-white">{loading ? '—' : activeToday}</span>
-                  <span className="text-[11px] text-white/55">ativos hoje</span>
-                </div>
-                <div className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-3 py-1.5 backdrop-blur-sm">
-                  <Users className="h-4 w-4" style={{ color: HERO_ACCENT_COLOR }} />
-                  <span className="text-[13px] font-bold tabular-nums text-white">{loading && !activeTotal ? '—' : activeTotal}</span>
-                  <span className="text-[11px] text-white/55">total</span>
-                </div>
-              </div>
             </div>
           </BrandHero>
         </RevealItem>
 
-        {/* ── KPIs ──────────────────────────────────────────────────────────── */}
-        {!isDeactivatedView && <RevealItem className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
-          <KpiCard
-            title="Ativos hoje"
-            value={loading ? '—' : activeToday}
-            subtitle={`de ${activeTotal} alunos`}
-            icon={Activity}
-            loading={loading}
-            accentColor="var(--brand-primary)"
-            accentHex={org.brand_primary}
-          />
-          <KpiCard
-            title="Ativos na semana"
-            value={loading ? '—' : activeWeek}
-            subtitle={`de ${activeTotal} alunos`}
-            icon={Activity}
-            loading={loading}
-            accentColor="var(--brand-secondary)"
-            accentHex={org.brand_secondary}
-          />
-          <KpiCard
-            title="Total de alunos"
-            value={loading ? '—' : activeTotal}
-            subtitle={`de ${org.max_students} vagas`}
-            icon={Users}
-            loading={loading}
-            accentColor="var(--brand-accent)"
-            accentHex={org.brand_accent}
-          />
-        </RevealItem>}
-
-        {/* ── Filtros ───────────────────────────────────────────────────────── */}
-        <RevealItem>
-          <ElevatedCard>
-            <div className="space-y-3 p-4 sm:p-5">
-
-              {/* Linha 1: Período + Ordenação */}
-              <div className="flex flex-wrap items-center gap-3">
-                {/* Período */}
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-500 dark:text-white/50 uppercase tracking-wide">Período:</span>
-                  <Segmented options={segmentedOptions} value={metricWindow} onChange={setMetricWindow} hex={org.brand_primary} />
-                </div>
-
-                <div className="w-px h-5 bg-slate-200 dark:bg-white/10 shrink-0 hidden sm:block" />
-
-                {/* Ordenação */}
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs font-semibold text-slate-500 dark:text-white/50 uppercase tracking-wide">Ordenar:</span>
-                  <Select value={sortBy} onValueChange={(v) => handleSortChange(v as SortByField)}>
-                    <SelectTrigger className="h-9 w-40 text-xs bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {SORT_OPTIONS.map(o => (
-                        <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <button
-                    type="button"
-                    onClick={() => setSortOrder(o => o === 'desc' ? 'asc' : 'desc')}
-                    title={sortOrder === 'desc' ? 'Decrescente — clique para crescente' : 'Crescente — clique para decrescente'}
-                    className="h-9 w-9 flex items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-slate-500 hover:text-slate-800 dark:text-white/50 dark:hover:text-white hover:border-slate-300 dark:hover:border-white/20 transition-colors shrink-0"
-                  >
-                    {sortOrder === 'desc'
-                      ? <ArrowDown className="h-4 w-4" />
-                      : <ArrowUp className="h-4 w-4" />}
-                  </button>
-                  {!isAssociate && <ListStatsSettings value={listStats} saving={listStatsSaving} onChange={(v) => void saveListStats(v)} />}
-                </div>
-              </div>
-
-              {/* Linha 2: Busca + filtros */}
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-white/30" />
-                  <Input
-                    placeholder="Buscar por nome..."
-                    className="pl-9 bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10"
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') { setSearch(searchInput); setPage(1); } }}
-                    onBlur={() => { setSearch(searchInput); setPage(1); }}
-                  />
-                </div>
-                <div className="flex min-w-0 flex-col gap-2 sm:contents">
-                  <Select value={planFilter} onValueChange={(v) => { setPlanFilter(v); setPage(1); }}>
-                    <SelectTrigger className="w-full bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10 sm:w-40">
-                      <SelectValue placeholder="Mensalidade" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Todas as mensalidades</SelectItem>
-                      <SelectItem value="none">Sem mensalidade</SelectItem>
-                      {customPlans.map(p => <SelectItem key={p.id} value={`custom:${p.id}`}>{p.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <Select value={activityFilter} onValueChange={(v) => { setActivityFilter(v); setPage(1); }}>
-                    <SelectTrigger className="w-full bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10 sm:w-44">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Qualquer atividade</SelectItem>
-                      <SelectItem value="today">Ativos hoje</SelectItem>
-                      <SelectItem value="week">Ativos esta semana</SelectItem>
-                      <SelectItem value="inactive">Inativos há +7 dias</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                {canAdd && (
-                  <BrandPill href={`/partners/${org.slug}/alunos/convidar`} hex={org.brand_primary} className="shrink-0 justify-center">
-                    <UserPlus className="h-4 w-4" /> Adicionar
-                  </BrandPill>
-                )}
-              </div>
-            </div>
-          </ElevatedCard>
+        {/* ── Período (um só: vale para os indicadores e para os números da lista) ── */}
+        <RevealItem className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-white/50">Período</span>
+          <Segmented options={segmentedOptions} value={metricWindow} onChange={setMetricWindow} hex={org.brand_primary} />
+          <span className="text-[11.5px] text-slate-400 dark:text-white/40">Vale para os indicadores e os números de cada aluno.</span>
         </RevealItem>
+
+        {/* ── KPIs de gestão ────────────────────────────────────────────────── */}
+        {!isAssociate && (() => {
+          const st = orgStats;
+          const total = st?.total_students ?? activeTotal;
+          const pct = (n?: number) => (n != null && total > 0 ? Math.round((n / total) * 100) : 0);
+          const w = metricWindow;
+          const active = w === 'total' ? (st ? total - (st.never_accessed ?? 0) : undefined) : st?.[`active_${w}`];
+          const prevActive = w === 'total' ? undefined : st?.[`prev_active_${w}`];
+          const deltaLabel = w === 'today' ? 'vs ontem' : w === 'week' ? 'vs semana passada' : w === 'month' ? 'vs mês passado' : null;
+          const ld = !st;
+          return (
+            <RevealItem className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:gap-4">
+              <KpiCard
+                title={w === 'total' ? 'Já acessaram' : `Alunos ativos · ${periodLabel}`}
+                value={ld ? '—' : (active ?? '—')}
+                subtitle={ld ? '' : `${pct(active)}% dos ${total} alunos`}
+                icon={Activity}
+                loading={ld}
+                delta={active != null && prevActive != null ? active - prevActive : null}
+                deltaLabel={deltaLabel}
+                accentColor="var(--brand-primary)"
+                accentHex={org.brand_primary}
+              />
+              <KpiCard
+                title="Sem acessar há +7 dias"
+                value={ld ? '—' : (st?.inactive_week ?? '—')}
+                subtitle={ld ? '' : `${pct(st?.inactive_week)}% da escola · vale chamar`}
+                icon={MoonStar}
+                loading={ld}
+                accentColor="#f59e0b"
+                accentHex="#f59e0b"
+              />
+              <KpiCard
+                title="Nunca acessaram"
+                value={ld ? '—' : (st?.never_accessed ?? '—')}
+                subtitle="Cadastrados que ainda não entraram"
+                icon={UserRoundX}
+                loading={ld}
+                accentColor="#e11d48"
+                accentHex="#e11d48"
+              />
+            </RevealItem>
+          );
+        })()}
 
         {/* ── Lista de Alunos ───────────────────────────────────────────────── */}
         <RevealItem>
@@ -764,6 +819,79 @@ export default function AlunosPage() {
                 )}
               </div>
 
+              {/* Barra: seleção · busca · ordenar · filtros · dados exibidos · adicionar */}
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                {!isDeactivatedView && !isAssociate && !loading && filteredStudents.length > 0 && (
+                  <label title="Selecionar todos da página" aria-label="Selecionar todos da página"
+                    className={cn(CTRL, 'flex shrink-0 cursor-pointer items-center gap-1.5 px-2.5')}>
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-[var(--brand-primary)]"
+                      checked={filteredStudents.length > 0 && filteredStudents.every(s => selected.has(s.id))}
+                      onChange={(e) => setSelected(e.target.checked ? new Set(filteredStudents.map(s => s.id)) : new Set())}
+                    />
+                    <ListChecks className="h-4 w-4" />
+                  </label>
+                )}
+                <div className="relative min-w-[180px] flex-1">
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-white/30" />
+                  <input
+                    type="search"
+                    placeholder="Buscar aluno pelo nome"
+                    aria-label="Buscar aluno pelo nome"
+                    className={cn(CTRL, 'w-full pl-10 pr-4 text-[13px] outline-none placeholder:text-slate-400 focus:border-[var(--brand-primary)] focus:bg-white dark:placeholder:text-white/30')}
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { setSearch(searchInput); setPage(1); } }}
+                    onBlur={() => { setSearch(searchInput); setPage(1); }}
+                  />
+                </div>
+
+                {/* Ordenar: campo + sentido num controle só */}
+                <div className={cn(CTRL, 'flex shrink-0 items-stretch')}>
+                  <Select value={sortBy} onValueChange={(v) => handleSortChange(v as SortByField)}>
+                    <SelectTrigger aria-label="Ordenar por"
+                      className="h-full w-auto gap-1.5 rounded-l-full rounded-r-none border-0 bg-transparent pl-3.5 pr-2.5 text-[13px] font-semibold text-slate-700 shadow-none focus:ring-0 dark:bg-transparent dark:text-white/80">
+                      <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" />
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SORT_OPTIONS.map(o => (
+                        <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <span className="my-2 w-px bg-slate-200 dark:bg-white/10" />
+                  <button
+                    type="button"
+                    onClick={() => setSortOrder(o => o === 'desc' ? 'asc' : 'desc')}
+                    title={sortOrder === 'desc' ? 'Decrescente — clique para crescente' : 'Crescente — clique para decrescente'}
+                    aria-label={sortOrder === 'desc' ? 'Ordem decrescente' : 'Ordem crescente'}
+                    className="flex w-9 items-center justify-center rounded-r-full text-slate-500 hover:text-slate-900 dark:text-white/50 dark:hover:text-white"
+                  >
+                    {sortOrder === 'desc' ? <ArrowDown className="h-4 w-4" /> : <ArrowUp className="h-4 w-4" />}
+                  </button>
+                </div>
+
+                <StudentFilters
+                  planOptions={[
+                    { value: 'all', label: 'Todas as mensalidades' },
+                    { value: 'none', label: 'Sem mensalidade' },
+                    ...customPlans.map(p => ({ value: `custom:${p.id}`, label: p.name })),
+                  ]}
+                  plan={planFilter}
+                  onPlan={(v) => { setPlanFilter(v); setPage(1); }}
+                  activity={activityFilter}
+                  onActivity={(v) => { setActivityFilter(v); setPage(1); }}
+                />
+                {!isAssociate && <ListStatsSettings value={listStats} saving={listStatsSaving} onChange={(v) => void saveListStats(v)} />}
+                {canAdd && (
+                  <BrandPill href={`/partners/${org.slug}/alunos/convidar`} hex={org.brand_primary} className="shrink-0 justify-center">
+                    <UserPlus className="h-4 w-4" /> <span className="hidden sm:inline">Adicionar</span>
+                  </BrandPill>
+                )}
+              </div>
+
               {isDeactivatedView && (
                 <p className="mt-2 text-xs text-slate-500 dark:text-white/50">
                   Aluno desativado não entra na plataforma e não ocupa vaga. Questões, simulados e redações dele continuam guardados.
@@ -771,33 +899,20 @@ export default function AlunosPage() {
                 </p>
               )}
 
-              {!isDeactivatedView && !isAssociate && !loading && filteredStudents.length > 0 && (
+              {!isDeactivatedView && !isAssociate && selected.size > 0 && (
                 <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-white/10 dark:bg-white/5">
-                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600 dark:text-white/70">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-[var(--brand-primary)]"
-                      checked={filteredStudents.length > 0 && filteredStudents.every(s => selected.has(s.id))}
-                      onChange={(e) => setSelected(e.target.checked ? new Set(filteredStudents.map(s => s.id)) : new Set())}
-                    />
-                    Selecionar todos da página
-                  </label>
-                  {selected.size > 0 && (
-                    <>
-                      <span className="text-xs text-slate-500 dark:text-white/50">
-                        {selected.size === 1 ? '1 selecionado' : `${selected.size} selecionados`}
-                      </span>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="ml-auto gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/40 dark:text-rose-400 dark:hover:bg-rose-950/30"
-                        disabled={statusBusy}
-                        onClick={() => handleDeactivate([...selected])}
-                      >
-                        <UserX className="h-4 w-4" /> Desativar selecionados
-                      </Button>
-                    </>
-                  )}
+                  <span className="text-xs text-slate-500 dark:text-white/50">
+                    {selected.size === 1 ? '1 selecionado' : `${selected.size} selecionados`}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="ml-auto gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/40 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                    disabled={statusBusy}
+                    onClick={() => handleDeactivate([...selected])}
+                  >
+                    <UserX className="h-4 w-4" /> Desativar selecionados
+                  </Button>
                 </div>
               )}
 
@@ -927,13 +1042,13 @@ export default function AlunosPage() {
                           {/* Métricas escolhidas na engrenagem — quebram linha em telas estreitas */}
                           {(['questions', 'simulados', 'essays', 'accuracy', 'videos'] as const).some(showStat) && (
                             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                              {showStat('questions') && <MetricChip icon={BookOpen} value={m.questions} label="questões" />}
-                              {showStat('simulados') && <MetricChip icon={ClipboardList} value={m.simulados} label="simulados" />}
-                              {showStat('essays') && <MetricChip icon={FileText} value={m.essays} label="redações" />}
+                              {showStat('questions') && <MetricChip icon={BookOpen} value={m.questions} label={m.questions === 1 ? 'Questão' : 'Questões'} />}
+                              {showStat('simulados') && <MetricChip icon={ClipboardList} value={m.simulados} label={m.simulados === 1 ? 'Simulado' : 'Simulados'} />}
+                              {showStat('essays') && <MetricChip icon={FileText} value={m.essays} label={m.essays === 1 ? 'Redação' : 'Redações'} />}
                               {showStat('accuracy') && (
-                                <MetricChip icon={Target} value={m.accuracy != null ? `${m.accuracy}%` : '—'} label="acertos" accent={accuracyGood} />
+                                <MetricChip icon={Target} value={m.accuracy != null ? `${m.accuracy}%` : '—'} label="Acertos" accent={accuracyGood} />
                               )}
-                              {showStat('videos') && <MetricChip icon={PlayCircle} value={m.videos} label={m.videos === 1 ? 'videoaula' : 'videoaulas'} />}
+                              {showStat('videos') && <MetricChip icon={PlayCircle} value={m.videos} label={m.videos === 1 ? 'Videoaula' : 'Videoaulas'} />}
                             </div>
                           )}
 

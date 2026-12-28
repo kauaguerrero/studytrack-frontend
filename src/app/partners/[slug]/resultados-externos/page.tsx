@@ -1,16 +1,7 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import { PartnerLayout } from '@/components/partners/PartnerLayout';
-import { ModuleGuard } from '@/components/partners/ModuleGuard';
-import { ExternalResultsManager } from '@/components/plurall/ExternalResultsManager';
-
-export default function ResultadosExternosPage() {
-  return (
-    <PartnerLayout>
-      {/* Ligado por padrão; a escola sem uso (ex.: Ensino Fundamental) desliga em permissions. */}
-      <ModuleGuard permKey="resultados_externos_enabled">
-        <ExternalResultsManager />
-      </ModuleGuard>
-    </PartnerLayout>
-  );
+// Resultados externos agora moram em Simulados (botão "Resultado externo" e na lista, marcados como externos).
+export default async function ResultadosExternosPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  redirect(`/partners/${slug}/simulados`);
 }

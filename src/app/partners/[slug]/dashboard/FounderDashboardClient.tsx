@@ -1206,10 +1206,10 @@ export default function FounderDashboardClient({
               </BrandHero>
             </RevealItem>
 
-            {/* Indicadores da turma — preenche o resto da trilha lateral */}
-            <RevealItem className="order-8 lg:order-none lg:flex lg:flex-1 lg:flex-col">
-              <TintedCard accentColor="var(--brand-accent)" className="edificar-major-surface lg:flex-1" fillHeight>
-                <div className="flex h-full flex-col p-5">
+            {/* Indicadores da turma: termina no próprio conteúdo (não estica até o fim da coluna) */}
+            <RevealItem className="order-8 lg:order-none">
+              <TintedCard accentColor="var(--brand-accent)" className="edificar-major-surface">
+                <div className="flex flex-col p-5">
                   <SectionTitle kicker="Indicadores" title={`Turma · ${metricLabel}`} hex={org.brand_accent} />
                   {loading ? (
                     <div className="space-y-2">
@@ -1218,11 +1218,11 @@ export default function FounderDashboardClient({
                   ) : (
                     <ul className="space-y-1.5">
                       {[
-                        { icon: BookOpen, label: 'Questões por aluno ativo', value: fmtRate(perActive(questionsValue ?? 0)), hint: `${activeValue} ${activeValue === 1 ? 'aluno ativo' : 'alunos ativos'}` },
-                        { icon: ClipboardList, label: 'Simulados por aluno ativo', value: fmtRate(perActive(simuladosValue ?? 0)), hint: `${simuladosValue ?? 0} no período` },
-                        ...(subjectsStudied > 0 ? [{ icon: Layers, label: 'Matérias estudadas', value: String(subjectsStudied), hint: 'com questões no período' }] : []),
-                        { icon: UserMinus, label: 'Sem acessar há +7 dias', value: String(inactive7d), hint: inactive7d ? 'vale um contato' : 'ninguém sumido', tone: inactive7d ? 'warn' : undefined },
-                        { icon: UserX, label: 'Nunca acessaram', value: String(neverAccessed), hint: neverAccessed ? 'conta criada, sem login' : 'todos já entraram', tone: neverAccessed ? 'warn' : undefined },
+                        { icon: BookOpen, label: 'Questões por aluno ativo', value: fmtRate(perActive(questionsValue ?? 0)), hint: `${activeValue} ${activeValue === 1 ? 'Aluno ativo' : 'Alunos ativos'}` },
+                        { icon: ClipboardList, label: 'Simulados por aluno ativo', value: fmtRate(perActive(simuladosValue ?? 0)), hint: `${simuladosValue ?? 0} ${(simuladosValue ?? 0) === 1 ? 'Feito' : 'Feitos'} no período` },
+                        ...(subjectsStudied > 0 ? [{ icon: Layers, label: 'Matérias estudadas', value: String(subjectsStudied), hint: 'Com questões no período' }] : []),
+                        { icon: UserMinus, label: 'Sem acessar há +7 dias', value: String(inactive7d), hint: inactive7d ? 'Vale um contato' : 'Ninguém sumido', tone: inactive7d ? 'warn' : undefined },
+                        { icon: UserX, label: 'Nunca acessaram', value: String(neverAccessed), hint: neverAccessed ? 'Conta criada, sem login' : 'Todos já entraram', tone: neverAccessed ? 'warn' : undefined },
                         { icon: Armchair, label: 'Vagas livres', value: String(freeSeats), hint: `${seatsPct}% das ${org.max_students} vagas ocupadas` },
                       ].map((k) => (
                         <li key={k.label} className="flex items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-slate-50 dark:hover:bg-white/5">
@@ -1238,7 +1238,7 @@ export default function FounderDashboardClient({
                       ))}
                     </ul>
                   )}
-                  <div className="mt-auto pt-4">
+                  <div className="pt-4">
                     <MiniBar pct={seatsPct} color="var(--brand-accent)" height={6} />
                     <div className="mt-3 flex justify-end">
                       <BrandPill href={`/partners/${org.slug}/alunos`} color="var(--brand-accent)" hex={org.brand_accent}>

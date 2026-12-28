@@ -57,14 +57,16 @@ export function WeekRangePicker({ start, end, onChange }: {
     }
   };
 
-  const monthLabel = month.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  // "dezembro de 2026" → "Dezembro de 2026" (CSS capitalize deixaria "De" maiúsculo).
+  const rawMonth = month.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const monthLabel = rawMonth.charAt(0).toUpperCase() + rawMonth.slice(1);
 
   return (
     <div className="rounded-2xl border border-slate-200 p-3 dark:border-white/10">
       <div className="mb-2 flex items-center justify-between">
         <button type="button" aria-label="Mês anterior" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
           className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"><ChevronLeft className="h-4 w-4" /></button>
-        <p className="text-[13px] font-bold capitalize text-slate-900 dark:text-white">{monthLabel}</p>
+        <p className="text-[13px] font-bold text-slate-900 dark:text-white">{monthLabel}</p>
         <button type="button" aria-label="Próximo mês" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
           className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"><ChevronRight className="h-4 w-4" /></button>
       </div>

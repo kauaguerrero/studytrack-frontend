@@ -28,13 +28,16 @@ import {
   Plus, ChevronDown, Trophy, Users, BarChart2, BarChart3,
   CalendarDays, Pencil, Trash2, Play, Timer, BookOpen, X, SlidersHorizontal,
   Shuffle, ListChecks, Monitor, Printer, FileText, Download,
-  MapPin, Camera, Eye, RefreshCw, GraduationCap, Shield, ClipboardCheck, Layers,
+  MapPin, Camera, Eye, RefreshCw, GraduationCap, Shield, ClipboardCheck, Layers, FileSpreadsheet,
 } from 'lucide-react';
 import SimuladoPreviewModal from '@/components/partners/simulados/SimuladoPreviewModal';
 import { NamedAnswerSheetsModal } from '@/components/partners/simulados/NamedAnswerSheetsModal';
 import { PrintedExamMenu } from '@/components/partners/simulados/PrintedExamMenu';
 import { downloadBlobResponse } from '@/lib/download-blob';
 import { useOrgClasses } from '@/lib/org-classes';
+import { ExternalResultDialog } from '@/components/plurall/ExternalResultsManager';
+import { useExternalResultsApi } from '@/lib/demo/external-results';
+import type { BatchSummary } from '@/lib/plurall-results';
 import { AudiencePicker, AudienceBadges } from '@/components/partners/AudiencePicker';
 import { PdfLayoutPicker, type PdfLayout } from '@/components/partners/PdfLayoutPicker';
 import { audienceFromRow, audiencePayload, EMPTY_AUDIENCE, type Audience } from '@/lib/audience';
@@ -264,6 +267,15 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
   // question_type/role no payload final (buildConfigFromForm).
   const [simuladoFormat, setSimuladoFormat] = useState<'vestibular' | 'concurso'>('vestibular');
   const concursosEnabled = Boolean(org.permissions?.concursos_enabled);
+  // Resultados externos (ex.: Evolucional): ligado por padrão, a escola pode desligar em permissions.
+  const externalEnabled = org.permissions?.resultados_externos_enabled !== false;
+  const externalApi = useExternalResultsApi();
+  const [externalBatches, setExternalBatches] = useState<BatchSummary[]>([]);
+  const [externalDialog, setExternalDialog] = useState<{ open: boolean; batchId: string | null }>({ open: false, batchId: null });
+  const loadExternal = async () => {
+    if (!externalEnabled || org.is_mock) return;
+    try { setExternalBatches((await externalApi.list(slug)).batches); } catch { setExternalBatches([]); }
+  };
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
@@ -380,7 +392,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
     }
   }
 
-  useEffect(() => { loadSimulados(); }, [slug]);
+  useEffect(() => { loadSimulados(); void loadExternal(); }, [slug]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function loadRanking(simId: string) {
     if (rankings[simId]) {
@@ -992,6 +1004,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 </p>
               </div>
               {!showForm && (
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => { setShowTypeSelector(true); setTypeSelectorStep(concursosEnabled ? 1 : 2); setSimuladoFormat('vestibular'); setEditingId(null); setEditingSim(null); setForm(EMPTY_FORM); setPreviewQuestions(null); }}
@@ -1000,6 +1013,17 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   <Plus className="h-4 w-4" />
                   Novo Simulado
                 </button>
+              {externalEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setExternalDialog({ open: true, batchId: null })}
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-white/10 px-4 text-sm font-bold text-white ring-1 ring-white/15 transition hover:bg-white/15 sm:w-auto"
+                >
+                  <FileSpreadsheet className="h-4 w-4" />
+                  Resultado externo
+                </button>
+              )}
+              </div>
               )}
             </div>
             </BrandHero>
@@ -1237,7 +1261,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   <input
                     value={form.masthead_title ?? ''}
                     onChange={(e) => setForm((f) => ({ ...f, masthead_title: e.target.value }))}
-                    placeholder='Ex: "PROVA DE SELEÇÃO DE BOLSISTAS 2027"'
+                    placeholder='Ex: "SIMULADO GERAL"'
                     maxLength={120}
                     className="h-10 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-[var(--brand-primary)]"
                   />
@@ -1253,7 +1277,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   <input
                     value={form.cover_label ?? ''}
                     onChange={(e) => setForm((f) => ({ ...f, cover_label: e.target.value }))}
-                    placeholder='Ex: "Cenas Pré-Vestibular"'
+                    placeholder='Ex: "Pré-Vestibular Exemplo"'
                     maxLength={40}
                     className="h-10 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-[var(--brand-primary)]"
                   />
@@ -1819,6 +1843,13 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
             />
           )}
 
+          <ExternalResultDialog
+            open={externalDialog.open}
+            batchId={externalDialog.batchId}
+            onOpenChange={(open) => setExternalDialog((d) => ({ ...d, open }))}
+            onSaved={() => void loadExternal()}
+          />
+
           {/* Lista de simulados */}
           <RevealItem>
           {loading ? (
@@ -1827,7 +1858,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 <div key={k} className="h-32 animate-pulse rounded-[20px] bg-slate-200 dark:bg-white/10" />
               ))}
             </div>
-          ) : simulados.length === 0 && printedExams.every((exam) => exam.scheduled_simulado_id) ? (
+          ) : simulados.length === 0 && externalBatches.length === 0 && printedExams.every((exam) => exam.scheduled_simulado_id) ? (
             <ElevatedCard>
               <div className="p-10 text-center">
                 <BookOpen className="mx-auto mb-3 h-8 w-8 text-slate-300 dark:text-white/20" />
@@ -1863,6 +1894,40 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                           downloading={downloadingPrint === exam.id}
                           disabled={downloadingPrint !== null}
                         />
+                      </div>
+                    </div>
+                  </div>
+                </ElevatedCard>
+              ))}
+              {externalBatches.map((b) => (
+                <ElevatedCard key={`ext-${b.batch_id}`} accentColor="#f59e0b">
+                  <div className="p-4 sm:p-5">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">Externo</span>
+                          <h2 className="text-base font-bold text-slate-900 dark:text-white">{b.title}</h2>
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                          <span className="flex items-center gap-1">
+                            <CalendarDays className="h-3.5 w-3.5" />
+                            Aplicado em {b.day1_date.slice(8, 10)}/{b.day1_date.slice(5, 7)}/{b.day1_date.slice(0, 4)}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Users className="h-3.5 w-3.5" />
+                            {b.students} {b.students === 1 ? 'aluno com resultado' : 'alunos com resultado'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setExternalDialog({ open: true, batchId: b.batch_id })}
+                          className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800"
+                          title="Ver e editar resultados"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
                       </div>
                     </div>
                   </div>

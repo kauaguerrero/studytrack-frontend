@@ -222,7 +222,7 @@ export function SchoolAnnouncements() {
               <h2 className="text-[14px] font-bold text-slate-900 dark:text-white">
                 {items.length} {items.length === 1 ? 'aviso no ar' : 'avisos no ar'}
               </h2>
-              <span className="text-[11.5px] text-slate-500 dark:text-white/50">Toque em “leram” para ver quem leu</span>
+              <span className="text-[11.5px] text-slate-500 dark:text-white/50">Toque em “Lidos” para ver quem leu</span>
             </header>
             <ul className="divide-y divide-slate-100 dark:divide-white/10">
               {items.map((a) => {
@@ -256,7 +256,7 @@ export function SchoolAnnouncements() {
                       <button type="button" onClick={() => void openReads(a)} data-testid={`reads-${a.id}`} title="Ver quem leu"
                         className="flex min-w-[112px] flex-col gap-1 rounded-xl px-2.5 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-white/10">
                         <span className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-700 dark:text-white/80">
-                          <Eye className="h-3.5 w-3.5 text-slate-400" /> {read}/{aud} leram
+                          <Eye className="h-3.5 w-3.5 text-slate-400" /> {read}/{aud} Lidos
                           {a.is_important && <span className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-300"><CheckCheck className="h-3.5 w-3.5" /> {a.ack_count ?? 0}</span>}
                         </span>
                         {aud > 0 && (
@@ -300,16 +300,23 @@ export function SchoolAnnouncements() {
                 <p className="mt-1 text-xs text-slate-500">
                   {readsOf.data.read_count} de {readsOf.data.audience} leram{readsOf.ann.is_important ? ` · ${readsOf.data.ack_count} deram "Entendi"` : ''}
                 </p>
-                <ul className="mt-3 divide-y divide-slate-100 dark:divide-white/10">
-                  {readsOf.data.people.map((p) => (
-                    <li key={p.user_id} className="flex items-center justify-between py-2 text-sm">
-                      <span className={p.read_at ? 'text-slate-800 dark:text-white' : 'text-slate-400'}>{p.name ?? 'Aluno'}</span>
-                      <span className="text-xs text-slate-500">
-                        {p.acknowledged_at ? `Entendi ${fmt(p.acknowledged_at)}` : p.read_at ? `Leu ${fmt(p.read_at)}` : 'Não leu'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                {/* Só quem leu: quem não leu não aparece (o total fica no resumo acima). */}
+                {readsOf.data.people.length === 0 ? (
+                  <p className="mt-4 rounded-xl bg-slate-50 px-3 py-4 text-center text-sm text-slate-500 dark:bg-white/5 dark:text-white/55">
+                    Ninguém leu ainda.
+                  </p>
+                ) : (
+                  <ul className="mt-3 divide-y divide-slate-100 dark:divide-white/10">
+                    {readsOf.data.people.map((p) => (
+                      <li key={p.user_id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                        <span className="min-w-0 truncate text-slate-800 dark:text-white">{p.name ?? 'Aluno'}</span>
+                        <span className="shrink-0 text-xs text-slate-500">
+                          {p.acknowledged_at ? `Entendi ${fmt(p.acknowledged_at)}` : `Leu ${fmt(p.read_at ?? '')}`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </>
             )}
           </div>
