@@ -986,7 +986,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-white/55">
                   <ClipboardCheck className="h-3.5 w-3.5" style={{ color: HERO_ACCENT_COLOR }} aria-hidden="true" /> Avaliações · {org.name}
                 </p>
-                <h1 className="font-display mt-1 text-[28px] font-black leading-tight text-white lg:text-[34px]">Simulados da turma</h1>
+                <h1 className="font-display mt-1 text-[28px] font-black leading-tight text-white lg:text-[34px]">Simulados da Turma</h1>
                 <p className="mt-1 text-[13px] text-white/60">
                   Agende e acompanhe simulados para seus alunos.
                 </p>
@@ -1884,7 +1884,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                             <span className="rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-bold text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">Impresso</span>
                           )}
                           {sim.modality === 'gabarito' && (
-                            <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[11px] font-bold text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">Por gabarito</span>
+                            <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[11px] font-bold text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">Por Gabarito</span>
                           )}
                           {sim.config.purpose === 'nivelamento' && (
                             <span className="rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-bold text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">Nivelamento</span>
@@ -1956,7 +1956,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                               type="button"
                               onClick={() => router.push(`/partners/${slug}/simulados/gabarito/${sim.id}`)}
                               className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800"
-                              title="Gabarito e resultados"
+                              title="Gabarito e Resultados"
                             >
                               <BarChart3 className="h-4 w-4" />
                             </button>
@@ -1976,7 +1976,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                                 type="button"
                                 onClick={() => router.push(`/partners/${slug}/simulados/${sim.id}/corrigir`)}
                               className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-emerald-600 dark:hover:bg-slate-800"
-                                title="Corrigir gabaritos"
+                                title="Corrigir Gabaritos"
                               >
                                 <Camera className="h-4 w-4" />
                               </button>
@@ -2054,8 +2054,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                     <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
                       {[
                         { label: 'Participantes', value: sim.metrics.unique_students, icon: Users },
-                        { label: 'Média de acerto', value: sim.metrics.avg_score_pct != null ? `${sim.metrics.avg_score_pct}%` : '—', icon: BarChart2 },
-                        { label: 'Melhor resultado', value: sim.metrics.best_score_pct != null ? `${sim.metrics.best_score_pct}%` : '—', icon: Trophy },
+                        { label: 'Média de Acerto', value: sim.metrics.avg_score_pct != null ? `${sim.metrics.avg_score_pct}%` : '—', icon: BarChart2 },
+                        { label: 'Melhor Resultado', value: sim.metrics.best_score_pct != null ? `${sim.metrics.best_score_pct}%` : '—', icon: Trophy },
                       ].map(({ label, value, icon: Icon }) => (
                         <div key={label} className="min-w-0 rounded-2xl bg-slate-50 px-3 py-2.5 dark:bg-white/5">
                           <div className="mb-1 flex items-center gap-1.5">
@@ -2082,7 +2082,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                         >
                           <div className="flex items-center gap-2">
                             <Trophy className="h-4 w-4" />
-                            Ranking da turma
+                            Ranking da Turma
                             {loadingRanking === sim.id && (
                               <span className="text-xs text-slate-400 animate-pulse">Carregando...</span>
                             )}
