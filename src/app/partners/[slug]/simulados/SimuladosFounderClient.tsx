@@ -1038,6 +1038,11 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 />
               </div>
 
+              <section aria-label="Composição do simulado" className="space-y-4 rounded-2xl bg-slate-50 p-4 dark:bg-white/5">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">Composição da prova</h3>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Defina a origem, o formato e a quantidade de questões.</p>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {/* Banca */}
                 <div>
@@ -1119,10 +1124,10 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 <button
                   type="button"
                   onClick={() => setWeightsModalOpen(true)}
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:border-[var(--brand-primary)] hover:text-[var(--brand-ink)] dark:border-slate-700 dark:text-slate-300 sm:w-auto"
+                  className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-200/70 focus-visible:outline-2 focus-visible:outline-slate-500 dark:text-slate-300 dark:hover:bg-white/10"
                 >
                   <SlidersHorizontal className="h-3.5 w-3.5" />
-                  Definir Pesos (Opcional)
+                  Ajustar pesos (opcional)
                 </button>
                 {Object.keys(form.weights || {}).length > 0 && (
                   <p className="text-xs text-slate-500">
@@ -1130,6 +1135,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   </p>
                 )}
               </div>
+              </section>
 
               <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 p-3">
                 <div className="flex items-start justify-between gap-3">
