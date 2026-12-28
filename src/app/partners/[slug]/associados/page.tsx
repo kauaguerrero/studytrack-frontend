@@ -19,6 +19,8 @@ import {
   RevealItem,
   ElevatedCard,
   KpiCard,
+  BrandHero,
+  HERO_ACCENT_COLOR,
   CHART_TOOLTIP_STYLE,
 } from '@/components/partners/founder-ui';
 import {
@@ -48,6 +50,7 @@ import {
   Star,
   Activity,
   Info,
+  ChevronDown,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -177,9 +180,9 @@ function PermBadge({ label, active }: { label: string; active: boolean }) {
 
 function StatCell({ label, value, unit }: { label: string; value: string | number; unit?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg bg-white dark:bg-slate-800 px-2 py-2 text-center shadow-sm">
-      <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500 leading-none mb-1">{label}</p>
-      <p className="text-sm font-bold text-slate-800 dark:text-white leading-none">
+    <div className="flex flex-col items-center justify-center rounded-xl bg-slate-50 px-2 py-2.5 text-center dark:bg-slate-800">
+      <p className="mb-1 text-[10px] font-bold uppercase leading-none tracking-wide text-slate-500 dark:text-slate-400">{label}</p>
+      <p className="text-[15px] font-black leading-none text-slate-900 dark:text-white">
         {value}
         {unit && <span className="text-[9px] font-normal text-slate-400 ml-0.5">{unit}</span>}
       </p>
@@ -233,6 +236,8 @@ export default function AssociadosPage() {
   const [summary, setSummary] = useState<OrgSummary | null>(null);
   const [trend, setTrend] = useState<TrendPoint[]>([]);
   const [loading, setLoading] = useState(true);
+  // A lista aparece assim que chega, sem esperar as estatísticas (que são mais pesadas).
+  const [listLoading, setListLoading] = useState(true);
   const [statsLoading, setStatsLoading] = useState(false);
 
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -254,12 +259,17 @@ export default function AssociadosPage() {
         { id: 'assoc-demo-02', full_name: 'Prof. Ricardo Souza',   email: 'ricardo.souza@studytrack.com.br',   avatar_url: null, active: true, associate_permissions: { can_correct: true,  can_import: false, can_view_students: true  } },
         { id: 'assoc-demo-03', full_name: 'Prof. Mariana Teixeira', email: 'mariana.teixeira@studytrack.com.br', avatar_url: null, active: true, associate_permissions: { can_correct: true,  can_import: false, can_view_students: false } },
       ] as Associate[]);
+      setListLoading(false);
       return;
     }
-    const res = await fetch(`/api/partners/${org.slug}/associates`);
-    if (res.ok) {
-      const d = await res.json() as { associates?: Associate[] };
-      setAssociates(Array.isArray(d.associates) ? d.associates : []);
+    try {
+      const res = await fetch(`/api/partners/${org.slug}/associates`);
+      if (res.ok) {
+        const d = await res.json() as { associates?: Associate[] };
+        setAssociates(Array.isArray(d.associates) ? d.associates : []);
+      }
+    } finally {
+      setListLoading(false);
     }
   }, [org.slug, org.is_mock]);
 
@@ -471,49 +481,46 @@ export default function AssociadosPage() {
   return (
     <PartnerLayout variant="founder">
       <div className="min-h-full -mx-4 -mt-4 px-4 pt-4 pb-10 md:-mx-8 md:-mt-8 md:px-8 md:pt-8">
-        <RevealGroup className="mx-auto max-w-5xl space-y-5">
+        <RevealGroup className="mx-auto max-w-7xl space-y-5">
 
           {/* ── Header ───────────────────────────────────────────────────── */}
           <RevealItem>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <h1 className="text-xl font-bold text-slate-900 dark:text-white sm:text-2xl">
-                  Gestão de Associados
-                </h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                  Crie as contas da equipe e escolha o que cada pessoa acessa.
-                </p>
+            <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false}>
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/55">
+                    <UsersRound className="mr-1.5 inline h-3.5 w-3.5" style={{ color: HERO_ACCENT_COLOR }} />
+                    Equipe da escola
+                  </p>
+                  <h1 className="font-display mt-1 text-[28px] font-black leading-tight text-white lg:text-[34px]">Associados</h1>
+                  <p className="mt-1 max-w-xl text-[13px] text-white/60">
+                    Crie as contas da equipe, escolha o que cada pessoa acessa e acompanhe as correções.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="rounded-full bg-white px-1 py-1 shadow-sm dark:bg-slate-900">
+                    <EssayTypeAndPeriodFilter
+                      essayType={essayTypeFilter}
+                      onEssayTypeChange={setEssayTypeFilter}
+                      dateFilter={dateFilter}
+                      onDateFilterChange={setDateFilter}
+                    />
+                  </div>
+                  <Button
+                    onClick={() => { setGeneratedAccess(null); setSheetOpen(true); }}
+                    className="h-10 gap-2 rounded-full bg-white px-4 font-bold text-slate-900 shadow-sm hover:bg-white/90"
+                  >
+                    <UserPlus className="h-4 w-4" />
+                    Adicionar associado
+                  </Button>
+                </div>
               </div>
-              <Button
-                onClick={() => { setGeneratedAccess(null); setSheetOpen(true); }}
-                style={{ backgroundColor: accent }}
-                className="gap-2 text-white hover:opacity-90 shrink-0 self-start"
-                size="sm"
-              >
-                <UserPlus className="h-4 w-4" />
-                <span>Adicionar Associado</span>
-              </Button>
-            </div>
-          </RevealItem>
-
-          {/* ── Filters ──────────────────────────────────────────────────── */}
-          <RevealItem>
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
-                Análise da equipe
-              </p>
-              <EssayTypeAndPeriodFilter
-                essayType={essayTypeFilter}
-                onEssayTypeChange={setEssayTypeFilter}
-                dateFilter={dateFilter}
-                onDateFilterChange={setDateFilter}
-              />
-            </div>
+            </BrandHero>
           </RevealItem>
 
           {/* ── KPI Cards — 6 cards ───────────────────────────────────────── */}
           <RevealItem>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
               <KpiCard
                 title="Associados"
                 value={loading ? '—' : (summary?.total_associates ?? 0)}
@@ -542,7 +549,7 @@ export default function AssociadosPage() {
                 loading={loading || statsLoading}
               />
               <KpiCard
-                title={`Score Médio · ${windowLabel}`}
+                title={`Nota média · ${windowLabel}`}
                 value={loading || statsLoading ? '—' : (summary?.avg_essay_score != null ? `${summary.avg_essay_score}` : '—')}
                 subtitle="no período selecionado"
                 icon={Star}
@@ -556,7 +563,7 @@ export default function AssociadosPage() {
                 }
               />
               <KpiCard
-                title={`Tempo Médio · ${windowLabel}`}
+                title={`Tempo médio · ${windowLabel}`}
                 value={loading || statsLoading ? '—' : formatHours(summary?.avg_turnaround_hours ?? null)}
                 subtitle="no período selecionado"
                 icon={Clock}
@@ -565,7 +572,7 @@ export default function AssociadosPage() {
                 loading={loading || statsLoading}
               />
               <KpiCard
-                title="Total de Correções"
+                title="Total de correções"
                 value={loading ? '—' : (summary?.total_corrections ?? 0)}
                 subtitle="histórico acumulado"
                 icon={Activity}
@@ -587,7 +594,7 @@ export default function AssociadosPage() {
                     <div className="flex items-center gap-2">
                       <BarChart2 className="h-4 w-4 text-slate-400 shrink-0" />
                       <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 leading-tight">
-                        Correções por Associado
+                        Correções por associado
                       </p>
                     </div>
                     <span className="text-[11px] text-slate-400 dark:text-slate-500 shrink-0">{windowLabel}</span>
@@ -636,7 +643,7 @@ export default function AssociadosPage() {
                     <div className="flex items-center gap-2">
                       <TrendingUp className="h-4 w-4 text-slate-400 shrink-0" />
                       <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 leading-tight">
-                        Volume de Correções
+                        Volume de correções
                       </p>
                     </div>
                     <span className="text-[11px] text-slate-400 dark:text-slate-500 shrink-0">{windowLabel}</span>
@@ -683,7 +690,7 @@ export default function AssociadosPage() {
                 <div className="mb-4 flex items-center justify-between gap-2">
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Equipe</p>
-                    <h2 className="text-base font-bold text-slate-800 dark:text-white">Associados Cadastrados</h2>
+                    <h2 className="text-base font-bold text-slate-800 dark:text-white">Associados cadastrados</h2>
                   </div>
                   {associates.length > 0 && (
                     <span
@@ -695,7 +702,7 @@ export default function AssociadosPage() {
                   )}
                 </div>
 
-                {loading ? (
+                {listLoading ? (
                   <div className="space-y-3">
                     {[1, 2].map(i => (
                       <div key={i} className="h-24 animate-pulse rounded-xl bg-slate-100 dark:bg-white/5" />
@@ -723,11 +730,11 @@ export default function AssociadosPage() {
                       size="sm"
                     >
                       <UserPlus className="h-4 w-4" />
-                      Adicionar Associado
+                      Adicionar associado
                     </Button>
                   </div>
                 ) : (
-                  <div className="space-y-2.5">
+                  <div className="grid items-start gap-3 lg:grid-cols-2">
                     {associates.map(member => {
                       const s = stats[member.id];
                       const perms = member.associate_permissions;
@@ -737,10 +744,10 @@ export default function AssociadosPage() {
                       return (
                         <div
                           key={member.id}
-                          className={`rounded-xl border overflow-hidden transition-shadow hover:shadow-sm ${
+                          className={`rounded-2xl border overflow-hidden transition-shadow hover:shadow-md ${
                             member.active
-                              ? 'border-slate-100 dark:border-white/10 bg-slate-50/80 dark:bg-white/5'
-                              : 'border-slate-200 dark:border-white/5 bg-slate-100/60 dark:bg-white/[0.02] opacity-70'
+                              ? 'border-slate-200 bg-white dark:border-white/10 dark:bg-white/5'
+                              : 'border-slate-200 bg-slate-50 opacity-70 dark:border-white/5 dark:bg-white/[0.02]'
                           }`}
                         >
                           {/* ─ Card header: always visible ─ */}
@@ -748,11 +755,11 @@ export default function AssociadosPage() {
                             <div className="flex items-center gap-3">
                               {/* Avatar */}
                               <div
-                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                                className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-bold text-white"
                                 style={{ backgroundColor: member.active ? accent : '#94a3b8' }}
                               >
                                 {member.avatar_url ? (
-                                  <Image src={member.avatar_url} alt="" width={36} height={36} className="h-full w-full rounded-full object-cover" />
+                                  <Image src={member.avatar_url} alt="" width={44} height={44} className="h-full w-full rounded-full object-cover" />
                                 ) : getInitials(member.full_name)}
                               </div>
 
@@ -789,10 +796,13 @@ export default function AssociadosPage() {
 
                               {/* Expand toggle */}
                               <button
+                                type="button"
+                                aria-expanded={isExpanded}
                                 onClick={() => setExpandedId(isExpanded ? null : member.id)}
-                                className="ml-auto shrink-0 rounded-lg px-2 py-1 text-xs text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors"
+                                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:text-white/70 dark:hover:bg-white/10"
                               >
-                                {isExpanded ? 'Fechar ▲' : 'Detalhes ▼'}
+                                Gerenciar
+                                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
                               </button>
                             </div>
 
@@ -820,7 +830,7 @@ export default function AssociadosPage() {
                                 />
                                 <StatCell label="Total" value={s?.total_corrections ?? 0} />
                                 <StatCell
-                                  label="Score"
+                                  label="Nota"
                                   value={s?.avg_essay_score != null ? s.avg_essay_score : '—'}
                                   unit={s?.avg_essay_score != null ? 'pts' : ''}
                                 />
@@ -863,7 +873,7 @@ export default function AssociadosPage() {
                                     className="h-7 gap-1 px-2 text-xs"
                                   >
                                     <Link href={`/partners/${org.slug}/associados/${member.id}`}>
-                                      Ver Análise
+                                      Ver análise
                                     </Link>
                                   </Button>
                                   {!member.is_founder && (

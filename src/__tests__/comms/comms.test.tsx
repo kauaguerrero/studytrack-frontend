@@ -46,15 +46,17 @@ describe('avisos', () => {
         { id: 'a1', title: 'Prova', body: 'x', image_url: null, link_url: null, is_important: true, visible_class_ids: ['t2'],
           expires_at: null, created_at: '2026-11-25T12:00:00Z', audience: 3, read_count: 2, ack_count: 1 }] });
       if (path === '/announcements/a1/reads') return Promise.resolve({ audience: 3, read_count: 2, ack_count: 1, people: [
-        { user_id: 'u3', name: 'Caio', read_at: null, acknowledged_at: null },
-        { user_id: 'u1', name: 'Ana', read_at: '2026-11-25T13:00:00Z', acknowledged_at: '2026-11-25T13:01:00Z' }] });
+        { user_id: 'u1', name: 'Ana', read_at: '2026-11-25T13:00:00Z', acknowledged_at: '2026-11-25T13:01:00Z' },
+        { user_id: 'u2', name: 'Bia', read_at: '2026-11-25T14:00:00Z', acknowledged_at: null }] });
       return Promise.reject(new Error(path));
     });
     render(<SchoolAnnouncements />);
     expect(await screen.findByText(/Turma B/)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('reads-a1'));
     const dlg = await screen.findByRole('dialog', { name: 'Quem leu' });
-    expect(await within(dlg).findByText('Não leu')).toBeInTheDocument();
+    expect(await within(dlg).findByText('Ana')).toBeInTheDocument();
+    expect(within(dlg).getByText('Bia')).toBeInTheDocument();
+    expect(within(dlg).queryByText('Não leu')).not.toBeInTheDocument();
     expect(within(dlg).getByText(/2 de 3 leram · 1 deram "Entendi"/)).toBeInTheDocument();
   });
 

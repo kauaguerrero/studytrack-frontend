@@ -77,7 +77,8 @@ export function RevenueViewersCard({ slug }: { slug: string }) {
     <RevealItem>
       <ElevatedCard accentColor="#10b981">
         <div className="p-5">
-          <div className="flex items-start justify-between gap-3">
+          {/* Card estreito (lateral das Configurações): texto em cima, chave embaixo. */}
+          <div className="flex flex-col gap-3">
             <div className="flex min-w-0 items-start gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300">
                 <Wallet className="h-[18px] w-[18px]" />
@@ -90,7 +91,7 @@ export function RevenueViewersCard({ slug }: { slug: string }) {
               </div>
             </div>
             {config && (
-              <label className="flex shrink-0 items-center gap-2 text-sm font-semibold text-slate-700 dark:text-white/80">
+              <label className="flex shrink-0 items-center gap-2 self-start rounded-xl bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:bg-white/5 dark:text-white/80">
                 <input type="checkbox" role="switch" aria-label="Mostrar o card de renda" className="h-5 w-9 accent-emerald-600"
                   checked={settings.enabled} disabled={saving} onChange={(e) => setSettings((s) => ({ ...s, enabled: e.target.checked }))} />
                 {settings.enabled ? 'Ligado' : 'Desligado'}
@@ -104,7 +105,7 @@ export function RevenueViewersCard({ slug }: { slug: string }) {
             <>
               <fieldset className={`mt-4 ${settings.enabled ? '' : 'opacity-50'}`} disabled={!settings.enabled || saving}>
                 <legend className="text-xs font-bold uppercase tracking-wide text-slate-400">Quem entra na conta</legend>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <div className="mt-2 grid gap-2">
                   {BASES.map((b) => (
                     <label key={b.value}
                       className={`flex cursor-pointer gap-2.5 rounded-xl border p-3 ${settings.base === b.value ? 'border-emerald-400 bg-emerald-50/60 dark:border-emerald-500/40 dark:bg-emerald-500/10' : 'border-slate-200 dark:border-white/10'}`}>

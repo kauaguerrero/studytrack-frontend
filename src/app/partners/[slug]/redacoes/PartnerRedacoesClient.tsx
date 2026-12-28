@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useOrg } from '@/contexts/OrgContext';
+import { EssayWindowSettings } from '@/components/partners/essays/EssayWindowSettings';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -20,8 +21,6 @@ import {
   Archive,
   BarChart2,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Clock,
   FileText,
   Info,
@@ -33,6 +32,8 @@ import {
   Upload,
   Link as LinkIcon,
   X,
+  PenLine,
+  Plus,
 } from 'lucide-react';
 import {
   EssayTypeAndPeriodFilter,
@@ -184,10 +185,111 @@ function essayEffectiveScore(item: EssayListItem): number | null {
   return typeof score === 'number' ? score : null;
 }
 
+// ─── Estados vazios (mesmo visual do EmptyState da plataforma) ─────────────
+
+const EMPTY_TONES = {
+  brand: { bg: 'color-mix(in srgb, var(--brand-primary) 12%, transparent)', fg: 'var(--brand-primary)' },
+  emerald: { bg: 'rgba(16,185,129,0.12)', fg: '#10b981' },
+  violet: { bg: 'rgba(139,92,246,0.13)', fg: '#8b5cf6' },
+  sky: { bg: 'rgba(14,165,233,0.12)', fg: '#0ea5e9' },
+} as const;
+
+function EssayEmpty({ icon: Icon, tone = 'brand', title, description, steps, action, preview, framed = false }: {
+  icon: React.ElementType;
+  tone?: keyof typeof EMPTY_TONES;
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  steps?: React.ReactNode[];
+  action?: React.ReactNode;
+  preview?: React.ReactNode;
+  /** true = card próprio; false = dentro de um card que já existe. */
+  framed?: boolean;
+}) {
+  const t = EMPTY_TONES[tone];
+  return (
+    <div className={cn(
+      'relative grid gap-6 overflow-hidden',
+      framed ? cn(SECTION_CARD_CLASS, 'p-5 sm:p-7') : 'rounded-2xl bg-slate-50/70 p-5 dark:bg-white/[0.03] sm:p-6',
+      preview && 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center lg:gap-10',
+    )}>
+      <div className="pointer-events-none absolute -left-16 -top-20 h-56 w-56 rounded-full blur-3xl" style={{ background: t.bg }} />
+      <div className="relative min-w-0">
+        <div className="flex h-12 w-12 items-center justify-center rounded-[18px]" style={{ background: t.bg }}>
+          <Icon className="h-6 w-6" style={{ color: t.fg }} />
+        </div>
+        <h3 className="font-display mt-3.5 text-[20px] font-black leading-tight text-slate-900 dark:text-white">{title}</h3>
+        {description && <p className="mt-1.5 max-w-md text-[13.5px] leading-relaxed text-slate-600 dark:text-slate-400">{description}</p>}
+        {steps && steps.length > 0 && (
+          <ol className="mt-4 space-y-2">
+            {steps.map((st, i) => (
+              <li key={i} className="flex items-start gap-3 text-[13px] text-slate-700 dark:text-slate-300">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black" style={{ background: t.bg, color: t.fg }}>{i + 1}</span>
+                <span className="pt-0.5">{st}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {action && <div className="mt-5 flex flex-wrap items-center gap-3">{action}</div>}
+      </div>
+      {preview && (
+        <div aria-hidden className="relative hidden select-none sm:block">
+          <div className="pointer-events-none [mask-image:linear-gradient(180deg,#000_45%,transparent)]">{preview}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const PREVIEW_CARD = 'rounded-2xl border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-white/5';
+
+function EssayListPreview({ corrected = false }: { corrected?: boolean }) {
+  const rows = corrected ? [['Ana Souza', '880'], ['Bruno Lima', '720'], ['Carla Dias', '640']] : [['Ana Souza', 'há 2 h'], ['Bruno Lima', 'há 5 h'], ['Carla Dias', 'ontem']];
+  return (
+    <div className="space-y-2.5">
+      {rows.map(([name, aside], i) => (
+        <div key={name} className={cn(PREVIEW_CARD, 'flex items-center gap-3')}>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[12px] font-black text-white" style={{ background: ['#8b5cf6', '#0ea5e9', '#f59e0b'][i] }}>
+            {name.split(' ').map((w) => w[0]).join('')}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13px] font-bold text-slate-800 dark:text-white">{name}</span>
+            <span className="mt-1 block h-1.5 w-3/4 rounded-full bg-slate-100 dark:bg-white/10" />
+          </span>
+          {corrected ? (
+            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[12px] font-black text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">{aside}</span>
+          ) : (
+            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">{aside}</span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PromptPreview() {
+  return (
+    <div className="space-y-2.5">
+      {[['Desafios da mobilidade urbana no Brasil', 'Ativa', '3 textos de apoio'], ['O impacto das redes sociais na democracia', 'Agendada', '2 textos e 1 imagem']].map(([title, status, items], i) => (
+        <div key={title} className={cn(PREVIEW_CARD, 'p-3.5')}>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-white/10">ENEM</span>
+            <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-bold', i === 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-sky-50 text-sky-700')}>{status}</span>
+          </div>
+          <p className="mt-2 text-[13.5px] font-bold text-slate-800 dark:text-white">{title}</p>
+          <p className="mt-0.5 text-[11.5px] text-slate-500">{items}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const EMPTY_PRIMARY_BTN = 'inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[14px] font-bold text-white shadow-sm transition-transform hover:scale-[1.02] [background:var(--brand-primary)]';
+const EMPTY_SECONDARY_BTN = 'inline-flex items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-[13.5px] font-bold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200';
+
 // ─── Card padrão da página (mesmo estilo em todas as seções) ───────────────
 
 const SECTION_CARD_CLASS =
-  'overflow-hidden rounded-2xl border border-[var(--brand-primary)]/30 bg-white/90 shadow-md ring-1 ring-[var(--brand-primary)]/10 dark:border-[var(--brand-primary)]/35 dark:bg-slate-900/80';
+  'partner-elevated-card relative overflow-hidden rounded-[20px] border-0 bg-white dark:bg-slate-900';
 
 function SectionIconTitle({
   icon: Icon,
@@ -209,8 +311,8 @@ function SectionIconTitle({
         style={{ color: iconColor, filter: `drop-shadow(0 2px 3px color-mix(in srgb, ${iconColor} 45%, transparent))` }}
       />
       <div className="min-w-0">
-        <p className="truncate text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">{title}</p>
-        {subtitle && <p className="text-[11px] text-slate-500 dark:text-slate-400">{subtitle}</p>}
+        <p className="truncate text-[15px] font-bold text-slate-900 dark:text-white">{title}</p>
+        {subtitle && <p className="text-[12px] text-slate-500 dark:text-slate-400">{subtitle}</p>}
       </div>
       {badge}
     </div>
@@ -844,13 +946,9 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [openingEssayId, setOpeningEssayId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [queueOpen, setQueueOpen] = useState(() =>
-    (initialOverview?.pagination?.pending?.total || 0) > 0,
-  );
-  const [correctedOpen, setCorrectedOpen] = useState(false);
-  const [rankingOpen, setRankingOpen] = useState(false);
+  // Abas da página (antes: cards recolhíveis empilhados).
+  const [pageTab, setPageTab] = useState<'redacoes' | 'coletaneas'>('redacoes');
   const [prompts, setPrompts] = useState<EssayPrompt[]>([]);
-  const [promptsOpen, setPromptsOpen] = useState(false);
   const [promptForm, setPromptForm] = useState<{
     title: string;
     description: string;
@@ -865,7 +963,6 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
   const [uploadingIndex, setUploadingIndex] = useState<number | null>(null);
   const queueSectionRef = useRef<HTMLDivElement | null>(null);
 
-  const [queueInitDone, setQueueInitDone] = useState(initialOverview !== null);
 
   const [myStats, setMyStats] = useState<{ today: number; week: number; month: number; total: number } | null>(null);
   const [myStatsLoading, setMyStatsLoading] = useState(isAssociate);
@@ -1024,7 +1121,6 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
   useEffect(() => {
     setPendingPage(1);
     setCorrectedPage(1);
-    setQueueInitDone(false);
   }, [slug]);
 
   // Trocar a ordenação reordena a lista inteira: continuar na página 4 mostraria
@@ -1053,13 +1149,6 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
     return () => { mounted = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, loadOverview, initialOverview, activeTypeFilter]);
-
-  useEffect(() => {
-    if (queueInitDone) return;
-    if (metricsLoading) return;
-    setQueueOpen(pendingTotalItems > 0);
-    setQueueInitDone(true);
-  }, [pendingTotalItems, metricsLoading, queueInitDone]);
 
   useEffect(() => {
     if (pendingPage > pendingTotalPages) setPendingPage(pendingTotalPages);
@@ -1132,6 +1221,11 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
     }
     return base;
   }, [correctedEssays, statusFilter, matchesSearch, studentFilterId, scoreRange]);
+
+  const hasCompetencyScores = !metricsLoading && metrics.competency_scores.some((c) => c.avg !== null);
+  // Sem nenhuma redação corrigida no filtro: a aba Métricas mostra um estado vazio em vez de traços.
+  const noMetrics = !metricsLoading && metrics.avg_score === null && metrics.ranking.length === 0
+    && !hasCompetencyScores;
 
   const weakestCompetency = useMemo(() => {
     const scored = metrics.competency_scores
@@ -1395,53 +1489,69 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
   const goToTypeQueue = (type: EssayType) => {
     setActiveTypeFilter(type);
     setOtherTypesAlertOpen(false);
-    setQueueOpen(true);
-    queueSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setPageTab('redacoes');
+    setTimeout(() => queueSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   };
 
   return (
     <PartnerLayout>
-      <div className="edificar-page-canvas space-y-6 min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8">
-        <div className="edificar-page-frame space-y-6 p-3 md:p-4">
-        <div className="space-y-4">
-          <SectionTitle
-            kicker="Correção"
-            title="Redações"
-            hex={org.brand_primary}
-            action={
-              displayPendingCount > 0 ? (
-                <span className="rounded-full bg-red-500 px-2.5 py-1 text-xs font-bold text-white">
-                  {displayPendingCount} {displayPendingCount === 1 ? 'pendente' : 'pendentes'}
-                </span>
-              ) : undefined
-            }
-          />
-
-          {isAssociate && (
-            <div className="grid grid-cols-4 gap-2">
-              {[
-                { label: 'Hoje', value: myStats?.today ?? 0 },
-                { label: 'Semana', value: myStats?.week ?? 0 },
-                { label: 'Mês', value: myStats?.month ?? 0 },
-                { label: 'Total', value: myStats?.total ?? 0 },
-              ].map(({ label, value }) => (
-                <div
-                  key={label}
-                  className="flex flex-col items-center justify-center rounded-xl border border-[var(--brand-primary)]/20 bg-white/80 dark:bg-slate-800/60 px-2 py-2.5 text-center shadow-sm"
-                >
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500 leading-none mb-1">{label}</p>
-                  {myStatsLoading ? (
-                    <div className="h-5 w-8 animate-pulse rounded bg-slate-200 dark:bg-white/10" />
-                  ) : (
-                    <p className="text-lg font-extrabold leading-none" style={{ color: 'var(--brand-ink)' }}>{value}</p>
+      <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
+        <RevealGroup className="edificar-page-frame space-y-5 p-3 md:p-4">
+        {/* ── Hero ── */}
+        <RevealItem>
+          <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/55">
+                  <PenLine className="mr-1.5 inline h-3.5 w-3.5" style={{ color: HERO_ACCENT_COLOR }} />
+                  Correção
+                </p>
+                <h1 className="font-display mt-1 text-[28px] font-black leading-tight text-white lg:text-[34px]">Redações</h1>
+                <p className="mt-0.5 max-w-xl text-[13px] text-white/60">
+                  {isAssociate ? 'Sua fila de correção e o que você já corrigiu.' : 'Corrija, acompanhe a evolução da turma e organize as coletâneas.'}
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {canImportEssay && (
+                    <Link href={`/partners/${slug}/redacoes/importar`}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-bold text-slate-900 shadow-sm transition hover:bg-white/90">
+                      <Upload className="h-4 w-4" /> Importar redação
+                    </Link>
                   )}
-                  <p className="text-[9px] text-slate-400 dark:text-slate-500 mt-0.5">correções</p>
+                  {canManagePrompts && <EssayWindowSettings />}
                 </div>
-              ))}
+              </div>
+              <dl className="grid shrink-0 grid-cols-2 gap-2 text-center sm:grid-cols-3">
+                {[
+                  ['A corrigir', metricsLoading ? '–' : String(displayPendingCount)],
+                  ['Corrigidas', queueLoading && !correctedTotalItems ? '–' : String(correctedTotalItems)],
+                  ...(canManagePrompts ? [['Coletâneas ativas', String(prompts.filter((p) => p.is_active).length)]] : []),
+                ].map(([k, v]) => (
+                  <div key={k} className="rounded-2xl bg-white/[0.07] px-3 py-2 ring-1 ring-white/10">
+                    <dt className="text-[10px] font-bold uppercase tracking-wider text-white/50">{k}</dt>
+                    <dd className="text-[20px] font-black tabular-nums text-white">{v}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
-          )}
+          </BrandHero>
+        </RevealItem>
 
-          {/* Ajustar Filtros */}
+        {/* ── Abas (Redações / Coletâneas) + filtro de banca e período ── */}
+        <RevealItem className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          {canManagePrompts ? (
+          <div role="tablist" aria-label="Seções de redações" className="inline-flex w-full rounded-full bg-slate-100 p-1 dark:bg-white/5 sm:w-auto">
+            {([
+              ['redacoes', 'Redações', displayPendingCount || null],
+              ['coletaneas', 'Coletâneas', null],
+            ] as const).map(([k, label, badge]) => (
+              <button key={k} type="button" role="tab" aria-selected={pageTab === k} onClick={() => setPageTab(k)}
+                className={`inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-bold transition sm:flex-none ${pageTab === k ? 'bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white' : 'text-slate-500 hover:text-slate-800 dark:text-white/60 dark:hover:text-white'}`}>
+                {label}
+                {badge ? <span className="rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-4 text-white">{badge}</span> : null}
+              </button>
+            ))}
+          </div>
+          ) : <span />}
           <div className="flex items-center gap-2 flex-wrap">
             <EssayTypeAndPeriodFilter
               essayType={activeTypeFilter}
@@ -1465,6 +1575,8 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
             )}
           </div>
 
+        </RevealItem>
+
           <PendingOtherTypesDrawer
             open={otherTypesAlertOpen}
             onClose={() => setOtherTypesAlertOpen(false)}
@@ -1472,6 +1584,9 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
             onSelectType={goToTypeQueue}
           />
 
+
+        {/* ── Aba Redações: correção e desempenho na mesma tela ── */}
+        <div hidden={pageTab !== 'redacoes'} className="space-y-5">
           <div className={cn('grid grid-cols-2 gap-3 lg:gap-4', showSecondCorrectionsCard ? 'lg:grid-cols-5' : 'lg:grid-cols-4')}>
             <KpiCard
               title={receivedKpiTitle}
@@ -1564,8 +1679,173 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
             )}
           </div>
 
+          {isAssociate && (
+            <div className="grid grid-cols-4 gap-2">
+              {[
+                { label: 'Hoje', value: myStats?.today ?? 0 },
+                { label: 'Semana', value: myStats?.week ?? 0 },
+                { label: 'Mês', value: myStats?.month ?? 0 },
+                { label: 'Total', value: myStats?.total ?? 0 },
+              ].map(({ label, value }) => (
+                <div
+                  key={label}
+                  className="flex flex-col items-center justify-center rounded-xl border border-[var(--brand-primary)]/20 bg-white/80 dark:bg-slate-800/60 px-2 py-2.5 text-center shadow-sm"
+                >
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500 leading-none mb-1">{label}</p>
+                  {myStatsLoading ? (
+                    <div className="h-5 w-8 animate-pulse rounded bg-slate-200 dark:bg-white/10" />
+                  ) : (
+                    <p className="text-lg font-extrabold leading-none" style={{ color: 'var(--brand-ink)' }}>{value}</p>
+                  )}
+                  <p className="text-[9px] text-slate-400 dark:text-slate-500 mt-0.5">correções</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+        {assignedSecondEssays.length > 0 && (
+          <div className={SECTION_CARD_CLASS}>
+            <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+              <SectionIconTitle
+                icon={AlertTriangle}
+                iconColor="#f59e0b"
+                title="Aguardando Sua Correção"
+                badge={
+                  <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                    {assignedSecondEssays.length}
+                  </span>
+                }
+              />
+            </div>
+            <div className="space-y-3 px-4 pb-4">
+              <p className="text-xs text-amber-700 dark:text-amber-300">
+                Você foi solicitado(a) para realizar a segunda correção das redações abaixo.
+              </p>
+              {assignedSecondEssays.map((item) => (
+                <EssayQueueCard
+                  key={item.id}
+                  slug={slug}
+                  item={item}
+                  mode="pending"
+                  onArchive={handleArchive}
+                  onDelete={handleDelete}
+                  onOpenForCorrection={handleOpenForCorrection}
+                  archiving={archivingId === item.id}
+                  deleting={deletingId === item.id}
+                  opening={openingEssayId === item.id}
+                  nowMs={nowMs}
+                  allowManageActions={false}
+                  canViewStudents={canViewStudents}
+                  currentUserId={currentUserId}
+                  activeCorrectors={presenceByEssay.get(item.id)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div ref={queueSectionRef} className={SECTION_CARD_CLASS}>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+            <SectionIconTitle
+              icon={Clock}
+              title="Redações a corrigir"
+              badge={
+                <span
+                  className={cn(
+                    'rounded-full px-2 py-0.5 text-[10px] font-bold',
+                    regularPendingCount > 0
+                      ? 'bg-red-500 text-white'
+                      : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
+                  )}
+                >
+                  {regularPendingCount}
+                </span>
+              }
+            />
+
+            <div className="flex items-center gap-2">
+            </div>
+          </div>
+
+          {(
+            <div className="space-y-3 px-4 pb-4">
+              <div className={cn('flex flex-wrap items-center gap-2', !queueLoading && filteredPending.length === 0 && 'hidden')}>
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                  Ordenar por
+                </span>
+                <Segmented
+                  options={[
+                    { value: 'asc', label: 'Mais antigas' },
+                    { value: 'desc', label: 'Mais recentes' },
+                  ]}
+                  value={pendingSortOrder}
+                  onChange={setPendingSortOrder}
+                  hex={org.brand_primary}
+                />
+              </div>
+              {queueLoading ? (
+                <div className="space-y-3">
+                  {[1, 2].map((k) => (
+                    <div key={k} className="h-28 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800/70" />
+                  ))}
+                </div>
+              ) : filteredPending.length === 0 ? (
+                <EssayEmpty
+                  icon={CheckCircle2}
+                  tone="emerald"
+                  title={regularPendingCount > 0 || studentFilterId || search ? 'Nada pendente com esses filtros' : 'Fila em dia'}
+                  description={regularPendingCount > 0 || studentFilterId || search
+                    ? 'Há redações esperando correção em outra banca, período ou aluno. Ajuste os filtros para vê-las.'
+                    : 'Nenhuma redação esperando correção. Quando um aluno enviar, ela aparece aqui na ordem de chegada.'}
+                  steps={regularPendingCount > 0 || studentFilterId || search ? undefined : [
+                    <span key="1">O aluno envia a redação pelo portal, ou você importa uma pela foto</span>,
+                    <span key="2">A equipe corrige aqui, na fila <b>Redações a corrigir</b></span>,
+                    <span key="3">As notas viram métricas e ranking nesta tela, por banca e período</span>,
+                  ]}
+                  action={canImportEssay ? (
+                    <Link href={`/partners/${slug}/redacoes/importar`} className={EMPTY_SECONDARY_BTN}>
+                      <Upload className="h-4 w-4" /> Importar redação
+                    </Link>
+                  ) : undefined}
+                  preview={<EssayListPreview />}
+                />
+              ) : (
+                <div className="space-y-3">
+                  {filteredPending.map((item) => (
+                    <EssayQueueCard
+                      key={item.id}
+                      slug={slug}
+                      item={item}
+                      mode="pending"
+                      onArchive={handleArchive}
+                      onDelete={handleDelete}
+                      onOpenForCorrection={handleOpenForCorrection}
+                      archiving={archivingId === item.id}
+                      deleting={deletingId === item.id}
+                      opening={openingEssayId === item.id}
+                      nowMs={nowMs}
+                      allowManageActions={!isAssociate}
+                      canViewStudents={canViewStudents}
+                      currentUserId={currentUserId}
+                      activeCorrectors={presenceByEssay.get(item.id)}
+                    />
+                  ))}
+                </div>
+              )}
+              <PaginationControls
+                page={pendingPage}
+                totalPages={regularPendingTotalPages}
+                totalItems={regularPendingCount}
+                loading={queueLoading}
+                onPageChange={setPendingPage}
+              />
+            </div>
+          )}
+        </div>
+
+          {noMetrics ? null : (<>
           {/* ── Métricas expandidas ─────────────────────────────────── */}
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className={cn('grid gap-3 sm:grid-cols-2', !metricsLoading && weakestCompetency && 'lg:grid-cols-3')}>
 
             {/* Tempo médio de correção */}
             <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -1650,6 +1930,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
             )}
           </div>
 
+          <div className={cn('grid gap-5 xl:items-start', hasCompetencyScores && 'xl:grid-cols-2')}>
           {/* ── Desempenho por competência ──────────────────────────── */}
           {!metricsLoading && metrics.competency_scores.some((c) => c.avg !== null) && (
             <div className={SECTION_CARD_CLASS}>
@@ -1709,16 +1990,298 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
             </div>
           )}
 
+          <div className={SECTION_CARD_CLASS}>
+            <div className="flex w-full items-center justify-between px-5 py-4">
+              <SectionIconTitle
+                icon={Trophy}
+                title="Ranking dos alunos · Top 10"
+                subtitle={
+                  activeTypeFilter === 'all' && scoreRefType
+                    ? `Referência: ${ESSAY_TYPE_CONFIGS[scoreRefType as EssayType]?.label ?? scoreRefType.toUpperCase()}`
+                    : undefined
+                }
+              />
+            </div>
+
+            {(
+            <div className="px-4 pb-4">
+            {metricsLoading ? (
+              <div className="space-y-2">
+                {[1, 2, 3].map((k) => (
+                  <div key={k} className="h-10 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800/70" />
+                ))}
+              </div>
+            ) : metrics.ranking.length === 0 ? (
+              <p className="text-sm text-slate-500 dark:text-slate-400">Sem dados de ranking ainda.</p>
+            ) : (
+              <>
+                <div className="space-y-2 md:hidden">
+                  {metrics.ranking.map((row, idx) => {
+                    const pendingForStudent = pendingByStudent.get(row.student_id);
+                    return (
+                      <article key={row.student_id} className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                        <div className="mb-2 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">#{idx + 1}</span>
+                            {canViewStudents ? (
+                              <>
+                                <Link
+                                  href={`/partners/${slug}/alunos/${row.student_id}`}
+                                  className="shrink-0 rounded-full outline-none ring-offset-2 ring-offset-white transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] dark:ring-offset-slate-900"
+                                  title="Abrir perfil do aluno"
+                                >
+                                  <StudentAvatar name={row.full_name} avatarUrl={row.avatar_url} size={28} />
+                                </Link>
+                                <Link
+                                  href={`/partners/${slug}/alunos/${row.student_id}`}
+                                  className="text-sm font-medium text-slate-900 underline-offset-2 transition hover:text-[var(--brand-ink)] hover:underline dark:text-slate-100"
+                                  title="Abrir perfil do aluno"
+                                >
+                                  {row.full_name || 'Aluno'}
+                                </Link>
+                              </>
+                            ) : (
+                              <>
+                                <StudentAvatar name={row.full_name} avatarUrl={row.avatar_url} size={28} />
+                                <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                                  {row.full_name || 'Aluno'}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                          <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                            {activeConfig ? `${Math.round(row.avg_score)} / ${activeConfig.total_max}` : Math.round(row.avg_score)}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {pendingForStudent
+                            ? `Enviada em ${formatDateBR(pendingForStudent.submitted_at)} (pendente)`
+                            : `Corrigida em ${formatDateBR(row.last_essay_at)}`}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStudentFilterId(row.student_id);
+                            setStudentFilterName(row.full_name || 'Aluno');
+                            setPageTab('redacoes');
+                            setTimeout(() => queueSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+                          }}
+                          className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-emerald-400/60 bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-200 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200 dark:hover:bg-emerald-500/20"
+                        >
+                          Visualizar redações do aluno
+                        </button>
+                      </article>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                      <th className="py-2 pr-2">Pos.</th>
+                      <th className="py-2 pr-2">Aluno</th>
+                      <th className="py-2 pr-2">Média</th>
+                      <th className="py-2 pr-2">Última redação</th>
+                      <th className="py-2">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {metrics.ranking.map((row, idx) => {
+                      const pendingForStudent = pendingByStudent.get(row.student_id);
+                      return (
+                        <tr key={row.student_id} className="border-t border-slate-200 dark:border-slate-800/70 text-slate-700 dark:text-slate-200">
+                          <td className="py-2 pr-2 font-semibold text-slate-600 dark:text-slate-300">{idx + 1}</td>
+                          <td className="py-2 pr-2">
+                            <div className="flex items-center gap-2">
+                              {canViewStudents ? (
+                                <>
+                                  <Link
+                                    href={`/partners/${slug}/alunos/${row.student_id}`}
+                                    className="shrink-0 rounded-full outline-none ring-offset-2 ring-offset-white transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] dark:ring-offset-slate-900"
+                                    title="Abrir perfil do aluno"
+                                  >
+                                    <StudentAvatar name={row.full_name} avatarUrl={row.avatar_url} size={28} />
+                                  </Link>
+                                  <Link
+                                    href={`/partners/${slug}/alunos/${row.student_id}`}
+                                    className="font-medium underline-offset-2 transition hover:text-[var(--brand-ink)] hover:underline"
+                                    title="Abrir perfil do aluno"
+                                  >
+                                    {row.full_name || 'Aluno'}
+                                  </Link>
+                                </>
+                              ) : (
+                                <>
+                                  <StudentAvatar name={row.full_name} avatarUrl={row.avatar_url} size={28} />
+                                  <span className="font-medium">{row.full_name || 'Aluno'}</span>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-2 pr-2 font-semibold">
+                            {activeConfig ? `${Math.round(row.avg_score)} / ${activeConfig.total_max}` : Math.round(row.avg_score)}
+                          </td>
+                          <td className="py-2 pr-2 text-slate-600 dark:text-slate-300">
+                            {pendingForStudent
+                              ? `Enviada em ${formatDateBR(pendingForStudent.submitted_at)} (pendente)`
+                              : `Corrigida em ${formatDateBR(row.last_essay_at)}`}
+                          </td>
+                          <td className="py-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setStudentFilterId(row.student_id);
+                                setStudentFilterName(row.full_name || 'Aluno');
+                                setPageTab('redacoes');
+                                    setTimeout(() => queueSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+                              }}
+                              className="inline-flex items-center rounded-lg border border-emerald-400/60 bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-200 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200 dark:hover:bg-emerald-500/20"
+                            >
+                              Visualizar redações do aluno
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+            </div>
+            )}
+          </div>
+          </div>
+          </>)}
+        <div className={SECTION_CARD_CLASS}>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+            <SectionIconTitle icon={CheckCircle2} title="Redações já corrigidas" />
+          </div>
+
+          <div className="space-y-4 px-4 pb-4">
+          <label className="group block">
+            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Buscar redações
+            </span>
+            <div className="flex items-center gap-2">
+              <Search className="h-4 w-4 shrink-0 text-[var(--brand-ink)]" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar por aluno, email ou trecho da redação..."
+                className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 outline-none transition focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20 group-hover:border-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              />
+            </div>
+          </label>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <CorrectedEssaysFilterDropdown
+              status={statusFilter}
+              onStatusChange={setStatusFilter}
+              essayType={activeTypeFilter}
+              onEssayTypeChange={setActiveTypeFilter}
+              dateFilter={dateFilter}
+              onDateFilterChange={setDateFilter}
+              scoreRange={scoreRange}
+              onScoreRangeChange={setScoreRange}
+              maxScore={activeConfig?.total_max}
+              neutralType="enem"
+            />
+
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                Ordenar por
+              </span>
+              <CorrectedSortControl
+                value={correctedSort}
+                onChange={setCorrectedSort}
+                hex={org.brand_primary}
+                scoreMixesScales={activeTypeFilter === 'all'}
+              />
+            </div>
+
+            {studentFilterId && (
+              <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-200">
+                  Filtrando por aluno: {studentFilterName || 'Aluno'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudentFilterId(null);
+                    setStudentFilterName(null);
+                  }}
+                  className="min-h-9 rounded-md border border-emerald-300 px-2 py-0.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-400/40 dark:text-emerald-200 dark:hover:bg-emerald-500/20"
+                >
+                  Limpar filtro
+                </button>
+              </div>
+            )}
+          </div>
+
+          {(
+            <>
+              {queueLoading ? (
+                <div className="space-y-3">
+                  {[1, 2].map((k) => (
+                    <div key={k} className="h-28 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800/70" />
+                  ))}
+                </div>
+              ) : filteredCorrected.length === 0 ? (
+                <EssayEmpty
+                  icon={FileText}
+                  tone="sky"
+                  title={search || studentFilterId || statusFilter !== 'all' ? 'Nenhuma redação encontrada' : 'Ainda não há redações corrigidas'}
+                  description={search || studentFilterId || statusFilter !== 'all'
+                    ? 'Nada corresponde à busca ou aos filtros. Tente outro nome, trecho ou limpe os filtros.'
+                    : 'Cada redação corrigida fica guardada aqui, com a nota e os comentários, para o aluno e para a equipe consultarem.'}
+                  preview={<EssayListPreview corrected />}
+                />
+              ) : (
+                <div className="space-y-3">
+                  {filteredCorrected.map((item) => (
+                    <EssayQueueCard
+                      key={item.id}
+                      slug={slug}
+                      item={item}
+                      mode="corrected"
+                      onArchive={handleArchive}
+                      onDelete={handleDelete}
+                      onOpenForCorrection={handleOpenForCorrection}
+                      archiving={archivingId === item.id}
+                      deleting={deletingId === item.id}
+                      opening={openingEssayId === item.id}
+                      nowMs={nowMs}
+                      allowManageActions={!isAssociate}
+                      canViewStudents={canViewStudents}
+                      currentUserId={currentUserId}
+                    />
+                  ))}
+                </div>
+              )}
+              <PaginationControls
+                page={correctedPage}
+                totalPages={correctedTotalPages}
+                totalItems={correctedTotalItems}
+                loading={queueLoading}
+                onPageChange={setCorrectedPage}
+              />
+            </>
+          )}
+          </div>
+        </div>
+        </div>
+
+        {/* ── Aba Coletâneas ── */}
+        {canManagePrompts && (
+          <div hidden={pageTab !== 'coletaneas'}>
           {canManagePrompts && (
             <div className={SECTION_CARD_CLASS}>
-              <button
-                type="button"
-                onClick={() => setPromptsOpen((o) => !o)}
-                className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-[var(--brand-primary)]/5"
-              >
+              <div className="flex w-full items-center justify-between px-5 py-4">
                 <SectionIconTitle
                   icon={FileText}
-                  title="Gestão de Coletâneas de Redação"
+                  title="Coletâneas de redação"
                   subtitle="Crie e gerencie temas com materiais de apoio"
                   badge={
                     <span className="rounded-full bg-[var(--brand-primary)]/10 px-2 py-0.5 text-[10px] font-bold text-[var(--brand-ink)]">
@@ -1726,21 +2289,33 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                     </span>
                   }
                 />
-                <ChevronDown
-                  className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200"
-                  style={{ transform: promptsOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
-                />
-              </button>
+              </div>
 
               <div
                 className="transition-all duration-300 ease-in-out"
-                style={{ display: promptsOpen ? 'block' : 'none' }}
               >
                 <div className="space-y-3 border-t border-[var(--brand-primary)]/15 bg-white/80 p-4 dark:bg-slate-900/60">
                   {prompts.length === 0 ? (
-                    <p className="text-sm text-slate-400 dark:text-slate-500">
-                      Nenhuma coletânea criada ainda.
-                    </p>
+                    !promptForm && (
+                      <EssayEmpty
+                        icon={FileText}
+                        tone="violet"
+                        title="Monte a primeira coletânea"
+                        description="Uma coletânea é o tema da redação com os textos e imagens de apoio. O aluno escreve a partir dela, dentro do prazo que você definir."
+                        steps={[
+                          <span key="1">Dê um título ao tema e escolha a banca</span>,
+                          <span key="2">Adicione textos, imagens ou links de apoio</span>,
+                          <span key="3">Defina início e prazo; ela aparece para os alunos nesse período</span>,
+                        ]}
+                        action={
+                          <button type="button" className={EMPTY_PRIMARY_BTN}
+                            onClick={() => { setPromptForm({ title: '', description: '', support_items: [], essay_type: 'enem', starts_at: '', ends_at: '' }); setImageUploadMode(new Map()); }}>
+                            <Plus className="h-4 w-4" /> Criar coletânea
+                          </button>
+                        }
+                        preview={<PromptPreview />}
+                      />
+                    )
                   ) : (
                     <div className="space-y-2">
                       {prompts.map((p) => (
@@ -2093,7 +2668,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                         </button>
                       </div>
                     </div>
-                  ) : (
+                  ) : prompts.length > 0 && (
                     <button
                       type="button"
                       onClick={() => { setPromptForm({ title: '', description: '', support_items: [], essay_type: 'enem', starts_at: '', ends_at: '' }); setImageUploadMode(new Map()); }}
@@ -2107,440 +2682,9 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
             </div>
           )}
 
-          <div className={SECTION_CARD_CLASS}>
-            <button
-              type="button"
-              onClick={() => setRankingOpen((v) => !v)}
-              className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-[var(--brand-primary)]/5"
-            >
-              <SectionIconTitle
-                icon={Trophy}
-                title="Ranking dos alunos (Top 10)"
-                subtitle={
-                  activeTypeFilter === 'all' && scoreRefType
-                    ? `Referência: ${ESSAY_TYPE_CONFIGS[scoreRefType as EssayType]?.label ?? scoreRefType.toUpperCase()}`
-                    : undefined
-                }
-              />
-              <ChevronDown
-                className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200"
-                style={{ transform: rankingOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
-              />
-            </button>
-
-            {rankingOpen && (
-            <div className="px-4 pb-4">
-            {metricsLoading ? (
-              <div className="space-y-2">
-                {[1, 2, 3].map((k) => (
-                  <div key={k} className="h-10 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800/70" />
-                ))}
-              </div>
-            ) : metrics.ranking.length === 0 ? (
-              <p className="text-sm text-slate-500 dark:text-slate-400">Sem dados de ranking ainda.</p>
-            ) : (
-              <>
-                <div className="space-y-2 md:hidden">
-                  {metrics.ranking.map((row, idx) => {
-                    const pendingForStudent = pendingByStudent.get(row.student_id);
-                    return (
-                      <article key={row.student_id} className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
-                        <div className="mb-2 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">#{idx + 1}</span>
-                            {canViewStudents ? (
-                              <>
-                                <Link
-                                  href={`/partners/${slug}/alunos/${row.student_id}`}
-                                  className="shrink-0 rounded-full outline-none ring-offset-2 ring-offset-white transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] dark:ring-offset-slate-900"
-                                  title="Abrir perfil do aluno"
-                                >
-                                  <StudentAvatar name={row.full_name} avatarUrl={row.avatar_url} size={28} />
-                                </Link>
-                                <Link
-                                  href={`/partners/${slug}/alunos/${row.student_id}`}
-                                  className="text-sm font-medium text-slate-900 underline-offset-2 transition hover:text-[var(--brand-ink)] hover:underline dark:text-slate-100"
-                                  title="Abrir perfil do aluno"
-                                >
-                                  {row.full_name || 'Aluno'}
-                                </Link>
-                              </>
-                            ) : (
-                              <>
-                                <StudentAvatar name={row.full_name} avatarUrl={row.avatar_url} size={28} />
-                                <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                                  {row.full_name || 'Aluno'}
-                                </span>
-                              </>
-                            )}
-                          </div>
-                          <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                            {activeConfig ? `${Math.round(row.avg_score)} / ${activeConfig.total_max}` : Math.round(row.avg_score)}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          {pendingForStudent
-                            ? `Enviada em ${formatDateBR(pendingForStudent.submitted_at)} (pendente)`
-                            : `Corrigida em ${formatDateBR(row.last_essay_at)}`}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setStudentFilterId(row.student_id);
-                            setStudentFilterName(row.full_name || 'Aluno');
-                            setQueueOpen(true);
-                            setCorrectedOpen(true);
-                            queueSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                          }}
-                          className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-emerald-400/60 bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-200 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200 dark:hover:bg-emerald-500/20"
-                        >
-                          Visualizar redações do aluno
-                        </button>
-                      </article>
-                    );
-                  })}
-                </div>
-
-                <div className="hidden overflow-x-auto md:block">
-                  <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                      <th className="py-2 pr-2">Pos.</th>
-                      <th className="py-2 pr-2">Aluno</th>
-                      <th className="py-2 pr-2">Média</th>
-                      <th className="py-2 pr-2">Última redação</th>
-                      <th className="py-2">Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {metrics.ranking.map((row, idx) => {
-                      const pendingForStudent = pendingByStudent.get(row.student_id);
-                      return (
-                        <tr key={row.student_id} className="border-t border-slate-200 dark:border-slate-800/70 text-slate-700 dark:text-slate-200">
-                          <td className="py-2 pr-2 font-semibold text-slate-600 dark:text-slate-300">{idx + 1}</td>
-                          <td className="py-2 pr-2">
-                            <div className="flex items-center gap-2">
-                              {canViewStudents ? (
-                                <>
-                                  <Link
-                                    href={`/partners/${slug}/alunos/${row.student_id}`}
-                                    className="shrink-0 rounded-full outline-none ring-offset-2 ring-offset-white transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] dark:ring-offset-slate-900"
-                                    title="Abrir perfil do aluno"
-                                  >
-                                    <StudentAvatar name={row.full_name} avatarUrl={row.avatar_url} size={28} />
-                                  </Link>
-                                  <Link
-                                    href={`/partners/${slug}/alunos/${row.student_id}`}
-                                    className="font-medium underline-offset-2 transition hover:text-[var(--brand-ink)] hover:underline"
-                                    title="Abrir perfil do aluno"
-                                  >
-                                    {row.full_name || 'Aluno'}
-                                  </Link>
-                                </>
-                              ) : (
-                                <>
-                                  <StudentAvatar name={row.full_name} avatarUrl={row.avatar_url} size={28} />
-                                  <span className="font-medium">{row.full_name || 'Aluno'}</span>
-                                </>
-                              )}
-                            </div>
-                          </td>
-                          <td className="py-2 pr-2 font-semibold">
-                            {activeConfig ? `${Math.round(row.avg_score)} / ${activeConfig.total_max}` : Math.round(row.avg_score)}
-                          </td>
-                          <td className="py-2 pr-2 text-slate-600 dark:text-slate-300">
-                            {pendingForStudent
-                              ? `Enviada em ${formatDateBR(pendingForStudent.submitted_at)} (pendente)`
-                              : `Corrigida em ${formatDateBR(row.last_essay_at)}`}
-                          </td>
-                          <td className="py-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setStudentFilterId(row.student_id);
-                                setStudentFilterName(row.full_name || 'Aluno');
-                                setQueueOpen(true);
-                                setCorrectedOpen(true);
-                                queueSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                              }}
-                              className="inline-flex items-center rounded-lg border border-emerald-400/60 bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-200 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200 dark:hover:bg-emerald-500/20"
-                            >
-                              Visualizar redações do aluno
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-            </div>
-            )}
-          </div>
-        </div>
-
-        {assignedSecondEssays.length > 0 && (
-          <div className={SECTION_CARD_CLASS}>
-            <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-              <SectionIconTitle
-                icon={AlertTriangle}
-                iconColor="#f59e0b"
-                title="Aguardando Sua Correção"
-                badge={
-                  <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">
-                    {assignedSecondEssays.length}
-                  </span>
-                }
-              />
-            </div>
-            <div className="space-y-3 px-4 pb-4">
-              <p className="text-xs text-amber-700 dark:text-amber-300">
-                Você foi solicitado(a) para realizar a segunda correção das redações abaixo.
-              </p>
-              {assignedSecondEssays.map((item) => (
-                <EssayQueueCard
-                  key={item.id}
-                  slug={slug}
-                  item={item}
-                  mode="pending"
-                  onArchive={handleArchive}
-                  onDelete={handleDelete}
-                  onOpenForCorrection={handleOpenForCorrection}
-                  archiving={archivingId === item.id}
-                  deleting={deletingId === item.id}
-                  opening={openingEssayId === item.id}
-                  nowMs={nowMs}
-                  allowManageActions={false}
-                  canViewStudents={canViewStudents}
-                  currentUserId={currentUserId}
-                  activeCorrectors={presenceByEssay.get(item.id)}
-                />
-              ))}
-            </div>
           </div>
         )}
-
-        <div ref={queueSectionRef} className={SECTION_CARD_CLASS}>
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-            <SectionIconTitle
-              icon={Clock}
-              title="Redações a Corrigir"
-              badge={
-                <span
-                  className={cn(
-                    'rounded-full px-2 py-0.5 text-[10px] font-bold',
-                    regularPendingCount > 0
-                      ? 'bg-red-500 text-white'
-                      : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
-                  )}
-                >
-                  {regularPendingCount}
-                </span>
-              }
-            />
-
-            <div className="flex items-center gap-2">
-              {canImportEssay && (
-                <Link
-                  href={`/partners/${slug}/redacoes/importar`}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                >
-                  <Upload className="h-4 w-4" />
-                  Importar Redação
-                </Link>
-              )}
-              <button
-                type="button"
-                onClick={() => setQueueOpen((v) => !v)}
-                className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                {queueOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                {queueOpen ? 'Ocultar fila' : 'Mostrar fila'}
-              </button>
-            </div>
-          </div>
-
-          {queueOpen && (
-            <div className="space-y-3 px-4 pb-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                  Ordenar por
-                </span>
-                <Segmented
-                  options={[
-                    { value: 'asc', label: 'Mais antigas' },
-                    { value: 'desc', label: 'Mais recentes' },
-                  ]}
-                  value={pendingSortOrder}
-                  onChange={setPendingSortOrder}
-                  hex={org.brand_primary}
-                />
-              </div>
-              {queueLoading ? (
-                <div className="space-y-3">
-                  {[1, 2].map((k) => (
-                    <div key={k} className="h-28 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800/70" />
-                  ))}
-                </div>
-              ) : filteredPending.length === 0 ? (
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-8 text-center dark:border-slate-800 dark:bg-slate-950">
-                  <CheckCircle2 className="mx-auto mb-3 h-10 w-10 text-emerald-400" />
-                  <p className="font-semibold text-slate-900 dark:text-slate-100">Nenhuma redação pendente para os filtros atuais.</p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {filteredPending.map((item) => (
-                    <EssayQueueCard
-                      key={item.id}
-                      slug={slug}
-                      item={item}
-                      mode="pending"
-                      onArchive={handleArchive}
-                      onDelete={handleDelete}
-                      onOpenForCorrection={handleOpenForCorrection}
-                      archiving={archivingId === item.id}
-                      deleting={deletingId === item.id}
-                      opening={openingEssayId === item.id}
-                      nowMs={nowMs}
-                      allowManageActions={!isAssociate}
-                      canViewStudents={canViewStudents}
-                      currentUserId={currentUserId}
-                      activeCorrectors={presenceByEssay.get(item.id)}
-                    />
-                  ))}
-                </div>
-              )}
-              <PaginationControls
-                page={pendingPage}
-                totalPages={regularPendingTotalPages}
-                totalItems={regularPendingCount}
-                loading={queueLoading}
-                onPageChange={setPendingPage}
-              />
-            </div>
-          )}
-        </div>
-
-        <div className={SECTION_CARD_CLASS}>
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-            <SectionIconTitle icon={CheckCircle2} title="Redações já corrigidas" />
-            <button
-              type="button"
-              onClick={() => setCorrectedOpen((v) => !v)}
-              className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              {correctedOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-              {correctedOpen ? 'Ocultar lista' : 'Mostrar lista'}
-            </button>
-          </div>
-
-          <div className="space-y-4 px-4 pb-4">
-          <label className="group block">
-            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              Buscar redações
-            </span>
-            <div className="flex items-center gap-2">
-              <Search className="h-4 w-4 shrink-0 text-[var(--brand-ink)]" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar por aluno, email ou trecho da redação..."
-                className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 outline-none transition focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20 group-hover:border-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              />
-            </div>
-          </label>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <CorrectedEssaysFilterDropdown
-              status={statusFilter}
-              onStatusChange={setStatusFilter}
-              essayType={activeTypeFilter}
-              onEssayTypeChange={setActiveTypeFilter}
-              dateFilter={dateFilter}
-              onDateFilterChange={setDateFilter}
-              scoreRange={scoreRange}
-              onScoreRangeChange={setScoreRange}
-              maxScore={activeConfig?.total_max}
-              neutralType="enem"
-            />
-
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                Ordenar por
-              </span>
-              <CorrectedSortControl
-                value={correctedSort}
-                onChange={setCorrectedSort}
-                hex={org.brand_primary}
-                scoreMixesScales={activeTypeFilter === 'all'}
-              />
-            </div>
-
-            {studentFilterId && (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 dark:border-emerald-500/30 dark:bg-emerald-500/10">
-                <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-200">
-                  Filtrando por aluno: {studentFilterName || 'Aluno'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStudentFilterId(null);
-                    setStudentFilterName(null);
-                  }}
-                  className="min-h-9 rounded-md border border-emerald-300 px-2 py-0.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-400/40 dark:text-emerald-200 dark:hover:bg-emerald-500/20"
-                >
-                  Limpar filtro
-                </button>
-              </div>
-            )}
-          </div>
-
-          {correctedOpen && (
-            <>
-              {queueLoading ? (
-                <div className="space-y-3">
-                  {[1, 2].map((k) => (
-                    <div key={k} className="h-28 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800/70" />
-                  ))}
-                </div>
-              ) : filteredCorrected.length === 0 ? (
-                <p className="text-sm text-slate-500 dark:text-slate-400">Ainda não há redações corrigidas.</p>
-              ) : (
-                <div className="space-y-3">
-                  {filteredCorrected.map((item) => (
-                    <EssayQueueCard
-                      key={item.id}
-                      slug={slug}
-                      item={item}
-                      mode="corrected"
-                      onArchive={handleArchive}
-                      onDelete={handleDelete}
-                      onOpenForCorrection={handleOpenForCorrection}
-                      archiving={archivingId === item.id}
-                      deleting={deletingId === item.id}
-                      opening={openingEssayId === item.id}
-                      nowMs={nowMs}
-                      allowManageActions={!isAssociate}
-                      canViewStudents={canViewStudents}
-                      currentUserId={currentUserId}
-                    />
-                  ))}
-                </div>
-              )}
-              <PaginationControls
-                page={correctedPage}
-                totalPages={correctedTotalPages}
-                totalItems={correctedTotalItems}
-                loading={queueLoading}
-                onPageChange={setCorrectedPage}
-              />
-            </>
-          )}
-          </div>
-        </div>
-        </div>
+        </RevealGroup>
       </div>
     </PartnerLayout>
   );

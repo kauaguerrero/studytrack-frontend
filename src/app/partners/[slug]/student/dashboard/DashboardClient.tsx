@@ -1003,8 +1003,10 @@ export function DashboardClient({
                     <img
                       src={orgLogoUrl}
                       alt={orgName}
-                      className="hidden h-6 w-6 rounded object-contain p-0.5 lg:block"
-                      style={{ background: 'rgba(255,255,255,0.1)' }}
+                      className="h-6 w-6 shrink-0 object-contain lg:h-7 lg:w-7"
+                      // Sem caixa atrás: logo transparente fica integrada ao hero; o contorno
+                      // suave mantém visível uma logo escura sobre o fundo da marca.
+                      style={{ filter: 'drop-shadow(0 0 1px rgba(255,255,255,0.45))' }}
                     />
                   ) : (
                     <GraduationCap className="hidden h-[22px] w-[22px] text-white/40 lg:block" />

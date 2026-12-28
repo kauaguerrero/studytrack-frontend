@@ -325,7 +325,7 @@ export function KpiCardCompact({
 
 // ─── SectionTitle ────────────────────────────────────────────────────────────
 
-export function SectionTitle({ kicker, title, action, hex, colorVar = 'var(--brand-primary)' }: { kicker?: string; title: string; action?: React.ReactNode; hex?: string; colorVar?: string }) {
+export function SectionTitle({ kicker, title, action, titleAside, hex, colorVar = 'var(--brand-primary)' }: { kicker?: string; title: string; action?: React.ReactNode; /** Fica colado ao título (ex.: um filtro), em vez de ir para a ponta direita como `action`. */ titleAside?: React.ReactNode; hex?: string; colorVar?: string }) {
   return (
     <div className="mb-3 flex items-end justify-between gap-3">
       <div className="min-w-0">
@@ -334,7 +334,14 @@ export function SectionTitle({ kicker, title, action, hex, colorVar = 'var(--bra
             {kicker}
           </p>
         )}
-        <h2 className="font-display truncate text-[17px] font-bold text-slate-900 dark:text-white">{title}</h2>
+        {titleAside ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h2 className="font-display truncate text-[17px] font-bold text-slate-900 dark:text-white">{title}</h2>
+            {titleAside}
+          </div>
+        ) : (
+          <h2 className="font-display truncate text-[17px] font-bold text-slate-900 dark:text-white">{title}</h2>
+        )}
       </div>
       {action}
     </div>
@@ -496,6 +503,7 @@ export function BrandHero({
   lighten = false,
   overlay,
   padding = 'default',
+  shadow = 'default',
 }: {
   children: React.ReactNode;
   className?: string;
@@ -513,11 +521,15 @@ export function BrandHero({
    * usado em dashboards que precisam caber sem scroll numa viewport fixa
    * (ex: aulas-vivo). Padrão 'default' preserva o comportamento original. */
   padding?: 'default' | 'compact';
+  /** 'soft' = sombra curta, para quando há conteúdo logo abaixo do hero. */
+  shadow?: 'default' | 'soft';
 }) {
   const heroBg = lighten
     ? 'radial-gradient(120% 140% at 15% 0%, color-mix(in srgb, var(--brand-primary) 34%, #333f5c) 0%, color-mix(in srgb, var(--brand-primary) 16%, #232c44) 62%)'
     : 'radial-gradient(120% 140% at 15% 0%, color-mix(in srgb, var(--brand-primary) 45%, #101E45) 0%, color-mix(in srgb, var(--brand-primary) 16%, #060E27) 62%)';
-  const heroShadow = '0 20px 48px -20px color-mix(in srgb, var(--brand-primary) 35%, rgba(6,14,39,0.6))';
+  const heroShadow = shadow === 'soft'
+    ? '0 8px 18px -12px color-mix(in srgb, var(--brand-primary) 22%, rgba(6,14,39,0.35))'
+    : '0 20px 48px -20px color-mix(in srgb, var(--brand-primary) 35%, rgba(6,14,39,0.6))';
   return (
     <div
       className={cn(

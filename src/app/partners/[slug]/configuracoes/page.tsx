@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { refreshOrgCache } from '@/lib/org-cache';
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import { Button } from '@/components/ui/button';
@@ -12,10 +13,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Typewriter } from '@/components/ui/typewriter';
-import { ArrowLeft, Save, Palette, Upload, Camera, Loader2, Trash2, Plus, X, UsersRound, Clock, Check, Search, TimerReset } from 'lucide-react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { BRAZIL_TIMEZONES, DEFAULT_BRAZIL_TIMEZONE } from '@/lib/brazil-timezones';
-import { cn } from '@/lib/utils';
+import { ArrowLeft, Save, Palette, Upload, Camera, Loader2, Trash2, Plus, X } from 'lucide-react';
+import { avatarCoverSize, clampAvatarPosition, cropAvatarToBlob } from '@/lib/avatar-crop';
 import { toast } from 'sonner';
 import { RevenueViewersCard } from '@/components/partners/RevenueViewersCard';
 import { ReportCardSettingsCard } from '@/components/partners/report-card/ReportCardSettingsCard';
@@ -44,60 +43,6 @@ import {
 } from '@/components/partners/founder-ui';
 
 const BRAND_SWATCHES = ['#2563EB', '#7C3AED', '#059669', '#DC2626', '#D97706'];
-
-const WEEKDAY_OPTIONS: { value: string; label: string }[] = [
-  { value: 'monday', label: 'Segunda-feira' },
-  { value: 'tuesday', label: 'Terça-feira' },
-  { value: 'wednesday', label: 'Quarta-feira' },
-  { value: 'thursday', label: 'Quinta-feira' },
-  { value: 'friday', label: 'Sexta-feira' },
-  { value: 'saturday', label: 'Sábado' },
-  { value: 'sunday', label: 'Domingo' },
-];
-
-interface EssayWindowStudent {
-  id: string;
-  full_name: string | null;
-  email: string | null;
-}
-
-interface EssayWindowException {
-  id: string;
-  student_id: string;
-  student_name: string | null;
-  window_start_at: string;
-  extended_until: string;
-  reason: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-interface EssayWindowExceptionsData {
-  essay_window_enabled: boolean;
-  current_window_start_at: string | null;
-  students: EssayWindowStudent[];
-  exceptions: EssayWindowException[];
-}
-
-/** Data de "hoje" (AAAA-MM-DD) no fuso da própria org — não no fuso do navegador do founder. */
-function getOrgTodayDateString(tz: string): string {
-  try {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  } catch {
-    return new Date().toISOString().slice(0, 10);
-  }
-}
-
-/** "05/09 20:00" no fuso da org — para exibir horários de exceções sem o founder ter que converter fuso de cabeça. */
-function formatInOrgTz(iso: string, tz: string): string {
-  try {
-    return new Intl.DateTimeFormat('pt-BR', {
-      timeZone: tz, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}
 
 function ColorPicker({
   label,
@@ -193,22 +138,6 @@ export default function ConfiguracoesPage() {
   );
   const [themeSaving, setThemeSaving] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [orgTimezone, setOrgTimezone] = useState(org.timezone ?? DEFAULT_BRAZIL_TIMEZONE);
-  const [windowEnabled, setWindowEnabled] = useState(org.essay_window_enabled ?? false);
-  const [windowStartDay, setWindowStartDay] = useState(org.essay_window_start_day ?? 'wednesday');
-  const [windowStartTime, setWindowStartTime] = useState((org.essay_window_start_time ?? '15:00').slice(0, 5));
-  const [windowEndDay, setWindowEndDay] = useState(org.essay_window_end_day ?? 'saturday');
-  const [windowEndTime, setWindowEndTime] = useState((org.essay_window_end_time ?? '12:00').slice(0, 5));
-  const [savingWindow, setSavingWindow] = useState(false);
-  const [exceptionsData, setExceptionsData] = useState<EssayWindowExceptionsData | null>(null);
-  const [exceptionsLoading, setExceptionsLoading] = useState(false);
-  const [exceptionsSaving, setExceptionsSaving] = useState(false);
-  const [exceptionsDeletingId, setExceptionsDeletingId] = useState<string | null>(null);
-  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
-  const [studentSearch, setStudentSearch] = useState('');
-  const [extendDate, setExtendDate] = useState(() => getOrgTodayDateString(org.timezone ?? DEFAULT_BRAZIL_TIMEZONE));
-  const [extendTime, setExtendTime] = useState('20:00');
-  const [extendReason, setExtendReason] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const approvedPhotoInputRef = useRef<HTMLInputElement>(null);
@@ -337,10 +266,10 @@ export default function ConfiguracoesPage() {
     if (!avatarCropDragging) return;
     const dx = e.clientX - avatarCropDragStart.current.x;
     const dy = e.clientY - avatarCropDragStart.current.y;
-    setAvatarCropPosition({
+    setAvatarCropPosition(clampAvatarPosition({
       x: avatarCropDragStart.current.posX + dx,
       y: avatarCropDragStart.current.posY + dy,
-    });
+    }, avatarCropImageSize, avatarCropScale, CROP_SIZE));
   }
 
   function handleAvatarCropPointerUp(e: React.PointerEvent<HTMLDivElement>) {
@@ -349,44 +278,7 @@ export default function ConfiguracoesPage() {
   }
 
   function getCroppedAvatarBlob(): Promise<Blob> {
-    return new Promise((resolve, reject) => {
-      const img = avatarCropImageRef.current;
-      const w = avatarCropImageSize?.w ?? img?.naturalWidth ?? 0;
-      const h = avatarCropImageSize?.h ?? img?.naturalHeight ?? 0;
-      if (!img || !w || !h) {
-        reject(new Error('Imagem não carregada'));
-        return;
-      }
-
-      const scale = avatarCropScale;
-      const min = Math.min(w, h);
-      const visibleSide = min / scale;
-      const centerX = w / 2 - (avatarCropPosition.x * min) / (CROP_SIZE * scale);
-      const centerY = h / 2 - (avatarCropPosition.y * min) / (CROP_SIZE * scale);
-      const sx = Math.max(0, Math.min(w - visibleSide, centerX - visibleSide / 2));
-      const sy = Math.max(0, Math.min(h - visibleSide, centerY - visibleSide / 2));
-      const sw = Math.min(visibleSide, w - sx);
-      const sh = Math.min(visibleSide, h - sy);
-
-      const canvas = document.createElement('canvas');
-      canvas.width = CROP_SIZE;
-      canvas.height = CROP_SIZE;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        reject(new Error('Canvas não disponível'));
-        return;
-      }
-
-      ctx.beginPath();
-      ctx.arc(CROP_SIZE / 2, CROP_SIZE / 2, CROP_SIZE / 2, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, CROP_SIZE, CROP_SIZE);
-      canvas.toBlob((blob) => {
-        if (blob) resolve(blob);
-        else reject(new Error('Falha ao gerar imagem'));
-      }, 'image/jpeg', 0.92);
-    });
+    return cropAvatarToBlob(avatarCropImageRef.current, avatarCropImageSize, avatarCropPosition, avatarCropScale, CROP_SIZE);
   }
 
   async function handleAvatarUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -526,6 +418,7 @@ export default function ConfiguracoesPage() {
 
       if (res.ok) {
         toast.success('Configurações salvas!');
+        void refreshOrgCache(org.slug);
       } else {
         const data = await res.json().catch(() => ({} as { error?: string }));
         toast.error(data.error || 'Erro ao salvar.');
@@ -534,173 +427,6 @@ export default function ConfiguracoesPage() {
       toast.error('Erro de conexão.');
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function handleSaveEssayWindow() {
-    if (windowEnabled) {
-      if (windowStartDay === windowEndDay && windowStartTime === windowEndTime) {
-        toast.error('O início e o fim da janela não podem ser idênticos.');
-        return;
-      }
-      if (!windowStartTime || !windowEndTime) {
-        toast.error('Informe os horários de abertura e fechamento.');
-        return;
-      }
-    }
-
-    setSavingWindow(true);
-    const supabase = createClient();
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
-      setSavingWindow(false);
-      toast.error('Sessão expirada. Faça login novamente.');
-      return;
-    }
-
-    const api = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
-    try {
-      const res = await fetch(`${api}/api/partners/${org.slug}/settings`, {
-        method: 'PATCH',
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          timezone: orgTimezone,
-          essay_window_enabled: windowEnabled,
-          essay_window_start_day: windowStartDay,
-          essay_window_start_time: windowStartTime,
-          essay_window_end_day: windowEndDay,
-          essay_window_end_time: windowEndTime,
-        }),
-      });
-
-      if (res.ok) {
-        toast.success('Janela de envio de redações salva!');
-      } else {
-        const data = await res.json().catch(() => ({} as { error?: string }));
-        toast.error(data.error || 'Erro ao salvar.');
-      }
-    } catch {
-      toast.error('Erro de conexão.');
-    } finally {
-      setSavingWindow(false);
-    }
-  }
-
-  async function fetchEssayWindowExceptions() {
-    setExceptionsLoading(true);
-    try {
-      const supabase = createClient();
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
-
-      const api = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
-      const res = await fetch(`${api}/api/partners/${org.slug}/essay-window-exceptions`, {
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      });
-      if (res.ok) {
-        setExceptionsData(await res.json());
-      }
-    } catch {
-      // silencioso — a seção de exceções fica vazia, o resto da página segue normal
-    } finally {
-      setExceptionsLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void fetchEssayWindowExceptions();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [org.slug]);
-
-  function toggleSelectedStudent(id: string) {
-    setSelectedStudentIds((prev) => (prev.includes(id) ? prev.filter((sid) => sid !== id) : [...prev, id]));
-  }
-
-  async function handleApplyEssayWindowException() {
-    if (selectedStudentIds.length === 0) {
-      toast.error('Selecione ao menos um aluno.');
-      return;
-    }
-    if (!extendDate || !extendTime) {
-      toast.error('Informe a data e o horário do novo fechamento.');
-      return;
-    }
-
-    setExceptionsSaving(true);
-    const supabase = createClient();
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
-      setExceptionsSaving(false);
-      toast.error('Sessão expirada. Faça login novamente.');
-      return;
-    }
-
-    const api = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
-    try {
-      const res = await fetch(`${api}/api/partners/${org.slug}/essay-window-exceptions`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          student_ids: selectedStudentIds,
-          extended_until_date: extendDate,
-          extended_until_time: extendTime,
-          reason: extendReason.trim() || undefined,
-        }),
-      });
-
-      const data = await res.json().catch(() => ({} as { error?: string }));
-      if (res.ok) {
-        toast.success(
-          selectedStudentIds.length === 1
-            ? 'Prazo estendido para o aluno selecionado!'
-            : `Prazo estendido para ${selectedStudentIds.length} alunos!`,
-        );
-        setSelectedStudentIds([]);
-        setExtendReason('');
-        await fetchEssayWindowExceptions();
-      } else {
-        toast.error(data.error || 'Erro ao salvar exceção.');
-      }
-    } catch {
-      toast.error('Erro de conexão.');
-    } finally {
-      setExceptionsSaving(false);
-    }
-  }
-
-  async function handleDeleteEssayWindowException(studentId: string) {
-    setExceptionsDeletingId(studentId);
-    const supabase = createClient();
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
-      setExceptionsDeletingId(null);
-      toast.error('Sessão expirada. Faça login novamente.');
-      return;
-    }
-
-    const api = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
-    try {
-      const res = await fetch(`${api}/api/partners/${org.slug}/essay-window-exceptions/${studentId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      });
-      if (res.ok) {
-        toast.success('Exceção removida — o aluno volta à janela padrão.');
-        await fetchEssayWindowExceptions();
-      } else {
-        const data = await res.json().catch(() => ({} as { error?: string }));
-        toast.error(data.error || 'Erro ao remover exceção.');
-      }
-    } catch {
-      toast.error('Erro de conexão.');
-    } finally {
-      setExceptionsDeletingId(null);
     }
   }
 
@@ -778,19 +504,11 @@ export default function ConfiguracoesPage() {
     }
   }
 
-  // Aluno que já tem exceção ativa some do select — pra mudar o horário dele
-  // é preciso remover a exceção atual na lista abaixo e criar de novo.
-  const studentsWithoutException = (exceptionsData?.students || []).filter(
-    (s) => !exceptionsData?.exceptions.some((exc) => exc.student_id === s.id),
-  );
-  const visibleStudents = studentsWithoutException.filter((s) =>
-    (s.full_name || s.email || '').toLowerCase().includes(studentSearch.trim().toLowerCase()),
-  );
 
   return (
     <PartnerLayout>
       <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
-        <RevealGroup className="edificar-page-frame mx-auto w-full max-w-4xl p-3 md:p-4">
+        <RevealGroup className="edificar-page-frame mx-auto w-full max-w-6xl p-3 md:p-4">
 
         <RevealItem className="mb-3">
           <Button variant="ghost" size="sm" asChild className="gap-1.5 -ml-2">
@@ -815,7 +533,8 @@ export default function ConfiguracoesPage() {
 
         <div className="flex flex-col gap-5">
 
-        {org.permissions?.planos_enabled !== false && <RevenueViewersCard slug={org.slug} />}
+        {/* Desktop: marca à esquerda; contato, salvar e renda na lateral direita. */}
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:items-start">
 
         {/* Identidade Visual */}
         <RevealItem>
@@ -832,6 +551,7 @@ export default function ConfiguracoesPage() {
               }
             />
             <div className="space-y-6">
+            <div className="grid gap-3 md:grid-cols-2">
             <div className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-white/5">
               <Label className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide">
                 Modo de visualização do Founder
@@ -913,7 +633,9 @@ export default function ConfiguracoesPage() {
                 onChange={handleAvatarUpload}
               />
             </div>
+            </div>
 
+            <div className="grid gap-6 md:grid-cols-[minmax(0,200px)_minmax(0,1fr)] md:items-start">
             {/* Upload de logo */}
             <div className="space-y-3">
               <Label className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide">
@@ -963,6 +685,7 @@ export default function ConfiguracoesPage() {
               <ColorPicker label="Cor Principal" value={primary} onChange={setPrimary} />
               <ColorPicker label="Cor Secundária" value={secondary} onChange={setSecondary} />
               <ColorPicker label="Cor de Destaque" value={accent} onChange={setAccent} />
+            </div>
             </div>
 
             {/* Preview */}
@@ -1186,6 +909,7 @@ export default function ConfiguracoesPage() {
         </ElevatedCard>
         </RevealItem>
 
+        <div className="flex flex-col gap-5">
         {/* Contato */}
         <RevealItem>
         <ElevatedCard accentColor="var(--brand-secondary)" className="edificar-major-surface">
@@ -1236,30 +960,13 @@ export default function ConfiguracoesPage() {
         </BrandButton>
         </RevealItem>
 
-        <RevealItem>
-        <ElevatedCard accentColor="var(--brand-accent)" className="edificar-major-surface">
-          <div className="p-5 flex flex-col items-center gap-4 text-center">
-            <div
-              className="flex h-12 w-12 items-center justify-center rounded-full"
-              style={{ backgroundColor: `color-mix(in srgb, var(--brand-accent) 14%, white)` }}
-            >
-              <UsersRound className="h-6 w-6" style={{ color: `var(--brand-accent)` }} />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Gestão de Associados</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xs">
-                Adicione correctores, configure permissões e acompanhe métricas do time no dashboard de associados.
-              </p>
-            </div>
-            <Button asChild variant="outline" size="sm" className="gap-2">
-              <Link href={`/partners/${org.slug}/associados`}>
-                <UsersRound className="h-3.5 w-3.5" />
-                Ir para o Dashboard de Associados
-              </Link>
-            </Button>
-          </div>
-        </ElevatedCard>
-        </RevealItem>
+        {org.permissions?.planos_enabled !== false && (
+          <RevenueViewersCard slug={org.slug} />
+        )}
+
+
+        </div>
+        </div>
 
         {/* Boletim e notas: só escola com Ensino Fundamental */}
         {(org.focus_areas ?? []).includes('fundamental') && (
@@ -1267,256 +974,6 @@ export default function ConfiguracoesPage() {
             <ReportCardSettingsCard />
           </RevealItem>
         )}
-
-        {/* Janela de envio de redações */}
-        <RevealItem>
-        <ElevatedCard accentColor="var(--brand-primary)" className="edificar-major-surface">
-          <div className="p-5 space-y-5">
-            <div>
-              <SectionTitle kicker="Redações" title="Janela de envio de redações" hex={org.brand_primary} />
-              <p className="-mt-2 text-xs text-slate-500 dark:text-slate-400">
-                Restrinja os dias e horários em que os alunos podem enviar novas redações. Por padrão, sem restrição, os alunos podem enviar a qualquer momento.
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide">
-                Fuso horário desta escola
-              </Label>
-              <Select value={orgTimezone} onValueChange={setOrgTimezone}>
-                <SelectTrigger className="w-full rounded-xl">
-                  <SelectValue placeholder="Selecione o fuso horário" />
-                </SelectTrigger>
-                <SelectContent>
-                  {BRAZIL_TIMEZONES.map((tz) => (
-                    <SelectItem key={tz.value} value={tz.value}>{tz.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Usado para calcular corretamente a janela abaixo — não observa horário de verão.
-              </p>
-            </div>
-
-            <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3 dark:bg-white/5">
-              <div>
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Restringir envio de redações</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  {windowEnabled ? 'Ativado — só aceita envios dentro da janela abaixo.' : 'Desativado — alunos podem enviar a qualquer hora.'}
-                </p>
-              </div>
-              <Switch checked={windowEnabled} onCheckedChange={setWindowEnabled} />
-            </div>
-
-            {windowEnabled && (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-white/5">
-                  <Label className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide">Abre</Label>
-                  <Select value={windowStartDay} onValueChange={setWindowStartDay}>
-                    <SelectTrigger className="w-full rounded-xl"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {WEEKDAY_OPTIONS.map((d) => (
-                        <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Input
-                    type="time"
-                    value={windowStartTime}
-                    onChange={(e) => setWindowStartTime(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-white/5">
-                  <Label className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide">Fecha</Label>
-                  <Select value={windowEndDay} onValueChange={setWindowEndDay}>
-                    <SelectTrigger className="w-full rounded-xl"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {WEEKDAY_OPTIONS.map((d) => (
-                        <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Input
-                    type="time"
-                    value={windowEndTime}
-                    onChange={(e) => setWindowEndTime(e.target.value)}
-                  />
-                </div>
-              </div>
-            )}
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="gap-2"
-              onClick={handleSaveEssayWindow}
-              disabled={savingWindow}
-            >
-              <Clock className="h-3.5 w-3.5" />
-              {savingWindow ? 'Salvando...' : 'Salvar janela de envio'}
-            </Button>
-          </div>
-        </ElevatedCard>
-        </RevealItem>
-
-        {/* Exceções pontuais da janela de envio, por aluno */}
-        <RevealItem>
-        <ElevatedCard accentColor="var(--brand-primary)" className="edificar-major-surface">
-          <div className="p-5 space-y-5">
-            <div>
-              <SectionTitle kicker="Redações" title="Exceção de prazo por aluno" hex={org.brand_primary} />
-              <p className="-mt-2 text-xs text-slate-500 dark:text-slate-400">
-                Estenda o fechamento da janela atual só para alunos específicos (ex: um aluno passou mal e precisa de mais tempo). O início da janela não muda, e a extensão vale só até a próxima abertura — depois disso o aluno volta ao horário padrão de todo mundo.
-              </p>
-            </div>
-
-            {!windowEnabled ? (
-              <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-400">
-                Ative e salve a janela de envio acima para poder configurar exceções por aluno.
-              </p>
-            ) : exceptionsLoading && !exceptionsData ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">Carregando...</p>
-            ) : (
-              <>
-                {exceptionsData?.current_window_start_at && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Janela atual abriu em <strong>{formatInOrgTz(exceptionsData.current_window_start_at, orgTimezone)}</strong> — a extensão abaixo estende o fechamento dela.
-                  </p>
-                )}
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide">
-                    Alunos
-                  </Label>
-                  <div className="relative">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                    <Input
-                      value={studentSearch}
-                      onChange={(e) => setStudentSearch(e.target.value)}
-                      placeholder="Buscar aluno..."
-                      className="pl-8"
-                    />
-                  </div>
-                  <div className="max-h-52 space-y-0.5 overflow-y-auto rounded-xl bg-slate-50 p-1.5 dark:bg-white/5">
-                    {visibleStudents.map((s) => {
-                        const checked = selectedStudentIds.includes(s.id);
-                        return (
-                          <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => toggleSelectedStudent(s.id)}
-                            className={cn(
-                              'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors',
-                              checked
-                                ? 'bg-white font-semibold text-slate-800 shadow-sm dark:bg-white/10 dark:text-white'
-                                : 'text-slate-600 hover:bg-white/60 dark:text-slate-300 dark:hover:bg-white/5',
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
-                                checked ? 'border-transparent' : 'border-slate-300 dark:border-white/20',
-                              )}
-                              style={checked ? { backgroundColor: 'var(--brand-primary)' } : undefined}
-                            >
-                              {checked && <Check className="h-3 w-3 text-white" />}
-                            </span>
-                            {s.full_name || s.email || 'Sem nome'}
-                          </button>
-                        );
-                      })}
-                    {visibleStudents.length === 0 && (
-                      <p className="p-2 text-xs text-slate-400">
-                        {studentsWithoutException.length === 0
-                          ? 'Todos os alunos já têm exceção configurada.'
-                          : 'Nenhum aluno encontrado.'}
-                      </p>
-                    )}
-                  </div>
-                  {selectedStudentIds.length > 0 && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {selectedStudentIds.length} aluno{selectedStudentIds.length > 1 ? 's' : ''} selecionado{selectedStudentIds.length > 1 ? 's' : ''}
-                    </p>
-                  )}
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide">Estender fechamento até</Label>
-                    <Input type="date" value={extendDate} onChange={(e) => setExtendDate(e.target.value)} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide">Horário</Label>
-                    <Input type="time" value={extendTime} onChange={(e) => setExtendTime(e.target.value)} />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide">Motivo (opcional)</Label>
-                  <Input
-                    value={extendReason}
-                    onChange={(e) => setExtendReason(e.target.value)}
-                    placeholder="Ex: passou mal durante a aula"
-                    maxLength={300}
-                  />
-                </div>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="gap-2"
-                  onClick={handleApplyEssayWindowException}
-                  disabled={exceptionsSaving || selectedStudentIds.length === 0}
-                >
-                  <TimerReset className="h-3.5 w-3.5" />
-                  {exceptionsSaving ? 'Salvando...' : 'Estender prazo'}
-                </Button>
-
-                {(exceptionsData?.exceptions.length ?? 0) > 0 && (
-                  <div className="space-y-1.5 border-t border-slate-100 pt-4 dark:border-white/10">
-                    <Label className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wide">
-                      Exceções ativas nesta janela
-                    </Label>
-                    <div className="space-y-1.5">
-                      {exceptionsData!.exceptions.map((exc) => (
-                        <div
-                          key={exc.id}
-                          className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 p-2.5 dark:bg-white/5"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200">
-                              {exc.student_name || 'Aluno removido'}
-                            </p>
-                            <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                              Até {formatInOrgTz(exc.extended_until, orgTimezone)}
-                              {exc.reason ? ` — ${exc.reason}` : ''}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteEssayWindowException(exc.student_id)}
-                            disabled={exceptionsDeletingId === exc.student_id}
-                            className="shrink-0 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500 disabled:opacity-50 dark:hover:bg-red-500/10"
-                            title="Remover exceção"
-                          >
-                            {exceptionsDeletingId === exc.student_id ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <X className="h-4 w-4" />
-                            )}
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </ElevatedCard>
-        </RevealItem>
 
         </div>
         </RevealGroup>
@@ -1546,6 +1003,7 @@ export default function ConfiguracoesPage() {
                   draggable={false}
                   className="pointer-events-none absolute left-1/2 top-1/2 max-w-none select-none"
                   style={{
+                    ...avatarCoverSize(avatarCropImageSize, CROP_SIZE),
                     transform: `translate(calc(-50% + ${avatarCropPosition.x}px), calc(-50% + ${avatarCropPosition.y}px)) scale(${avatarCropScale})`,
                     transformOrigin: 'center center',
                   }}
@@ -1562,7 +1020,7 @@ export default function ConfiguracoesPage() {
                 max={3}
                 step={0.01}
                 value={avatarCropScale}
-                onChange={(e) => setAvatarCropScale(Number(e.target.value))}
+                onChange={(e) => { const v = Number(e.target.value); setAvatarCropScale(v); setAvatarCropPosition((pos) => clampAvatarPosition(pos, avatarCropImageSize, v, CROP_SIZE)); }}
                 className="w-full"
               />
             </div>

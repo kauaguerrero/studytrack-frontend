@@ -7,7 +7,7 @@
 import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Check, Loader2, Users, X } from 'lucide-react';
+import { Check, CheckCircle2, Layers, Loader2, Send, ShieldCheck, Users, X } from 'lucide-react';
 import { fcFetch as productionfcFetch, type ReviewGroup } from '@/lib/flashcards';
 
 type Target = { card_ids?: string[]; title_deck_ids?: string[]; share_ids?: string[] };
@@ -66,9 +66,39 @@ export function ReviewQueue({ slug, onChange }: { slug: string; onChange?: (pend
   if (!groups) return <div className="mt-5 flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div>;
   if (!groups.length) {
     return (
-      <div className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-white/5 dark:text-white/70">
-        <p className="font-bold text-slate-800 dark:text-white">Nada aguardando aprovação.</p>
-        <p className="mt-1">Os alunos também podem criar baralhos. Quando um deles pedir para compartilhar com a turma, o pedido aparece aqui para você revisar os cartões antes de liberar.</p>
+      <div className="partner-elevated-card flex flex-col items-center rounded-[20px] bg-white px-6 py-10 text-center dark:bg-slate-900">
+        <div aria-hidden className="relative mb-5 h-[92px] w-[120px]">
+          <span className="absolute left-2 top-3 h-16 w-12 -rotate-12 rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5" />
+          <span className="absolute right-2 top-3 h-16 w-12 rotate-12 rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5" />
+          <span className="absolute left-1/2 top-0 flex h-[76px] w-14 -translate-x-1/2 items-center justify-center rounded-xl border border-slate-200 bg-white shadow-md dark:border-white/10 dark:bg-slate-800">
+            <Layers className="h-6 w-6 text-violet-500" />
+          </span>
+          <span className="absolute -bottom-1 left-1/2 flex h-8 w-8 translate-x-2 items-center justify-center rounded-full bg-emerald-500 text-white ring-4 ring-white dark:ring-slate-900">
+            <CheckCircle2 className="h-4 w-4" />
+          </span>
+        </div>
+        <p data-testid="reviews-empty" className="font-display text-[17px] font-black text-slate-900 dark:text-white">Nada aguardando aprovação.</p>
+        <p className="mt-1 max-w-md text-[13px] text-slate-500 dark:text-white/55">Tudo revisado por aqui. Quando um aluno pedir para compartilhar flashcards com a turma, o pedido aparece nesta lista.</p>
+        {/* Passos: ícone em cima, texto curto centralizado, ligados por uma linha. */}
+        <ol className="mt-6 flex w-full max-w-lg items-start">
+          {[
+            { icon: Layers, t: 'Aluno cria' },
+            { icon: Send, t: 'Pede para compartilhar' },
+            { icon: ShieldCheck, t: 'Você revisa e libera' },
+          ].map(({ icon: I, t }, i, all) => (
+            <li key={t} className="relative flex flex-1 flex-col items-center px-1">
+              {i < all.length - 1 && (
+                <span aria-hidden className="absolute left-1/2 top-5 h-px w-full bg-slate-200 dark:bg-white/10" />
+              )}
+              <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-500 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-white/70 dark:ring-white/10">
+                <I className="h-[18px] w-[18px]" />
+                <span className="absolute -right-1 -top-1 flex h-[18px] w-[18px] items-center justify-center rounded-full text-[10px] font-black text-white ring-2 ring-white dark:ring-slate-900"
+                  style={{ background: 'var(--brand-primary)' }}>{i + 1}</span>
+              </span>
+              <span className="mt-2 max-w-[9rem] text-balance text-[12px] font-semibold leading-snug text-slate-600 dark:text-white/70">{t}</span>
+            </li>
+          ))}
+        </ol>
       </div>
     );
   }
@@ -105,7 +135,7 @@ export function ReviewQueue({ slug, onChange }: { slug: string; onChange?: (pend
                   <div className="flex items-start justify-between gap-3">
                     <span className="min-w-0">
                       <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                        {g.deck.published_title ? 'Novo nome do baralho' : 'Nome do baralho'}
+                        {g.deck.published_title ? 'Novo nome do flashcard' : 'Nome do flashcard'}
                       </span>
                       <b className="text-slate-900 dark:text-white">{g.deck.title}</b>
                       {g.deck.subject && <span className="text-slate-500 dark:text-white/55"> · {g.deck.subject}</span>}

@@ -7,6 +7,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { useStudentTheme } from '@/contexts/StudentThemeContext'
 import useSWR from 'swr'
 import { createClient } from '@/lib/supabase/client'
+import { avatarCoverSize, clampAvatarPosition, cropAvatarToBlob } from '@/lib/avatar-crop';
 import { toast } from 'sonner'
 import { useOrg } from '@/contexts/OrgContext'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
@@ -577,7 +578,7 @@ export default function PerfilPage() {
     if (!avatarCropDragging) return
     const dx = e.clientX - cropDragStart.current.x
     const dy = e.clientY - cropDragStart.current.y
-    setAvatarCropPosition({ x: cropDragStart.current.posX + dx, y: cropDragStart.current.posY + dy })
+    setAvatarCropPosition(clampAvatarPosition({ x: cropDragStart.current.posX + dx, y: cropDragStart.current.posY + dy }, avatarCropImageSize, avatarCropScale, CROP_SIZE))
   }
 
   const handleCropPointerUp = (e: React.PointerEvent) => {
@@ -585,34 +586,8 @@ export default function PerfilPage() {
     ;(e.target as HTMLElement).releasePointerCapture?.(e.pointerId)
   }
 
-  const getCroppedAvatarBlob = (): Promise<Blob> => {
-    return new Promise((resolve, reject) => {
-      const img = cropImageRef.current
-      const w = avatarCropImageSize?.w ?? img?.naturalWidth ?? 0
-      const h = avatarCropImageSize?.h ?? img?.naturalHeight ?? 0
-      if (!img || !w || !h) { reject(new Error('Imagem não carregada')); return }
-      const scale = avatarCropScale
-      const min = Math.min(w, h)
-      const visibleSide = min / scale
-      const centerX = w / 2 - (avatarCropPosition.x * min) / (240 * scale)
-      const centerY = h / 2 - (avatarCropPosition.y * min) / (240 * scale)
-      const sx = Math.max(0, Math.min(w - visibleSide, centerX - visibleSide / 2))
-      const sy = Math.max(0, Math.min(h - visibleSide, centerY - visibleSide / 2))
-      const sw = Math.min(visibleSide, w - sx)
-      const sh = Math.min(visibleSide, h - sy)
-      const canvas = document.createElement('canvas')
-      canvas.width = CROP_SIZE
-      canvas.height = CROP_SIZE
-      const ctx = canvas.getContext('2d')
-      if (!ctx) { reject(new Error('Canvas não disponível')); return }
-      ctx.beginPath()
-      ctx.arc(CROP_SIZE / 2, CROP_SIZE / 2, CROP_SIZE / 2, 0, Math.PI * 2)
-      ctx.closePath()
-      ctx.clip()
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, CROP_SIZE, CROP_SIZE)
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Falha ao gerar imagem'))), 'image/jpeg', 0.92)
-    })
-  }
+  const getCroppedAvatarBlob = (): Promise<Blob> =>
+    cropAvatarToBlob(cropImageRef.current, avatarCropImageSize, avatarCropPosition, avatarCropScale, CROP_SIZE)
 
   const handleAvatarFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -1542,8 +1517,7 @@ export default function PerfilPage() {
                     onLoad={onCropImageLoad}
                     className="absolute left-1/2 top-1/2 max-w-none"
                     style={{
-                      width: avatarCropImageSize ? CROP_SIZE * Math.max(1, avatarCropImageSize.w / avatarCropImageSize.h) : CROP_SIZE,
-                      height: avatarCropImageSize ? CROP_SIZE * Math.max(1, avatarCropImageSize.h / avatarCropImageSize.w) : CROP_SIZE,
+                      ...avatarCoverSize(avatarCropImageSize, CROP_SIZE),
                       transform: `translate(-50%, -50%) translate(${avatarCropPosition.x}px, ${avatarCropPosition.y}px) scale(${avatarCropScale})`,
                       transformOrigin: 'center center',
                     }}
@@ -1557,7 +1531,7 @@ export default function PerfilPage() {
               <input
                 type="range" min={0.5} max={2.5} step={0.05}
                 value={avatarCropScale}
-                onChange={(e) => setAvatarCropScale(Number(e.target.value))}
+                onChange={(e) => { const v = Number(e.target.value); setAvatarCropScale(v); setAvatarCropPosition((pos) => clampAvatarPosition(pos, avatarCropImageSize, v, CROP_SIZE)) }}
                 className="flex-1 h-2 rounded-full appearance-none bg-slate-200 dark:bg-slate-700"
                 style={{ accentColor: BRAND_PRIMARY }}
               />

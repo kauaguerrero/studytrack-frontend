@@ -252,13 +252,13 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
   return (
     <div className="grid h-full min-h-0 grid-rows-[auto_1fr] gap-3">
 
-      {/* ── Hero da aula em foco + botão "Agendar aula" ao lado ──────────── */}
+      {/* ── Hero da aula em foco, com o botão "Agendar aula" dentro ──────── */}
       <div className="flex flex-col gap-2.5">
-        <div className="flex items-stretch gap-3">
+        <div className="flex items-stretch">
           <BrandHero padding="compact" smokeColorHex={org.brand_primary} className="min-w-0 flex-1">
             {!loading && !focusClass ? (
-              <div className="flex h-full items-center">
-                <div className="min-w-0">
+              <div className="flex h-full flex-wrap items-center justify-between gap-4">
+                <div className="min-w-0 flex-1">
                   <div className="mb-1.5 flex items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wide text-white/70">
                       Aula ao vivo
@@ -266,9 +266,13 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                   </div>
                   <h1 className="font-display text-lg font-black text-white lg:text-xl">Nenhuma aula agendada</h1>
                   <p className="mt-1 text-[12.5px] text-white/60">
-                    Clique em &ldquo;Agendar aula&rdquo; pra ver aqui o countdown, o botão de entrada e as métricas da turma.
+                    Agende a próxima aula para ver aqui a contagem regressiva, o botão de entrada e as métricas da turma.
                   </p>
                 </div>
+                <BrandButton onClick={openCreateDialog} color={HERO_ACCENT_COLOR} className="shrink-0 !justify-center">
+                  <Plus className="h-4 w-4" />
+                  Agendar aula
+                </BrandButton>
               </div>
             ) : (
               <div className="flex h-full flex-wrap items-center justify-between gap-4">
@@ -333,14 +337,24 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                       {formatCountdownWithSeconds(secondsUntilStart)}
                     </p>
                   )}
-                  <button
-                    type="button"
-                    onClick={handleCopyLink}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[12px] font-bold text-white/80 transition hover:bg-white/15"
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                    Copiar link
-                  </button>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleCopyLink}
+                      className="inline-flex items-center justify-center gap-1 rounded-full bg-white/10 px-2 py-1.5 text-[11.5px] font-bold text-white/80 transition hover:bg-white/15"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      Copiar link
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openCreateDialog}
+                      className="inline-flex items-center justify-center gap-1 rounded-full bg-white/10 px-2 py-1.5 text-[11.5px] font-bold text-white/80 transition hover:bg-white/15"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Nova aula
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -349,14 +363,6 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
             )}
           </BrandHero>
 
-          <button
-            type="button"
-            onClick={openCreateDialog}
-            className="flex aspect-square h-auto shrink-0 flex-col items-center justify-center gap-1 rounded-[22px] text-[11.5px] font-bold text-slate-500 ring-1 ring-slate-200 transition hover:bg-slate-50 dark:text-white/60 dark:ring-white/10 dark:hover:bg-white/5"
-          >
-            <Plus className="h-5 w-5" />
-            Agendar aula
-          </button>
         </div>
 
         {joinError && (

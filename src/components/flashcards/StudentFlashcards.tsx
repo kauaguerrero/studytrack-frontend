@@ -50,7 +50,7 @@ export function StudentFlashcards() {
 
   if (studying) return <StudyDeck slug={slug} deckId={studying} onExit={exitStudy} />;
   if (editing) return (
-    <StudentPage kicker="Flashcards" icon={Layers} title={editing === 'new' ? 'Novo baralho' : 'Editar baralho'}
+    <StudentPage kicker="Flashcards" icon={Layers} title={editing === 'new' ? 'Novo Flashcard' : 'Editar Flashcard'}
       description="Frente com a pergunta, verso com a resposta. Dá para importar uma planilha (Excel ou CSV)."
       actions={(
         <button type="button" onClick={() => setEditing(null)}
@@ -82,7 +82,7 @@ export function StudentFlashcards() {
       actions={decks.length > 0 ? (
         <button type="button" onClick={() => setEditing('new')}
           className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-[13px] font-bold text-white backdrop-blur hover:bg-white/20">
-          <Plus className="h-4 w-4" /> Novo baralho
+          <Plus className="h-4 w-4" /> Novo Flashcard
         </button>
       ) : undefined}
     >

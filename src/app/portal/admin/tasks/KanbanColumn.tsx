@@ -70,7 +70,13 @@ export default function KanbanColumn({
 
   return (
     <div
-      className="flex flex-col rounded-2xl transition-all duration-200 w-[280px] flex-shrink-0 h-[560px]"
+      className={`flex shrink-0 snap-start flex-col rounded-2xl transition-all duration-200 ${
+        collapsible && collapsed
+          // Recolhida (Arquivadas): faixa fina que abre ao clicar.
+          ? 'h-auto w-[85vw] max-w-[340px] md:h-full md:w-14 md:max-w-none'
+          // Colunas dividem a largura do quadro (com mínimo legível) e ocupam a altura toda.
+          : 'h-[70vh] w-[85vw] max-w-[340px] md:h-full md:w-auto md:min-w-[260px] md:max-w-[460px] md:flex-1 md:basis-0'
+      }`}
       style={{
         background: isDragOver
           ? `linear-gradient(180deg, ${config.accent}18 0%, ${config.accent}08 100%)`
@@ -101,6 +107,18 @@ export default function KanbanColumn({
         onClick={() => collapsible && setCollapsed(!collapsed)}
         onKeyDown={collapsible ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCollapsed(c => !c); } } : undefined}
       >
+        {collapsible && collapsed ? (
+          <div className="flex items-center justify-between gap-3 md:flex-col md:justify-start md:gap-3 md:py-1">
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full md:order-first"
+              style={{ background: `${config.accent}22`, color: config.accent, border: `1px solid ${config.accent}35` }}>
+              {tasks.length}
+            </span>
+            <span className="text-[13px] font-bold tracking-tight text-zinc-700 dark:text-zinc-300 md:[writing-mode:vertical-rl] md:rotate-180">
+              {config.label}
+            </span>
+            <ChevronRight className="w-3.5 h-3.5 text-zinc-500" />
+          </div>
+        ) : (
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
@@ -140,6 +158,7 @@ export default function KanbanColumn({
             )}
           </div>
         </div>
+        )}
       </div>
 
       {/* Divider */}

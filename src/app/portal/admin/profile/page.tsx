@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import useSWR from 'swr'
 import { createClient } from '@/lib/supabase/client'
+import { avatarCoverSize, clampAvatarPosition, cropAvatarToBlob } from '@/lib/avatar-crop';
 import { toast } from 'sonner'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -367,10 +368,10 @@ export default function AdminProfilePage() {
 
   const handleCropPointerMove = (e: React.PointerEvent) => {
     if (!avatarCropDragging) return
-    setAvatarCropPosition({
+    setAvatarCropPosition(clampAvatarPosition({
       x: cropDragStart.current.posX + (e.clientX - cropDragStart.current.x),
       y: cropDragStart.current.posY + (e.clientY - cropDragStart.current.y),
-    })
+    }, avatarCropImageSize, avatarCropScale, CROP_SIZE))
   }
 
   const handleCropPointerUp = (e: React.PointerEvent) => {
@@ -379,29 +380,7 @@ export default function AdminProfilePage() {
   }
 
   const getCroppedAvatarBlob = (): Promise<Blob> =>
-    new Promise((resolve, reject) => {
-      const img = cropImageRef.current
-      const w = avatarCropImageSize?.w ?? img?.naturalWidth ?? 0
-      const h = avatarCropImageSize?.h ?? img?.naturalHeight ?? 0
-      if (!img || !w || !h) { reject(new Error('Imagem não carregada')); return }
-      const min = Math.min(w, h)
-      const visibleSide = min / avatarCropScale
-      const centerX = w / 2 - (avatarCropPosition.x * min) / (CROP_SIZE * avatarCropScale)
-      const centerY = h / 2 - (avatarCropPosition.y * min) / (CROP_SIZE * avatarCropScale)
-      const sx = Math.max(0, Math.min(w - visibleSide, centerX - visibleSide / 2))
-      const sy = Math.max(0, Math.min(h - visibleSide, centerY - visibleSide / 2))
-      const sw = Math.min(visibleSide, w - sx)
-      const sh = Math.min(visibleSide, h - sy)
-      const canvas = document.createElement('canvas')
-      canvas.width = CROP_SIZE; canvas.height = CROP_SIZE
-      const ctx = canvas.getContext('2d')
-      if (!ctx) { reject(new Error('Canvas indisponível')); return }
-      ctx.beginPath()
-      ctx.arc(CROP_SIZE / 2, CROP_SIZE / 2, CROP_SIZE / 2, 0, Math.PI * 2)
-      ctx.closePath(); ctx.clip()
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, CROP_SIZE, CROP_SIZE)
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Falha ao gerar imagem'))), 'image/jpeg', 0.92)
-    })
+    cropAvatarToBlob(cropImageRef.current, avatarCropImageSize, avatarCropPosition, avatarCropScale, CROP_SIZE)
 
   const handleAvatarFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -879,9 +858,7 @@ export default function AdminProfilePage() {
                       top: '50%',
                       transform: `translate(calc(-50% + ${avatarCropPosition.x}px), calc(-50% + ${avatarCropPosition.y}px)) scale(${avatarCropScale})`,
                       maxWidth: 'none',
-                      width: `${CROP_SIZE}px`,
-                      height: `${CROP_SIZE}px`,
-                      objectFit: 'cover',
+                      ...avatarCoverSize(avatarCropImageSize, CROP_SIZE),
                       userSelect: 'none',
                       pointerEvents: 'none',
                     }}
@@ -897,7 +874,7 @@ export default function AdminProfilePage() {
                 max={3}
                 step={0.01}
                 value={avatarCropScale}
-                onChange={(e) => setAvatarCropScale(parseFloat(e.target.value))}
+                onChange={(e) => { const v = parseFloat(e.target.value); setAvatarCropScale(v); setAvatarCropPosition((pos) => clampAvatarPosition(pos, avatarCropImageSize, v, CROP_SIZE)) }}
                 className="w-full accent-indigo-600"
               />
             </div>
