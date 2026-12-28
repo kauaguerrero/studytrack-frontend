@@ -1,18 +1,41 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { animate, motion, useMotionValue, useTransform } from 'framer-motion';
+import Link from 'next/link';
+import { motion } from 'framer-motion';
+import {
+  Bar,
+  BarChart,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { createClient } from '@/lib/supabase/client';
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import {
+  BrandHero,
+  ElevatedCard,
+  HERO_ACCENT_COLOR,
+  KpiCard,
+  RevealGroup,
+  RevealItem,
+  SectionTitle,
+  Segmented,
+  CHART_TOOLTIP_STYLE_DARK,
+} from '@/components/partners/founder-ui';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
   ArrowRight,
+  ArrowUpDown,
   Award,
-  BarChart2,
   BarChart3,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ClipboardList,
   Clock,
@@ -22,9 +45,9 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Target,
   TrendingDown,
   TrendingUp,
-  Trophy,
   User,
   Users,
   X,
@@ -123,7 +146,9 @@ interface SimAnalytics {
     participants: number;
     completion_rate_pct: number;
     avg_score_pct: number;
+    median_score_pct?: number;
     best_score_pct: number;
+    worst_score_pct?: number;
   };
   question_distribution: QuestionDistributionItem[];
   students: StudentAnalyticsItem[];
@@ -173,6 +198,13 @@ function formatDuration(secs: number): string {
   return `${m} min`;
 }
 
+function medianOf(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 !== 0 ? sorted[mid] : roundOne((sorted[mid - 1] + sorted[mid]) / 2);
+}
+
 // Estimativa de tempo restante do job de relatórios individuais — calculada
 // de verdade a partir do progresso observado (taxa = concluidos / tempo
 // decorrido desde a criacao do job), como uma barra de download real, nao
@@ -205,31 +237,175 @@ function resolvePercentage(participant: Participant) {
   return total > 0 ? roundOne((score / total) * 100) : 0;
 }
 
-function CountUp({
-  value,
-  suffix = '',
-  decimals = 0,
-}: {
-  value: number;
-  suffix?: string;
-  decimals?: number;
-}) {
-  const motionValue = useMotionValue(0);
-  const text = useTransform(motionValue, (latest) => `${latest.toFixed(decimals)}${suffix}`);
-
-  useEffect(() => {
-    const controls = animate(motionValue, value, { duration: 0.8, ease: 'easeOut' });
-    return () => controls.stop();
-  }, [motionValue, value]);
-
-  return <motion.span>{text}</motion.span>;
-}
-
 function scoreTone(percentage: number) {
   if (percentage >= 70) return 'bg-emerald-500';
   if (percentage >= 50) return 'bg-amber-500';
   return 'bg-red-500';
 }
+
+function scoreHex(percentage: number) {
+  if (percentage >= 70) return '#10b981';
+  if (percentage >= 50) return '#f59e0b';
+  return '#ef4444';
+}
+
+const SCORE_BUCKETS = [
+  { label: '0–20%', min: 0, max: 20 },
+  { label: '20–40%', min: 20, max: 40 },
+  { label: '40–60%', min: 40, max: 60 },
+  { label: '60–80%', min: 60, max: 80 },
+  { label: '80–100%', min: 80, max: 101 },
+] as const;
+
+// ─── ReportsMenu (dropdown único p/ relatório geral + individuais) ───────────
+// Centraliza as duas exportações num só botão secundário — antes eram dois
+// botões grandes + ícones de regerar soltos no topo, competindo com a ação
+// primária (Nova Correção). Componente top-level (não uma função declarada
+// dentro da página) de propósito: se fosse interno, React recriaria o tipo a
+// cada render do pai e o estado `open` nunca sobreviveria a um re-render.
+function ReportsMenu({
+  isMock,
+  classReportJob,
+  generatingClassReport,
+  onGenerateClassReport,
+  individualJob,
+  creatingIndividualJob,
+  onGenerateIndividualReports,
+}: {
+  isMock: boolean;
+  classReportJob: ClassReportJob | null;
+  generatingClassReport: boolean;
+  onGenerateClassReport: () => void;
+  individualJob: IndividualReportsJob | null;
+  creatingIndividualJob: boolean;
+  onGenerateIndividualReports: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onClick = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const classReady = classReportJob?.status === 'completed' && !!classReportJob.downloadUrl;
+  const indivReady = individualJob?.status === 'completed' && !!individualJob.downloadUrl;
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-white/10 px-4 text-sm font-bold text-white ring-1 ring-white/15 transition hover:bg-white/15"
+      >
+        <FileText className="h-4 w-4" />
+        <span className="hidden sm:inline">Relatórios</span>
+        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-30 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+        >
+          <div className="flex items-center justify-between gap-2 rounded-xl px-2.5 py-2.5">
+            <div className="min-w-0">
+              <p className="text-[13px] font-bold text-slate-800 dark:text-slate-100">Relatório geral da turma</p>
+              <p className="text-[11px] text-slate-400 dark:text-slate-500">PDF com o desempenho coletivo</p>
+            </div>
+            {classReady ? (
+              <div className="flex shrink-0 items-center gap-1">
+                <a
+                  href={classReportJob!.downloadUrl!}
+                  download={classReportJob!.fileName}
+                  onClick={() => setOpen(false)}
+                  title="Baixar PDF"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--brand-ink)] hover:bg-slate-100 dark:hover:bg-white/10"
+                >
+                  <Download className="h-4 w-4" />
+                </a>
+                <button
+                  type="button"
+                  onClick={onGenerateClassReport}
+                  disabled={generatingClassReport}
+                  title="Gerar novamente"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-white/10"
+                >
+                  {generatingClassReport ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={onGenerateClassReport}
+                disabled={generatingClassReport}
+                className="shrink-0 rounded-lg px-3 py-1.5 text-[12px] font-bold text-white transition hover:brightness-110 disabled:opacity-60"
+                style={{ backgroundColor: 'var(--brand-primary)' }}
+              >
+                {generatingClassReport ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Gerar'}
+              </button>
+            )}
+          </div>
+
+          {!isMock && (
+            <>
+              <div className="my-1 border-t border-slate-100 dark:border-white/10" />
+              <div className="flex items-center justify-between gap-2 rounded-xl px-2.5 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-bold text-slate-800 dark:text-slate-100">Relatórios individuais</p>
+                  <p className="text-[11px] text-slate-400 dark:text-slate-500">ZIP com um PDF por aluno</p>
+                </div>
+                {indivReady ? (
+                  <div className="flex shrink-0 items-center gap-1">
+                    <a
+                      href={individualJob!.downloadUrl!}
+                      onClick={() => setOpen(false)}
+                      title="Baixar ZIP"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--brand-ink)] hover:bg-slate-100 dark:hover:bg-white/10"
+                    >
+                      <Download className="h-4 w-4" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={onGenerateIndividualReports}
+                      disabled={creatingIndividualJob}
+                      title="Gerar novamente"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-white/10"
+                    >
+                      {creatingIndividualJob ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onGenerateIndividualReports}
+                    disabled={creatingIndividualJob || (individualJob != null && individualJob.status !== 'completed' && individualJob.status !== 'failed')}
+                    className="shrink-0 rounded-lg px-3 py-1.5 text-[12px] font-bold text-white transition hover:brightness-110 disabled:opacity-60"
+                    style={{ backgroundColor: 'var(--brand-primary)' }}
+                  >
+                    {creatingIndividualJob ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Gerar'}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type SortKey = 'score_desc' | 'score_asc' | 'name_asc' | 'name_desc';
 
 export default function PrintedExamResultsPage() {
   const { slug, scheduled_id: scheduledId } = useParams<{ slug: string; scheduled_id: string }>();
@@ -249,6 +425,9 @@ export default function PrintedExamResultsPage() {
   const [retryJob, setRetryJob] = useState<IndividualReportsJob | null>(null);
   const [search, setSearch] = useState('');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'printed' | 'online'>('all');
+  const [sortBy, setSortBy] = useState<SortKey>('score_desc');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [showAllErrorQuestions, setShowAllErrorQuestions] = useState(false);
   const [analytics, setAnalytics] = useState<SimAnalytics | null>(null);
   const [selectedQuestion, setSelectedQuestion] = useState<QuestionDistributionItem | null>(null);
 
@@ -602,6 +781,10 @@ export default function PrintedExamResultsPage() {
   usePollIndividualJob(individualJob, setIndividualJob);
   usePollIndividualJob(retryJob, setRetryJob);
 
+  // KPIs estratégicos — preferem os agregados do backend (/analytics, que já
+  // calcula mediana e completion rate a partir das sessões, não só dos
+  // participantes já corrigidos), caindo pro cálculo local quando a análise
+  // agregada ainda não existe pra esse simulado (ex.: org demo).
   const stats = useMemo(() => {
     const total = participants.length;
     const ranked = participants.map((participant) => ({
@@ -611,6 +794,7 @@ export default function PrintedExamResultsPage() {
     const average = total > 0
       ? roundOne(ranked.reduce((sum, item) => sum + item.percentage, 0) / total)
       : 0;
+    const median = medianOf(ranked.map((item) => item.percentage));
     const best = ranked.length > 0
       ? ranked.reduce((acc, item) => (item.percentage > acc.percentage ? item : acc), ranked[0])
       : null;
@@ -618,8 +802,65 @@ export default function PrintedExamResultsPage() {
       ? ranked.reduce((acc, item) => (item.percentage < acc.percentage ? item : acc), ranked[0])
       : null;
 
-    return { total, average, best, worst };
+    return { total, average, median, best, worst };
   }, [participants]);
+
+  const kpis = useMemo(() => ({
+    participants: stats.total,
+    completionPct: analytics?.kpis.completion_rate_pct ?? null,
+    average: analytics?.kpis.avg_score_pct ?? stats.average,
+    median: analytics?.kpis.median_score_pct ?? stats.median,
+    best: analytics?.kpis.best_score_pct ?? stats.best?.percentage ?? 0,
+    bestName: stats.best?.participant.student_name ?? 'Sem aluno',
+    worst: analytics?.kpis.worst_score_pct ?? stats.worst?.percentage ?? 0,
+    worstName: stats.worst?.participant.student_name ?? 'Sem aluno',
+  }), [analytics, stats]);
+
+  // Desempenho por disciplina (análise coletiva) — soma acertos/total de
+  // todo mundo (presencial + online) por disciplina, ordenado do pior pro
+  // melhor pra chamar atenção pras dificuldades da turma primeiro.
+  const subjectBreakdown = useMemo(() => {
+    const agg = new Map<string, { correct: number; total: number }>();
+    participants.forEach((p) => {
+      Object.entries(p.results_by_subject ?? {}).forEach(([subject, r]) => {
+        const cur = agg.get(subject) ?? { correct: 0, total: 0 };
+        cur.correct += r.correct;
+        cur.total += r.total;
+        agg.set(subject, cur);
+      });
+    });
+    return Array.from(agg.entries())
+      .map(([subject, { correct, total }]) => ({
+        subject,
+        correct,
+        total,
+        pct: total > 0 ? roundOne((correct / total) * 100) : 0,
+      }))
+      .sort((a, b) => a.pct - b.pct);
+  }, [participants]);
+
+  // Distribuição de notas — histograma por faixa de aproveitamento, cor
+  // alinhada à mesma convenção de `scoreTone` (≥70 verde, ≥50 âmbar, resto
+  // vermelho) pra não introduzir uma segunda leitura de cor na página.
+  const scoreDistribution = useMemo(() => {
+    return SCORE_BUCKETS.map((bucket) => ({
+      label: bucket.label,
+      count: participants.filter((p) => {
+        const pct = resolvePercentage(p);
+        return pct >= bucket.min && pct < bucket.max;
+      }).length,
+      mid: (bucket.min + Math.min(bucket.max, 100)) / 2,
+    }));
+  }, [participants]);
+
+  const worstQuestions = useMemo(() => {
+    if (!analytics) return [];
+    return [...analytics.question_distribution].sort((a, b) => (
+      a.accuracy_pct !== b.accuracy_pct ? a.accuracy_pct - b.accuracy_pct : a.position - b.position
+    ));
+  }, [analytics]);
+
+  const visibleWorstQuestions = showAllErrorQuestions ? worstQuestions : worstQuestions.slice(0, 5);
 
   // Busca por nome + filtro de origem — necessários a partir do momento em
   // que a turma passa de uma dúzia de participantes (cards avulsos não
@@ -633,6 +874,20 @@ export default function PrintedExamResultsPage() {
     });
   }, [participants, search, sourceFilter]);
 
+  const sortedParticipants = useMemo(() => {
+    const arr = [...filteredParticipants];
+    arr.sort((a, b) => {
+      if (sortBy === 'name_asc' || sortBy === 'name_desc') {
+        const cmp = (a.student_name ?? 'Aluno sem nome').localeCompare(b.student_name ?? 'Aluno sem nome');
+        return sortBy === 'name_asc' ? cmp : -cmp;
+      }
+      const pa = resolvePercentage(a);
+      const pb = resolvePercentage(b);
+      return sortBy === 'score_asc' ? pa - pb : pb - pa;
+    });
+    return arr;
+  }, [filteredParticipants, sortBy]);
+
   const hasPrintedParticipants = participants.some((p) => p.source === 'printed');
 
   const latestGradedAt = participants
@@ -640,117 +895,66 @@ export default function PrintedExamResultsPage() {
     .filter(Boolean)
     .sort((a, b) => new Date(String(b)).getTime() - new Date(String(a)).getTime())[0];
 
+  function toggleScoreSort() {
+    setSortBy((prev) => (prev === 'score_desc' ? 'score_asc' : 'score_desc'));
+  }
+  function toggleNameSort() {
+    setSortBy((prev) => (prev === 'name_asc' ? 'name_desc' : 'name_asc'));
+  }
+
   return (
     <PartnerLayout>
       <div className="min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8">
-        <div className="mb-6 flex items-start gap-3">
-          <button
-            type="button"
-            onClick={() => router.push(`/partners/${slug}/simulados`)}
-            className="mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
-            aria-label="Voltar"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <div className="min-w-0 flex-1">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--brand-ink)]">
-                Resultados do Simulado
-              </p>
-              <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-bold text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">
-                Presencial + Online
-              </span>
+        <RevealGroup className="space-y-5">
+        <RevealItem>
+          <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft">
+            <Link
+              href={`/partners/${slug}/simulados`}
+              className="mb-2 flex w-fit items-center gap-1 text-xs font-semibold text-white/60 transition-colors hover:text-white"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" /> Simulados
+            </Link>
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-white/55">
+                  <ClipboardList className="h-3.5 w-3.5" style={{ color: HERO_ACCENT_COLOR }} aria-hidden="true" />
+                  Resultados do Simulado
+                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold normal-case tracking-normal text-white/70 ring-1 ring-white/15">
+                    Presencial + Online
+                  </span>
+                </p>
+                <h1 className="font-display mt-1 truncate text-[22px] font-black leading-tight text-white lg:text-[28px]">
+                  {printedExam?.title ?? 'Correções lançadas'}
+                </h1>
+                <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[13px] text-white/60">
+                  <CalendarDays className="h-3.5 w-3.5" />
+                  {latestGradedAt ? `Última correção em ${formatDateBR(latestGradedAt)}` : 'Sem correções lançadas'}
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {!loading && !error && participants.length > 0 && (
+                  <ReportsMenu
+                    isMock={!!org.is_mock}
+                    classReportJob={classReportJob}
+                    generatingClassReport={generatingClassReport}
+                    onGenerateClassReport={() => void downloadClassReport()}
+                    individualJob={individualJob}
+                    creatingIndividualJob={creatingIndividualJob}
+                    onGenerateIndividualReports={() => void startIndividualReportsJob()}
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => router.push(`/partners/${slug}/simulados/${scheduledId}/corrigir`)}
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-white px-4 text-sm font-bold text-slate-900 shadow-sm transition hover:bg-white/90"
+                >
+                  <Plus className="h-4 w-4" />
+                  Nova Correção
+                </button>
+              </div>
             </div>
-            <h1 className="truncate text-xl font-extrabold text-slate-900 dark:text-white">
-              {printedExam?.title ?? 'Correções lançadas'}
-            </h1>
-            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-              <CalendarDays className="h-3.5 w-3.5" />
-              {latestGradedAt ? `Última correção em ${formatDateBR(latestGradedAt)}` : 'Sem correções lançadas'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => router.push(`/partners/${slug}/simulados/${scheduledId}/corrigir`)}
-            className="mt-1 inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:brightness-110"
-            style={{ backgroundColor: 'var(--brand-primary)' }}
-          >
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">Nova Correção</span>
-          </button>
-        </div>
-
-        {!loading && !error && participants.length > 0 && (
-          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            {classReportJob?.status === 'completed' && classReportJob.downloadUrl ? (
-              <div className="flex items-center gap-2">
-                <a
-                  href={classReportJob.downloadUrl}
-                  download={classReportJob.fileName}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                >
-                  <Download className="h-4 w-4" />
-                  Baixar relatório geral da turma
-                </a>
-                <button
-                  type="button"
-                  onClick={() => void downloadClassReport()}
-                  disabled={generatingClassReport}
-                  title="Gerar novamente"
-                  aria-label="Gerar relatório geral da turma novamente"
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
-                >
-                  {generatingClassReport ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void downloadClassReport()}
-                disabled={generatingClassReport}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                {generatingClassReport ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
-                Gerar relatório geral da turma
-              </button>
-            )}
-
-            {/* Relatórios individuais dependem de job + Storage reais — fora da demo. */}
-            {org.is_mock ? null : individualJob?.status === 'completed' && individualJob.downloadUrl ? (
-              <div className="flex items-center gap-2">
-                <a
-                  href={individualJob.downloadUrl}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-110"
-                  style={{ backgroundColor: 'var(--brand-primary)' }}
-                >
-                  <Download className="h-4 w-4" />
-                  Baixar relatórios individuais (ZIP)
-                </a>
-                <button
-                  type="button"
-                  onClick={() => void startIndividualReportsJob()}
-                  disabled={creatingIndividualJob}
-                  title="Gerar novamente"
-                  aria-label="Gerar relatórios individuais novamente"
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
-                >
-                  {creatingIndividualJob ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void startIndividualReportsJob()}
-                disabled={creatingIndividualJob || (individualJob != null && individualJob.status !== 'completed' && individualJob.status !== 'failed')}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-110 disabled:opacity-60"
-                style={{ backgroundColor: 'var(--brand-primary)' }}
-              >
-                {creatingIndividualJob ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />}
-                Gerar relatórios individuais (ZIP)
-              </button>
-            )}
-          </div>
-        )}
+          </BrandHero>
+        </RevealItem>
 
         {generatingClassReport && (
           <div className="mb-6 max-w-2xl rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
@@ -955,269 +1159,154 @@ export default function PrintedExamResultsPage() {
             </p>
           </div>
         ) : (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {[
-                {
-                  label: 'Participantes',
-                  value: stats.total,
-                  suffix: '',
-                  decimals: 0,
-                  sub: 'participantes listados',
-                  Icon: Users,
-                },
-                {
-                  label: 'Média geral',
-                  value: stats.average,
-                  suffix: '%',
-                  decimals: 1,
-                  sub: 'aproveitamento médio',
-                  Icon: BarChart3,
-                },
-                {
-                  label: 'Melhor desempenho',
-                  value: stats.best?.percentage ?? 0,
-                  suffix: '%',
-                  decimals: 1,
-                  sub: stats.best?.participant.student_name ?? 'Sem aluno',
-                  Icon: TrendingUp,
-                },
-                {
-                  label: 'Pior desempenho',
-                  value: stats.worst?.percentage ?? 0,
-                  suffix: '%',
-                  decimals: 1,
-                  sub: stats.worst?.participant.student_name ?? 'Sem aluno',
-                  Icon: TrendingDown,
-                },
-              ].map(({ label, value, suffix, decimals, sub, Icon }, index) => (
-                <motion.div
-                  key={label}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.25, delay: index * 0.04 }}
-                  className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900"
-                >
-                  <div className="mb-3 flex items-center justify-between gap-3">
-                    <p className="truncate text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                      {label}
-                    </p>
-                    <Icon className="h-4 w-4 text-[var(--brand-ink)]" />
-                  </div>
-                  <p className="text-2xl font-black tabular-nums text-slate-900 dark:text-white">
-                    <CountUp value={value} suffix={suffix} decimals={decimals} />
-                  </p>
-                  <p className="mt-1 truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    {sub}
-                  </p>
-                </motion.div>
-              ))}
-            </div>
+          <RevealGroup className="space-y-6">
+            {/* ─── KPIs estratégicos ─────────────────────────────────── */}
+            <RevealItem className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+              <KpiCard
+                title="Participantes"
+                value={kpis.participants}
+                subtitle={kpis.completionPct != null ? `${kpis.completionPct}% de conclusão` : 'participantes listados'}
+                icon={Users}
+                accentColor="var(--brand-primary)"
+                accentHex={org.brand_primary}
+              />
+              <KpiCard
+                title="Média geral"
+                value={`${kpis.average}%`}
+                subtitle="aproveitamento médio"
+                icon={BarChart3}
+                accentColor="var(--brand-primary)"
+                accentHex={org.brand_primary}
+              />
+              <KpiCard
+                title="Mediana"
+                value={`${kpis.median}%`}
+                subtitle="aproveitamento mediano"
+                icon={Target}
+                accentColor="var(--brand-primary)"
+                accentHex={org.brand_primary}
+              />
+              <KpiCard
+                title="Melhor desempenho"
+                value={`${kpis.best}%`}
+                subtitle={kpis.bestName}
+                icon={TrendingUp}
+                accentColor="#10b981"
+                accentHex="#10b981"
+              />
+              <KpiCard
+                title="Menor desempenho"
+                value={`${kpis.worst}%`}
+                subtitle={kpis.worstName}
+                icon={TrendingDown}
+                accentColor="#ef4444"
+                accentHex="#ef4444"
+              />
+            </RevealItem>
 
-            <div className="max-w-4xl space-y-3">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <label className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Buscar aluno por nome"
-                    className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                  />
-                </label>
-                {hasPrintedParticipants && (
-                  <div className="flex shrink-0 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-                    {([
-                      ['all', 'Todos'],
-                      ['online', 'Online'],
-                      ['printed', 'Presencial'],
-                    ] as const).map(([value, label]) => (
-                      <button
-                        key={value}
-                        type="button"
-                        onClick={() => setSourceFilter(value)}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-                          sourceFilter === value
-                            ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                            : 'text-slate-500 dark:text-slate-400'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              {filteredParticipants.length === 0 && (
-                <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                  Nenhum aluno encontrado com esses filtros.
-                </p>
-              )}
-              {filteredParticipants.map((participant, index) => {
-                const score = participant.score ?? 0;
-                const total = participant.total_questions ?? 0;
-                const percentage = resolvePercentage(participant);
-                const subjectEntries = Object.entries(participant.results_by_subject ?? {});
-                const isPrinted = participant.source === 'printed';
-                const isExternal = isPrinted && !participant.student_id;
-                return (
-                  <motion.article
-                    key={participant.id}
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.25, delay: Math.min(index * 0.05, 0.35) }}
-                    className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900"
-                  >
-                    <div className="space-y-4">
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="min-w-0">
-                          <div className="mb-2 flex flex-wrap items-center gap-2">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-                            {isPrinted && !participant.student_id ? <Award className="h-4 w-4" /> : <User className="h-4 w-4" />}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
-                                {participant.student_name ?? 'Aluno sem nome'}
-                              </p>
-                              <p className="text-xs text-slate-500 dark:text-slate-400">
-                                {isPrinted ? 'Corrigido em' : 'Finalizado em'} {formatDateBR(participant.graded_at)}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                              isPrinted
-                                ? 'bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300'
-                                : 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
-                            }`}>
-                              {isPrinted ? 'Correção Presencial' : 'Online'}
-                            </span>
-                            {typeof participant.passed === 'boolean' && (
-                              <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                                participant.passed
-                                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
-                                  : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
-                              }`}>
-                                {participant.passed ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
-                                {participant.passed ? 'Aprovado' : 'Reprovado'}
-                              </span>
-                            )}
-                          </div>
-                        </div>
+            {/* ─── Análise coletiva (progressive disclosure via abas) ──── */}
+            <RevealItem>
+              <ElevatedCard className="p-4">
+                <SectionTitle kicker="Análise coletiva" title="Como a turma foi" hex={org.brand_primary} />
+                <Tabs defaultValue="disciplina" className="w-full">
+                  <TabsList className="h-auto flex-wrap gap-1 rounded-xl bg-slate-100 p-1 dark:bg-white/5">
+                    <TabsTrigger value="disciplina" className="rounded-lg text-xs font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-slate-800">
+                      Por disciplina
+                    </TabsTrigger>
+                    <TabsTrigger value="distribuicao" className="rounded-lg text-xs font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-slate-800">
+                      Distribuição de notas
+                    </TabsTrigger>
+                    <TabsTrigger value="questoes" className="rounded-lg text-xs font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm dark:data-[state=active]:bg-slate-800">
+                      Questões com mais erros
+                    </TabsTrigger>
+                  </TabsList>
 
-                        <div className="text-left sm:text-right">
-                          <p className="text-2xl font-black tabular-nums text-slate-900 dark:text-white">
-                            {score}/{total}
-                          </p>
-                          <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                            {percentage}% de acerto
-                          </p>
-                          {typeof participant.pointsEarned === 'number' && typeof participant.totalPoints === 'number' && (
-                            <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                              {roundOne(participant.pointsEarned)} de {roundOne(participant.totalPoints)} pontos
-                            </p>
-                          )}
-                        </div>
+                  <TabsContent value="disciplina" className="mt-4">
+                    {subjectBreakdown.length === 0 ? (
+                      <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+                        Sem dados de disciplina pra essas correções.
+                      </p>
+                    ) : (
+                      <div style={{ height: Math.max(160, subjectBreakdown.length * 42) }}>
+                        <ResponsiveContainer width="100%" height="100%" debounce={150}>
+                          <BarChart data={subjectBreakdown} layout="vertical" margin={{ left: 0, right: 24, top: 4, bottom: 4 }}>
+                            <XAxis type="number" domain={[0, 100]} hide />
+                            <YAxis
+                              type="category"
+                              dataKey="subject"
+                              width={130}
+                              tick={{ fontSize: 11, fill: 'currentColor' }}
+                              className="text-slate-500 dark:text-slate-400"
+                              axisLine={false}
+                              tickLine={false}
+                            />
+                            <Tooltip
+                              cursor={{ fill: 'rgba(148,163,184,0.12)' }}
+                              content={({ active, payload }) => {
+                                if (!active || !payload?.length) return null;
+                                const d = payload[0].payload as typeof subjectBreakdown[number];
+                                return (
+                                  <div style={CHART_TOOLTIP_STYLE_DARK} className="rounded-xl px-3 py-2 text-xs">
+                                    <p className="font-bold">{d.subject}</p>
+                                    <p className="mt-0.5 text-white/70">{d.correct}/{d.total} acertos · {d.pct}%</p>
+                                  </div>
+                                );
+                              }}
+                            />
+                            <Bar dataKey="pct" radius={[0, 6, 6, 0]} barSize={16}>
+                              {subjectBreakdown.map((entry) => (
+                                <Cell key={entry.subject} fill={scoreHex(entry.pct)} />
+                              ))}
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
                       </div>
+                    )}
+                  </TabsContent>
 
-                      <div>
-                        <div className="h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                          <motion.div
-                            initial={{ width: 0 }}
-                            animate={{ width: `${Math.max(0, Math.min(100, percentage))}%` }}
-                            transition={{ duration: 0.7, ease: 'easeOut' }}
-                            className={`h-full rounded-full ${scoreTone(percentage)}`}
+                  <TabsContent value="distribuicao" className="mt-4">
+                    <div className="h-48">
+                      <ResponsiveContainer width="100%" height="100%" debounce={150}>
+                        <BarChart data={scoreDistribution} margin={{ left: -24, right: 8, top: 4, bottom: 0 }}>
+                          <XAxis
+                            dataKey="label"
+                            tick={{ fontSize: 11, fill: 'currentColor' }}
+                            className="text-slate-500 dark:text-slate-400"
+                            axisLine={false}
+                            tickLine={false}
                           />
-                        </div>
-                      </div>
-
-                      {subjectEntries.length > 0 && (
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          {subjectEntries.map(([subject, result]) => (
-                            <div key={subject} className="min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-950">
-                              <div className="mb-1 flex items-center justify-between gap-2">
-                                <p className="truncate text-xs font-bold text-slate-700 dark:text-slate-200">{subject}</p>
-                                <p className="text-xs font-black tabular-nums text-slate-900 dark:text-white">{result.percentage}%</p>
-                              </div>
-                              <div className="h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                                <motion.div
-                                  initial={{ width: 0 }}
-                                  animate={{ width: `${Math.max(0, Math.min(100, result.percentage))}%` }}
-                                  transition={{ duration: 0.6, ease: 'easeOut' }}
-                                  className={`h-full rounded-full ${scoreTone(result.percentage)}`}
-                                />
-                              </div>
-                              <p className="mt-1 text-[11px] text-slate-500">
-                                {result.correct}/{result.total} acertos
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-                        {isExternal && (
-                          <button
-                            type="button"
-                            onClick={() => void downloadExternalReport(participant)}
-                            disabled={downloadingId === participant.id}
-                            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                          >
-                            {downloadingId === participant.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Download className="h-4 w-4" />
-                            )}
-                            Gerar Relatório PDF
-                          </button>
-                        )}
-                        {isPrinted && (
-                          <button
-                            type="button"
-                            onClick={() => router.push(`/partners/${slug}/exam-results/${participant.id}`)}
-                            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-110"
-                            style={{ backgroundColor: 'var(--brand-primary)' }}
-                          >
-                            Ver Detalhe <ArrowRight className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
+                          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'currentColor' }} className="text-slate-500 dark:text-slate-400" axisLine={false} tickLine={false} />
+                          <Tooltip
+                            cursor={{ fill: 'rgba(148,163,184,0.12)' }}
+                            content={({ active, payload }) => {
+                              if (!active || !payload?.length) return null;
+                              const d = payload[0].payload as typeof scoreDistribution[number];
+                              return (
+                                <div style={CHART_TOOLTIP_STYLE_DARK} className="rounded-xl px-3 py-2 text-xs">
+                                  <p className="font-bold">{d.label}</p>
+                                  <p className="mt-0.5 text-white/70">{d.count} aluno(s)</p>
+                                </div>
+                              );
+                            }}
+                          />
+                          <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={56}>
+                            {scoreDistribution.map((entry) => (
+                              <Cell key={entry.label} fill={scoreHex(entry.mid)} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
                     </div>
-                  </motion.article>
-                );
-              })}
-            </div>
+                  </TabsContent>
 
-            {analytics && (
-              <div className="max-w-4xl space-y-6">
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
-                  <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    Desempenho da turma
-                  </p>
-                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {[
-                      { label: 'Participantes', value: analytics.kpis.participants },
-                      { label: 'Conclusão', value: `${analytics.kpis.completion_rate_pct}%` },
-                      { label: 'Média de acerto', value: `${analytics.kpis.avg_score_pct}%` },
-                      { label: 'Melhor acerto', value: `${analytics.kpis.best_score_pct}%` },
-                    ].map((item) => (
-                      <div key={item.label} className="rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/5">
-                        <p className="text-[10px] uppercase tracking-wide text-slate-400">{item.label}</p>
-                        <p className="text-lg font-extrabold text-slate-900 dark:text-white">{item.value}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {analytics.question_distribution.length > 0 && (
-                  <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
-                    <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                      Distribuição de acertos por questão
-                    </p>
-                    <div className="mt-3 space-y-2">
-                      {[...analytics.question_distribution]
-                        .sort((a, b) => (b.accuracy_pct !== a.accuracy_pct ? b.accuracy_pct - a.accuracy_pct : a.position - b.position))
-                        .map((q) => (
+                  <TabsContent value="questoes" className="mt-4">
+                    {!analytics || worstQuestions.length === 0 ? (
+                      <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+                        {analytics ? 'Sem questões registradas pra essa análise.' : 'A análise por questão aparece quando houver sessões online concluídas.'}
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {visibleWorstQuestions.map((q) => (
                           <button
                             key={q.question_id}
                             type="button"
@@ -1241,13 +1330,218 @@ export default function PrintedExamResultsPage() {
                             </p>
                           </button>
                         ))}
-                    </div>
+                        {worstQuestions.length > 5 && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllErrorQuestions((v) => !v)}
+                            className="mx-auto flex items-center gap-1 pt-1 text-xs font-bold text-[var(--brand-ink)] hover:underline"
+                          >
+                            {showAllErrorQuestions ? 'Ver menos' : `Ver todas as ${worstQuestions.length} questões`}
+                            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showAllErrorQuestions ? 'rotate-180' : ''}`} />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </TabsContent>
+                </Tabs>
+              </ElevatedCard>
+            </RevealItem>
+
+            {/* ─── Desempenho individual ─────────────────────────────── */}
+            <RevealItem>
+              <ElevatedCard className="p-4">
+                <SectionTitle kicker="Desempenho individual" title="Alunos" hex={org.brand_primary} />
+                <div className="flex flex-col gap-2 pb-3 sm:flex-row sm:items-center">
+                  <label className="relative flex-1">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Buscar aluno por nome"
+                      className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                    />
+                  </label>
+                  {hasPrintedParticipants && (
+                    <Segmented
+                      value={sourceFilter}
+                      onChange={setSourceFilter}
+                      hex={org.brand_primary}
+                      options={[
+                        { value: 'all', label: 'Todos' },
+                        { value: 'online', label: 'Online' },
+                        { value: 'printed', label: 'Presencial' },
+                      ]}
+                    />
+                  )}
+                </div>
+
+                {sortedParticipants.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                    Nenhum aluno encontrado com esses filtros.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                    <table className="w-full min-w-[620px] text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:border-slate-700 dark:bg-white/5 dark:text-slate-400">
+                          <th className="px-4 py-3">
+                            <button type="button" onClick={toggleNameSort} className="inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200">
+                              Aluno <ArrowUpDown className="h-3 w-3" />
+                            </button>
+                          </th>
+                          {hasPrintedParticipants && <th className="px-3 py-3">Origem</th>}
+                          <th className="px-3 py-3 text-right">Pontuação</th>
+                          <th className="px-3 py-3">
+                            <button type="button" onClick={toggleScoreSort} className="inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200">
+                              % Acerto <ArrowUpDown className="h-3 w-3" />
+                            </button>
+                          </th>
+                          <th className="px-3 py-3">Status</th>
+                          <th className="w-10 px-3 py-3" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sortedParticipants.map((participant) => {
+                          const score = participant.score ?? 0;
+                          const total = participant.total_questions ?? 0;
+                          const percentage = resolvePercentage(participant);
+                          const subjectEntries = Object.entries(participant.results_by_subject ?? {});
+                          const isPrinted = participant.source === 'printed';
+                          const isExternal = isPrinted && !participant.student_id;
+                          const isExpanded = expandedId === participant.id;
+                          return (
+                            <Fragment key={participant.id}>
+                              <tr
+                                onClick={() => setExpandedId(isExpanded ? null : participant.id)}
+                                className="cursor-pointer border-b border-slate-100 text-slate-700 transition-colors last:border-0 hover:bg-slate-50 dark:border-slate-800/70 dark:text-slate-200 dark:hover:bg-white/5"
+                              >
+                                <td className="px-4 py-3">
+                                  <div className="flex min-w-0 items-center gap-2.5">
+                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                                      {isExternal ? <Award className="h-3.5 w-3.5" /> : <User className="h-3.5 w-3.5" />}
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                                        {participant.student_name ?? 'Aluno sem nome'}
+                                      </p>
+                                      <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                                        {isPrinted ? 'Corrigido em' : 'Finalizado em'} {formatDateBR(participant.graded_at)}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </td>
+                                {hasPrintedParticipants && (
+                                  <td className="px-3 py-3">
+                                    <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                                      isPrinted
+                                        ? 'bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300'
+                                        : 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
+                                    }`}>
+                                      {isPrinted ? 'Presencial' : 'Online'}
+                                    </span>
+                                  </td>
+                                )}
+                                <td className="whitespace-nowrap px-3 py-3 text-right font-black tabular-nums text-slate-900 dark:text-white">
+                                  {score}/{total}
+                                </td>
+                                <td className="px-3 py-3">
+                                  <div className="flex items-center gap-2">
+                                    <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                                      <div className={`h-full rounded-full ${scoreTone(percentage)}`} style={{ width: `${Math.max(2, Math.min(100, percentage))}%` }} />
+                                    </div>
+                                    <span className="text-xs font-bold tabular-nums text-slate-700 dark:text-slate-200">{percentage}%</span>
+                                  </div>
+                                </td>
+                                <td className="px-3 py-3">
+                                  {typeof participant.passed === 'boolean' ? (
+                                    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                                      participant.passed
+                                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                                        : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+                                    }`}>
+                                      {participant.passed ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
+                                      {participant.passed ? 'Aprovado' : 'Reprovado'}
+                                    </span>
+                                  ) : (
+                                    <span className="text-xs text-slate-400">—</span>
+                                  )}
+                                </td>
+                                <td className="px-3 py-3 text-right">
+                                  <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                                </td>
+                              </tr>
+                              {isExpanded && (
+                                <tr className="border-b border-slate-100 bg-slate-50/60 dark:border-slate-800/70 dark:bg-white/[0.02]">
+                                  <td colSpan={hasPrintedParticipants ? 6 : 5} className="px-4 py-4">
+                                    <div className="space-y-3" onClick={(e) => e.stopPropagation()}>
+                                      {typeof participant.pointsEarned === 'number' && typeof participant.totalPoints === 'number' && (
+                                        <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                                          {roundOne(participant.pointsEarned)} de {roundOne(participant.totalPoints)} pontos
+                                        </p>
+                                      )}
+                                      {subjectEntries.length > 0 ? (
+                                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                                          {subjectEntries.map(([subject, result]) => (
+                                            <div key={subject} className="min-w-0 rounded-xl border border-slate-100 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-950">
+                                              <div className="mb-1 flex items-center justify-between gap-2">
+                                                <p className="truncate text-xs font-bold text-slate-700 dark:text-slate-200">{subject}</p>
+                                                <p className="text-xs font-black tabular-nums text-slate-900 dark:text-white">{result.percentage}%</p>
+                                              </div>
+                                              <div className="h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                                                <div className={`h-full rounded-full ${scoreTone(result.percentage)}`} style={{ width: `${Math.max(2, Math.min(100, result.percentage))}%` }} />
+                                              </div>
+                                              <p className="mt-1 text-[11px] text-slate-500">
+                                                {result.correct}/{result.total} acertos
+                                              </p>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      ) : (
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">Sem detalhamento por disciplina pra esse aluno.</p>
+                                      )}
+                                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                                        {isExternal && (
+                                          <button
+                                            type="button"
+                                            onClick={() => void downloadExternalReport(participant)}
+                                            disabled={downloadingId === participant.id}
+                                            className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                                          >
+                                            {downloadingId === participant.id ? (
+                                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                            ) : (
+                                              <Download className="h-3.5 w-3.5" />
+                                            )}
+                                            Gerar Relatório PDF
+                                          </button>
+                                        )}
+                                        {isPrinted && (
+                                          <button
+                                            type="button"
+                                            onClick={() => router.push(`/partners/${slug}/exam-results/${participant.id}`)}
+                                            className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3 py-1.5 text-xs font-bold text-white transition hover:brightness-110"
+                                            style={{ backgroundColor: 'var(--brand-primary)' }}
+                                          >
+                                            Ver Detalhe <ArrowRight className="h-3.5 w-3.5" />
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </td>
+                                </tr>
+                              )}
+                            </Fragment>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
                 )}
-              </div>
-            )}
-          </div>
+              </ElevatedCard>
+            </RevealItem>
+          </RevealGroup>
         )}
+        </RevealGroup>
 
         {selectedQuestion && (
           <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4">
