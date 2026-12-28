@@ -2555,14 +2555,16 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
 
       {showReviewApproval && (
         <div className="fixed inset-0 z-[120] bg-black/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5">
+          <div role="dialog" aria-modal="true" aria-labelledby="review-simulado-title" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 sm:p-6">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-xs uppercase tracking-wide text-slate-500">Etapa final</p>
-                <p className="text-base font-bold text-slate-900 dark:text-slate-100">Revisar e aprovar simulado</p>
+                <h2 id="review-simulado-title" className="mt-1 text-xl font-bold text-slate-900 dark:text-slate-100">Revisar e aprovar simulado</h2>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Confira os detalhes e visualize as questões antes de continuar.</p>
               </div>
               <button
                 type="button"
+                aria-label="Fechar revisão"
                 onClick={() => { setShowReviewApproval(false); setNoQuestionsError(false); setDistributionShortfall(null); setPreviewQuestions(null); }}
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
@@ -2670,16 +2672,22 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 </div>
               </div>
             ) : (
-              <div className="mt-4 space-y-2 text-sm">
-                <p><span className="font-semibold">Título:</span> {form.title || '—'}</p>
-                <p><span className="font-semibold">Banca:</span> {BANK_LABELS[form.bank] ?? form.bank}</p>
-                <p><span className="font-semibold">Formato:</span> {formatLabel(form.bank, form.format)}</p>
-                <p><span className="font-semibold">Questões:</span> {form.qty}</p>
-                <p><span className="font-semibold">Dificuldade:</span> {DIFFICULTY_LABELS[form.difficulty] ?? form.difficulty}</p>
-                <p><span className="font-semibold">Início:</span> {form.starts_at ? formatScheduleBR(form.starts_at, form.starts_day_only, '2-digit') : '—'}</p>
-                <p><span className="font-semibold">Fim:</span> {form.ends_at ? formatScheduleBR(form.ends_at, form.ends_day_only, '2-digit') : '—'}</p>
-                <p><span className="font-semibold">Refazer:</span> {form.allow_retry ? 'Permitido' : 'Desativado'}</p>
-                <p><span className="font-semibold">Distribuição:</span> {form.same_for_all_students ? 'Mesmo simulado para todos' : 'Simulado individual por aluno'}</p>
+              <div className="mt-5 space-y-4 text-sm">
+                <div className="rounded-xl bg-slate-50 p-4 dark:bg-white/5">
+                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Simulado</p>
+                  <p className="mt-1 break-words text-base font-bold text-slate-900 dark:text-white">{form.title || 'Sem título'}</p>
+                  <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+                    {[
+                      ['Banca', BANK_LABELS[form.bank] ?? form.bank],
+                      ['Formato', formatLabel(form.bank, form.format)],
+                      ['Questões', String(form.qty)],
+                      ['Dificuldade', DIFFICULTY_LABELS[form.difficulty] ?? form.difficulty],
+                      ['Início', form.starts_at ? formatScheduleBR(form.starts_at, form.starts_day_only, '2-digit') : '—'],
+                      ['Fim', form.ends_at ? formatScheduleBR(form.ends_at, form.ends_day_only, '2-digit') : '—'],
+                    ].map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-slate-500 dark:text-slate-400">{label}</dt><dd className="mt-0.5 break-words font-semibold text-slate-800 dark:text-slate-100">{value}</dd></div>)}
+                  </dl>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-300">{form.same_for_all_students ? 'Mesmo simulado para todos' : 'Simulado individual por aluno'} · {form.allow_retry ? 'Pode refazer' : 'Uma tentativa'}</p>
                 {form.bank === 'UEG' && (
                   <p><span className="font-semibold">Grupo UEG:</span> {form.ueg_weight_group ?? 'Não definido'}</p>
                 )}
@@ -2700,7 +2708,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 )}
 
                 {previewQuestions && (
-                  <div className="pt-3 space-y-2">
+                  <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-700">
+                    <p className="font-semibold text-slate-800 dark:text-slate-100">Conferir questões</p>
                     {!isCreatingPrinted && !form.same_for_all_students && (
                       <p className="text-xs text-amber-700 dark:text-amber-400">
                         Prévia ilustrativa: como &quot;sorteio individual por aluno&quot; está ativo, cada aluno vai
@@ -2740,7 +2749,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
             )}
 
             {!previewLoading && !saving && !noQuestionsError && !distributionShortfall && (
-              <div className="mt-5 flex items-center justify-end gap-2">
+              <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-700">
                 <button
                   type="button"
                   onClick={() => { setShowReviewApproval(false); setNoQuestionsError(false); setDistributionShortfall(null); setPreviewQuestions(null); }}
