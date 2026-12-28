@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useOrg } from '@/contexts/OrgContext';
 import {
   BANK_LABELS, DIFFICULTY_LABELS, FORMATS_BY_BANK, resolveQty, isQtyLocked,
@@ -10,7 +11,6 @@ import {
 import { useRouter } from 'next/navigation';
 import { MOCK_SIMULADOS } from '../../../../../studytrack-tutorial-mock';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
-import { QuestionRichText } from '@/components/questions/QuestionRichText';
 import PersonalizedSimuladoWizard from '@/app/partners/[slug]/simulados/PersonalizedSimuladoWizard';
 import NovoSimuladoAleatorioWizard from '@/app/partners/[slug]/simulados/NovoSimuladoAleatorioWizard';
 import { DateTimeField } from '@/components/partners/simulado/DateTimeField';
@@ -25,7 +25,7 @@ import {
   RevealGroup, RevealItem, ElevatedCard, SectionTitle, BrandButton, BrandPill, BrandHero, HERO_ACCENT_COLOR,
 } from '@/components/partners/founder-ui';
 import {
-  Plus, ChevronDown, Trophy, Users, BarChart2, BarChart3,
+  Plus, ArrowLeft, ChevronDown, Trophy, Users, BarChart2, BarChart3,
   CalendarDays, Pencil, Trash2, Play, Timer, BookOpen, X, SlidersHorizontal,
   Shuffle, ListChecks, Monitor, Printer, FileText, Download,
   MapPin, Camera, Eye, RefreshCw, GraduationCap, Shield, ClipboardCheck, Layers, FileSpreadsheet,
@@ -103,80 +103,22 @@ interface ScheduledSimulado {
   };
 }
 
+type EditSection = 'menu' | 'identificacao' | 'questoes' | 'regras' | 'agendamento' | 'publico' | 'pdf';
+
+const EDIT_SECTIONS: { id: Exclude<EditSection, 'menu'>; label: string; icon: typeof Pencil }[] = [
+  { id: 'identificacao', label: 'Identificação', icon: Pencil },
+  { id: 'questoes', label: 'Questões', icon: ListChecks },
+  { id: 'regras', label: 'Regras da prova', icon: SlidersHorizontal },
+  { id: 'agendamento', label: 'Data e local', icon: CalendarDays },
+  { id: 'publico', label: 'Público', icon: Users },
+  { id: 'pdf', label: 'PDF e instruções', icon: FileText },
+];
+
 interface PrintedExam {
   id: string;
   title: string;
   created_at: string;
   scheduled_simulado_id: string | null;
-}
-
-interface RankingEntry {
-  position: number;
-  student_id: string;
-  full_name: string | null;
-  avatar_url: string | null;
-  score: number;
-  total_questions: number;
-  score_pct: number;
-  estimated_note?: number | null;
-  weighted_applied?: boolean;
-  weighted_mode?: string | null;
-  time_taken_secs: number | null;
-  tri_score: number | null;
-  points_earned?: number | null;
-  total_points?: number | null;
-  passed?: boolean | null;
-}
-
-interface QuestionDistributionItem {
-  question_id: string;
-  position: number;
-  subject: string | null;
-  discipline: string | null;
-  difficulty?: string | null;
-  context: string | null;
-  statement: string | null;
-  alternatives: Array<{ letter?: string; label?: string; text?: string; image?: string | null; file?: string | null }>;
-  images: Array<string | { url?: string; src?: string; file?: string }>;
-  correct_option: string | null;
-  attempts: number;
-  correct_count: number;
-  omitted_count: number;
-  omission_pct: number;
-  avg_time_secs?: number | null;
-  accuracy_pct: number;
-  option_distribution: Record<string, number>;
-}
-
-interface StudentAnalyticsItem {
-  position: number;
-  student_id: string;
-  full_name: string | null;
-  avatar_url: string | null;
-  score: number;
-  total_questions: number;
-  score_pct: number;
-  raw_score_pct?: number;
-  weighted_score_pct?: number | null;
-  time_taken_secs: number | null;
-  completed_at: string | null;
-  best_subject?: { name: string; correct: number; total: number; pct: number } | null;
-  worst_subject?: { name: string; correct: number; total: number; pct: number } | null;
-}
-
-interface SimuladoAnalytics {
-  weighted_applied?: boolean;
-  kpis: {
-    participants: number;
-    sessions_total: number;
-    completion_rate_pct: number;
-    avg_score_pct: number;
-    median_score_pct: number;
-    best_score_pct: number;
-    worst_score_pct: number;
-  };
-  question_distribution: QuestionDistributionItem[];
-  students: StudentAnalyticsItem[];
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -245,6 +187,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
   const [printedExams, setPrintedExams] = useState<PrintedExam[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [editSection, setEditSection] = useState<EditSection>('menu');
   const [showTypeSelector, setShowTypeSelector] = useState(false);
   const [showAleatorioWizard, setShowAleatorioWizard] = useState(false);
   const [showPersonalizedWizard, setShowPersonalizedWizard] = useState(false);
@@ -281,14 +224,6 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
   const [saving, setSaving] = useState(false);
   const [showReviewApproval, setShowReviewApproval] = useState(false);
   const [saveProgressLabel, setSaveProgressLabel] = useState('');
-  const [expandedRanking, setExpandedRanking] = useState<string | null>(null);
-  const [rankings, setRankings] = useState<Record<string, RankingEntry[]>>({});
-  const [loadingRanking, setLoadingRanking] = useState<string | null>(null);
-  const [rankingMeta, setRankingMeta] = useState<Record<string, { weighted_ranking?: boolean }>>({});
-  const [expandedAnalytics, setExpandedAnalytics] = useState<string | null>(null);
-  const [loadingAnalytics, setLoadingAnalytics] = useState<string | null>(null);
-  const [analyticsMap, setAnalyticsMap] = useState<Record<string, SimuladoAnalytics>>({});
-  const [selectedQuestion, setSelectedQuestion] = useState<QuestionDistributionItem | null>(null);
   const [weightsModalOpen, setWeightsModalOpen] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -394,46 +329,6 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
 
   useEffect(() => { loadSimulados(); void loadExternal(); }, [slug]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function loadRanking(simId: string) {
-    if (rankings[simId]) {
-      const next = expandedRanking === simId ? null : simId;
-      setExpandedRanking(next);
-      if (next) setExpandedAnalytics(null);
-      return;
-    }
-    setLoadingRanking(simId);
-    try {
-      const res = await fetchWithAuth(`/api/partners/${slug}/scheduled-simulados/${simId}/ranking`);
-      if (!res.ok) return;
-      const data = await res.json();
-      setRankings((prev) => ({ ...prev, [simId]: data.ranking ?? [] }));
-      setRankingMeta((prev) => ({ ...prev, [simId]: { weighted_ranking: Boolean(data.weighted_ranking) } }));
-      setExpandedRanking(simId);
-      setExpandedAnalytics(null);
-    } finally {
-      setLoadingRanking(null);
-    }
-  }
-
-  async function loadAnalytics(simId: string) {
-    if (analyticsMap[simId]) {
-      const next = expandedAnalytics === simId ? null : simId;
-      setExpandedAnalytics(next);
-      if (next) setExpandedRanking(null);
-      return;
-    }
-    setLoadingAnalytics(simId);
-    try {
-      const res = await fetchWithAuth(`/api/partners/${slug}/scheduled-simulados/${simId}/analytics`);
-      if (!res.ok) return;
-      const data = await res.json();
-      setAnalyticsMap((prev) => ({ ...prev, [simId]: data }));
-      setExpandedAnalytics(simId);
-      setExpandedRanking(null);
-    } finally {
-      setLoadingAnalytics(null);
-    }
-  }
 
   // Só usado pelos botões "X"/cancelar do seletor — abandonar a criação é o
   // único caso em que zerar modalidade/local junto é o certo. Avançar da
@@ -694,6 +589,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
   // custom_question_ids/question_ids no submit final (handleSave/handleSaveImpresso).
   async function handleGeneratePreview(overrides?: { overrideSubject?: string; overrideDifficulty?: string; forcePartial?: boolean }) {
     if (form.starts_at && form.ends_at && form.ends_at <= form.starts_at) {
+      if (editingId) setEditSection('agendamento');
       toast.error('O fim deve ser depois do início.');
       return;
     }
@@ -936,7 +832,28 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
     }
   }
 
+  // Prova impressa avulsa (sem scheduled_simulado_id — criada fora do fluxo
+  // de simulado agendado): tem seu próprio endpoint de exclusão, já que não
+  // compartilha o ciclo de vida "encerrar antes de excluir" dos simulados.
+  async function handleDeletePrintedExam(examId: string) {
+    setDeleting(true);
+    try {
+      const res = await fetchWithAuth(`/api/partners/${slug}/printed-exams/${examId}`, { method: 'DELETE' });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        toast.success('Prova impressa excluída');
+        setConfirmDeleteId(null);
+        await loadSimulados();
+      } else {
+        toast.error(json.error ?? 'Erro ao excluir');
+      }
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   function openEdit(sim: ScheduledSimulado) {
+    setEditSection('menu');
     setEditingId(sim.id);
     setEditingSim(sim);
     setPreviewQuestions(null);
@@ -987,13 +904,13 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
 
   return (
     <PartnerLayout>
-      <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
+      <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
         <RevealGroup className="edificar-page-frame space-y-5 p-3 md:p-4">
 
           {/* Header */}
           <RevealItem>
             <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false}>
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-white/55">
                   <ClipboardCheck className="h-3.5 w-3.5" style={{ color: HERO_ACCENT_COLOR }} aria-hidden="true" /> Avaliações · {org.name}
@@ -1030,17 +947,16 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
           </RevealItem>
 
           {/* Formulário */}
-          {showForm && (
+          {showForm && createPortal(
             <div className="fixed inset-0 z-[95] bg-black/55 backdrop-blur-[2px]">
               <div className="h-full w-full overflow-y-auto md:flex md:items-center md:justify-center md:p-6">
-                <div className="flex min-h-full w-full flex-col overflow-hidden bg-white dark:bg-slate-950 md:min-h-0 md:max-h-[92vh] md:max-w-5xl md:rounded-3xl md:border md:border-slate-200 md:dark:border-slate-800 md:shadow-2xl">
+                <div role="dialog" aria-modal="true" aria-labelledby="edit-simulado-title" onKeyDown={(event) => { if (event.key === 'Escape' && !weightsModalOpen && !showReviewApproval) { setShowForm(false); setEditingId(null); setEditingSim(null); setForm(EMPTY_FORM); setPreviewQuestions(null); } }} className="flex min-h-full w-full flex-col overflow-hidden bg-white dark:bg-slate-950 md:min-h-0 md:max-h-[92vh] md:max-w-3xl md:rounded-3xl md:border md:border-slate-200 md:dark:border-slate-800 md:shadow-2xl">
                   <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 dark:border-slate-800 md:px-6 md:py-5">
                     <div className="min-w-0">
-                      <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: 'var(--brand-ink)' }}>
-                        {editingId ? 'Editar simulado' : 'Novo simulado'}
-                      </p>
-                      <h2 className="mt-1 text-lg font-extrabold text-slate-900 dark:text-white sm:text-xl">Configuração do Simulado</h2>
-                      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Defina banca, formato, período e regras da turma.</p>
+                      <h2 id="edit-simulado-title" className="text-lg font-extrabold text-slate-900 dark:text-white sm:text-xl">
+                        {editSection === 'menu' ? 'O que deseja editar?' : EDIT_SECTIONS.find((section) => section.id === editSection)?.label}
+                      </h2>
+                      <p className="mt-1 truncate text-sm text-slate-500 dark:text-slate-400">{form.title}</p>
                     </div>
                     <button
                       type="button"
@@ -1051,10 +967,22 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                     </button>
                   </div>
 
-                  <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 md:px-6">
+                  <div className="flex-1 space-y-4 overflow-y-auto px-4 py-5 md:px-6">
+              {editSection === 'menu' && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {EDIT_SECTIONS.map(({ id, label, icon: Icon }, index) => (
+                    <button key={id} type="button" autoFocus={index === 0} onClick={() => setEditSection(id)}
+                      className="group flex min-h-16 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left text-sm font-bold text-slate-800 transition hover:border-[var(--brand-primary)] hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-slate-100 dark:hover:bg-white/10">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300"><Icon className="h-5 w-5" /></span>
+                      <span className="min-w-0 flex-1">{label}</span>
+                      <ChevronDown className="h-4 w-4 -rotate-90 text-slate-400 transition group-hover:translate-x-0.5" />
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Título */}
-              <div>
+              <div hidden={editSection !== 'identificacao'}>
                 <label className={labelCls}>Título</label>
                 <input
                   value={form.title}
@@ -1064,10 +992,10 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 />
               </div>
 
+              <div hidden={editSection !== 'questoes'}>
               <section aria-label="Composição do simulado" className="space-y-4 rounded-2xl bg-slate-50 p-4 dark:bg-white/5">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">Composição da prova</h3>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Defina a origem, o formato e a quantidade de questões.</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {/* Banca */}
@@ -1162,14 +1090,13 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 )}
               </div>
               </section>
+              </div>
 
+              <div hidden={editSection !== 'regras'} className="space-y-4">
               <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">Permitir refazer simulado</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Quando desativado, o aluno só poderá concluir este simulado uma vez.
-                    </p>
                   </div>
                   <button
                     type="button"
@@ -1188,7 +1115,6 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   <input type="checkbox" className="mt-0.5" checked={Boolean(form.is_leveling)}
                     onChange={(e) => setForm((f) => ({ ...f, is_leveling: e.target.checked }))} />
                   <span><span className="font-semibold">É um nivelamento</span>
-                    <span className="block text-[11px] text-slate-500 dark:text-slate-400">Cada aluno recebe uma faixa por matéria; a matriz fica em Resultados.</span>
                   </span>
                 </label>
               </div>
@@ -1203,9 +1129,6 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">Mesmo simulado para toda a turma</p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Ativado: todos recebem o mesmo conjunto de questões. Desativado: cada aluno recebe um conjunto próprio.
-                      </p>
                     </div>
                     <button
                       type="button"
@@ -1222,10 +1145,12 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   </div>
                 </div>
               )}
+              </div>
 
+              <div hidden={editSection !== 'pdf'} className="space-y-4">
               {standardInstructionItems.length > 0 && (
-                <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 px-3.5 py-3">
-                  <p className={`${labelCls} mb-1.5`}>Instruções padrão desta banca (somente leitura)</p>
+                <details className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 px-3.5 py-3">
+                  <summary className="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">Instruções padrão da banca</summary>
                   <ol className="space-y-1 text-xs text-slate-600 dark:text-slate-300 list-decimal list-inside">
                     {standardInstructionItems.map((item, idx) => (
                       <li key={idx}>
@@ -1238,14 +1163,11 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                       </li>
                     ))}
                   </ol>
-                  <p className="mt-1.5 text-[11px] text-slate-400 dark:text-slate-500">
-                    Geradas automaticamente a partir da banca/formato/tempo — não editáveis aqui. Aparecem na capa do PDF e na tela de instruções do aluno antes da prova.
-                  </p>
-                </div>
+                </details>
               )}
 
               <div>
-                <label className={labelCls}>Item {standardInstructionItems.length + 1} — Instrução Adicional do Founder (Opcional)</label>
+                <label className={labelCls}>Instrução adicional (opcional)</label>
                 <textarea
                   value={form.instructions ?? ''}
                   onChange={(e) => setForm((f) => ({ ...f, instructions: e.target.value }))}
@@ -1265,9 +1187,6 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                     maxLength={120}
                     className="h-10 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-[var(--brand-primary)]"
                   />
-                  <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                    Substitui &quot;EXAME NACIONAL DO ENSINO MÉDIO&quot; na capa e no cabeçalho da prova impressa. Deixe em branco para manter o cabeçalho padrão.
-                  </p>
                 </div>
               )}
 
@@ -1281,13 +1200,14 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                     maxLength={40}
                     className="h-10 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-[var(--brand-primary)]"
                   />
-                  <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                    Substitui o nome da organização na marca &quot;{'{'}nome{'}'} {new Date().getFullYear()}&quot; que aparece em destaque na capa e no topo de cada página da prova. Deixe em branco para usar o nome da organização.
-                  </p>
                 </div>
               )}
+              {modality !== 'online' && (
+                <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa e caderno no padrão da banca escolhida." />
+              )}
+              </div>
 
-              {bankHasForeignLanguageBlock(form.bank, form.format, form.subject) && (
+              {editSection === 'questoes' && bankHasForeignLanguageBlock(form.bank, form.format, form.subject) && (
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 px-3.5 py-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">Incluir Língua Estrangeira</p>
@@ -1310,6 +1230,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 </div>
               )}
 
+              <div hidden={editSection !== 'regras'}>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className={labelCls}>Pontuação total da prova (opcional)</label>
@@ -1337,7 +1258,9 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   />
                 </div>
               </div>
+              </div>
 
+              <div hidden={editSection !== 'agendamento'} className="space-y-4">
               {/* Modalidade — decidida uma única vez, na escolha inicial ("Como
                   este simulado será aplicado?"), antes mesmo deste formulário
                   (que só existe pra edição). Mostrada aqui só como texto: não
@@ -1350,11 +1273,6 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   {modality === 'printed' ? 'Presencial' : modality === 'hybrid' ? 'Híbrido' : 'Online'}
                   <span className="normal-case font-normal text-slate-400">— definida na criação, não pode ser alterada</span>
                 </p>
-                {modality === 'hybrid' && (
-                  <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                    Híbrido: alunos podem realizar online OU presencialmente. O resultado presencial prevalece.
-                  </p>
-                )}
               </div>
 
               <AnimatePresence>
@@ -1393,15 +1311,16 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   </motion.div>
                 )}
               </AnimatePresence>
+              </div>
 
+              <div hidden={editSection !== 'publico'}>
               <AudiencePicker slug={slug} classes={orgClasses} value={audience} onChange={setAudience} />
-              {modality !== 'online' && (
-                <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa e caderno no padrão da banca escolhida." />
-              )}
+              </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div hidden={editSection !== 'questoes' && editSection !== 'agendamento'}>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {/* Matéria — só para custom */}
-                {form.format === 'custom' && (
+                {form.format === 'custom' && editSection === 'questoes' && (
                   <div>
                     <label className={labelCls}>Matéria</label>
                     <select
@@ -1418,6 +1337,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   </div>
                 )}
 
+                {editSection === 'agendamento' && <>
                 {/* Duração da prova */}
                 <div>
                   <label className={labelCls}>
@@ -1458,9 +1378,11 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                   labelClassName={labelCls}
                   inputClassName={inputCls}
                 />
+                </>}
+              </div>
               </div>
 
-              {form.format === 'completo' && buildDistributionHintLines(form.bank, form.qty) && (
+              {editSection === 'questoes' && form.format === 'completo' && buildDistributionHintLines(form.bank, form.qty) && (
                 <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 p-3">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                     Distribuição estimada do completo ({form.bank}) para {form.qty} questões
@@ -1475,36 +1397,33 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 </div>
               )}
 
-              <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+                {editSection !== 'menu' && <button type="button" onClick={() => setEditSection('menu')} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"><ArrowLeft className="h-4 w-4" /> Etapas</button>}
                 <button
                   type="button"
                   onClick={() => {
                     if (!form.title.trim()) {
+                      setEditSection('identificacao');
                       toast.error('Título é obrigatório');
                       return;
                     }
                     if (modality !== 'printed' && !form.starts_at) {
+                      setEditSection('agendamento');
                       toast.error('Data de início é obrigatória');
                       return;
                     }
                     if (modality !== 'printed' && (!form.ends_at || !form.time_limit_secs)) {
+                      setEditSection('agendamento');
                       toast.error('Data de encerramento e duração da prova são obrigatórias');
                       return;
                     }
                     void handleGeneratePreview();
                   }}
                   disabled={saving || previewLoading}
-                  className="min-h-11 rounded-xl px-5 py-2.5 text-sm font-bold text-white transition disabled:opacity-50"
+                  className="ml-auto min-h-11 rounded-xl px-5 py-2.5 text-sm font-bold text-white transition disabled:opacity-50"
                   style={{ backgroundColor: 'var(--brand-primary)' }}
                 >
-                  {editingId ? 'Revisar e salvar' : 'Revisar e criar'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setShowForm(false); setEditingId(null); setEditingSim(null); setForm(EMPTY_FORM); setPreviewQuestions(null); }}
-                  className="min-h-11 rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  Cancelar
+                  Revisar e salvar
                 </button>
               </div>
               {saving && (
@@ -1514,16 +1433,10 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
               )}
                   </div>
 
-                  <div className="shrink-0 border-t border-slate-200 dark:border-slate-800 px-5 py-3 md:px-6 bg-slate-50/80 dark:bg-slate-900/50">
-                    <div className="flex flex-col gap-1 text-xs text-slate-500 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-                      <span className="min-w-0">Fluxo com revisão e aprovação antes de publicar.</span>
-                      <span className="shrink-0">{form.bank} · {formatLabel(form.bank, form.format)}</span>
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>
-          )}
+          , document.body)}
 
           {showTypeSelector && (
             <div className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-[2px]">
@@ -1887,13 +1800,45 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                       </div>
 
                       <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                        <PrintedExamMenu
-                          onDownload={() => void downloadPrintedBundle(exam.id)}
-                          onDownloadSingle={(kind) => void downloadPrintedSingle(exam.id, kind)}
-                          onNamedSheets={() => setNamedSheetsExam({ id: exam.id, title: exam.title })}
-                          downloading={downloadingPrint === exam.id}
-                          disabled={downloadingPrint !== null}
-                        />
+                        {confirmDeleteId === `printed:${exam.id}` ? (
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs text-slate-500 dark:text-slate-400">Excluir?</span>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeletePrintedExam(exam.id)}
+                              disabled={deleting}
+                              className="rounded-lg px-2.5 py-1 text-xs font-bold text-white bg-red-500 hover:bg-red-600 disabled:opacity-50 transition-colors"
+                            >
+                              {deleting ? '...' : 'Sim'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              disabled={deleting}
+                              className="rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                            >
+                              Não
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <PrintedExamMenu
+                              onDownload={() => void downloadPrintedBundle(exam.id)}
+                              onDownloadSingle={(kind) => void downloadPrintedSingle(exam.id, kind)}
+                              onNamedSheets={() => setNamedSheetsExam({ id: exam.id, title: exam.title })}
+                              downloading={downloadingPrint === exam.id}
+                              disabled={downloadingPrint !== null}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(`printed:${exam.id}`)}
+                              className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10"
+                              title="Excluir"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -2134,302 +2079,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                       ))}
                     </div>
 
-                    {/* Botão de ranking */}
-                    {sim.metrics.completed_sessions > 0 && (
-                      <div
-                        className="mt-3 grid gap-2 sm:grid-cols-2"
-                        style={{ ['--sim-accent' as string]: adaptiveBrandText(org.brand_primary, 'var(--brand-primary)') }}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => loadRanking(sim.id)}
-                          className="flex min-h-11 items-center justify-between rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:border-[var(--sim-accent)] hover:text-[var(--sim-accent)] dark:border-white/10 dark:text-white/70"
-                        >
-                          <div className="flex items-center gap-2">
-                            <Trophy className="h-4 w-4" />
-                            Ranking da Turma
-                            {loadingRanking === sim.id && (
-                              <span className="text-xs text-slate-400 animate-pulse">Carregando...</span>
-                            )}
-                          </div>
-                          <ChevronDown
-                            className="h-4 w-4 transition-transform duration-200"
-                            style={{ transform: expandedRanking === sim.id ? 'rotate(180deg)' : 'rotate(0deg)' }}
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => loadAnalytics(sim.id)}
-                          className="flex min-h-11 items-center justify-between rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:border-[var(--sim-accent)] hover:text-[var(--sim-accent)] dark:border-white/10 dark:text-white/70"
-                        >
-                          <div className="flex items-center gap-2">
-                            <BarChart2 className="h-4 w-4" />
-                            Análise Detalhada
-                            {loadingAnalytics === sim.id && (
-                              <span className="text-xs text-slate-400 animate-pulse">Carregando...</span>
-                            )}
-                          </div>
-                          <ChevronDown
-                            className="h-4 w-4 transition-transform duration-200"
-                            style={{ transform: expandedAnalytics === sim.id ? 'rotate(180deg)' : 'rotate(0deg)' }}
-                          />
-                        </button>
-                      </div>
-                    )}
                   </div>
 
-                  {/* Ranking expandido */}
-                  {expandedRanking === sim.id && rankings[sim.id] && (
-                    <div className="border-t border-slate-100 dark:border-slate-800">
-                      {rankingMeta[sim.id]?.weighted_ranking && (
-                        <div className="px-5 py-2 text-xs font-semibold text-amber-600 dark:text-amber-300 border-b border-slate-100 dark:border-slate-800">
-                          Ranking ordenado por nota estimada (pesos aplicados)
-                        </div>
-                      )}
-                      <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {rankings[sim.id].map((entry) => (
-                          <div key={entry.student_id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
-                            <span className={`w-6 shrink-0 text-sm font-black tabular-nums ${
-                              entry.position === 1 ? 'text-amber-500'
-                                : entry.position === 2 ? 'text-slate-400'
-                                  : entry.position === 3 ? 'text-amber-700'
-                                    : 'text-slate-400 dark:text-slate-500'
-                            }`}>
-                              #{entry.position}
-                            </span>
-                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300">
-                              {(entry.full_name ?? 'A').charAt(0).toUpperCase()}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-                                {entry.full_name ?? 'Aluno'}
-                              </p>
-                              <p className="text-xs text-slate-400">
-                                {entry.score}/{entry.total_questions} questões
-                                {entry.time_taken_secs && ` · ${formatDuration(entry.time_taken_secs)}`}
-                              </p>
-                            </div>
-                            <div className="shrink-0 text-right">
-                              {entry.estimated_note != null && (
-                                <p className="text-[11px] font-bold text-[var(--brand-ink)]">
-                                  Nota estimada {entry.estimated_note}
-                                </p>
-                              )}
-                              <p
-                                className="text-base font-extrabold tabular-nums"
-                                style={{
-                                  color: entry.score_pct >= 60 ? 'var(--brand-primary)' : '#ef4444',
-                                }}
-                              >
-                                {entry.score_pct}%
-                              </p>
-                              {typeof entry.points_earned === 'number' && typeof entry.total_points === 'number' && (
-                                <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                                  {entry.points_earned}/{entry.total_points} pts
-                                </p>
-                              )}
-                              {typeof entry.passed === 'boolean' && (
-                                <p className={`text-[10px] font-bold ${entry.passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                                  {entry.passed ? 'Aprovado' : 'Reprovado'}
-                                </p>
-                              )}
-                              {sim.config.bank === 'ENEM' && entry.tri_score && (
-                                <p className="text-[10px] text-slate-400">TRI {entry.tri_score}</p>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {expandedAnalytics === sim.id && analyticsMap[sim.id] && (
-                    <div className="border-t border-slate-100 dark:border-slate-800 p-5 space-y-5">
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">KPIs da turma</p>
-                        {analyticsMap[sim.id].weighted_applied && (
-                          <p className="mt-1 text-xs font-semibold text-amber-600 dark:text-amber-300">
-                            Pesos aplicados na pontuação!
-                          </p>
-                        )}
-                        {(() => {
-                          const k = analyticsMap[sim.id].kpis;
-                          const weighted = Boolean(analyticsMap[sim.id].weighted_applied);
-                          const isUegWeighted = weighted && sim.config.bank === 'UEG';
-                          const isContest = sim.config.question_type === 'concurso';
-                          const scoreLabel = weighted ? (isUegWeighted ? 'Nota Objetiva' : 'Nota Estimada') : 'Acerto';
-                          const students = analyticsMap[sim.id].students ?? [];
-                          const avgTimeSecs = students.length
-                            ? Math.round(
-                                students
-                                  .map((s) => s.time_taken_secs || 0)
-                                  .reduce((sum, v) => sum + v, 0) / students.length
-                              )
-                            : 0;
-                          const bySubject = new Map<string, { correct: number; total: number }>();
-                          for (const q of analyticsMap[sim.id].question_distribution ?? []) {
-                            const key = (q.subject || q.discipline || 'Geral').trim();
-                            const prev = bySubject.get(key) || { correct: 0, total: 0 };
-                            prev.correct += Number(q.correct_count || 0);
-                            prev.total += Number(q.attempts || 0);
-                            bySubject.set(key, prev);
-                          }
-                          const subjectRates = Array.from(bySubject.entries())
-                            .map(([name, v]) => ({
-                              name,
-                              correct: v.correct,
-                              total: v.total,
-                              pct: v.total > 0 ? Number(((v.correct / v.total) * 100).toFixed(1)) : 0,
-                            }))
-                            .sort((a, b) => a.pct - b.pct);
-                          const lowest = subjectRates[0] || null;
-                          const highest = subjectRates[subjectRates.length - 1] || null;
-                          const formatScore = (pct: number) => {
-                            if (!weighted) return `${pct}%`;
-                            if (isUegWeighted) return `${pctToUegPoints(pct)}/130`;
-                            return `${pctToPoints(pct, isContest)} pts`;
-                          };
-                          return (
-                        <div className="mt-2 space-y-3">
-                        <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
-                          {[
-                            { label: 'Participantes', value: analyticsMap[sim.id].kpis.participants },
-                            { label: 'Conclusão', value: `${analyticsMap[sim.id].kpis.completion_rate_pct}%` },
-                            { label: `Média (${scoreLabel})`, value: formatScore(k.avg_score_pct) },
-                            { label: 'Tempo médio da turma', value: avgTimeSecs > 0 ? formatDuration(avgTimeSecs) : '—' },
-                            { label: `Melhor (${scoreLabel})`, value: formatScore(k.best_score_pct) },
-                          ].map((item) => (
-                            <div key={item.label} className={kpiCard}>
-                              <p className="text-[10px] uppercase tracking-wide text-slate-400">{item.label}</p>
-                              <p className="text-lg font-extrabold text-slate-900 dark:text-white">{item.value}</p>
-                            </div>
-                          ))}
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <div className="rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-900/20 px-3 py-2 text-sm">
-                            <span className="font-semibold text-red-700 dark:text-red-300">Ponto de atenção:</span>{' '}
-                            <span className="font-bold text-slate-900 dark:text-slate-100">
-                              {lowest ? `${lowest.name} (${lowest.pct}% · ${lowest.correct}/${lowest.total})` : '—'}
-                            </span>
-                          </div>
-                          <div className="rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-900/20 px-3 py-2 text-sm">
-                            <span className="font-semibold text-emerald-700 dark:text-emerald-300">Melhor desempenho (por matéria):</span>{' '}
-                            <span className="font-bold text-slate-900 dark:text-slate-100">
-                              {highest ? `${highest.name} (${highest.pct}% · ${highest.correct}/${highest.total})` : '—'}
-                            </span>
-                          </div>
-                        </div>
-                        </div>
-                          );
-                        })()}
-                      </div>
-
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Desempenho detalhado por aluno</p>
-                        <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-                          {(() => {
-                            const weighted = Boolean(analyticsMap[sim.id].weighted_applied);
-                            const isUegWeighted = weighted && sim.config.bank === 'UEG';
-                            const isContest = sim.config.question_type === 'concurso';
-                            return (
-                          <table className="min-w-[720px] text-sm">
-                            <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-500">
-                              <tr>
-                                <th className="px-3 py-2 text-left">#</th>
-                                <th className="px-3 py-2 text-left">Aluno</th>
-                                <th className="px-3 py-2 text-left">
-                                  {weighted ? 'Acerto (Ponderado)' : 'Acerto'}
-                                </th>
-                                {weighted && (
-                                  <th className="px-3 py-2 text-left">
-                                    {isUegWeighted ? 'Nota Objetiva (0-130)' : 'Pontuação Ponderada (pts)'}
-                                  </th>
-                                )}
-                                <th className="px-3 py-2 text-left">Score</th>
-                                <th className="px-3 py-2 text-left">Tempo</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {analyticsMap[sim.id].students.map((s) => (
-                                <tr key={s.student_id} className="border-t border-slate-100 dark:border-slate-800">
-                                  <td className="px-3 py-2 font-bold text-slate-600 dark:text-slate-300">#{s.position}</td>
-                                  <td className="px-3 py-2 text-slate-800 dark:text-slate-100">
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                      <span className="font-medium">{s.full_name ?? 'Aluno'}</span>
-                                      {s.worst_subject && (
-                                        <span className="rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-900/20 px-2 py-0.5 text-[10px] font-semibold text-red-700 dark:text-red-300">
-                                          Ponto Fraco: {s.worst_subject.name} ({s.worst_subject.pct}%)
-                                        </span>
-                                      )}
-                                      {s.best_subject && (
-                                        <span className="rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-900/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                                          Ponto Forte: {s.best_subject.name} ({s.best_subject.pct}%)
-                                        </span>
-                                      )}
-                                    </div>
-                                  </td>
-                                  <td className="px-3 py-2 font-semibold">
-                                    {s.score_pct}%
-                                    {weighted && s.raw_score_pct != null && (
-                                      <span className="ml-1 text-xs font-normal text-slate-500">
-                                        {isUegWeighted ? `(bruto ${s.raw_score_pct}%)` : `(bruto ${pctToPoints(s.raw_score_pct, isContest)} pts)`}
-                                      </span>
-                                    )}
-                                  </td>
-                                  {weighted && (
-                                    <td className="px-3 py-2 font-semibold text-[var(--brand-ink)]">
-                                      {isUegWeighted
-                                        ? `${pctToUegPoints(s.weighted_score_pct ?? s.score_pct)}/130`
-                                        : `${pctToPoints(s.weighted_score_pct ?? s.score_pct, isContest)} pts`}
-                                    </td>
-                                  )}
-                                  <td className="px-3 py-2">{s.score}/{s.total_questions}</td>
-                                  <td className="px-3 py-2">{s.time_taken_secs ? formatDuration(s.time_taken_secs) : '—'}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                            );
-                          })()}
-                        </div>
-                      </div>
-
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Distribuição de acertos por questão</p>
-                        <div className="mt-2 space-y-2">
-                          {[...analyticsMap[sim.id].question_distribution]
-                            .sort((a, b) => {
-                              if (b.accuracy_pct !== a.accuracy_pct) return b.accuracy_pct - a.accuracy_pct;
-                              return a.position - b.position;
-                            })
-                            .map((q) => (
-                            <button
-                              key={q.question_id}
-                              type="button"
-                              onClick={() => setSelectedQuestion(q)}
-                              className="w-full text-left rounded-xl border border-slate-200 dark:border-slate-700 p-3 hover:border-[var(--brand-primary)] transition-colors"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                                  Q{q.position} · {q.subject ?? 'Geral'}
-                                </p>
-                                <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{q.accuracy_pct}%</p>
-                              </div>
-                              <div className="mt-2 h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                                <div
-                                  className={`h-full ${q.accuracy_pct < 30 ? 'bg-red-500' : q.accuracy_pct < 60 ? 'bg-amber-500' : 'bg-emerald-500'}`}
-                                  style={{ width: `${Math.max(2, q.accuracy_pct)}%` }}
-                                />
-                              </div>
-                              <p className="mt-1 text-[11px] text-slate-500">
-                                Tentativas: {q.attempts} · Tempo médio: {q.avg_time_secs ? formatDuration(q.avg_time_secs) : '—'} · Dificuldade: {q.difficulty ?? '—'}
-                              </p>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
                 </ElevatedCard>
               ))}
             </div>
@@ -2438,92 +2089,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
         </RevealGroup>
       </div>
 
-      {selectedQuestion && (
-        <div className="fixed inset-0 z-[90] bg-black/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-3xl max-h-[88vh] overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
-            <div className="sticky top-0 z-10 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 p-5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-xs uppercase tracking-wide text-slate-500">Questão {selectedQuestion.position}</p>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{selectedQuestion.subject ?? 'Geral'}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedQuestion(null)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-            <div className="overflow-y-auto max-h-[calc(88vh-80px)] p-5">
-              <div>
-                <div className="space-y-2">
-                  <QuestionRichText
-                    text={selectedQuestion.context || selectedQuestion.statement || 'Enunciado indisponível.'}
-                    className="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words"
-                  />
-                  {Array.isArray(selectedQuestion.images) && selectedQuestion.images.length > 0 && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {selectedQuestion.images.map((img, idx) => {
-                        const src = typeof img === 'string'
-                          ? img
-                          : (img?.url || img?.src || img?.file || '');
-                        if (!src) return null;
-                        return (
-                          <img
-                            key={`${src}-${idx}`}
-                            src={src}
-                            alt={`Imagem da questão ${selectedQuestion.position} #${idx + 1}`}
-                            className="w-full max-h-[45vh] rounded-lg border border-slate-200 dark:border-slate-700 object-contain bg-slate-50 dark:bg-slate-800"
-                          />
-                        );
-                      })}
-                    </div>
-                  )}
-                  {Array.isArray(selectedQuestion.alternatives) && selectedQuestion.alternatives.length > 0 && (
-                    <div className="space-y-2 pt-1">
-                      {selectedQuestion.alternatives.map((alt, idx) => {
-                        const letter = alt.letter || alt.label || String.fromCharCode(65 + idx);
-                        const imageSrc = alt.image || alt.file || null;
-                        return (
-                          <div key={`${letter}-${idx}`} className="rounded-lg border border-slate-200 dark:border-slate-700 p-2.5">
-                            <div className="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words">
-                              <span className="font-bold mr-1">{letter})</span>
-                              <QuestionRichText text={alt.text || '—'} className="inline" />
-                            </div>
-                            {imageSrc && (
-                              <img
-                                src={imageSrc}
-                                alt={`Alternativa ${letter}`}
-                                className="mt-2 w-full max-h-[40vh] rounded-md border border-slate-200 dark:border-slate-700 object-contain bg-slate-50 dark:bg-slate-800"
-                              />
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <p className="text-xs text-slate-500">Gabarito: {selectedQuestion.correct_option ?? '—'}</p>
-                  <p className="text-xs text-slate-500">
-                    Acerto: {selectedQuestion.accuracy_pct}% · Tempo médio: {selectedQuestion.avg_time_secs ? formatDuration(selectedQuestion.avg_time_secs) : '—'} · Dificuldade: {selectedQuestion.difficulty ?? '—'}
-                  </p>
-                  <div className="grid grid-cols-5 gap-2 pt-2">
-                    {Object.entries(selectedQuestion.option_distribution).map(([opt, count]) => (
-                      <div key={opt} className="rounded-lg border border-slate-200 dark:border-slate-700 p-2 text-center">
-                        <p className="text-[10px] text-slate-500">{opt}</p>
-                        <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{count}</p>
-                      </div>
-                    ))}
-                  </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        </div>
-      )}
-
-      {weightsModalOpen && (
+      {weightsModalOpen && createPortal(
         <div className="fixed inset-0 z-[120] bg-black/60 flex items-center justify-center p-4">
           <div className="w-full max-w-2xl max-h-[88vh] overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex flex-col">
             <div className="shrink-0 p-5 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-2">
@@ -2624,9 +2190,9 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
             </div>
           </div>
         </div>
-      )}
+      , document.body)}
 
-      {showReviewApproval && (
+      {showReviewApproval && createPortal(
         <div className="fixed inset-0 z-[120] bg-black/60 flex items-center justify-center p-4">
           <div role="dialog" aria-modal="true" aria-labelledby="review-simulado-title" className="max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
             <div className="flex items-start justify-between gap-2">
@@ -2843,11 +2409,11 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
             )}
           </div>
         </div>
-      )}
+      , document.body)}
 
       <NamedAnswerSheetsModal slug={slug} exam={namedSheetsExam} fetchWithAuth={fetchWithAuth} onClose={() => setNamedSheetsExam(null)} />
 
-      {showAleatorioPreview && previewQuestions && (
+      {showAleatorioPreview && previewQuestions && createPortal(
         <SimuladoPreviewModal
           questions={previewQuestions}
           brandPrimary={org.brand_primary}
@@ -2865,7 +2431,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
               {downloadingPreviewPdf ? 'Gerando PDF...' : 'Baixar PDF'}
             </button>
           }
-        />
+        />,
+        document.body,
       )}
     </PartnerLayout>
   );

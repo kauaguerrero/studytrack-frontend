@@ -248,8 +248,8 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
             ['Região', region, setRegion, unique(roleFacets.map((item) => item.region))],
           ] as const).map(([label, value, setter, options]) => options.length > 0 && <select key={label} aria-label={label} value={value} onChange={(e) => { setter(e.target.value); setSubject('all'); }} className="h-11 rounded-2xl border border-slate-300 bg-white px-3 text-sm dark:bg-slate-900 dark:border-white/15"><option value="all">{label}: todas</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>)}
         </div>}
-        <div className="grid gap-3 md:grid-cols-5">
-          <label className="relative md:col-span-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <label className="relative sm:col-span-2">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               value={query}
@@ -258,16 +258,16 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
               className="h-11 w-full rounded-2xl border border-slate-300 bg-white pl-10 pr-3 text-sm outline-none focus:border-[var(--brand-primary)] dark:bg-slate-900 dark:border-white/15"
             />
           </label>
-          <select value={subject} onChange={(e) => setSubject(e.target.value)} className="h-11 rounded-2xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-[var(--brand-primary)] dark:bg-slate-900 dark:border-white/15">
-            <option value="all">Todas as matérias</option>
+          <select value={subject} onChange={(e) => setSubject(e.target.value)} className="h-11 min-w-0 rounded-2xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-[var(--brand-primary)] dark:bg-slate-900 dark:border-white/15">
+            <option value="all">Matéria</option>
             {subjects.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
-          <select value={bank} onChange={(e) => { setBank(e.target.value); setSubject('all'); }} className="h-11 rounded-2xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-[var(--brand-primary)] dark:bg-slate-900 dark:border-white/15">
-            <option value="all">Todas as bancas</option>
+          <select value={bank} onChange={(e) => { setBank(e.target.value); setSubject('all'); }} className="h-11 min-w-0 rounded-2xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-[var(--brand-primary)] dark:bg-slate-900 dark:border-white/15">
+            <option value="all">Banca</option>
             {banks.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
-          <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="h-11 rounded-2xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-[var(--brand-primary)] dark:bg-slate-900 dark:border-white/15">
-            <option value="all">Qualquer dificuldade</option>
+          <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="h-11 min-w-0 rounded-2xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-[var(--brand-primary)] dark:bg-slate-900 dark:border-white/15">
+            <option value="all">Dificuldade</option>
             <option value="Fácil">Fácil</option>
             <option value="Média">Média</option>
             <option value="Difícil">Difícil</option>
