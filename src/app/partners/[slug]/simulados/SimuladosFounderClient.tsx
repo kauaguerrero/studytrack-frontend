@@ -832,6 +832,26 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
     }
   }
 
+  // Prova impressa avulsa (sem scheduled_simulado_id — criada fora do fluxo
+  // de simulado agendado): tem seu próprio endpoint de exclusão, já que não
+  // compartilha o ciclo de vida "encerrar antes de excluir" dos simulados.
+  async function handleDeletePrintedExam(examId: string) {
+    setDeleting(true);
+    try {
+      const res = await fetchWithAuth(`/api/partners/${slug}/printed-exams/${examId}`, { method: 'DELETE' });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        toast.success('Prova impressa excluída');
+        setConfirmDeleteId(null);
+        await loadSimulados();
+      } else {
+        toast.error(json.error ?? 'Erro ao excluir');
+      }
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   function openEdit(sim: ScheduledSimulado) {
     setEditSection('menu');
     setEditingId(sim.id);
@@ -1780,13 +1800,45 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                       </div>
 
                       <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                        <PrintedExamMenu
-                          onDownload={() => void downloadPrintedBundle(exam.id)}
-                          onDownloadSingle={(kind) => void downloadPrintedSingle(exam.id, kind)}
-                          onNamedSheets={() => setNamedSheetsExam({ id: exam.id, title: exam.title })}
-                          downloading={downloadingPrint === exam.id}
-                          disabled={downloadingPrint !== null}
-                        />
+                        {confirmDeleteId === `printed:${exam.id}` ? (
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs text-slate-500 dark:text-slate-400">Excluir?</span>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeletePrintedExam(exam.id)}
+                              disabled={deleting}
+                              className="rounded-lg px-2.5 py-1 text-xs font-bold text-white bg-red-500 hover:bg-red-600 disabled:opacity-50 transition-colors"
+                            >
+                              {deleting ? '...' : 'Sim'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              disabled={deleting}
+                              className="rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                            >
+                              Não
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <PrintedExamMenu
+                              onDownload={() => void downloadPrintedBundle(exam.id)}
+                              onDownloadSingle={(kind) => void downloadPrintedSingle(exam.id, kind)}
+                              onNamedSheets={() => setNamedSheetsExam({ id: exam.id, title: exam.title })}
+                              downloading={downloadingPrint === exam.id}
+                              disabled={downloadingPrint !== null}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(`printed:${exam.id}`)}
+                              className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10"
+                              title="Excluir"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
