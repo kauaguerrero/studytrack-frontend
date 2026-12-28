@@ -13,7 +13,7 @@ import { FileText, ImageUp, Loader2, RotateCcw, Save } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { getApiBaseUrl } from '@/lib/api-base';
 import { Button } from '@/components/ui/button';
-import { BrandButton, ElevatedCard, RevealItem, SectionTitle } from '@/components/partners/founder-ui';
+import { BrandButton } from '@/components/partners/founder-ui';
 
 interface Visual { header_bg: string | null; accent: string | null; header_logo_url: string | null }
 interface Payload { visual: Visual; timbrado_logo_url: string }
@@ -168,16 +168,7 @@ export function CadernoVisualCard({ slug }: { slug: string }) {
   const whiteLogoOnWhite = !band && !!form.header_logo_url;
 
   return (
-    <RevealItem>
-      <ElevatedCard accentColor="var(--brand-primary)" className="edificar-major-surface">
-        <div className="space-y-5 p-5" data-testid="caderno-visual">
-          <div>
-            <SectionTitle kicker="Materiais" title="Visual do caderno de questões" />
-            <p className="-mt-2 text-xs text-slate-500 dark:text-slate-400">
-              Cores e logo do cabeçalho das páginas internas do PDF. A capa continua com o timbrado da escola.
-            </p>
-          </div>
-
+        <div className="space-y-5" data-testid="caderno-visual">
           {/* Prévia do topo da página interna */}
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700">
             <div
@@ -236,7 +227,7 @@ export function CadernoVisualCard({ slug }: { slug: string }) {
             <div className="flex flex-wrap items-center gap-2">
               <input ref={fileRef} type="file" accept="image/png,image/jpeg" className="hidden"
                      onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
-              <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={busy !== null}>
+              <Button type="button" variant="outline" size="sm" className="gap-2" onClick={() => fileRef.current?.click()} disabled={busy !== null}>
                 {busy === 'upload' ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageUp className="h-4 w-4" />}
                 Enviar outra logo
               </Button>
@@ -253,18 +244,16 @@ export function CadernoVisualCard({ slug }: { slug: string }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-            <BrandButton type="button" onClick={() => void save()} disabled={busy !== null || !dirty}>
+            <BrandButton type="button" className="gap-2" onClick={() => void save()} disabled={busy !== null || !dirty}>
               {busy === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               Salvar
             </BrandButton>
-            <Button type="button" variant="outline" onClick={preview} disabled={busy !== null}>
+            <Button type="button" variant="outline" className="gap-2" onClick={preview} disabled={busy !== null}>
               {busy === 'preview' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
               Ver PDF de exemplo
             </Button>
             {dirty && <span className="text-xs text-amber-700 dark:text-amber-400">Alterações não salvas</span>}
           </div>
         </div>
-      </ElevatedCard>
-    </RevealItem>
   );
 }
