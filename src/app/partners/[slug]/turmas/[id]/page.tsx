@@ -11,39 +11,26 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, CalendarX, ChevronLeft, ChevronRight, Library, Loader2, PenLine, Plus, Radio, Trash2, Upload, Video,
+  AlertTriangle, CalendarX, ChevronLeft, ChevronRight, Library, Loader2, PenLine, Plus, Radio, Trash2, Upload, Users, Video,
   type LucideIcon,
 } from 'lucide-react';
 import { onBrandText } from '@/lib/brand-color';
 import { cn } from '@/lib/utils';
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
-import { BrandButton, ElevatedCard, RevealGroup, RevealItem, SectionTitle, Segmented } from '@/components/partners/founder-ui';
+import { BrandButton, BrandHero, ElevatedCard, HERO_ACCENT_COLOR, RevealGroup, RevealItem, SectionTitle, Segmented } from '@/components/partners/founder-ui';
+import { LessonWizardSheet, WEEKDAYS, type LessonSlot } from '@/components/partners/classes/LessonWizardSheet';
 import { classesFetch as productionclassesFetch, type OrgClass } from '@/lib/org-classes';
 import { ScheduleImportSheet } from '@/components/partners/classes/ScheduleImportSheet';
 import { ImportedSchedules } from '@/components/partners/classes/ImportedSchedules';
 import { happensInWeek, initialWeek, listImports, mondayOf, shortDate, type ScheduleImport } from '@/lib/schedule-import';
 import { ClassReportSubjects } from '@/components/partners/report-card/ClassReportSubjects';
 
-const WEEKDAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 const inputCls =
   'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
 const labelCls = 'mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300';
 
-interface Slot {
-  id: string;
-  weekday: number;
-  starts_at: string;
-  ends_at: string;
-  subject: string;
-  title: string | null;
-  plurall_url: string | null;
-  teacher?: string | null;
-  /** null = aula da escola toda (vale para todas as turmas). */
-  class_id?: string | null;
-  valid_from: string | null;
-  valid_until: string | null;
-}
+type Slot = LessonSlot;
 
 interface ScheduleException {
   id: string;
@@ -115,6 +102,8 @@ function TurmaInner() {
   const tab: Tab = aba === 'faltas' ? 'faltas' : aba === 'boletim' && fundamental ? 'boletim' : aba === 'modulos' ? 'modulos' : 'grade';
   const [classes, setClasses] = useState<OrgClass[]>([]);
   const klass = classes.find((c) => c.id === id) ?? null;
+  // Números do hero: vêm da grade quando ela carrega.
+  const [stats, setStats] = useState<{ lessons: number; subjects: number } | null>(null);
 
   // Turmas são reais até na escola de demonstração (P16): a grade e as faltas também.
   useEffect(() => {
@@ -123,37 +112,58 @@ function TurmaInner() {
       .catch(() => setClasses([]));
   }, [slug, classesFetch]);
 
+  const lead = tab === 'grade'
+    ? 'As aulas aparecem no calendário e, em roxo, no cronograma dos alunos.'
+    : tab === 'faltas'
+      ? 'Faltas marcadas pelos alunos no cronograma. O alerta aparece para quem falta muito em pouco tempo.'
+      : tab === 'modulos'
+        ? 'Escolha quais módulos ficam disponíveis só para esta turma, dentro do que a escola já libera.'
+        : 'Disciplinas que aparecem nas notas e no boletim desta turma.';
+  const students = klass?.student_count ?? null;
+
   return (
-    <div className="min-h-full -mx-4 -mt-4 px-4 pt-4 pb-10 md:-mx-8 md:-mt-8 md:px-8 md:pt-8">
-      <RevealGroup className="mx-auto max-w-5xl space-y-5">
+    <RevealGroup className="space-y-5 pb-10">
         <RevealItem>
-          <Link href={`/partners/${slug}/turmas`} className="mb-1.5 flex w-fit items-center gap-1 text-xs font-semibold text-slate-400 hover:text-slate-600">
-            <ChevronLeft size={14} /> Turmas
-          </Link>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h1 className="text-xl font-bold text-slate-900 dark:text-white sm:text-2xl">{klass?.name ?? 'Turma'}</h1>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                {tab === 'grade'
-                  ? 'As aulas aparecem no calendário e, em roxo, no cronograma dos alunos, puxando a matéria do dia para a frente.'
-                  : tab === 'faltas'
-                    ? 'Faltas marcadas pelos alunos no cronograma. O alerta aparece para quem falta muito em pouco tempo.'
-                    : tab === 'modulos'
-                      ? 'Escolha quais módulos ficam disponíveis só para esta turma, dentro do que a escola já libera.'
-                      : 'Disciplinas que aparecem nas notas e no boletim desta turma.'}
-              </p>
+          <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} shadow="soft">
+            <Link href={`/partners/${slug}/turmas`} className="mb-3 flex w-fit items-center gap-1 text-xs font-semibold text-white/60 hover:text-white">
+              <ChevronLeft size={14} /> Turmas
+            </Link>
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/55">
+                  <Users className="mr-1.5 inline h-3.5 w-3.5" style={{ color: HERO_ACCENT_COLOR }} />
+                  Turma
+                </p>
+                <h1 className="font-display mt-1 truncate text-[26px] font-black leading-tight text-white lg:text-[32px]">{klass?.name ?? 'Turma'}</h1>
+                <p className="mt-0.5 max-w-xl text-[13px] text-white/60">{lead}</p>
+              </div>
+              <dl className="grid shrink-0 grid-cols-3 gap-2 text-center">
+                {([
+                  ['Alunos', students === null ? '–' : String(students), students === 1 ? 'aluno' : 'alunos'],
+                  ['Aulas', stats ? String(stats.lessons) : '–', 'por semana'],
+                  ['Matérias', stats ? String(stats.subjects) : '–', 'na grade'],
+                ] as const).map(([k, v, sub]) => (
+                  <div key={k} className="min-w-[96px] rounded-2xl bg-white/[0.07] px-3 py-2 ring-1 ring-white/10">
+                    <dt className="text-[10px] font-bold uppercase tracking-wider text-white/50">{k}</dt>
+                    <dd className="text-[20px] font-black tabular-nums text-white">{v}</dd>
+                    <dd className="text-[10.5px] text-white/45">{sub}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
-            <Segmented<Tab>
-              options={[{ value: 'grade', label: 'Grade de aulas' }, { value: 'faltas', label: 'Faltas' },
-                { value: 'modulos', label: 'Módulos' },
-                ...(fundamental ? [{ value: 'boletim' as const, label: 'Boletim' }] : [])]}
-              value={tab}
-              onChange={(v) => router.replace(`/partners/${slug}/turmas/${id}?aba=${v}`)}
-              hex={org.brand_primary}
-            />
-          </div>
+          </BrandHero>
         </RevealItem>
-        {tab === 'grade' ? <ScheduleEditor slug={slug} classId={id} classes={classes} hex={org.brand_primary} />
+        <RevealItem>
+          <Segmented<Tab>
+            options={[{ value: 'grade', label: 'Grade de aulas' }, { value: 'faltas', label: 'Faltas' },
+              { value: 'modulos', label: 'Módulos' },
+              ...(fundamental ? [{ value: 'boletim' as const, label: 'Boletim' }] : [])]}
+            value={tab}
+            onChange={(v) => router.replace(`/partners/${slug}/turmas/${id}?aba=${v}`)}
+            hex={org.brand_primary}
+          />
+        </RevealItem>
+        {tab === 'grade' ? <ScheduleEditor slug={slug} classId={id} classes={classes} hex={org.brand_primary} startAdding={params.get('nova') === 'aula'} onStats={setStats} />
           : tab === 'faltas' ? <AttendanceView slug={slug} classId={id} />
           : tab === 'modulos' ? (
             <ClassModulesSettings
@@ -164,14 +174,12 @@ function TurmaInner() {
               onSaved={(enabledModules) => setClasses((cs) => cs.map((c) => (c.id === id ? { ...c, enabled_modules: enabledModules } : c)))}
             />
           ) : <ClassReportSubjects classId={id} />}
-      </RevealGroup>
-    </div>
+    </RevealGroup>
   );
 }
 
 // ─── Grade ───────────────────────────────────────────────────────────────────
 
-const EMPTY_SLOT = { weekday: 0, starts_at: '19:00', ends_at: '20:40', subject: '', title: '', plurall_url: '', teacher: '', valid_from: '', valid_until: '' };
 // Lista fechada (bateria Cenas I02.08): texto livre com erro de digitação ("historia")
 // desligava o "aula dada, aula estudada" sem aviso. O servidor também normaliza.
 const ENEM_SUBJECTS = ['Língua Portuguesa', 'Literatura', 'Redação', 'Inglês', 'Espanhol', 'Arte', 'História', 'Geografia',
@@ -187,15 +195,22 @@ function SubjectSelect({ id, value, options, onChange }: { id: string; value: st
   );
 }
 
-function ScheduleEditor({ slug, classId, classes, hex }: { slug: string; classId: string; classes: OrgClass[]; hex?: string }) {
+function ScheduleEditor({ slug, classId, classes, hex, startAdding = false, onStats }: {
+  slug: string; classId: string; classes: OrgClass[]; hex?: string;
+  /** Veio do "Prefere não usar planilha?" da importação: já abre o cadastro de aulas. */
+  startAdding?: boolean;
+  onStats?: (s: { lessons: number; subjects: number }) => void;
+}) {
   const classesFetch = useClassesApi(productionclassesFetch);
   const { org } = useOrg();
   // Campo do Plurall só com o módulo "Atividades do Plurall" ligado (o link salvo continua guardado).
   const plurallOn = org.permissions?.plurall_enabled === true;
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [exceptions, setExceptions] = useState<ScheduleException[]>([]);
-  const [form, setForm] = useState<typeof EMPTY_SLOT | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
+  // Cadastro em passos: null = fechado; 'new' = aulas novas; ou a aula em edição.
+  const [wizard, setWizard] = useState<'new' | Slot | null>(startAdding ? 'new' : null);
+  const [wizardKey, setWizardKey] = useState(0);
+  const openWizard = (w: 'new' | Slot) => { setWizardKey((k) => k + 1); setWizard(w); };
   const [cancelFor, setCancelFor] = useState<Slot | null>(null);
   const [cancelDate, setCancelDate] = useState('');
   // Exceção da aula numa data: cancelar ou trocar o horário.
@@ -225,12 +240,13 @@ function ScheduleEditor({ slug, classId, classes, hex }: { slug: string; classId
       const d = await classesFetch<{ slots: Slot[]; exceptions: ScheduleException[] }>(slug, `/classes/${classId}/schedule`);
       setSlots(d.slots);
       setExceptions(d.exceptions);
+      onStats?.({ lessons: d.slots.length, subjects: new Set(d.slots.map((s) => s.subject)).size });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Erro ao carregar a grade.');
       setSlots([]);
     }
     if (canImport) listImports(slug).then((l) => setImports(l.filter((x) => !x.class_ids || x.class_ids.includes(classId)))).catch(() => undefined);
-  }, [slug, classId, classesFetch, canImport]);
+  }, [slug, classId, classesFetch, canImport, onStats]);
   useEffect(() => { void load(); }, [load]);
 
   const week = pickedWeek ?? initialWeek(slots ?? [], isoToday());
@@ -240,20 +256,6 @@ function ScheduleEditor({ slug, classId, classes, hex }: { slug: string; classId
     for (const s of slots ?? []) if (happensInWeek(s, week)) m[s.weekday]?.push(s);
     return m;
   }, [slots, week]);
-
-  async function save() {
-    if (!form) return;
-    setBusy(true);
-    try {
-      const body = JSON.stringify({ ...form, title: form.title || null, plurall_url: form.plurall_url || null,
-        teacher: form.teacher || null, valid_from: form.valid_from || null, valid_until: form.valid_until || null });
-      await classesFetch(slug, editing ? `/classes/schedule/slots/${editing}` : `/classes/${classId}/schedule/slots`,
-        { method: editing ? 'PATCH' : 'POST', body });
-      toast.success(editing ? 'Aula atualizada' : 'Aula adicionada');
-      setForm(null); setEditing(null);
-      await load();
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao salvar.'); } finally { setBusy(false); }
-  }
 
   async function remove(s: Slot) {
     if (!window.confirm(`Tirar ${s.subject} de ${WEEKDAYS[s.weekday].toLowerCase()} da grade${s.class_id === null ? ' da escola toda' : ''}${s.valid_from || s.valid_until ? '' : ', em todas as semanas'}? As faltas já marcadas ficam guardadas.`)) return;
@@ -309,9 +311,15 @@ function ScheduleEditor({ slug, classId, classes, hex }: { slug: string; classId
     <>
       <RevealItem>
         {canImport && <ScheduleImportSheet key={importing} open={importOpen} onOpenChange={setImportOpen} slug={slug} classes={classes.filter((c) => !c.archived_at)}
-          classId={classId} hex={hex} onImported={() => { setPickedWeek(null); void load(); }} />}
+          classId={classId} hex={hex} onImported={() => { setPickedWeek(null); void load(); }}
+          onManual={() => { setImportOpen(false); openWizard('new'); }} />}
+        {wizard && (
+          <LessonWizardSheet key={wizardKey} open onOpenChange={(v) => { if (!v) setWizard(null); }} classId={classId} hex={hex}
+            subjects={subjects} slots={slots} plurallOn={plurallOn} editing={wizard === 'new' ? null : wizard}
+            save={(path, init) => classesFetch(slug, path, init)} onSaved={() => void load()} />
+        )}
         <SectionTitle kicker="Semana" title="Aulas da semana" hex={hex}
-          action={!form ? (
+          action={(
             <span className="flex flex-wrap justify-end gap-2">
               {canImport && (
                 <button type="button" onClick={() => { setImporting((n) => n + 1); setImportOpen(true); }}
@@ -319,11 +327,11 @@ function ScheduleEditor({ slug, classId, classes, hex }: { slug: string; classId
                   <Upload className="h-4 w-4" /> Importar grade
                 </button>
               )}
-              <BrandButton hex={hex} onClick={() => { setForm({ ...EMPTY_SLOT }); setEditing(null); }}>
-                <Plus className="h-4 w-4" /> Adicionar aula
+              <BrandButton hex={hex} onClick={() => openWizard('new')}>
+                <Plus className="h-4 w-4" /> Adicionar aulas
               </BrandButton>
             </span>
-          ) : undefined} />
+          )} />
         {slots.length > 0 && (
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <button type="button" aria-label="Semana anterior" onClick={() => setPickedWeek(addDays(week, -7))} className="rounded-full border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/10"><ChevronLeft className="h-4 w-4" /></button>
@@ -332,67 +340,16 @@ function ScheduleEditor({ slug, classId, classes, hex }: { slug: string; classId
             {week !== thisWeek && <button type="button" onClick={() => setPickedWeek(thisWeek)} className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/10">Semana atual</button>}
           </div>
         )}
-        {form && (
-          <ElevatedCard className="mb-3 p-4">
-            <div className="grid gap-3 sm:grid-cols-[150px_110px_110px_1fr]">
-              <div>
-                <label className={labelCls} htmlFor="slot-wd">Dia</label>
-                <select id="slot-wd" className={inputCls} value={form.weekday} onChange={(e) => setForm({ ...form, weekday: Number(e.target.value) })}>
-                  {WEEKDAYS.map((w, i) => <option key={w} value={i}>{w}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className={labelCls} htmlFor="slot-st">Início</label>
-                <input id="slot-st" type="time" className={inputCls} value={form.starts_at} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} />
-              </div>
-              <div>
-                <label className={labelCls} htmlFor="slot-en">Fim</label>
-                <input id="slot-en" type="time" className={inputCls} value={form.ends_at} onChange={(e) => setForm({ ...form, ends_at: e.target.value })} />
-              </div>
-              <div>
-                <label className={labelCls} htmlFor="slot-subj">Matéria</label>
-                <SubjectSelect id="slot-subj" value={form.subject} options={subjects} onChange={(v) => setForm({ ...form, subject: v })} />
-              </div>
-              <div className="sm:col-span-2">
-                <label className={labelCls} htmlFor="slot-title">Título (opcional)</label>
-                <input id="slot-title" className={inputCls} value={form.title} maxLength={80} placeholder="Ex.: Funções"
-                  onChange={(e) => setForm({ ...form, title: e.target.value })} />
-              </div>
-              <div className="sm:col-span-2">
-                <label className={labelCls} htmlFor="slot-teacher">Professor (opcional)</label>
-                <input id="slot-teacher" className={inputCls} value={form.teacher} maxLength={80} placeholder="Ex.: Ana"
-                  onChange={(e) => setForm({ ...form, teacher: e.target.value })} />
-              </div>
-              <div className="grid gap-3 sm:col-span-4 sm:grid-cols-[150px_150px_1fr] sm:items-end">
-                <div><label className={labelCls} htmlFor="slot-from">Vale de (opcional)</label>
-                  <input id="slot-from" type="date" className={inputCls} value={form.valid_from} onChange={(e) => setForm({ ...form, valid_from: e.target.value })} /></div>
-                <div><label className={labelCls} htmlFor="slot-until">Até (opcional)</label>
-                  <input id="slot-until" type="date" className={inputCls} value={form.valid_until} onChange={(e) => setForm({ ...form, valid_until: e.target.value })} /></div>
-                <p className="pb-2 text-xs text-slate-500 dark:text-slate-400">Sem datas, a aula acontece toda semana.</p>
-              </div>
-              {plurallOn && (
-                <div className="sm:col-span-2">
-                  <label className={labelCls} htmlFor="slot-plurall">Link do Plurall (opcional)</label>
-                  <input id="slot-plurall" className={inputCls} value={form.plurall_url} placeholder="https://…"
-                    onChange={(e) => setForm({ ...form, plurall_url: e.target.value })} />
-                </div>
-              )}
-            </div>
-            <div className="mt-3 flex justify-end gap-2">
-              <button type="button" onClick={() => { setForm(null); setEditing(null); }}
-                className="rounded-full border border-slate-200 px-4 py-2 text-[13px] font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">Cancelar</button>
-              <BrandButton hex={hex} onClick={() => void save()} disabled={busy || !form.subject.trim()}>
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Salvar'}
-              </BrandButton>
-            </div>
+        {slots.length === 0 ? (
+          <ElevatedCard className="flex flex-col items-center gap-3 p-8 text-center">
+            <p className="text-[15px] font-bold text-slate-800 dark:text-white">Nenhuma aula na grade ainda</p>
+            <p className="max-w-md text-[13px] text-slate-500 dark:text-white/55">Cadastre por matéria: escolha os dias e os horários e a plataforma monta todas as aulas de uma vez.{canImport ? ' Se a grade já está numa planilha, use Importar grade.' : ''}</p>
+            <BrandButton hex={hex} onClick={() => openWizard('new')}><Plus className="h-4 w-4" /> Adicionar aulas</BrandButton>
           </ElevatedCard>
-        )}
-        {slots.length === 0 && !form ? (
-          <ElevatedCard className="p-6 text-center text-sm text-slate-500">Nenhuma aula na grade ainda.{canImport ? ' Importe a planilha ou adicione aula por aula.' : ''}</ElevatedCard>
         ) : empty ? (
           <ElevatedCard className="p-6 text-center text-sm text-slate-500">Nenhuma aula nesta semana.</ElevatedCard>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {byDay.map((list, wd) => list.length > 0 && (
               <ElevatedCard key={wd} className="p-3">
                 <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">{WEEKDAYS[wd]} · {fmt(addDays(week, wd))}</p>
@@ -400,11 +357,7 @@ function ScheduleEditor({ slug, classId, classes, hex }: { slug: string; classId
                   {list.map((s) => (
                     <li key={s.id} className="rounded-xl border border-violet-200 bg-violet-50/70 p-2 dark:border-violet-400/25 dark:bg-violet-500/10">
                       <div className="flex items-start justify-between gap-2">
-                        <button type="button" className="min-w-0 text-left" onClick={() => {
-                          setEditing(s.id);
-                          setForm({ weekday: s.weekday, starts_at: hm(s.starts_at), ends_at: hm(s.ends_at), subject: s.subject, title: s.title ?? '', plurall_url: s.plurall_url ?? '',
-                            teacher: s.teacher ?? '', valid_from: s.valid_from ?? '', valid_until: s.valid_until ?? '' });
-                        }}>
+                        <button type="button" className="min-w-0 text-left" aria-label={`Editar ${s.subject}, ${hm(s.starts_at)}`} onClick={() => openWizard(s)}>
                           <span className="block text-[11px] font-bold text-violet-700 dark:text-violet-300">{hm(s.starts_at)}–{hm(s.ends_at)}</span>
                           <span className="block truncate text-[13px] font-semibold text-slate-800 dark:text-white">{s.title || s.subject}</span>
                           {s.title && <span className="block text-[11px] text-slate-500">{s.subject}</span>}

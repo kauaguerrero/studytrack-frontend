@@ -92,6 +92,7 @@ export default function TurmasPage() {
   useEffect(() => { loadImports(); }, [loadImports]);
   // Planejamento dos professores (conteúdo por semana), mesmo fluxo da grade.
   const [planImportOpen, setPlanImportOpen] = useState(false);
+  const [planNewRequest, setPlanNewRequest] = useState(0);
   const [plans, setPlans] = useState<TeachingPlan[]>([]);
   const loadPlans = useCallback(() => {
     if (canImport) listPlans(slug).then(setPlans).catch(() => undefined);
@@ -215,7 +216,8 @@ export default function TurmasPage() {
         <ScheduleImportSheet key={`grade-${sheetKey}`} open={importOpen} onOpenChange={setImportOpen} slug={slug}
           classes={activeClasses} hex={org.brand_primary} onImported={loadImports} />
         <PlanImportSheet key={`plano-${sheetKey}`} open={planImportOpen} onOpenChange={setPlanImportOpen} slug={slug}
-          classes={activeClasses} hex={org.brand_primary} onImported={loadPlans} />
+          classes={activeClasses} hex={org.brand_primary} onImported={loadPlans}
+          onManual={() => { setPlanImportOpen(false); setPlanNewRequest((n) => n + 1); }} />
         <RevealGroup className="mx-auto max-w-7xl space-y-5">
           <RevealItem>
             <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft">
@@ -316,20 +318,22 @@ export default function TurmasPage() {
             </div>
             {hasSide && (
               <div className="min-w-0 space-y-5">
-                {canImport && (
-                    <RevealItem>
-                      <SectionTitle kicker="Professores" title="Planejamento das aulas" hex={org.brand_primary} />
-                      <TeachingPlansManager slug={slug} classes={activeClasses} hex={org.brand_primary} plans={plans}
-                        onChanged={loadPlans} onImport={() => { setSheetKey((k) => k + 1); setPlanImportOpen(true); }} />
-                    </RevealItem>
-                  )}
+                {/* A grade vem antes: a planilha de planejamento já sai preenchida a partir dela. */}
+                {imports.length > 0 && (
+                  <RevealItem>
+                    <SectionTitle kicker="Horários" title="Grades importadas" hex={org.brand_primary} />
+                    <ImportedSchedules slug={slug} imports={imports} classes={classes} onChanged={loadImports} />
+                  </RevealItem>
+                )}
 
-                  {imports.length > 0 && (
-                    <RevealItem>
-                      <SectionTitle kicker="Horários" title="Grades importadas" hex={org.brand_primary} />
-                      <ImportedSchedules slug={slug} imports={imports} classes={classes} onChanged={loadImports} />
-                    </RevealItem>
-                  )}
+                {canImport && (
+                  <RevealItem>
+                    <SectionTitle kicker="Professores" title="Planejamento das aulas" hex={org.brand_primary} />
+                    <TeachingPlansManager slug={slug} classes={activeClasses} hex={org.brand_primary} plans={plans}
+                      onChanged={loadPlans} onImport={() => { setSheetKey((k) => k + 1); setPlanImportOpen(true); }}
+                      newRequest={planNewRequest} />
+                  </RevealItem>
+                )}
               </div>
             )}
           </div>

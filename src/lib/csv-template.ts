@@ -26,7 +26,30 @@ export const FLASHCARDS_TEMPLATE: string[][] = [
   ['O que diz o Art. 5º da Constituição?', 'Todos são iguais perante a lei, sem distinção de qualquer natureza'],
 ];
 
-/** Modelo de flashcards em Excel, com a aba "Leia primeiro" e exemplo (gerado pelo backend).
+/** Baixa um modelo em Excel gerado pelo backend (`/api/partners/<slug><path>`). */
+export async function downloadBackendTemplate(slug: string, path: string, filename: string): Promise<void> {
+  const [{ createClient }, { getApiBaseUrl }] = await Promise.all([import('@/lib/supabase/client'), import('@/lib/api-base')]);
+  const { data: { session } } = await createClient().auth.getSession();
+  const res = await fetch(`${getApiBaseUrl()}/api/partners/${slug}${path}`, {
+    headers: { Authorization: `Bearer ${session?.access_token ?? ''}` },
+  });
+  if (!res.ok) throw new Error('Não consegui baixar o modelo. Tente de novo.');
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Modelo de alunos em Excel: abre na aba "Alunos", com a lista das turmas. */
+export function downloadStudentsTemplate(slug: string): Promise<void> {
+  return downloadBackendTemplate(slug, '/students/template', 'modelo-alunos.xlsx');
+}
+
+/** Modelo de flashcards em Excel: abre na aba "Cartões", com o quadro "Como preencher" (gerado pelo backend).
  *  Sem conexão com o servidor (ou na demonstração), cai no CSV simples. */
 export async function downloadFlashcardsTemplate(slug: string): Promise<void> {
   try {

@@ -4,10 +4,12 @@
 // conferir a prévia e escolher para quem vale (turmas ou escola toda).
 
 import { useRef, useState } from 'react';
+import Link from 'next/link';
 import { toast } from 'sonner';
-import { AlertTriangle, Download, FileSpreadsheet, Loader2, School, Upload, Users } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Download, FileSpreadsheet, Loader2, School, Upload, Users } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { BrandButton } from '@/components/partners/founder-ui';
+import { ManualEntryHint, manualActionCls } from '@/components/partners/ManualEntryHint';
 import type { OrgClass } from '@/lib/org-classes';
 import {
   ScheduleImportError, WEEKDAYS_SHORT, downloadTemplate, importSchedule, periodLabel, readSpreadsheet, toGrid,
@@ -21,7 +23,7 @@ const title = 'text-[13px] font-bold text-slate-800 dark:text-white/85';
 const hint = 'text-[12px] leading-relaxed text-slate-500 dark:text-white/50';
 
 /** Monte com `key` novo a cada abertura (o estado nasce vazio). */
-export function ScheduleImportSheet({ open, onOpenChange, slug, classes, classId, hex, onImported }: {
+export function ScheduleImportSheet({ open, onOpenChange, slug, classes, classId, hex, onImported, onManual }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   slug: string;
@@ -30,6 +32,8 @@ export function ScheduleImportSheet({ open, onOpenChange, slug, classes, classId
   classId?: string;
   hex?: string;
   onImported: () => void;
+  /** Aberto de dentro da turma: fecha a gaveta e abre o "Adicionar aula". */
+  onManual?: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<SchedulePreview | null>(null);
@@ -105,8 +109,25 @@ export function ScheduleImportSheet({ open, onOpenChange, slug, classes, classId
               className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-4 py-2 text-[13px] font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-white/15 dark:text-white/80 dark:hover:bg-white/5">
               {busy === 'template' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar modelo em Excel
             </button>
-            <p className={hint}>Cada aba é uma semana. Em cada dia, escreva a matéria e o professor: <b>Biologia (Guilherme)</b>.</p>
+            <p className={hint}>A planilha abre na grade da semana, com um quadro “Como preencher” ao lado. Em cada dia, escreva a matéria e o professor: <b>Biologia (Guilherme)</b>.</p>
           </section>
+
+          {!preview && (onManual ? (
+            <ManualEntryHint action={(
+              <button type="button" className={manualActionCls} onClick={onManual}>Adicionar aula por aula</button>
+            )}>
+              Monte a grade desta turma direto aqui: uma aula de cada vez, com dia, horário, matéria e professor.
+            </ManualEntryHint>
+          ) : classes.length > 0 ? (
+            <ManualEntryHint action={classes.slice(0, 8).map((c) => (
+              <Link key={c.id} href={`/partners/${slug}/turmas/${c.id}?nova=aula`} className={manualActionCls}>
+                {c.name} <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+              </Link>
+            ))}>
+              Monte a grade direto na plataforma, aula por aula. Escolha a turma:
+              {classes.length > 8 && ' (as outras estão em Turmas).'}
+            </ManualEntryHint>
+          ) : null)}
 
           <section className="space-y-3">
             <p className={title}>2. Envie a planilha preenchida</p>

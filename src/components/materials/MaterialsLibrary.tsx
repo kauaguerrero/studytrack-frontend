@@ -9,7 +9,7 @@ import { useClassesApi } from '@/lib/demo/hooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { BookOpen, FileQuestion, FileText, Highlighter, Loader2, MessageSquareText, Pencil, Plus, StickyNote, Trash2, Upload, X } from 'lucide-react';
+import { BookOpen, FileQuestion, FileText, Highlighter, Loader2, MessageSquareText, Palette, Pencil, Plus, StickyNote, Trash2, Upload, X } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { classesFetch as productionclassesFetch, useOrgClasses } from '@/lib/org-classes';
 import { AudiencePicker, AudienceBadges } from '@/components/partners/AudiencePicker';
@@ -34,7 +34,7 @@ interface Draft {
 }
 const EMPTY: Draft = { title: '', subject: '', discipline: '', description: '', audience: EMPTY_AUDIENCE, file: null };
 
-export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
+export function MaterialsLibrary({ manage = false, initialTab = 'pdf' }: { manage?: boolean; initialTab?: 'pdf' | 'listas' }) {
   const materialsFetch = useClassesApi(productionmaterialsFetch);
   const classesFetch = useClassesApi(productionclassesFetch);
   const { org, userProfile } = useOrg();
@@ -44,7 +44,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
   const { classes } = useOrgClasses(slug, { enabled: manage });
   // Lista de exercícios sai do banco de questões: associado só de mídia fica com os PDFs.
   const showLists = !manage || userProfile.role !== 'associate' || userProfile.associatePermissions?.can_manage_content === true;
-  const [tab, setTab] = useState<'pdf' | 'listas'>('pdf');
+  const [tab, setTab] = useState<'pdf' | 'listas'>(initialTab);
   const [visualOpen, setVisualOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [items, setItems] = useState<Material[] | null>(null);
@@ -120,7 +120,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
       title="Material"
       description={<>{tab === 'pdf'
         ? (manage ? 'PDFs por turma. O aluno lê e anota no próprio portal; as anotações são só dele.' : 'Abra o PDF para ler, grifar e comentar. Suas anotações ficam salvas só para você.')
-        : (manage ? 'Monte listas de exercícios a partir do banco de questões.' : 'Responda online ou baixe o PDF para imprimir.')}</>}
+        : (manage ? 'Listas montadas a partir do banco de questões. O aluno responde online ou baixa o PDF.' : 'Responda online ou baixe o PDF para imprimir.')}</>}
       actions={<>
         {manage && tab === 'pdf' && (
           <button type="button" onClick={() => setDraft({ ...EMPTY })}
@@ -128,6 +128,16 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
             <Plus className="h-4 w-4" /> Enviar PDF
           </button>
         )}
+        {manage && tab === 'listas' && (<>
+          <button type="button" onClick={() => setVisualOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[13px] font-bold text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50 dark:bg-white/5 dark:text-white/80 dark:ring-white/10">
+            <Palette className="h-4 w-4" /> Visual do caderno
+          </button>
+          <Link href={`/partners/${slug}/materiais/caderno/novo`}
+            className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-extrabold text-white shadow-sm transition-transform hover:scale-[1.02]" style={{ background: 'var(--brand-primary)' }}>
+            <Plus className="h-4 w-4" /> Nova lista
+          </Link>
+        </>)}
       </>}
     >
 
@@ -145,7 +155,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
       )}
 
       {tab === 'listas' ? (<>
-        <QuestionListsLibrary manage={manage} onVisualSettings={manage ? () => setVisualOpen(true) : undefined} />
+        <QuestionListsLibrary manage={manage} />
         {manage && <Dialog open={visualOpen} onOpenChange={setVisualOpen}>
           <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
             <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 dark:border-white/10 sm:px-6">

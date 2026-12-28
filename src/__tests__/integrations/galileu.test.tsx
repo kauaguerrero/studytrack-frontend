@@ -17,8 +17,8 @@ import { formatCpfInput, formatDateBR, groupInstallments, isValidCpf, type Insta
 beforeEach(() => { fetchMock.mockReset(); });
 
 const status = (over: Record<string, unknown> = {}) => ({
-  provider: 'galileu', enabled: false, configured: false, key_source: null, key_last4: null,
-  last_check_at: null, last_check_ok: null, last_error: null, ...over,
+  provider: 'galileu', enabled: false, configured: false, connection: 'not_connected',
+  last_check_at: null, last_check_ok: null, ...over,
 });
 const inst = (over: Partial<Installment>): Installment => ({
   id: '1', kind: 'mensalidade', description: '(1/10) CONTRATO', due_date: '2026-12-10', paid_date: null, amount: 240,
@@ -26,8 +26,8 @@ const inst = (over: Partial<Installment>): Installment => ({
 });
 
 describe('Galileu — gestor', () => {
-  it('CT-G01 cola a chave, o servidor testa; liga; vincula pelo e-mail e à mão', async () => {
-    let st = status();
+  it('CT-G01 escola conectada pela StudyTrack: sem campo de chave; liga; vincula pelo e-mail e à mão', async () => {
+    let st = status({ configured: true, connection: 'connected', last_check_ok: true, last_check_at: '2026-11-25T12:00:00Z' });
     const links = { linked: 1, total: 2, students: [
       { user_id: 'u2', name: 'Bia', email: 'bia@x.com', link: null },
       { user_id: 'u1', name: 'Ana', email: 'ana@x.com', link: { external_student_id: '111', matched_by: 'email', galileu: { id_aluno: '111', nome: 'Ana Souza', email: null, rm: null, cpf: null } } },
@@ -35,10 +35,6 @@ describe('Galileu — gestor', () => {
     fetchMock.mockImplementation((_s: string, path: string, init?: RequestInit) => {
       const m = init?.method ?? 'GET';
       if (path === '/integrations/galileu' && m === 'GET') return Promise.resolve(st);
-      if (path === '/integrations/galileu/key' && m === 'PUT') {
-        st = status({ configured: true, key_source: 'org', key_last4: 'ABCD', last_check_ok: true, last_check_at: '2026-11-25T12:00:00Z' });
-        return Promise.resolve(st);
-      }
       if (path === '/integrations/galileu/enabled') { st = { ...st, enabled: JSON.parse(String(init?.body)).enabled }; return Promise.resolve(st); }
       if (path === '/integrations/galileu/links') return Promise.resolve(links);
       if (path === '/integrations/galileu/links/auto') return Promise.resolve({ linked_now: 1, linked_by_cpf: 0, linked_by_name: 0, linked_by_email: 1, without_match: 1, already_linked: 0 });
@@ -48,13 +44,13 @@ describe('Galileu — gestor', () => {
     });
     render(<GalileuSettings />);
     const sw = await screen.findByRole('switch', { name: 'Ligar financeiro para os alunos' });
-    expect(sw).toBeDisabled(); // sem chave não liga
-    fireEvent.change(screen.getByLabelText('Chave da API do Galileu'), { target: { value: 'chave-1234567890ABCD' } });
-    fireEvent.click(screen.getByRole('button', { name: /Testar e salvar/ }));
-    expect(await screen.findByText(/Chave testada e salva/)).toBeInTheDocument();
-    expect(screen.getByText('ABCD')).toBeInTheDocument();
-    expect(screen.getByLabelText('Chave da API do Galileu')).toHaveValue(''); // a chave sai da tela
-    expect(fetchMock).toHaveBeenCalledWith('cenas', '/integrations/galileu/key', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ key: 'chave-1234567890ABCD' }) }));
+    expect(sw).not.toBeDisabled();
+    expect(screen.getByText('Conectado')).toBeInTheDocument();
+    expect(screen.getByText('Conectado ao Galileu')).toBeInTheDocument();
+    expect(screen.getByText('O que o aluno passa a ver')).toBeInTheDocument();
+    expect(screen.getByText(/Cadastre o WhatsApp do financeiro/)).toBeInTheDocument(); // org sem WhatsApp do financeiro
+    expect(screen.queryByLabelText('Chave da API do Galileu')).toBeNull(); // a chave não é coisa da gestão
+    expect(screen.queryByText(/cifrada/)).toBeNull();
 
     fireEvent.click(screen.getByRole('switch', { name: 'Ligar financeiro para os alunos' }));
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Ligar financeiro para os alunos' })).toBeChecked());
@@ -75,17 +71,24 @@ describe('Galileu — gestor', () => {
     expect(fetchMock).toHaveBeenCalledWith('cenas', '/integrations/galileu/links/u2', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ external_student_id: '222' }) }));
   });
 
-  it('CT-G02 chave do servidor (env) e chave ilegível aparecem como tal', async () => {
-    fetchMock.mockResolvedValueOnce(status({ configured: false, key_source: 'invalid' }));
+  it('CT-G02 sem conexão a gestão vê quem conecta; com problema vê o aviso', async () => {
+    fetchMock.mockImplementation((_s: string, path: string) =>
+      Promise.resolve(path === '/integrations/galileu' ? status() : { linked: 0, total: 0, students: [] }));
     const { unmount } = render(<GalileuSettings />);
-    expect(await screen.findByText(/não pode mais ser lida/)).toBeInTheDocument();
+    expect(await screen.findByText('A escola ainda não está conectada ao Galileu')).toBeInTheDocument();
+    expect(screen.getByText('Aguardando conexão')).toBeInTheDocument();
+    expect(screen.getByText(/feita pela equipe StudyTrack/)).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Ligar financeiro para os alunos' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Alunos vinculados/ })).toBeNull();
     unmount();
     fetchMock.mockReset();
     fetchMock.mockImplementation((_s: string, path: string) =>
-      Promise.resolve(path === '/integrations/galileu' ? status({ configured: true, key_source: 'env' }) : { linked: 0, total: 0, students: [] }));
+      Promise.resolve(path === '/integrations/galileu'
+        ? status({ configured: true, enabled: true, connection: 'attention', last_check_ok: false, last_check_at: '2026-11-25T12:00:00Z' })
+        : { linked: 0, total: 0, students: [] }));
     render(<GalileuSettings />);
-    expect(await screen.findByText(/chave configurada no servidor/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Apagar chave/ })).toBeNull();
+    expect(await screen.findByText('O Galileu não está respondendo')).toBeInTheDocument();
+    expect(screen.getByText('Precisa de atenção')).toBeInTheDocument();
   });
 });
 
@@ -148,7 +151,7 @@ describe('Galileu: CPF e sugestão pelo nome (P24)', () => {
 
   it('CT-G06 gestor confirma ou descarta a sugestão e aprova o CPF do aluno', async () => {
     fetchMock.mockImplementation((_s: string, path: string, init?: RequestInit) => {
-      if (path === '/integrations/galileu') return Promise.resolve(status({ configured: true, key_source: 'org', key_last4: 'ABCD' }));
+      if (path === '/integrations/galileu') return Promise.resolve(status({ configured: true, connection: 'connected' }));
       if (path === '/integrations/galileu/links') return Promise.resolve(linked());
       if (path.endsWith('/suggestion/confirm') || path.endsWith('/suggestion/dismiss')) return Promise.resolve({ ok: true });
       if (path.endsWith('/cpf/approve')) return Promise.resolve({ ok: true, linked: true });
@@ -170,7 +173,7 @@ describe('Galileu: CPF e sugestão pelo nome (P24)', () => {
 
   it('CT-G07 gestor cadastra o CPF: só envia CPF válido', async () => {
     fetchMock.mockImplementation((_s: string, path: string) => {
-      if (path === '/integrations/galileu') return Promise.resolve(status({ configured: true, key_source: 'org' }));
+      if (path === '/integrations/galileu') return Promise.resolve(status({ configured: true, connection: 'connected' }));
       if (path === '/integrations/galileu/links') return Promise.resolve(linked());
       if (path === '/integrations/galileu/links/u2/cpf') return Promise.resolve({ ok: true, linked: true });
       return Promise.reject(new Error(path));

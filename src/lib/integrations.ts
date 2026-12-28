@@ -2,7 +2,7 @@
 
 // Integrações da escola (plano Cenas, fase 11) — Galileu financeiro, só leitura.
 // Rotas Flask em /api/partners/<slug>/integrations/galileu e /my-finance.
-// A chave da API nunca volta do servidor: só os 4 últimos caracteres.
+// A chave da API é do admin da StudyTrack (painel admin): a gestão só vê se está conectada.
 
 import { classesFetch } from '@/lib/org-classes';
 
@@ -12,13 +12,18 @@ export interface GalileuStatus {
   provider: 'galileu';
   enabled: boolean;
   configured: boolean;
-  key_source: 'org' | 'env' | 'invalid' | null;
-  key_last4: string | null;
+  /** Como a gestão vê a conexão: conectado, aguardando a StudyTrack conectar ou com problema. */
+  connection: 'connected' | 'not_connected' | 'attention';
   last_check_at: string | null;
   last_check_ok: boolean | null;
-  last_error: string | null;
   ok?: boolean;
-  error?: string | null;
+}
+
+/** Visão do admin da StudyTrack (painel admin): de onde vem a chave e os 4 últimos caracteres. */
+export interface GalileuAdminStatus extends GalileuStatus {
+  key_source: 'org' | 'env' | 'invalid' | null;
+  key_last4: string | null;
+  last_error: string | null;
 }
 
 export interface GalileuStudent { id_aluno: string; nome: string | null; email: string | null; rm: string | null; cpf: string | null }

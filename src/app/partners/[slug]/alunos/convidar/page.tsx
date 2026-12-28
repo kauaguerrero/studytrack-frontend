@@ -14,12 +14,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   Upload, Copy, Check, AlertCircle, FileSpreadsheet,
-  RefreshCw, Eye, EyeOff, UserPlus, KeyRound, ClipboardCheck,
+  RefreshCw, Eye, EyeOff, UserPlus, KeyRound, ClipboardCheck, Download,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { UnlinkedNotice, type UnlinkedStudent } from '@/components/partners/UnlinkedNotice';
 import { SingleStudentForm } from '@/components/partners/SingleStudentForm';
 import { SHEET_ACCEPT, isSheetFile } from '@/lib/sheet-file';
+import { downloadStudentsTemplate } from '@/lib/csv-template';
 
 interface ImportResult {
   imported: number;
@@ -297,6 +298,11 @@ export default function ConvidarAlunosPage() {
               <p>Opcionais: <strong>turma</strong> e <strong>cpf</strong> (para o Galileu).</p>
               <p>Contas existentes são vinculadas automaticamente.</p>
             </div>
+            <button type="button"
+              onClick={() => { downloadStudentsTemplate(org.slug).catch((e: Error) => toast.error(e.message)); }}
+              className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-4 py-2 text-[13px] font-bold text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:text-white/80 dark:hover:bg-white/5">
+              <Download className="h-4 w-4" aria-hidden /> Baixar modelo em Excel
+            </button>
             {/* Drop zone */}
             <div
               role="button"

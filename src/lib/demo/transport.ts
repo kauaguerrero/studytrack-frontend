@@ -323,7 +323,7 @@ export function createDemoTransport(org: Pick<OrgBranding, 'id' | 'slug'>, now =
     if (path.startsWith('/integrations/galileu')) {
       if (mutating) return unsupported();
       if (path.endsWith('/links')) return json({ total: 27, linked: 24, students: f.students.map((s, i) => ({ user_id: s.id, name: s.full_name, email: s.email, cpf: null, link: i < 24 ? { external_student_id: `demo-${i}`, matched_by: 'email', galileu: { id_aluno: `demo-${i}`, nome: s.full_name, email: s.email, rm: `2026${i + 100}`, cpf: null } } : null })) });
-      return json({ provider: 'galileu', enabled: true, configured: true, key_source: 'org', key_last4: 'DEMO', last_check_at: f.at(0, '08:30'), last_check_ok: true, last_error: null });
+      return json({ provider: 'galileu', enabled: true, configured: true, connection: 'connected', last_check_at: f.at(0, '08:30'), last_check_ok: true });
     }
     return unsupported();
   }

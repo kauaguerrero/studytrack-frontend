@@ -1,7 +1,8 @@
 'use client';
 
-// Gestor: integração com o Galileu (financeiro). Liga/desliga por escola, cola a
-// chave da API (o servidor testa antes de salvar e guarda cifrada) e vincula
+// Gestor: integração com o Galileu (financeiro). A conexão (chave da API) é feita
+// pela equipe StudyTrack no painel admin; aqui a gestão vê se está conectada, o
+// que o aluno passa a ver, liga/desliga para os alunos e vincula
 // cada aluno ao cadastro do Galileu: automático por CPF ou e-mail, sugestão pelo nome
 // (o gestor confirma ou descarta) ou manual. O CPF pode vir do gestor (aqui ou na
 // planilha) ou do aluno (perfil), e aí só vale depois da aprovação.
@@ -9,7 +10,12 @@
 import { useClassesApi } from '@/lib/demo/hooks';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, CheckCircle2, ChevronDown, KeyRound, Link2, Loader2, Plug, Search, Sparkles, Trash2, Unlink, Users, X, XCircle } from 'lucide-react';
+import {
+  AlertTriangle, Check, CheckCircle2, ChevronDown, Clock3, FileText, Link2, Loader2, MessageCircle, Plug, Receipt, RefreshCw,
+  Search, ShieldCheck, Sparkles, Trash2, Unlink, Users, X,
+} from 'lucide-react';
+import Link from 'next/link';
+import { Switch } from '@/components/ui/switch';
 import { useOrg } from '@/contexts/OrgContext';
 import {
   formatCpfInput, integrationsFetch as productionintegrationsFetch, isValidCpf, MATCHED_BY_LABEL,
@@ -41,7 +47,6 @@ export function GalileuSettings() {
   const slug = org.slug;
   const base = '/integrations/galileu';
   const [st, setSt] = useState<GalileuStatus | null>(null);
-  const [key, setKey] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [links, setLinks] = useState<LinkOverview | null>(null);
@@ -85,16 +90,6 @@ export function GalileuSettings() {
   const patchRow = (userId: string, fn: (r: LinkRow) => LinkRow) =>
     setLinks((o) => (o ? recount(o, o.students.map((r) => (r.user_id === userId ? fn(r) : r))) : o));
 
-  const saveKey = async () => {
-    const r = await run('key', () => integrationsFetch<GalileuStatus>(slug, `${base}/key`, { method: 'PUT', body: JSON.stringify({ key }) }),
-      'Chave testada e salva.');
-    if (r) { setSt(r); setKey(''); void loadLinks(); }
-  };
-  const removeKey = async () => {
-    if (!window.confirm('Apagar a chave e desligar o financeiro para os alunos?')) return;
-    const r = await run('del', () => integrationsFetch<GalileuStatus>(slug, `${base}/key`, { method: 'DELETE' }), 'Chave apagada.');
-    if (r) setSt(r);
-  };
   const toggle = async (enabled: boolean) => {
     const r = await run('toggle', () => integrationsFetch<GalileuStatus>(slug, `${base}/enabled`, { method: 'POST', body: JSON.stringify({ enabled }) }),
       enabled ? 'Financeiro ligado: os alunos vinculados já veem as parcelas.' : 'Financeiro desligado.');
@@ -102,7 +97,11 @@ export function GalileuSettings() {
   };
   const test = async () => {
     const r = await run('test', () => integrationsFetch<GalileuStatus>(slug, `${base}/test`, { method: 'POST' }));
-    if (r) { setSt(r); setMsg(r.ok ? { ok: true, text: 'Conexão com o Galileu ok.' } : { ok: false, text: r.error || 'Falhou.' }); }
+    if (r) {
+      setSt(r);
+      setMsg(r.ok ? { ok: true, text: 'Tudo certo: o Galileu respondeu agora.' }
+        : { ok: false, text: 'O Galileu não respondeu. Tente de novo em alguns minutos; se continuar, fale com a equipe StudyTrack.' });
+    }
   };
   const autoLink = async () => {
     const r = await run('auto', () => integrationsFetch<{ linked_now: number; linked_by_cpf?: number; linked_by_name?: number; linked_by_email?: number; without_match: number }>(slug, `${base}/links/auto`, { method: 'POST' }));
@@ -180,52 +179,67 @@ export function GalileuSettings() {
 
       <section className={card}>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-black text-slate-900 dark:text-white">Galileu — financeiro</h2>
-            <p className="mt-1 max-w-xl text-sm text-slate-500 dark:text-white/55">
-              O aluno vê as próprias parcelas (pagas, em aberto e vencidas) com o link do boleto e o WhatsApp do financeiro.
-            </p>
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300">
+              <Receipt className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-lg font-black text-slate-900 dark:text-white">Galileu: financeiro</h2>
+              <p className="mt-0.5 max-w-2xl text-sm text-slate-500 dark:text-white/55">
+                As parcelas de cada aluno aparecem no portal dele, direto do Galileu. Nada é alterado lá.
+              </p>
+            </div>
           </div>
-          {st && (
-            <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-white/80">
-              <input type="checkbox" role="switch" aria-label="Ligar financeiro para os alunos" className="h-5 w-9 accent-emerald-600"
-                checked={st.enabled} disabled={!st.configured || busy === 'toggle'} onChange={(e) => void toggle(e.target.checked)} />
-              {st.enabled ? 'Ligado' : 'Desligado'}
-            </label>
-          )}
+          {st && <ConnectionPill connection={st.connection} />}
         </div>
 
         {!st ? (
           <div className="mt-4 flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div>
         ) : (
-          <div className="mt-4 space-y-3">
-            <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-white/70">
-              <KeyRound className="h-4 w-4" />
-              {st.key_source === 'org' && <>Chave salva (termina em <b>{st.key_last4}</b>).</>}
-              {st.key_source === 'env' && <>Usando a chave configurada no servidor. Cole a chave da escola para assumir.</>}
-              {st.key_source === 'invalid' && <span className="text-red-600 dark:text-red-300">A chave salva não pode mais ser lida — cole de novo.</span>}
-              {st.key_source === null && <>Nenhuma chave cadastrada.</>}
-              {st.last_check_at && (
-                <span className="inline-flex items-center gap-1 text-xs">
-                  {st.last_check_ok ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <XCircle className="h-3.5 w-3.5 text-red-500" />}
-                  último teste {new Date(st.last_check_at).toLocaleString('pt-BR')}
-                </span>
-              )}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <input type="password" autoComplete="off" aria-label="Chave da API do Galileu" placeholder="Cole aqui a chave da API do Galileu"
-                className={`${input} min-w-[240px] flex-1`} value={key} onChange={(e) => setKey(e.target.value)} />
-              <button type="button" className={btnPrimary} disabled={key.trim().length < 10 || busy === 'key'} onClick={() => void saveKey()}>
-                {busy === 'key' && <Loader2 className="h-4 w-4 animate-spin" />} Testar e salvar
-              </button>
+          <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            {/* Conexão + liga/desliga */}
+            <div className="space-y-3">
+              <ConnectionBox st={st} busy={busy === 'test'} onTest={() => void test()} />
+              <div className={`flex items-start justify-between gap-4 rounded-2xl border p-4 transition-colors ${
+                !st.configured ? 'border-dashed border-slate-200 opacity-60 dark:border-white/10'
+                  : st.enabled ? 'border-[color-mix(in_srgb,var(--brand-primary)_35%,transparent)] bg-[color-mix(in_srgb,var(--brand-primary)_7%,transparent)]'
+                    : 'border-slate-200 dark:border-white/10'}`}>
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-white">
+                    Mostrar o financeiro aos alunos
+                    {st.configured && (
+                      <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide ${st.enabled ? 'text-white' : 'bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-white/60'}`}
+                        style={st.enabled ? { background: 'var(--brand-primary)' } : undefined}>
+                        {st.enabled ? 'Ligado' : 'Desligado'}
+                      </span>
+                    )}
+                  </p>
+                  <p className="mt-0.5 text-[12.5px] text-slate-500 dark:text-white/55">
+                    {!st.configured
+                      ? 'Disponível assim que a escola estiver conectada.'
+                      : st.enabled
+                        ? 'O menu Financeiro aparece para os alunos vinculados.'
+                        : 'Os alunos não veem o menu Financeiro.'}
+                  </p>
+                </div>
+                <Switch aria-label="Ligar financeiro para os alunos" checked={st.enabled} disabled={!st.configured || busy === 'toggle'}
+                  onCheckedChange={(v) => void toggle(v)} className={st.enabled ? '!bg-[var(--brand-primary)]' : ''} />
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {st.configured && <button type="button" className={btnGhost} disabled={busy === 'test'} onClick={() => void test()}>Testar conexão</button>}
-              {st.key_source === 'org' && (
-                <button type="button" className={btnGhost} disabled={busy === 'del'} onClick={() => void removeKey()}><Trash2 className="h-4 w-4" /> Apagar chave</button>
-              )}
+
+            {/* O que o aluno vê */}
+            <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-4 dark:border-white/10 dark:from-white/5 dark:to-transparent">
+              <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--brand-primary)' }}>O que o aluno passa a ver</p>
+              <ul className="mt-3 space-y-3">
+                <StudentSees tone="emerald" icon={Receipt} title="As próprias parcelas" text="Pagas, em aberto e vencidas, com valor e vencimento." />
+                <StudentSees tone="blue" icon={FileText} title="O boleto de cada parcela" text="O link é o mesmo que o Galileu gera." />
+                <StudentSees tone={org.whatsapp_finance ? 'green' : 'amber'} icon={MessageCircle} title="Um botão para falar com o financeiro"
+                  text={org.whatsapp_finance
+                    ? 'Abre o WhatsApp do financeiro da escola.'
+                    : <>Cadastre o WhatsApp do financeiro em <Link href={`/partners/${slug}/configuracoes`} className="font-semibold underline">Configurações</Link> para o botão aparecer.</>} />
+                <StudentSees tone="violet" icon={ShieldCheck} title="Só o que é dele" text="Irmãos com o mesmo responsável não veem as parcelas um do outro." />
+              </ul>
             </div>
-            <p className="text-xs text-slate-400 dark:text-white/40">A chave fica cifrada no servidor e nunca aparece de novo nesta tela.</p>
           </div>
         )}
 
@@ -443,5 +457,99 @@ function LinkDialog({ slug, row, onClose, onLinked }: { slug: string; row: LinkR
         <div className="mt-4 flex justify-end"><button type="button" className={btnGhost} onClick={onClose}>Fechar</button></div>
       </div>
     </div>
+  );
+}
+
+
+const CONNECTION_LABEL: Record<GalileuStatus['connection'], { text: string; cls: string; Icon: typeof CheckCircle2 }> = {
+  connected: { text: 'Conectado', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/20', Icon: CheckCircle2 },
+  not_connected: { text: 'Aguardando conexão', cls: 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-white/10 dark:text-white/70 dark:ring-white/10', Icon: Clock3 },
+  attention: { text: 'Precisa de atenção', cls: 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/20', Icon: AlertTriangle },
+};
+
+function ConnectionPill({ connection }: { connection: GalileuStatus['connection'] }) {
+  const c = CONNECTION_LABEL[connection] ?? CONNECTION_LABEL.not_connected;
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-bold ring-1 ${c.cls}`}>
+      <c.Icon className="h-3.5 w-3.5" /> {c.text}
+    </span>
+  );
+}
+
+function formatCheck(iso: string): string {
+  const d = new Date(iso);
+  const today = new Date();
+  const time = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+  const sameDay = d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) === today.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  return sameDay ? `hoje às ${time}` : `${d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })} às ${time}`;
+}
+
+function ConnectionBox({ st, busy, onTest }: { st: GalileuStatus; busy: boolean; onTest: () => void }) {
+  if (st.connection === 'not_connected') {
+    return (
+      <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 dark:border-white/15 dark:bg-white/5">
+        <p className="flex items-center gap-2.5 text-[15px] font-black text-slate-900 dark:text-white">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-white/70">
+            <Clock3 className="h-4 w-4" />
+          </span>
+          A escola ainda não está conectada ao Galileu
+        </p>
+        <p className="mt-1 text-[12.5px] text-slate-500 dark:text-white/55">
+          A conexão é feita pela equipe StudyTrack, sem nada para configurar aqui. Fale com a gente para conectar: depois
+          é só ligar o financeiro e vincular os alunos.
+        </p>
+      </div>
+    );
+  }
+  const attention = st.connection === 'attention';
+  const Icon = attention ? AlertTriangle : CheckCircle2;
+  return (
+    <div className={`rounded-2xl border p-4 ${attention
+      ? 'border-amber-200 bg-amber-50 dark:border-amber-500/25 dark:bg-amber-500/10'
+      : 'border-emerald-200 bg-gradient-to-br from-emerald-50 to-white dark:border-emerald-500/25 dark:from-emerald-500/10 dark:to-transparent'}`}>
+      <p className="flex items-center gap-2.5 text-[15px] font-black text-slate-900 dark:text-white">
+        <span className={`flex h-8 w-8 items-center justify-center rounded-full text-white ${attention ? 'bg-amber-500' : 'bg-emerald-500'}`}>
+          <Icon className="h-4.5 w-4.5" />
+        </span>
+        {attention ? 'O Galileu não está respondendo' : 'Conectado ao Galileu'}
+      </p>
+      <p className="mt-1 text-[12.5px] text-slate-500 dark:text-white/55">
+        {attention
+          ? 'Enquanto isso os alunos não veem as parcelas. Tente verificar de novo; se continuar, fale com a equipe StudyTrack.'
+          : 'A StudyTrack só lê as parcelas e o cadastro dos alunos. Nada é criado nem alterado no Galileu.'}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button type="button" className={`${btnGhost} bg-white dark:bg-white/5`} disabled={busy} onClick={onTest}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Verificar conexão
+        </button>
+        {st.last_check_at && (
+          <span className="text-[12px] text-slate-500 dark:text-white/50">
+            Última verificação {formatCheck(st.last_check_at)}{st.last_check_ok === false ? ': sem resposta' : ''}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const TONES = {
+  emerald: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+  blue: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
+  green: 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-300',
+  amber: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+  violet: 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
+} as const;
+
+function StudentSees({ icon: Icon, title, text, tone }: { icon: typeof Receipt; title: string; text: React.ReactNode; tone: keyof typeof TONES }) {
+  return (
+    <li className="flex items-start gap-3">
+      <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${TONES[tone]}`}>
+        <Icon className="h-4 w-4" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[13.5px] font-bold text-slate-900 dark:text-white">{title}</span>
+        <span className="block text-[12px] text-slate-500 dark:text-white/55">{text}</span>
+      </span>
+    </li>
   );
 }
