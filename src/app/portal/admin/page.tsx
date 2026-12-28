@@ -11,6 +11,7 @@ import StickinessCard, { type HealthData } from "@/components/admin/StickinessCa
 import { PartnerUsageChart, type PartnerUsageRow } from "@/components/admin/PartnerUsageChart";
 import { RevenueCostChart, type FinanceMonth } from "@/components/admin/RevenueCostChart";
 import { SupabaseInfraCard, type InfraUsage } from "@/components/admin/SupabaseInfraCard";
+import { R2InfraCard } from "@/components/admin/R2InfraCard";
 import { ContaPjCard, type PjSummary } from "@/components/admin/ContaPjCard";
 import { GalileuKeyAdmin } from "@/components/admin/GalileuKeyAdmin";
 import {
@@ -1052,8 +1053,9 @@ export default function SuperAdminDashboard() {
           <ContaPjCard pj={finance?.pj ?? null} loading={loadingFinance} />
         </div>
         </div>
-        <div className="mt-3 lg:mt-4">
+        <div className="mt-3 grid grid-cols-1 gap-3 lg:mt-4 lg:gap-4 min-[1800px]:grid-cols-2">
           <SupabaseInfraCard infra={finance?.infra ?? null} loading={loadingFinance} />
+          <R2InfraCard />
         </div>
       </div>
 
