@@ -22,8 +22,10 @@ import { ProgressLine } from './AulasCatalog';
 
 interface LessonNote { id: string; text: string; created_at: string }
 
-export function ModuleWatch({ slug, module, number, sectionTitle, backHref, onLessonPatch }: {
+export function ModuleWatch({ slug, module, number, sectionTitle, backHref, onLessonPatch, preview = false }: {
   slug: string;
+  /** Prévia da gestão: não grava progresso e abre o PDF no visualizador da gestão. */
+  preview?: boolean;
   module: VideoModule;
   number: number;
   sectionTitle?: string | null;
@@ -34,7 +36,7 @@ export function ModuleWatch({ slug, module, number, sectionTitle, backHref, onLe
   const router = useRouter();
   const params = useSearchParams();
   const pal = coverPalette(org.brand_primary, org.brand_accent);
-  const isStudent = !org.is_mock;
+  const isStudent = !org.is_mock && !preview;
 
   const requested = params.get('aula');
   const index = Math.max(0, module.lessons.findIndex((l) => l.id === requested));
@@ -134,7 +136,7 @@ export function ModuleWatch({ slug, module, number, sectionTitle, backHref, onLe
             </div>
           </div>
 
-          <LessonComplements slug={slug} lesson={lesson} />
+          <LessonComplements slug={slug} lesson={lesson} preview={preview} />
 
           <div className="hidden lg:block">
             <LessonTabs key={lesson.id} slug={slug} lesson={lesson} />

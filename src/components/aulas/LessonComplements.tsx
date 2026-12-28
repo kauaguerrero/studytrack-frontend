@@ -11,7 +11,7 @@ const icon = 'h-5 w-5 shrink-0 text-slate-500 dark:text-white/55';
 const title = 'block truncate text-[14px] font-bold text-slate-800 dark:text-white/90';
 const sub = 'block truncate text-[12px] text-slate-500 dark:text-white/45';
 
-export function LessonComplements({ slug, lesson }: { slug: string; lesson: VideoLesson }) {
+export function LessonComplements({ slug, lesson, preview = false }: { slug: string; lesson: VideoLesson; preview?: boolean }) {
   const materials = lesson.materials ?? [];
   const links = (lesson.links ?? []).filter((l) => /^https?:\/\//i.test(l.url));
   if (!materials.length && !links.length) return null;
@@ -22,7 +22,7 @@ export function LessonComplements({ slug, lesson }: { slug: string; lesson: Vide
       <ul className="mt-3 grid gap-2 sm:grid-cols-2">
         {materials.map((m) => (
           <li key={m.id} className="min-w-0">
-            <Link href={`/partners/${slug}/student/materiais/${m.id}?modulo=${lesson.module_id}&aula=${lesson.id}`} className={row}>
+            <Link href={preview ? `/partners/${slug}/materiais/${m.id}` : `/partners/${slug}/student/materiais/${m.id}?modulo=${lesson.module_id}&aula=${lesson.id}`} className={row}>
               <FileText className={icon} />
               <span className="min-w-0 flex-1"><span className={title}>{m.title}</span><span className={sub}>PDF</span></span>
               <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />

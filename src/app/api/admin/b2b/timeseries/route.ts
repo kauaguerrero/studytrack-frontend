@@ -156,6 +156,7 @@ export async function GET(request: NextRequest) {
     .select('id')
     .in('organization_id', orgIds)
     .eq('role', 'student')
+    .eq('must_change_password', false)
     .neq('plan_tier', 'b2b_test');
 
   const profileIds: string[] = (profiles ?? []).map((p: { id: string }) => p.id);

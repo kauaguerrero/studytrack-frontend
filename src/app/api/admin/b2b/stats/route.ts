@@ -151,6 +151,7 @@ export async function GET(request: NextRequest) {
     .select('id, organization_id, last_activity_date')
     .in('organization_id', orgIds)
     .eq('role', 'student')
+    .eq('must_change_password', false)
     .neq('plan_tier', 'b2b_test');
 
   const profiles: any[] = b2bProfiles ?? [];

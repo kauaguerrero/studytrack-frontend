@@ -20,7 +20,7 @@ import {
 } from '@/components/partners/founder-ui';
 import {
   Users, BookOpen, FileText, ArrowUpRight,
-  Video, Target, Zap, Calendar, Wallet, UserX, UserMinus, Armchair, ClipboardList, Layers,
+  Video, Target, Zap, Calendar, Wallet, UserX, UserMinus, Armchair, ClipboardList, Layers, Eye,
 } from 'lucide-react';
 import {
   Area, AreaChart, XAxis, YAxis,
@@ -659,6 +659,14 @@ export default function FounderDashboardClient({
                     cursorClassName="text-[var(--hero-accent)]"
                   />
                 </div>
+                {/* Só admin: abre a área do aluno desta escola com a sessão do admin.
+                    O founder não tem acesso a ela (student/layout.tsx). */}
+                {userProfile.role === 'admin' && (
+                  <Link href={`/partners/${org.slug}/student/dashboard`} target="_blank"
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-[12.5px] font-bold text-white ring-1 ring-white/20 transition-colors hover:bg-white/20">
+                    <Eye className="h-4 w-4" /> Ver visão do aluno
+                  </Link>
+                )}
               </div>
             </div>
           </BrandHero>
@@ -1278,7 +1286,7 @@ export default function FounderDashboardClient({
                         { icon: ClipboardList, label: 'Simulados por aluno ativo', value: fmtRate(perActive(simuladosValue ?? 0)), hint: `${simuladosValue ?? 0} ${(simuladosValue ?? 0) === 1 ? 'Feito' : 'Feitos'} no período` },
                         ...(subjectsStudied > 0 ? [{ icon: Layers, label: 'Matérias estudadas', value: String(subjectsStudied), hint: 'Com questões no período' }] : []),
                         { icon: UserMinus, label: 'Sem acessar há +7 dias', value: String(inactive7d), hint: inactive7d ? 'Vale um contato' : 'Ninguém sumido', tone: inactive7d ? 'warn' : undefined },
-                        { icon: UserX, label: 'Nunca acessaram', value: String(neverAccessed), hint: neverAccessed ? 'Conta criada, sem login' : 'Todos já entraram', tone: neverAccessed ? 'warn' : undefined },
+                        { icon: UserX, label: 'Nunca acessaram', value: String(neverAccessed), hint: neverAccessed ? 'Ainda com a senha padrão' : 'Todos já entraram', tone: neverAccessed ? 'warn' : undefined },
                         { icon: Armchair, label: 'Vagas livres', value: String(freeSeats), hint: `${seatsPct}% das ${org.max_students} vagas ocupadas` },
                       ].map((k) => (
                         <li key={k.label} className="flex items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-slate-50 dark:hover:bg-white/5">
