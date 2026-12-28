@@ -359,7 +359,7 @@ export default function ImportarRedacaoPage() {
   return (
     <ModuleGuard permKey="redacoes_enabled">
       <PartnerLayout>
-        <RevealGroup className="mx-auto max-w-3xl space-y-5">
+        <RevealGroup className="mx-auto max-w-7xl space-y-5">
           <RevealItem>
             <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -385,7 +385,7 @@ export default function ImportarRedacaoPage() {
 
           {/* ── Progresso: uma decisão por vez ── */}
           <RevealItem>
-            <div className="flex items-center gap-2 px-1">
+            <div className="mx-auto flex max-w-xl items-center gap-2 px-1">
               {steps.map((s, i) => (
                 <div key={s.id} className="flex flex-1 items-center gap-2">
                   <div
@@ -406,7 +406,7 @@ export default function ImportarRedacaoPage() {
                 </div>
               ))}
             </div>
-            <p className="mt-2 px-1 text-[12px] font-bold text-slate-400">
+            <p className="mx-auto mt-2 max-w-xl px-1 text-[12px] font-bold text-slate-400">
               Passo {stepIndex + 1} de {steps.length} · {currentStep.title}
             </p>
           </RevealItem>
@@ -414,6 +414,7 @@ export default function ImportarRedacaoPage() {
           {/* ── Etapa atual ── */}
           <RevealItem>
             <ElevatedCard className="p-5 sm:p-6 md:p-8">
+            <div className="mx-auto max-w-2xl">
               <div className="mb-5">
                 <h2 className="text-[17px] font-bold text-slate-900 dark:text-white">{currentStep.title}</h2>
                 <p className="text-[13px] text-slate-500 dark:text-slate-400">{currentStep.hint}</p>
@@ -699,12 +700,14 @@ export default function ImportarRedacaoPage() {
                   {currentStep.id === 'notas' && (hasCompetencies ? 'Preencha todas as notas por competência.' : 'Informe uma nota total válida.')}
                 </p>
               )}
+            </div>
             </ElevatedCard>
           </RevealItem>
 
           {importedNow.length > 0 && (
             <RevealItem>
               <ElevatedCard className="p-5">
+                <div className="mx-auto max-w-2xl">
                 <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-white/50">Importadas agora</p>
                 <ul className="mt-3 space-y-2">
                   {importedNow.map((it, i) => (
@@ -715,6 +718,7 @@ export default function ImportarRedacaoPage() {
                     </li>
                   ))}
                 </ul>
+                </div>
               </ElevatedCard>
             </RevealItem>
           )}
