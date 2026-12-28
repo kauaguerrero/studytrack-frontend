@@ -5,9 +5,9 @@
 // partir do botão) e vai num portal no <body>: dentro do card, um ancestral
 // com transform faria o `fixed` se posicionar relativo a ele (menu longe do botão).
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, FileText, IdCard, FileCheck2, ScrollText } from 'lucide-react';
+import { ChevronDown, FileArchive, FileText, IdCard, FileCheck2, ScrollText } from 'lucide-react';
 
 export type PrintedSingleKind = 'prova' | 'gabarito' | 'gabarito-oficial';
 
@@ -24,6 +24,21 @@ export function PrintedExamMenu({ onDownload, onDownloadSingle, onNamedSheets, d
   const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open || !pos || !btnRef.current || !menuRef.current) return;
+    const anchor = btnRef.current.getBoundingClientRect();
+    const margin = 8;
+    const height = Math.min(menuRef.current.scrollHeight + 2, window.innerHeight - margin * 2);
+    const below = anchor.bottom + 6;
+    const top = below + height <= window.innerHeight - margin
+      ? below
+      : anchor.top - 6 - height >= margin
+        ? anchor.top - 6 - height
+        : Math.max(margin, window.innerHeight - margin - height);
+    menuRef.current.style.top = `${top}px`;
+    menuRef.current.style.maxHeight = `${window.innerHeight - top - margin}px`;
+  }, [open, pos]);
 
   useEffect(() => {
     if (!open) return;
@@ -66,7 +81,8 @@ export function PrintedExamMenu({ onDownload, onDownloadSingle, onNamedSheets, d
     setOpen((v) => !v);
   }
 
-  const item = 'flex w-full items-start gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-slate-500 dark:hover:bg-white/5';
+  const item = 'flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-[13px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-slate-500 dark:text-slate-200 dark:hover:bg-white/5';
+  const icon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300';
 
   return (
     <>
@@ -94,34 +110,28 @@ export function PrintedExamMenu({ onDownload, onDownloadSingle, onNamedSheets, d
           style={{ top: pos.top, left: pos.left, width: pos.width, maxHeight: `calc(100vh - ${pos.top + 8}px)` }}
         >
           <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onDownload(); }}>
-            <FileText className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-            <span>
-              <span className="block text-[13px] font-semibold text-slate-800 dark:text-white">Pacote completo (.zip)</span>
-              <span className="block text-xs leading-relaxed text-slate-500 dark:text-white/60">Prova, cartão em branco e respostas oficiais.</span>
-            </span>
+            <span className={icon}><FileArchive className="h-4 w-4" /></span>
+            <span>Prova e Gabaritos <span className="font-normal text-slate-500 dark:text-slate-400">(.zip)</span></span>
           </button>
           <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onNamedSheets(); }}>
-            <IdCard className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-            <span>
-              <span className="block text-[13px] font-semibold text-slate-800 dark:text-white">Provas e cartões com nome</span>
-              <span className="block text-xs leading-relaxed text-slate-500 dark:text-white/60">Cadastre candidatos para imprimir arquivos individuais ou lista de presença.</span>
-            </span>
+            <span className={icon}><IdCard className="h-4 w-4" /></span>
+            <span>Provas e Cartões com Nome</span>
           </button>
           <div className="my-1 border-t border-slate-100 dark:border-white/10" />
           <p className="px-3 pb-1 pt-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-white/40">
-            Ou baixe um PDF avulso
+            PDFs avulsos
           </p>
           <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onDownloadSingle('prova'); }}>
-            <FileText className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-            <span><span className="block text-[13px] font-semibold text-slate-700 dark:text-white/80">Só a prova</span><span className="block text-xs text-slate-500 dark:text-white/60">Caderno de questões para aplicação.</span></span>
+            <span className={icon}><FileText className="h-4 w-4" /></span>
+            <span>Só a Prova</span>
           </button>
           <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onDownloadSingle('gabarito'); }}>
-            <ScrollText className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-            <span><span className="block text-[13px] font-semibold text-slate-700 dark:text-white/80">Cartão de respostas em branco</span><span className="block text-xs text-slate-500 dark:text-white/60">Para os alunos preencherem.</span></span>
+            <span className={icon}><ScrollText className="h-4 w-4" /></span>
+            <span>Cartão em Branco</span>
           </button>
           <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onDownloadSingle('gabarito-oficial'); }}>
-            <FileCheck2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-            <span><span className="block text-[13px] font-semibold text-slate-700 dark:text-white/80">Gabarito oficial</span><span className="block text-xs text-slate-500 dark:text-white/60">Respostas corretas para conferência.</span></span>
+            <span className={icon}><FileCheck2 className="h-4 w-4" /></span>
+            <span>Gabarito Oficial</span>
           </button>
         </div>,
         document.body,

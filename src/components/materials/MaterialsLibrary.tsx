@@ -19,7 +19,7 @@ import { EmptyState, PageShell, pageCard } from '@/components/partners/PageShell
 import { QuestionListsLibrary } from '@/components/materials/QuestionListsLibrary';
 import { CadernoVisualCard } from '@/components/materials/CadernoVisualCard';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { getSubjects } from '@/constants/taxonomy';
+import { getSubjects, VESTIBULAR_SUBJECTS } from '@/constants/taxonomy';
 
 const input = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
 
@@ -38,6 +38,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
   const materialsFetch = useClassesApi(productionmaterialsFetch);
   const classesFetch = useClassesApi(productionclassesFetch);
   const { org, userProfile } = useOrg();
+  const materialSubjects: readonly string[] = org.permissions?.concursos_enabled === true ? getSubjects() : VESTIBULAR_SUBJECTS;
   const slug = org.slug;
   const base = manage ? `/partners/${slug}/materiais` : `/partners/${slug}/student/materiais`;
   const { classes } = useOrgClasses(slug, { enabled: manage });
@@ -146,10 +147,17 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
       {tab === 'listas' ? (<>
         <QuestionListsLibrary manage={manage} onVisualSettings={manage ? () => setVisualOpen(true) : undefined} />
         {manage && <Dialog open={visualOpen} onOpenChange={setVisualOpen}>
-          <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto p-3 sm:p-5">
-            <DialogTitle className="sr-only">Configurar visual do caderno</DialogTitle>
-            <button type="button" onClick={() => setVisualOpen(false)} aria-label="Fechar configurações" className="absolute right-5 top-5 z-10 rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"><X className="h-4 w-4" /></button>
-            <CadernoVisualCard slug={slug} />
+          <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
+            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 dark:border-white/10 sm:px-6">
+              <div className="min-w-0">
+                <DialogTitle>Visual do caderno de questões</DialogTitle>
+                <DialogDescription className="mt-2 text-xs leading-relaxed dark:text-slate-400">Escolha as cores e a logo das páginas internas. A capa mantém o timbrado da escola.</DialogDescription>
+              </div>
+              <button type="button" onClick={() => setVisualOpen(false)} aria-label="Fechar configurações" className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-slate-500 dark:hover:bg-white/10"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="min-h-0 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+              <CadernoVisualCard slug={slug} />
+            </div>
           </DialogContent>
         </Dialog>}
       </>) : (<>
@@ -184,8 +192,8 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
             <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1"><span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Matéria</span><select aria-label="Matéria" className={input} value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })}>
               <option value="">Geral (sem matéria)</option>
-              {draft.subject && !getSubjects().includes(draft.subject) && <option value={draft.subject}>{draft.subject} (existente)</option>}
-              {getSubjects().map((subject) => <option key={subject} value={subject}>{subject}</option>)}
+              {draft.id && draft.subject && !materialSubjects.includes(draft.subject) && <option value={draft.subject}>{draft.subject} (existente)</option>}
+              {materialSubjects.map((subject) => <option key={subject} value={subject}>{subject}</option>)}
             </select></label>
             {(draft.subject || draft.discipline) && <label className="space-y-1"><span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Assunto (opcional)</span><input aria-label="Assunto" className={input} placeholder="Ex.: Geometria" maxLength={80} value={draft.discipline}
               onChange={(e) => setDraft({ ...draft, discipline: e.target.value })} /></label>}
