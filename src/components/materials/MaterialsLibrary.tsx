@@ -18,7 +18,7 @@ import { MAX_PDF_BYTES, formatBytes, materialsFetch as productionmaterialsFetch,
 import { EmptyState, PageShell, pageCard } from '@/components/partners/PageShell';
 import { QuestionListsLibrary } from '@/components/materials/QuestionListsLibrary';
 import { CadernoVisualCard } from '@/components/materials/CadernoVisualCard';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { getSubjects } from '@/constants/taxonomy';
 
 const input = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
@@ -45,6 +45,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
   const showLists = !manage || userProfile.role !== 'associate' || userProfile.associatePermissions?.can_manage_content === true;
   const [tab, setTab] = useState<'pdf' | 'listas'>('pdf');
   const [visualOpen, setVisualOpen] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
   const [items, setItems] = useState<Material[] | null>(null);
   const [subjects, setSubjects] = useState<{ subject: string; display_name: string | null }[]>([]);
   const [filter, setFilter] = useState('');
@@ -96,6 +97,7 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
       else if (draft.file && org.is_mock) await materialsFetch(slug, '/materials', { method: 'POST', body: JSON.stringify({ ...fields, file_name: draft.file.name, file_size: draft.file.size }) });
       else if (draft.file) await uploadMaterial(slug, draft.file, fields);
       toast.success(draft.id ? 'Material atualizado.' : 'Material publicado.');
+      setPublishOpen(false);
       setDraft(null);
       void load();
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao salvar.'); } finally { setBusy(false); }
@@ -176,25 +178,41 @@ export function MaterialsLibrary({ manage = false }: { manage?: boolean }) {
           )}
           <input aria-label="Título" className={input} placeholder="Título" maxLength={160} value={draft.title}
             onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <select aria-label="Matéria" className={input} value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })}>
+          <div className="rounded-xl bg-slate-50 p-4 dark:bg-white/5">
+            <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">Classificação</p>
+            <p className="mb-3 mt-1 text-xs text-slate-500 dark:text-slate-400">Escolha uma matéria ou deixe o material como geral. O assunto é opcional.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1"><span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Matéria</span><select aria-label="Matéria" className={input} value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })}>
               <option value="">Geral (sem matéria)</option>
               {draft.subject && !getSubjects().includes(draft.subject) && <option value={draft.subject}>{draft.subject} (existente)</option>}
               {getSubjects().map((subject) => <option key={subject} value={subject}>{subject}</option>)}
-            </select>
-            <input aria-label="Disciplina" className={input} placeholder="Disciplina (opcional)" maxLength={80} value={draft.discipline}
-              onChange={(e) => setDraft({ ...draft, discipline: e.target.value })} />
+            </select></label>
+            {(draft.subject || draft.discipline) && <label className="space-y-1"><span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Assunto (opcional)</span><input aria-label="Assunto" className={input} placeholder="Ex.: Geometria" maxLength={80} value={draft.discipline}
+              onChange={(e) => setDraft({ ...draft, discipline: e.target.value })} /></label>}
+            </div>
           </div>
           <textarea aria-label="Descrição" className={`${input} min-h-[70px]`} placeholder="Descrição (opcional)" maxLength={2000} value={draft.description}
             onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
-          <AudiencePicker slug={slug} classes={classes} value={draft.audience} onChange={(audience) => setDraft({ ...draft, audience })} />
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setDraft(null)} className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-500">Cancelar</button>
-            <button type="button" disabled={busy || !draft.title.trim() || (!draft.id && !draft.file)} onClick={() => void save()}
+            <button type="button" disabled={busy || !draft.title.trim() || (!draft.id && !draft.file)} onClick={() => setPublishOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold text-white disabled:opacity-50" style={{ background: 'var(--brand-primary)' }}>
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />}{draft.id ? 'Salvar' : 'Publicar'}
+              {draft.id ? 'Revisar alterações' : 'Publicar'}
             </button>
           </div>
+          <Dialog open={publishOpen} onOpenChange={(open) => { if (!busy) setPublishOpen(open); }}>
+            <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+              <DialogTitle>Opções de publicação</DialogTitle>
+              <DialogDescription>Escolha quem pode ver este material e quando ele estará disponível.</DialogDescription>
+              <AudiencePicker slug={slug} classes={classes} value={draft.audience} onChange={(audience) => setDraft({ ...draft, audience })} />
+              <div className="flex justify-end gap-2">
+                <button type="button" disabled={busy} onClick={() => setPublishOpen(false)} className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-500">Voltar</button>
+                <button type="button" disabled={busy} onClick={() => void save()} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold text-white disabled:opacity-50" style={{ background: 'var(--brand-primary)' }}>
+                  {busy && <Loader2 className="h-4 w-4 animate-spin" />}{draft.id ? 'Salvar alterações' : 'Confirmar publicação'}
+                </button>
+              </div>
+            </DialogContent>
+          </Dialog>
         </section>
       )}
 
