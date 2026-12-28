@@ -1,24 +1,38 @@
 'use client';
 
-// Builder do Caderno de Questões (gestor): cabeçalho (título/matéria/
-// descrição/publicação) + banco de questões (QuestionBankExplorer
-// reaproveitado) à esquerda, pool selecionado (useQuestionPool) à direita.
+// Builder do Caderno de Questões (gestor). Fluxo progressivo (refino de UX,
+// 28/12/2026): dados básicos num card enxuto (matéria/disciplina/descrição
+// ficam escondidos atrás de "mais detalhes", só título é obrigatório) +
+// seleção de questões (QuestionBankExplorer reaproveitado ou
+// QuestionListQuotaBuilder) como foco principal da tela + publicação/formato
+// do PDF (AudiencePicker, PdfLayoutPicker, capa custom) dentro de um modal
+// "Publicação", fora do caminho enquanto o gestor está escolhendo questões.
+// Mesma funcionalidade e mesmo payload salvo de antes — só a organização
+// visual mudou.
 
 import { useQuestionListsApi } from '@/lib/demo/question-lists';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { ArrowLeft, ChevronDown, ChevronUp, Download, Layers, Loader2, Search, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft, ChevronDown, ChevronUp, Download, Layers, Loader2, Search,
+  Settings2, Trash2,
+} from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { QuestionBankExplorer } from '@/components/assessments/QuestionBankExplorer';
 import { QuestionListQuotaBuilder } from '@/components/materials/QuestionListQuotaBuilder';
 import { CoverAssetsWizard, CoverAssetsWizardTrigger } from '@/components/materials/CoverAssetsWizard';
 import { useQuestionPool } from '@/hooks/useQuestionPool';
 import type { CoverPiece, QuestionListQuestion } from '@/lib/question-lists';
-import { AudiencePicker } from '@/components/partners/AudiencePicker';
+import { AudiencePicker, AudienceBadges } from '@/components/partners/AudiencePicker';
 import { PdfLayoutPicker, type PdfLayout } from '@/components/partners/PdfLayoutPicker';
+import { ElevatedCard, BrandButton } from '@/components/partners/founder-ui';
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+} from '@/components/ui/dialog';
 import { useOrgClasses } from '@/lib/org-classes';
 import { audienceFromRow, type Audience } from '@/lib/audience';
+import { cn } from '@/lib/utils';
 import { QuestionListPdfProgressModal } from './QuestionListPdfProgressModal';
 
 const input = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-white';
@@ -54,6 +68,7 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
   const [subject, setSubject] = useState('');
   const [discipline, setDiscipline] = useState('');
   const [description, setDescription] = useState('');
+  const [detailsOpen, setDetailsOpen] = useState(false);
   // Caderno novo nasce como rascunho (oculto), como antes.
   const [audience, setAudience] = useState<Audience>({ hidden: true, release_at: null, visible_class_ids: [], visible_user_ids: [] });
   const [pdfLayout, setPdfLayout] = useState<PdfLayout>('enem');
@@ -62,6 +77,7 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [customAssets, setCustomAssets] = useState<Record<CoverPiece, boolean>>({ cover: false, 'back-cover': false, toc: false });
   const [pdfJob, setPdfJob] = useState<{ jobId: string; totalItems: number } | null>(null);
@@ -75,6 +91,7 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
         setSubject(r.question_list.subject ?? '');
         setDiscipline(r.question_list.discipline ?? '');
         setDescription(r.question_list.description ?? '');
+        if (r.question_list.subject || r.question_list.discipline || r.question_list.description) setDetailsOpen(true);
         setAudience(audienceFromRow(r.question_list, 'is_published'));
         const layout = r.question_list.pdf_layout === 'lista' ? 'lista' : 'enem';
         setPdfLayout(layout);
@@ -152,6 +169,15 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
     return <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div>;
   }
 
+  // Para o AudienceBadges (lê AudienceRow, não o Audience do estado local).
+  const audienceRow = {
+    is_published: !audience.hidden,
+    release_at: audience.release_at,
+    visible_class_ids: audience.visible_class_ids,
+    visible_user_ids: audience.visible_user_ids,
+  };
+  const pdfLayoutLabel = pdfLayout === 'enem' ? 'Formato ENEM' : 'Lista simples';
+
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8">
       <button type="button" onClick={() => router.push(`/partners/${slug}/materiais`)}
@@ -159,45 +185,54 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
         <ArrowLeft className="h-4 w-4" /> Voltar para Materiais
       </button>
 
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <input aria-label="Título" className={input} placeholder="Título da lista (ex.: Revisão de Funções)" maxLength={160}
-            value={title} onChange={(e) => setTitle(e.target.value)} />
-          <div className="grid grid-cols-2 gap-3">
-            <input aria-label="Matéria" className={input} placeholder="Matéria (opcional)" maxLength={60}
-              value={subject} onChange={(e) => setSubject(e.target.value)} />
-            <input aria-label="Disciplina" className={input} placeholder="Disciplina (opcional)" maxLength={80}
-              value={discipline} onChange={(e) => setDiscipline(e.target.value)} />
+      <ElevatedCard className="p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <input aria-label="Título" maxLength={160}
+              className="w-full border-0 bg-transparent p-0 font-display text-xl font-extrabold text-slate-900 outline-none placeholder:text-slate-300 placeholder:font-bold dark:text-white dark:placeholder:text-white/20"
+              placeholder="Título da lista (ex.: Revisão de Funções)"
+              value={title} onChange={(e) => setTitle(e.target.value)} />
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <AudienceBadges row={audienceRow} hiddenField="is_published" />
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-500 dark:bg-white/10 dark:text-white/40">{pdfLayoutLabel}</span>
+            </div>
           </div>
-        </div>
-        <textarea aria-label="Descrição" className={`${input} mt-3 min-h-[60px]`} placeholder="Descrição (opcional)" maxLength={2000}
-          value={description} onChange={(e) => setDescription(e.target.value)} />
 
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <AudiencePicker slug={slug} classes={classes} value={audience} onChange={setAudience} hiddenLabel="Rascunho (só a gestão vê)" />
-          <div className="space-y-2">
-            <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa, sumário e miolo em duas colunas, com gabarito no fim." />
-            {pdfLayout === 'enem' && (
-              <CoverAssetsWizardTrigger disabled={isNew} onClick={() => setWizardOpen(true)} />
-            )}
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setPublishOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-semibold text-slate-700 dark:border-white/15 dark:text-white/70">
+              <Settings2 className="h-4 w-4" /> Publicação
+            </button>
             {!isNew && (
               <button type="button" disabled={downloading || pool.length === 0} onClick={() => void handleDownload()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-40 dark:border-white/15 dark:text-white/70">
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-semibold text-slate-700 disabled:opacity-40 dark:border-white/15 dark:text-white/70">
                 {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar PDF
               </button>
             )}
-            <button type="button" disabled={saving} onClick={() => void save()}
-              className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold text-white disabled:opacity-50" style={{ background: 'var(--brand-primary)' }}>
+            <BrandButton onClick={() => void save()} disabled={saving} className="rounded-xl">
               {saving && <Loader2 className="h-4 w-4 animate-spin" />} Salvar
-            </button>
+            </BrandButton>
           </div>
         </div>
-      </div>
+
+        <div className="mt-3 border-t border-slate-100 pt-3 dark:border-white/10">
+          <button type="button" onClick={() => setDetailsOpen((v) => !v)}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-700 dark:text-white/40 dark:hover:text-white/70">
+            <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', detailsOpen && 'rotate-180')} />
+            Matéria, disciplina e descrição (opcional)
+          </button>
+          {detailsOpen && (
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <input aria-label="Matéria" className={input} placeholder="Matéria (opcional)" maxLength={60}
+                value={subject} onChange={(e) => setSubject(e.target.value)} />
+              <input aria-label="Disciplina" className={input} placeholder="Disciplina (opcional)" maxLength={80}
+                value={discipline} onChange={(e) => setDiscipline(e.target.value)} />
+              <textarea aria-label="Descrição" className={`${input} min-h-[60px] sm:col-span-2`} placeholder="Descrição (opcional)" maxLength={2000}
+                value={description} onChange={(e) => setDescription(e.target.value)} />
+            </div>
+          )}
+        </div>
+      </ElevatedCard>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_340px]">
         <div>
@@ -247,6 +282,22 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
           </div>
         </aside>
       </div>
+
+      <Dialog open={publishOpen} onOpenChange={setPublishOpen}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Publicação e formato do PDF</DialogTitle>
+            <DialogDescription>Quem vê a lista e como ela sai impressa. Aplicado ao clicar em &quot;Salvar&quot;.</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
+            <AudiencePicker slug={slug} classes={classes} value={audience} onChange={setAudience} hiddenLabel="Rascunho (só a gestão vê)" />
+            <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa, sumário e miolo em duas colunas, com gabarito no fim." />
+            {pdfLayout === 'enem' && (
+              <CoverAssetsWizardTrigger disabled={isNew} onClick={() => setWizardOpen(true)} />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {!isNew && (
         <CoverAssetsWizard
