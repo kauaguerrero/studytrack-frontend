@@ -215,6 +215,11 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
       </span>}
       actions={<>
         {backButton}
+        {nextStep && (
+          <button type="button" onClick={() => setStep(nextStep.key)} disabled={step === 'info' && !title.trim()} className={ghostBtn}>
+            Avançar: {nextStep.label} <ArrowRight className="h-4 w-4" />
+          </button>
+        )}
         {!isNew && (
           <button type="button" disabled={downloading || pool.length === 0} onClick={() => void handleDownload()} className={ghostBtn}>
             {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar PDF
@@ -295,7 +300,7 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
             )}
           </div>
 
-          <aside className="space-y-3 xl:sticky xl:top-4 xl:self-start" aria-label="Questões na lista">
+          <aside className="space-y-3 xl:self-start" aria-label="Questões na lista">
             <div className={cn(pageCard, 'p-4')}>
               <div className="flex items-end justify-between gap-2">
                 <div>
