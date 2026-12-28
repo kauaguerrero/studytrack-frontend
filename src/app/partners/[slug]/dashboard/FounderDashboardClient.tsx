@@ -20,7 +20,7 @@ import {
 } from '@/components/partners/founder-ui';
 import {
   Users, BookOpen, FileText, ArrowUpRight,
-  Video, Target, Zap, Calendar, Wallet,
+  Video, Target, Zap, Calendar, Wallet, UserX, UserMinus, Armchair, ClipboardList, Layers,
 } from 'lucide-react';
 import {
   Area, AreaChart, XAxis, YAxis,
@@ -533,6 +533,16 @@ export default function FounderDashboardClient({
 
   const activeRate = Math.round((activeValue / Math.max(students.length, 1)) * 100);
 
+  // Indicadores da coluna lateral (derivados dos dados já carregados).
+  const sevenDaysAgoBrt = toBrtDateKey(new Date(Date.now() - 7 * 86_400_000));
+  const inactive7d = students.filter((s) => s.last_activity_date && s.last_activity_date < sevenDaysAgoBrt).length;
+  const neverAccessed = students.filter((s) => !s.last_activity_date).length;
+  const freeSeats = Math.max(0, (org.max_students ?? 0) - students.length);
+  const seatsPct = org.max_students ? Math.min(100, Math.round((students.length / org.max_students) * 100)) : 0;
+  const perActive = (n: number) => (activeValue > 0 ? (n / activeValue) : 0);
+  const fmtRate = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  const subjectsStudied = (analyticsData?.subjects ?? []).filter((x) => x.total > 0).length;
+
   const getDelta = (current: number, prevToday: number, prevWeek: number, prevMonth: number): number | null => {
     if (metricWindow === 'total') return null;
     const prev = metricWindow === 'today' ? prevToday : metricWindow === 'week' ? prevWeek : prevMonth;
@@ -625,7 +635,9 @@ export default function FounderDashboardClient({
         </RevealItem>
 
         {/* ── Bento grid: coluna principal + trilha lateral ─────────────────── */}
-        <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[1fr_380px] lg:items-start lg:gap-5">
+        {/* items-stretch: a trilha lateral acompanha a altura da coluna principal; o card de
+            indicadores (flex-1) ocupa o que sobrar, sem espaço em branco embaixo. */}
+        <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[1fr_380px] lg:items-stretch lg:gap-5">
 
           {/* Coluna principal */}
           <div className="contents lg:flex lg:flex-col lg:gap-5">
@@ -1192,6 +1204,50 @@ export default function FounderDashboardClient({
                   <span className="font-extrabold tabular-nums text-white">{loading ? '—' : questionsValue}</span>
                 </p>
               </BrandHero>
+            </RevealItem>
+
+            {/* Indicadores da turma — preenche o resto da trilha lateral */}
+            <RevealItem className="order-8 lg:order-none lg:flex lg:flex-1 lg:flex-col">
+              <TintedCard accentColor="var(--brand-accent)" className="edificar-major-surface lg:flex-1" fillHeight>
+                <div className="flex h-full flex-col p-5">
+                  <SectionTitle kicker="Indicadores" title={`Turma · ${metricLabel}`} hex={org.brand_accent} />
+                  {loading ? (
+                    <div className="space-y-2">
+                      {[0, 1, 2, 3].map((i) => <div key={i} className="h-11 animate-pulse rounded-xl bg-slate-100 dark:bg-white/5" />)}
+                    </div>
+                  ) : (
+                    <ul className="space-y-1.5">
+                      {[
+                        { icon: BookOpen, label: 'Questões por aluno ativo', value: fmtRate(perActive(questionsValue ?? 0)), hint: `${activeValue} ${activeValue === 1 ? 'aluno ativo' : 'alunos ativos'}` },
+                        { icon: ClipboardList, label: 'Simulados por aluno ativo', value: fmtRate(perActive(simuladosValue ?? 0)), hint: `${simuladosValue ?? 0} no período` },
+                        ...(subjectsStudied > 0 ? [{ icon: Layers, label: 'Matérias estudadas', value: String(subjectsStudied), hint: 'com questões no período' }] : []),
+                        { icon: UserMinus, label: 'Sem acessar há +7 dias', value: String(inactive7d), hint: inactive7d ? 'vale um contato' : 'ninguém sumido', tone: inactive7d ? 'warn' : undefined },
+                        { icon: UserX, label: 'Nunca acessaram', value: String(neverAccessed), hint: neverAccessed ? 'conta criada, sem login' : 'todos já entraram', tone: neverAccessed ? 'warn' : undefined },
+                        { icon: Armchair, label: 'Vagas livres', value: String(freeSeats), hint: `${seatsPct}% das ${org.max_students} vagas ocupadas` },
+                      ].map((k) => (
+                        <li key={k.label} className="flex items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-slate-50 dark:hover:bg-white/5">
+                          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${k.tone === 'warn' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-white/60'}`}>
+                            <k.icon className="h-4 w-4" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[12.5px] font-semibold text-slate-700 dark:text-white/80">{k.label}</span>
+                            <span className="block truncate text-[11px] text-slate-500 dark:text-white/45">{k.hint}</span>
+                          </span>
+                          <span className="text-[18px] font-black tabular-nums text-slate-900 dark:text-white">{k.value}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="mt-auto pt-4">
+                    <MiniBar pct={seatsPct} color="var(--brand-accent)" height={6} />
+                    <div className="mt-3 flex justify-end">
+                      <BrandPill href={`/partners/${org.slug}/alunos`} color="var(--brand-accent)" hex={org.brand_accent}>
+                        <Users className="h-3 w-3" /> Ver alunos
+                      </BrandPill>
+                    </div>
+                  </div>
+                </div>
+              </TintedCard>
             </RevealItem>
           </div>
         </div>

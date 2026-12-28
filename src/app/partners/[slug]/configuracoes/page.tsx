@@ -815,7 +815,7 @@ export default function ConfiguracoesPage() {
 
         <div className="flex flex-col gap-5">
 
-        {/* Desktop: marca à esquerda; contato + salvar na lateral direita (fixa ao rolar). */}
+        {/* Desktop: marca à esquerda; contato, salvar e renda na lateral direita. */}
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:items-start">
 
         {/* Identidade Visual */}
@@ -1191,7 +1191,7 @@ export default function ConfiguracoesPage() {
         </ElevatedCard>
         </RevealItem>
 
-        <div className="flex flex-col gap-5 lg:sticky lg:top-4">
+        <div className="flex flex-col gap-5">
         {/* Contato */}
         <RevealItem>
         <ElevatedCard accentColor="var(--brand-secondary)" className="edificar-major-surface">
@@ -1242,14 +1242,14 @@ export default function ConfiguracoesPage() {
         </BrandButton>
         </RevealItem>
 
+        {org.permissions?.planos_enabled !== false && (
+          <RevenueViewersCard slug={org.slug} />
+        )}
         </div>
         </div>
 
         {/* Abaixo: blocos de regras, em duas colunas no desktop. */}
         <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
-        {org.permissions?.planos_enabled !== false && (
-          <div className="lg:col-span-2"><RevenueViewersCard slug={org.slug} /></div>
-        )}
 
         {/* Boletim e notas: só escola com Ensino Fundamental */}
         {(org.focus_areas ?? []).includes('fundamental') && (

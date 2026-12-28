@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 import {
   UserPlus, Search, ChevronLeft, ChevronRight, ExternalLink,
   Users, Trash2, BookOpen, ClipboardList, FileText, Target,
-  ArrowUp, ArrowDown, Activity, MoreVertical, UserX, UserCheck,
+  ArrowUp, ArrowDown, Activity, MoreVertical, UserX, UserCheck, Settings2, PlayCircle, Clock, Loader2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { brtDateDaysAgo, toBrtDateKey } from '@/lib/brt-date';
@@ -65,6 +65,30 @@ interface Student {
   accuracy_week: number | null;
   accuracy_month: number | null;
   accuracy_total: number | null;
+  videos_today?: number;
+  videos_week?: number;
+  videos_month?: number;
+  videos_total?: number;
+}
+
+// ─── Dados exibidos na lista (engrenagem) ───────────────────────────────────────
+// Preferência da escola, salva em organizations.permissions.student_list_stats.
+type ListStat = 'questions' | 'simulados' | 'essays' | 'accuracy' | 'videos' | 'last_access';
+const LIST_STAT_OPTIONS: { key: ListStat; label: string; hint: string }[] = [
+  { key: 'questions',   label: 'Questões',      hint: 'Questões respondidas no período' },
+  { key: 'simulados',   label: 'Simulados',     hint: 'Simulados concluídos no período' },
+  { key: 'essays',      label: 'Redações',      hint: 'Redações enviadas no período' },
+  { key: 'accuracy',    label: '% de acertos',  hint: 'Aproveitamento nas questões do período' },
+  { key: 'videos',      label: 'Videoaulas',    hint: 'Aulas assistidas até o fim no período' },
+  { key: 'last_access', label: 'Último acesso', hint: 'Há quanto tempo o aluno entrou' },
+];
+const DEFAULT_LIST_STATS: ListStat[] = ['questions', 'simulados', 'essays', 'accuracy', 'last_access'];
+
+function readListStats(permissions: unknown): ListStat[] {
+  const raw = (permissions as Record<string, unknown> | undefined)?.student_list_stats;
+  if (!Array.isArray(raw)) return DEFAULT_LIST_STATS;
+  const valid = new Set(LIST_STAT_OPTIONS.map((o) => o.key));
+  return raw.filter((x): x is ListStat => typeof x === 'string' && valid.has(x as ListStat));
 }
 
 type MetricWindow = 'today' | 'week' | 'month' | 'total';
@@ -147,6 +171,7 @@ function getMetrics(s: Student, w: MetricWindow) {
     simulados: w === 'today' ? s.simulados_today : w === 'week' ? s.simulados_week : w === 'month' ? s.simulados_month : s.simulados_total,
     essays:    w === 'today' ? s.essays_today    : w === 'week' ? s.essays_week    : w === 'month' ? s.essays_month    : s.essays_total,
     accuracy:  w === 'today' ? s.accuracy_today  : w === 'week' ? s.accuracy_week  : w === 'month' ? s.accuracy_month  : s.accuracy_total,
+    videos:    (w === 'today' ? s.videos_today   : w === 'week' ? s.videos_week    : w === 'month' ? s.videos_month    : s.videos_total) ?? 0,
   };
 }
 
@@ -168,6 +193,39 @@ function MetricChip({ icon: Icon, value, label, accent }: {
       </span>
       <span className="text-slate-400 dark:text-white/30">{label}</span>
     </div>
+  );
+}
+
+// Popover da engrenagem: liga/desliga os dados exibidos em cada aluno da lista.
+function ListStatsSettings({ value, saving, onChange }: { value: ListStat[]; saving: boolean; onChange: (next: ListStat[]) => void }) {
+  const toggle = (k: ListStat) => onChange(value.includes(k) ? value.filter((x) => x !== k) : [...value, k]);
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" title="Dados exibidos na lista" aria-label="Escolher dados exibidos na lista de alunos"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-colors hover:border-slate-300 hover:text-slate-800 data-[state=open]:text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white/50 dark:hover:text-white">
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Settings2 className="h-4 w-4" />}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-72 p-3">
+        <p className="text-sm font-bold text-slate-900 dark:text-white">Dados exibidos na lista</p>
+        <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Vale para toda a equipe da escola.</p>
+        <ul className="mt-3 space-y-1">
+          {LIST_STAT_OPTIONS.map((o) => (
+            <li key={o.key}>
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg px-2 py-1.5 hover:bg-slate-50 dark:hover:bg-white/5">
+                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]"
+                  checked={value.includes(o.key)} disabled={saving} onChange={() => toggle(o.key)} />
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-semibold text-slate-800 dark:text-white/90">{o.label}</span>
+                  <span className="block text-[11.5px] text-slate-500 dark:text-white/45">{o.hint}</span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -254,6 +312,33 @@ export default function AlunosPage() {
   const [deleteConfirm, setDeleteConfirm] = useState('');
 
   const today = toBrtDateKey(new Date());
+
+  // Engrenagem: dados exibidos na lista (preferência da escola).
+  const [listStats, setListStats] = useState<ListStat[]>(() => readListStats(org.permissions));
+  const [listStatsSaving, setListStatsSaving] = useState(false);
+  const showStat = (k: ListStat) => listStats.includes(k);
+  const saveListStats = async (next: ListStat[]) => {
+    const prev = listStats;
+    setListStats(next);
+    setListStatsSaving(true);
+    try {
+      const supabase = createClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Sessão expirada.');
+      const api = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
+      const res = await fetch(`${api}/api/partners/${org.slug}/settings`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_list_stats: next }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Não foi possível salvar.');
+    } catch (e) {
+      setListStats(prev);
+      toast.error(e instanceof Error ? e.message : 'Não foi possível salvar.');
+    } finally {
+      setListStatsSaving(false);
+    }
+  };
 
   // API only knows about these sort fields
   const apiSort: ApiSortField = API_SORT_FIELDS.has(sortBy)
@@ -601,6 +686,7 @@ export default function AlunosPage() {
                     </SelectContent>
                   </Select>
                   <button
+                    type="button"
                     onClick={() => setSortOrder(o => o === 'desc' ? 'asc' : 'desc')}
                     title={sortOrder === 'desc' ? 'Decrescente — clique para crescente' : 'Crescente — clique para decrescente'}
                     className="h-9 w-9 flex items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-slate-500 hover:text-slate-800 dark:text-white/50 dark:hover:text-white hover:border-slate-300 dark:hover:border-white/20 transition-colors shrink-0"
@@ -609,6 +695,7 @@ export default function AlunosPage() {
                       ? <ArrowDown className="h-4 w-4" />
                       : <ArrowUp className="h-4 w-4" />}
                   </button>
+                  {!isAssociate && <ListStatsSettings value={listStats} saving={listStatsSaving} onChange={(v) => void saveListStats(v)} />}
                 </div>
               </div>
 
@@ -837,28 +924,31 @@ export default function AlunosPage() {
                             )}
                           </div>
 
-                          {/* Métricas — sempre visíveis, quebram linha em telas estreitas */}
-                          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                            <MetricChip icon={BookOpen}      value={m.questions} label="questões" />
-                            <MetricChip icon={ClipboardList} value={m.simulados} label="simulados" />
-                            <MetricChip icon={FileText}      value={m.essays}    label="redações" />
-                            <MetricChip
-                              icon={Target}
-                              value={m.accuracy != null ? `${m.accuracy}%` : '—'}
-                              label="acertos"
-                              accent={accuracyGood}
-                            />
-                          </div>
+                          {/* Métricas escolhidas na engrenagem — quebram linha em telas estreitas */}
+                          {(['questions', 'simulados', 'essays', 'accuracy', 'videos'] as const).some(showStat) && (
+                            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                              {showStat('questions') && <MetricChip icon={BookOpen} value={m.questions} label="questões" />}
+                              {showStat('simulados') && <MetricChip icon={ClipboardList} value={m.simulados} label="simulados" />}
+                              {showStat('essays') && <MetricChip icon={FileText} value={m.essays} label="redações" />}
+                              {showStat('accuracy') && (
+                                <MetricChip icon={Target} value={m.accuracy != null ? `${m.accuracy}%` : '—'} label="acertos" accent={accuracyGood} />
+                              )}
+                              {showStat('videos') && <MetricChip icon={PlayCircle} value={m.videos} label={m.videos === 1 ? 'videoaula' : 'videoaulas'} />}
+                            </div>
+                          )}
 
                           {/* Último acesso */}
-                          <p className="mt-1.5 text-[11px] text-slate-400 dark:text-white/30">
-                            {s.last_activity_date
+                          {(showStat('last_access') || (isDeactivatedView && s.deactivated_at)) && (
+                          <p className="mt-1.5 flex items-center gap-1 text-[11px] text-slate-400 dark:text-white/30">
+                            {showStat('last_access') && <Clock className="h-3 w-3" />}
+                            {showStat('last_access') && (s.last_activity_date
                               ? `Último acesso ${relativeDate(s.last_activity_date)}`
-                              : 'Nunca acessou'}
+                              : 'Nunca acessou')}
                             {isDeactivatedView && s.deactivated_at && (
-                              <> · Desativado em {new Date(s.deactivated_at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</>
+                              <>{showStat('last_access') ? ' · ' : ''}Desativado em {new Date(s.deactivated_at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</>
                             )}
                           </p>
+                          )}
                         </div>
                       </div>
                     );

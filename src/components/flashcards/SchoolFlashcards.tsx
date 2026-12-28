@@ -76,7 +76,7 @@ export function SchoolFlashcards() {
         </button>
       </>}
     >
-      <div className="inline-flex w-full max-w-md rounded-full bg-slate-100 p-1 dark:bg-white/5 sm:w-auto" role="tablist" aria-label="De quem são os flashcards">
+      <div className="flex w-full self-start rounded-full bg-slate-100 p-1 dark:bg-white/5 sm:w-fit" role="tablist" aria-label="De quem são os flashcards">
         {([
           ['decks', 'Flashcards da escola', null],
           ['reviews', 'Flashcards dos alunos', pending || null],

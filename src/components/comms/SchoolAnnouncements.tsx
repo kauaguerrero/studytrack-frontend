@@ -216,66 +216,75 @@ export function SchoolAnnouncements() {
               secondary={<button type="button" onClick={() => setDraft({ ...EMPTY, title: 'Simulado presencial no sábado', body: 'Sábado, às 8h, na sede. Chegue 15 minutos antes e traga caneta preta e documento com foto.', is_important: true })} className="text-sm font-bold text-slate-600 underline-offset-2 hover:underline dark:text-white/70">Usar um exemplo</button>}
               preview={<AnnouncementPreview title="Simulado presencial no sábado" body="Sábado, às 8h, na sede. Chegue 15 minutos antes e traga caneta preta e documento com foto." important orgName={org.name} />} />
           )
-        ) : items.map((a) => {
-          const read = a.read_count ?? 0;
-          const aud = a.audience ?? 0;
-          const pct = aud ? Math.round((read / aud) * 100) : 0;
-          return (
-          <article key={a.id} className={`${pageCard} flex gap-4 p-4`}>
-            {a.image_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={a.image_url} alt="" className="hidden h-20 w-28 shrink-0 rounded-xl object-cover sm:block" />
-            ) : (
-              <span aria-hidden className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-2xl sm:flex ${a.is_important ? 'bg-amber-100 text-amber-600 dark:bg-amber-500/15' : 'bg-slate-100 text-slate-500 dark:bg-white/10'}`}>
-                {a.is_important ? <AlertTriangle className="h-5 w-5" /> : <Megaphone className="h-5 w-5" />}
-              </span>
-            )}
-            <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="flex flex-wrap items-center gap-2 font-bold text-slate-900 dark:text-white">
-                  {a.title}
-                  {a.is_important && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Importante</span>}
-                </p>
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-white/50">
-                  <span>{fmt(a.created_at)}</span>
-                  <span className="inline-flex items-center gap-1"><Users className="h-3 w-3" /> {className(a.visible_class_ids)}</span>
-                  {a.calendar_starts_at && <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" /> {fmt(a.calendar_starts_at)}</span>}
-                  {a.expires_at && <span>sai do ar {fmt(a.expires_at)}</span>}
-                </p>
-              </div>
-              <div className="flex items-center gap-1">
-                <button type="button" onClick={() => void openReads(a)} data-testid={`reads-${a.id}`} title="Ver quem leu"
-                  className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200 dark:bg-white/10 dark:text-white/80">
-                  <Eye className="h-3.5 w-3.5" /> {read}/{aud} leram
-                  {a.is_important && <><CheckCheck className="ml-1 h-3.5 w-3.5" /> {a.ack_count ?? 0}</>}
-                </button>
-                <button type="button" aria-label="Editar" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
-                  onClick={() => setDraft({ id: a.id, title: a.title, body: a.body, link_url: a.link_url ?? '', image_url: a.image_url ?? '',
-                    is_important: a.is_important, expires_at: toLocalInput(a.expires_at), visible_class_ids: a.visible_class_ids ?? [],
-                    cal: a.calendar_starts_at ? calendarFrom({ starts_at: a.calendar_starts_at, ends_at: a.calendar_ends_at, all_day: a.calendar_all_day,
-                      recurrence_freq: a.recurrence_freq, recurrence_weekdays: a.recurrence_weekdays, recurrence_until: a.recurrence_until })
-                      : { ...EMPTY_CALENDAR, freq: a.recurrence_freq ?? 'none', weekdays: a.recurrence_weekdays ?? [], until: a.recurrence_until ?? '' } })}>
-                  <Pencil className="h-4 w-4" />
-                </button>
-                <button type="button" aria-label="Arquivar" onClick={() => void archive(a)} className="rounded-full p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600">
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-            <p className="mt-2 line-clamp-3 whitespace-pre-line text-sm text-slate-600 dark:text-white/70">{a.body}</p>
-            {aud > 0 && (
-              <div className="mt-3 flex items-center gap-2" aria-label={`${pct}% leram`}>
-                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
-                  <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--brand-primary)' }} />
-                </span>
-                <span className="text-[11px] font-semibold text-slate-500 dark:text-white/50">{pct}% leram</span>
-              </div>
-            )}
-            </div>
-          </article>
-          );
-        })}
+        ) : (
+          <section className={`${pageCard} overflow-hidden`} aria-label="Avisos publicados">
+            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-white/10">
+              <h2 className="text-[14px] font-bold text-slate-900 dark:text-white">
+                {items.length} {items.length === 1 ? 'aviso no ar' : 'avisos no ar'}
+              </h2>
+              <span className="text-[11.5px] text-slate-500 dark:text-white/50">Toque em “leram” para ver quem leu</span>
+            </header>
+            <ul className="divide-y divide-slate-100 dark:divide-white/10">
+              {items.map((a) => {
+                const read = a.read_count ?? 0;
+                const aud = a.audience ?? 0;
+                const pct = aud ? Math.round((read / aud) * 100) : 0;
+                return (
+                  <li key={a.id} className="group flex items-start gap-3 px-4 py-3 transition-colors hover:bg-slate-50/70 dark:hover:bg-white/[0.03]">
+                    {a.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={a.image_url} alt="" className="mt-0.5 h-10 w-10 shrink-0 rounded-xl object-cover" />
+                    ) : (
+                      <span aria-hidden className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${a.is_important ? 'bg-amber-100 text-amber-600 dark:bg-amber-500/15' : 'bg-slate-100 text-slate-500 dark:bg-white/10'}`}>
+                        {a.is_important ? <AlertTriangle className="h-[18px] w-[18px]" /> : <Megaphone className="h-[18px] w-[18px]" />}
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <p className="truncate text-[14px] font-bold text-slate-900 dark:text-white" title={a.title}>{a.title}</p>
+                        {a.is_important && <span className="shrink-0 rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10.5px] font-bold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">Importante</span>}
+                      </div>
+                      <p className="mt-0.5 line-clamp-1 text-[12.5px] text-slate-600 dark:text-white/65">{a.body}</p>
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] text-slate-500 dark:text-white/45">
+                        <span>{fmt(a.created_at)}</span>
+                        <span className="inline-flex min-w-0 items-center gap-1"><Users className="h-3 w-3 shrink-0" /> <span className="truncate">{className(a.visible_class_ids)}</span></span>
+                        {a.calendar_starts_at && <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" /> {fmt(a.calendar_starts_at)}</span>}
+                        {a.expires_at && <span>Sai do ar {fmt(a.expires_at)}</span>}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2">
+                      <button type="button" onClick={() => void openReads(a)} data-testid={`reads-${a.id}`} title="Ver quem leu"
+                        className="flex min-w-[112px] flex-col gap-1 rounded-xl px-2.5 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-white/10">
+                        <span className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-700 dark:text-white/80">
+                          <Eye className="h-3.5 w-3.5 text-slate-400" /> {read}/{aud} leram
+                          {a.is_important && <span className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-300"><CheckCheck className="h-3.5 w-3.5" /> {a.ack_count ?? 0}</span>}
+                        </span>
+                        {aud > 0 && (
+                          <span className="block h-1 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" aria-label={`${pct}% leram`}>
+                            <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--brand-primary)' }} />
+                          </span>
+                        )}
+                      </button>
+                      <span className="flex items-center">
+                        <button type="button" aria-label="Editar" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10"
+                          onClick={() => setDraft({ id: a.id, title: a.title, body: a.body, link_url: a.link_url ?? '', image_url: a.image_url ?? '',
+                            is_important: a.is_important, expires_at: toLocalInput(a.expires_at), visible_class_ids: a.visible_class_ids ?? [],
+                            cal: a.calendar_starts_at ? calendarFrom({ starts_at: a.calendar_starts_at, ends_at: a.calendar_ends_at, all_day: a.calendar_all_day,
+                              recurrence_freq: a.recurrence_freq, recurrence_weekdays: a.recurrence_weekdays, recurrence_until: a.recurrence_until })
+                              : { ...EMPTY_CALENDAR, freq: a.recurrence_freq ?? 'none', weekdays: a.recurrence_weekdays ?? [], until: a.recurrence_until ?? '' } })}>
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button type="button" aria-label="Arquivar" onClick={() => void archive(a)} className="rounded-full p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10">
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
       </div>
 
       {readsOf && (
