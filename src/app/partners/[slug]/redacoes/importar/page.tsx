@@ -313,8 +313,8 @@ export default function ImportarRedacaoPage() {
   return (
     <ModuleGuard permKey="redacoes_enabled">
       <PartnerLayout>
-        <div className="min-h-full -mx-4 -mt-4 px-4 pt-4 pb-10 md:-mx-8 md:-mt-8 md:px-8 md:pt-8">
-          <RevealGroup className="mx-auto max-w-7xl space-y-5">
+        <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
+          <RevealGroup className="edificar-page-frame space-y-5 p-3 md:p-4">
             <RevealItem>
               <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
