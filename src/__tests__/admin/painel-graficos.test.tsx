@@ -80,30 +80,57 @@ describe('statusMensalidade', () => {
 });
 
 describe('ContaPjCard', () => {
+  const fev: PjSummary = {
+    mes: '2027-02', atualizado_em: '2027-02-10T12:00:00Z', saldo_brl: 3210.5, cartao_total_brl: 486.9,
+    custos_total_brl: 530.9,
+    custos: [
+      { nome: 'FLY.IO', origem: 'cartao', total_brl: 438.9, quantidade: 1, ultimo: '2027-02-01' },
+      { nome: 'DLOCAL', origem: 'google', total_brl: 44, quantidade: 2, ultimo: '2027-02-08' },
+      { nome: 'ANTHROPIC', origem: 'anthropic', total_brl: 48, quantidade: 1, ultimo: '2027-02-05' },
+    ],
+    escolas: [
+      { id: '1', nome: 'Cenas', mensalidade_brl: 350, recebido_brl: 0, ultimo_pagamento: null, inicio: '2027-02-01', status: 'pendente' },
+      { id: '2', nome: 'Ave, palavra!', mensalidade_brl: 450, recebido_brl: 200, ultimo_pagamento: '2027-02-05', inicio: '2027-02-01', status: 'parcial' },
+      { id: '3', nome: 'Opus', mensalidade_brl: 350, recebido_brl: 350, ultimo_pagamento: '2027-02-03', inicio: '2027-01-01', status: 'pago' },
+      { id: '4', nome: 'Nova', mensalidade_brl: 99, recebido_brl: 0, ultimo_pagamento: null, inicio: '2027-03-01', status: 'nao_iniciada' },
+    ],
+  };
+  const jan: PjSummary = {
+    mes: '2027-01', atualizado_em: '2027-02-01T12:00:00Z', saldo_brl: 900, cartao_total_brl: 100, custos_total_brl: null, custos: [],
+    escolas: [{ id: '3', nome: 'Opus', mensalidade_brl: 350, recebido_brl: 350, ultimo_pagamento: '2027-01-03', inicio: '2027-01-01', status: 'pago' }],
+  };
+
   it('CT-ADM07 sem dados mostra o aviso', () => {
-    render(<ContaPjCard pj={null} />);
+    render(<ContaPjCard meses={[]} />);
     expect(screen.getByTestId('pj-empty')).toHaveTextContent('Ainda sem dados da conta PJ neste mês');
   });
-  it('CT-ADM08 mensalidades por escola e cartão da empresa', () => {
-    const pj: PjSummary = {
-      mes: '2027-02', atualizado_em: '2027-02-10T12:00:00Z', saldo_brl: 3210.5, cartao_total_brl: 486.9,
-      cartao_categorias: [{ nome: 'Software', total_brl: 70 }, { nome: 'Infra', total_brl: 20 }],
-      escolas: [
-        { id: '1', nome: 'Cenas', mensalidade_brl: 350, recebido_brl: 0, ultimo_pagamento: null, inicio: '2027-02-01', status: 'pendente' },
-        { id: '2', nome: 'Ave, palavra!', mensalidade_brl: 450, recebido_brl: 200, ultimo_pagamento: '2027-02-05', inicio: '2027-02-01', status: 'parcial' },
-        { id: '3', nome: 'Opus', mensalidade_brl: 350, recebido_brl: 350, ultimo_pagamento: '2027-02-03', inicio: '2027-01-01', status: 'pago' },
-        { id: '4', nome: 'Nova', mensalidade_brl: 99, recebido_brl: 0, ultimo_pagamento: null, inicio: '2027-03-01', status: 'nao_iniciada' },
-      ],
-    };
-    render(<ContaPjCard pj={pj} />);
+  it('CT-ADM08 saldo, lucro real, recebido/esperado e custos por quem recebeu', () => {
+    render(<ContaPjCard meses={[fev]} />);
     expect(screen.getByText('Fevereiro de 2027 · Atualizado em', { exact: false })).toBeInTheDocument();
     expect(screen.getByTestId('pj-resumo')).toHaveTextContent('1 de 3 pagas');
-    expect(screen.getByTestId('pj-recebido')).toHaveTextContent('R$ 550');
+    // recebido 550 das escolas; esperado só das já cobradas (350 + 450 + 350)
+    expect(screen.getByTestId('pj-recebido')).toHaveTextContent('R$ 550 / R$ 1.150');
+    expect(screen.getByTestId('pj-custos')).toHaveTextContent('R$ 530,90');
+    expect(screen.getByTestId('pj-lucro')).toHaveTextContent('R$ 19,10');
     expect(screen.getByTestId('pj-escola-parcial')).toHaveTextContent('R$ 200 de R$ 450');
     expect(screen.getByTestId('pj-escola-pago')).toHaveTextContent('R$ 350 em 03/02');
     expect(screen.getByTestId('pj-escola-nao_iniciada')).toHaveTextContent('A partir de Mar/27: Nova');
     expect(screen.getByTestId('pj-saldo')).toHaveTextContent('R$ 3.210,50');
-    expect(screen.getByTestId('pj-cartao')).toHaveTextContent('R$ 486,90');
-    expect(screen.getByText('Software')).toBeInTheDocument();
+    const custos = screen.getAllByTestId('pj-custo');
+    expect(custos[0]).toHaveTextContent('FLY.IO');
+    expect(custos[0]).toHaveTextContent('Cartão');
+    expect(custos[1]).toHaveTextContent('DLOCAL · 2×');
+    expect(custos[1]).toHaveTextContent('Google · IA');
+    expect(custos[2]).toHaveTextContent('Anthropic · IA');
+    expect(screen.queryByTestId('pj-periodo')).not.toBeInTheDocument();
+  });
+  it('CT-ADM09 seletor troca para o mês anterior; sem custos coletados mostra "—"', () => {
+    render(<ContaPjCard meses={[fev, jan]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Jan/27' }));
+    expect(screen.getByText('Janeiro de 2027 · Atualizado em', { exact: false })).toBeInTheDocument();
+    expect(screen.getByTestId('pj-saldo')).toHaveTextContent('R$ 900');
+    expect(screen.getByTestId('pj-custos')).toHaveTextContent('—');
+    expect(screen.getByTestId('pj-lucro')).toHaveTextContent('—');
+    expect(screen.getByTestId('pj-custos-pendente')).toBeInTheDocument();
   });
 });
