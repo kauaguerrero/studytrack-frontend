@@ -5,11 +5,12 @@
 // - Saldo: saldo das contas PJ (no mês atual, hoje; num mês fechado, no fim dele);
 // - Lucro real: recebido das escolas − custos, até o momento;
 // - Recebido: o que as escolas pagaram / mensalidades esperadas no mês (escolas já cobradas);
-// - Custos: compras no cartão PJ + o que saiu da conta para Google (dLocal) e Anthropic, com quem recebeu.
+// - Custos: compras no cartão PJ + o que saiu da conta para Google, Anthropic e marketing (dLocal = impulsionamento
+//   no Instagram), com quem recebeu. A lista abre ao clicar.
 // Das entradas só chegam totais por escola; os nomes que aparecem são os de quem recebeu um custo.
 
 import { useState } from 'react';
-import { Landmark } from 'lucide-react';
+import { ArrowDownLeft, ChevronDown, Landmark, Receipt, TrendingDown, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
 import type { MensalidadeStatus } from '@/lib/admin-finance';
 import { MC, McBadge, McCard, McSegmented, type McTone } from './mc-ui';
 
@@ -23,7 +24,7 @@ export interface PjEscola {
   status: MensalidadeStatus;
 }
 
-export type PjCustoOrigem = 'cartao' | 'google' | 'anthropic';
+export type PjCustoOrigem = 'cartao' | 'google' | 'anthropic' | 'marketing';
 
 export interface PjCusto {
   nome: string;
@@ -48,6 +49,7 @@ const ORIGEM: Record<PjCustoOrigem, { label: string; tone: McTone }> = {
   cartao: { label: 'Cartão', tone: 'slate' },
   google: { label: 'Google · IA', tone: 'indigo' },
   anthropic: { label: 'Anthropic · IA', tone: 'violet' },
+  marketing: { label: 'Marketing', tone: 'amber' },
 };
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -91,13 +93,19 @@ function detalhe(e: PjEscola): string {
 const CORES_CUSTOS = [MC.rose, MC.amber, MC.violet, MC.teal, MC.indigo];
 const juntar = (nomes: string[]) => (nomes.length <= 1 ? nomes.join('') : `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`);
 
-function Numero({ label, valor, testid, negativo }: { label: string; valor: string; testid?: string; negativo?: boolean }) {
+function Stat({ icon: Icon, tone, label, valor, testid, negativo, children }: {
+  icon: LucideIcon; tone: string; label: string; valor: string; testid?: string; negativo?: boolean; children?: React.ReactNode;
+}) {
   return (
-    // Card estreito (zoom alto, coluna lateral): rótulo à esquerda e valor à direita, um por linha.
-    // Com espaço (@[26rem]), vira quadradinhos dois a dois. O valor nunca é cortado.
-    <div className="flex min-w-0 items-baseline justify-between gap-3 rounded-xl px-3 py-2 @[26rem]:block @[26rem]:py-2.5" style={{ background: MC.wash(0.04) }}>
-      <p className="text-[11px] font-semibold leading-tight" style={{ color: MC.textMuted }}>{label}</p>
-      <p className="whitespace-nowrap text-[15px] font-bold leading-tight tabular-nums @[26rem]:mt-0.5 @[26rem]:text-[17px]" style={{ color: negativo ? MC.rose : MC.textPrimary }} data-testid={testid}>{valor}</p>
+    <div className="flex min-w-0 flex-col gap-2 rounded-xl p-3" style={{ background: MC.wash(0.035), border: `1px solid ${MC.border}` }}>
+      <div className="flex items-center gap-2">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg" style={{ background: `color-mix(in srgb, ${tone} 16%, transparent)` }}>
+          <Icon className="h-3.5 w-3.5" style={{ color: tone }} strokeWidth={2.2} />
+        </span>
+        <p className="truncate text-[11px] font-semibold" style={{ color: MC.textMuted }}>{label}</p>
+      </div>
+      <p className="whitespace-nowrap text-[17px] font-bold leading-none tabular-nums" style={{ color: negativo ? MC.rose : MC.textPrimary }} data-testid={testid}>{valor}</p>
+      {children}
     </div>
   );
 }
@@ -114,6 +122,7 @@ const mesAtualBRT = () => new Date(Date.now() - 3 * 3600_000).toISOString().slic
 
 export function ContaPjCard({ meses, loading }: { meses: PjSummary[]; loading?: boolean }) {
   const [escolhido, setEscolhido] = useState<string | null>(null);
+  const [custosAbertos, setCustosAbertos] = useState(false);
   const opcoes = meses.slice(0, 6);
   const pj = opcoes.find((m) => m.mes === escolhido) ?? opcoes[0] ?? null;
   const atual = mesAtualBRT();
@@ -136,9 +145,13 @@ export function ContaPjCard({ meses, loading }: { meses: PjSummary[]; loading?: 
   const itens = (pj?.custos ?? []).filter((c) => c.total_brl > 0);
   const barra = itens.length > 5 ? [...itens.slice(0, 4), { nome: 'Outros', total_brl: itens.slice(4).reduce((s, c) => s + c.total_brl, 0) }] : itens;
   const somaBarra = barra.reduce((s, c) => s + c.total_brl, 0) || 1;
+  // Resumo por origem dentro do quadrinho de Custos (Cartão, Marketing, IA…), do maior para o menor
+  const somaOrigem = new Map<PjCustoOrigem, number>();
+  for (const c of itens) somaOrigem.set(c.origem, (somaOrigem.get(c.origem) ?? 0) + c.total_brl);
+  const porOrigem = [...somaOrigem].sort((a, b) => b[1] - a[1]);
 
   return (
-    <McCard accent="rose" hover={false} padding="p-4 sm:p-5">
+    <McCard accent="rose" hover={false} padding="p-4 sm:p-5" className="h-full">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${MC.rose} 16%, transparent)` }}>
@@ -170,13 +183,32 @@ export function ContaPjCard({ meses, loading }: { meses: PjSummary[]; loading?: 
         </p>
       ) : (
         <>
-          <div className="@container mt-4">
-          <div className="grid grid-cols-1 gap-1.5 @[26rem]:grid-cols-2 @[26rem]:gap-2">
-            <Numero label={fechado ? 'Saldo no fim do mês' : 'Saldo'} valor={pj.saldo_brl != null ? brl(pj.saldo_brl) : '—'} testid="pj-saldo" negativo={(pj.saldo_brl ?? 0) < 0} />
-            <Numero label="Lucro real" valor={lucro != null ? brl(lucro) : '—'} testid="pj-lucro" negativo={(lucro ?? 0) < 0} />
-            <Numero label="Recebido / Esperado" valor={`${brl(recebidoMes)} / ${brl(esperado)}`} testid="pj-recebido" />
-            <Numero label="Custos" valor={custos != null ? brl(custos) : '—'} testid="pj-custos" />
-          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Stat icon={Wallet} tone={MC.indigo} label={fechado ? 'Saldo no fim do mês' : 'Saldo'} valor={pj.saldo_brl != null ? brl(pj.saldo_brl) : '—'} testid="pj-saldo" negativo={(pj.saldo_brl ?? 0) < 0} />
+            <Stat icon={(lucro ?? 0) < 0 ? TrendingDown : TrendingUp} tone={(lucro ?? 0) < 0 ? MC.rose : MC.emerald} label="Lucro real" valor={lucro != null ? brl(lucro) : '—'} testid="pj-lucro" negativo={(lucro ?? 0) < 0} />
+            <Stat icon={ArrowDownLeft} tone={MC.teal} label="Recebido" valor={brl(recebidoMes)} testid="pj-recebido">
+              {esperado > 0 ? (
+                <div data-testid="pj-esperado">
+                  <div className="h-1.5 overflow-hidden rounded-full" style={{ background: MC.wash(0.08) }}>
+                    <div className="h-full rounded-full" style={{ width: `${Math.min(100, (recebidoMes / esperado) * 100)}%`, background: MC.teal }} />
+                  </div>
+                  <p className="mt-1 text-[10.5px] tabular-nums" style={{ color: MC.textMuted }}>de {brl(esperado)} esperados</p>
+                </div>
+              ) : (
+                <p className="text-[10.5px]" style={{ color: MC.textMuted }} data-testid="pj-esperado">Sem mensalidade no mês</p>
+              )}
+            </Stat>
+            <Stat icon={Receipt} tone={MC.rose} label="Custos" valor={custos != null ? brl(custos) : '—'} testid="pj-custos">
+              {porOrigem.length > 0 && (
+                <ul className="space-y-0.5" data-testid="pj-custos-origens">
+                  {porOrigem.map(([origem, total]) => (
+                    <li key={origem} className="flex justify-between gap-2 text-[10.5px] tabular-nums" style={{ color: MC.textMuted }}>
+                      <span>{ORIGEM[origem].label}</span><span>{brl(total)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Stat>
           </div>
           <div className="mt-5 flex items-baseline justify-between gap-2">
             <p className="text-[12.5px] font-bold" style={{ color: MC.textPrimary }}>Mensalidades</p>
@@ -215,39 +247,50 @@ export function ContaPjCard({ meses, loading }: { meses: PjSummary[]; loading?: 
             </>
           )}
 
-          <div className="mt-5 flex items-baseline justify-between gap-2">
-            <p className="text-[12.5px] font-bold" style={{ color: MC.textPrimary }}>Custos</p>
-            {custos != null && (
-              <p className="text-[11.5px]" style={{ color: MC.textMuted }}>Cartão PJ, Google e Anthropic</p>
+          <div className="mt-4 border-t pt-3" style={{ borderColor: MC.border }}>
+            <button
+              type="button"
+              onClick={() => setCustosAbertos((v) => !v)}
+              aria-expanded={custosAbertos}
+              className="flex w-full items-center gap-2 text-left"
+              data-testid="pj-custos-toggle"
+            >
+              <span className="flex-1 text-[12.5px] font-bold" style={{ color: MC.textPrimary }}>Detalhar custos</span>
+              <span className="text-[11.5px] tabular-nums" style={{ color: MC.textMuted }}>
+                {custos == null ? 'Ainda não coletado' : `${itens.length} ${itens.length === 1 ? 'item' : 'itens'}`}
+              </span>
+              <ChevronDown className="h-4 w-4 transition-transform" style={{ color: MC.textMuted, transform: custosAbertos ? 'rotate(180deg)' : undefined }} />
+            </button>
+            {custosAbertos && (
+              custos == null ? (
+                <p className="mt-2 text-[12px]" style={{ color: MC.textSecondary }} data-testid="pj-custos-pendente">
+                  Detalhamento ainda não coletado para este mês.
+                </p>
+              ) : itens.length === 0 ? (
+                <p className="mt-2 text-[12px]" style={{ color: MC.textSecondary }}>Nenhum custo no mês.</p>
+              ) : (
+                <>
+                  <div className="mt-2.5 flex h-2 gap-[2px] overflow-hidden rounded-full">
+                    {barra.map((c, i) => (
+                      <div key={c.nome} title={`${c.nome}: ${brl(c.total_brl)}`} style={{ width: `${(c.total_brl / somaBarra) * 100}%`, background: CORES_CUSTOS[i % CORES_CUSTOS.length] }} />
+                    ))}
+                  </div>
+                  <ul className="mt-2.5 space-y-1.5">
+                    {itens.map((c, i) => (
+                      <li key={`${c.origem}:${c.nome}`} className="flex items-center gap-2 text-[12px]" data-testid="pj-custo">
+                        <i className="h-2 w-2 shrink-0 rounded-sm" style={{ background: i < 4 || itens.length <= 5 ? CORES_CUSTOS[i % CORES_CUSTOS.length] : CORES_CUSTOS[4] }} />
+                        <span className="min-w-0 flex-1 truncate" style={{ color: MC.textSecondary }} title={c.nome}>
+                          {c.nome}{c.quantidade > 1 ? ` · ${c.quantidade}×` : ''}
+                        </span>
+                        <McBadge tone={ORIGEM[c.origem].tone} className="normal-case tracking-normal">{ORIGEM[c.origem].label}</McBadge>
+                        <span className="w-[72px] text-right font-mono tabular-nums" style={{ color: MC.textPrimary }}>{brl(c.total_brl)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )
             )}
           </div>
-          {custos == null ? (
-            <p className="mt-1.5 text-[12px]" style={{ color: MC.textSecondary }} data-testid="pj-custos-pendente">
-              Detalhamento ainda não coletado para este mês.
-            </p>
-          ) : itens.length === 0 ? (
-            <p className="mt-1.5 text-[12px]" style={{ color: MC.textSecondary }}>Nenhum custo no mês.</p>
-          ) : (
-            <>
-              <div className="mt-2 flex h-2 gap-[2px] overflow-hidden rounded-full">
-                {barra.map((c, i) => (
-                  <div key={c.nome} title={`${c.nome}: ${brl(c.total_brl)}`} style={{ width: `${(c.total_brl / somaBarra) * 100}%`, background: CORES_CUSTOS[i % CORES_CUSTOS.length] }} />
-                ))}
-              </div>
-              <ul className="mt-2.5 space-y-1">
-                {itens.map((c, i) => (
-                  <li key={`${c.origem}:${c.nome}`} className="flex items-center gap-2 text-[12px]" data-testid="pj-custo">
-                    <i className="h-2 w-2 shrink-0 rounded-sm" style={{ background: i < 4 || itens.length <= 5 ? CORES_CUSTOS[i % CORES_CUSTOS.length] : CORES_CUSTOS[4] }} />
-                    <span className="min-w-0 flex-1 truncate" style={{ color: MC.textSecondary }} title={c.nome}>
-                      {c.nome}{c.quantidade > 1 ? ` · ${c.quantidade}×` : ''}
-                    </span>
-                    <McBadge tone={ORIGEM[c.origem].tone} className="normal-case tracking-normal">{ORIGEM[c.origem].label}</McBadge>
-                    <span className="font-mono tabular-nums" style={{ color: MC.textPrimary }}>{brl(c.total_brl)}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
         </>
       )}
     </McCard>
