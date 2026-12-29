@@ -11,9 +11,13 @@ interface WizardStepperProps {
   steps: WizardStepperStep[]
   currentIndex: number
   brandTextColor: string
+  // Oculta os rótulos de texto (só os números/check) — pra caber ao lado dos
+  // botões de ação na mesma linha do cabeçalho. O título da etapa já aparece
+  // dentro do próprio conteúdo, então nada se perde.
+  showLabels?: boolean
 }
 
-export function WizardStepper({ steps, currentIndex, brandTextColor }: WizardStepperProps) {
+export function WizardStepper({ steps, currentIndex, brandTextColor, showLabels = true }: WizardStepperProps) {
   return (
     <ol className="flex items-center" aria-label="Etapas do simulado">
       {steps.map((step, i) => {
@@ -32,13 +36,15 @@ export function WizardStepper({ steps, currentIndex, brandTextColor }: WizardSte
               >
                 {state === 'done' ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
               </span>
-              <span
-                className={`hidden text-sm font-bold sm:inline ${
-                  state === 'upcoming' ? 'text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'
-                }`}
-              >
-                {step.label}
-              </span>
+              {showLabels && (
+                <span
+                  className={`hidden text-sm font-bold sm:inline ${
+                    state === 'upcoming' ? 'text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'
+                  }`}
+                >
+                  {step.label}
+                </span>
+              )}
             </div>
             {i < steps.length - 1 && (
               <span

@@ -23,8 +23,7 @@ export function PublicPrivateDialog({ open, onClose, onChoose }: Props) {
       >
         <h3 className="text-lg font-bold text-slate-900 dark:text-white">Essa questão pode ser pública?</h3>
         <p className="mt-1 text-sm text-slate-500 dark:text-white/50">
-          Escolha se ela entra no banco compartilhado (passa por curadoria antes de ficar visível a outros
-          cursinhos) ou se fica só no seu.
+          Essa escolha não tem volta depois de aprovada pela curadoria — decida com calma.
         </p>
         <div className="mt-5 space-y-3">
           <button
@@ -36,7 +35,8 @@ export function PublicPrivateDialog({ open, onClose, onChoose }: Props) {
             <span>
               <span className="block text-sm font-bold text-slate-900 dark:text-white">Pública</span>
               <span className="block text-xs text-slate-500 dark:text-white/50">
-                Entra no banco compartilhado, aguardando aprovação da curadoria.
+                Vira patrimônio da plataforma: depois de aprovada pela curadoria, qualquer outra instituição
+                pode usá-la — com o crédito de criação mantido pra vocês.
               </span>
             </span>
           </button>
@@ -49,7 +49,7 @@ export function PublicPrivateDialog({ open, onClose, onChoose }: Props) {
             <span>
               <span className="block text-sm font-bold text-slate-900 dark:text-white">Só do meu cursinho</span>
               <span className="block text-xs text-slate-500 dark:text-white/50">
-                Fica disponível direto, sem fila de curadoria, e não aparece pra outros cursinhos.
+                Fica disponível direto, sem fila de curadoria, e só a sua instituição tem acesso a ela.
               </span>
             </span>
           </button>

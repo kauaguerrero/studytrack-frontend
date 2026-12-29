@@ -3,14 +3,12 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronDown, MapPin, Plus, Trash2 } from 'lucide-react';
 import { WizardStepper, type WizardStepperStep } from '@/components/partners/simulado/WizardStepper';
-import { WizardSidebar } from '@/components/partners/simulado/WizardSidebar';
 import { DateTimeField } from '@/components/partners/simulado/DateTimeField';
 import { DurationTimerField } from '@/components/partners/simulado/DurationTimerField';
 import { useFounderConcursoFacets } from '@/hooks/useFounderConcursoFacets';
 import { CUSTOM_SUBJECTS } from '@/lib/simuladoSubjects';
 import type { OrgClass } from '@/lib/org-classes';
 import { AudiencePicker } from '@/components/partners/AudiencePicker';
-import { PdfLayoutPicker, type PdfLayout } from '@/components/partners/PdfLayoutPicker';
 import type { Audience } from '@/lib/audience';
 import {
   BANK_LABELS, DIFFICULTY_LABELS, FORMATS_BY_BANK, resolveQty, isQtyLocked,
@@ -19,8 +17,8 @@ import {
 } from '@/lib/simuladoFounderForm';
 
 type StepKey =
-  | 'titulo' | 'banca' | 'formato' | 'quantidade' | 'dificuldade' | 'pesos'
-  | 'regras' | 'local' | 'detalhes' | 'agendamento';
+  | 'titulo' | 'banca' | 'quantidade' | 'pesos'
+  | 'regras' | 'publico' | 'instrucoes' | 'agendamento';
 
 // "Todas" vira o próprio "" do form.subject (nenhum filtro de matéria) —
 // mesma lista usada pelo MateriasComposicaoStep do aluno, pra não ter uma
@@ -44,11 +42,9 @@ interface Props {
   locationAddress: string;
   setLocationAddress: (v: string) => void;
   classes: OrgClass[];
-  // Quem vê (turmas/alunos/oculto/data) e formato do PDF impresso.
+  // Quem vê (turmas/alunos/oculto/data).
   audience: Audience;
   setAudience: (a: Audience) => void;
-  pdfLayout: PdfLayout;
-  setPdfLayout: (v: PdfLayout) => void;
   // Vestibular/Concurso também já foi decidido antes deste wizard (Etapa 1
   // do seletor, anterior até à modalidade) — só muda o que a etapa "Banca"
   // pergunta e de onde vem o catálogo de matérias.
@@ -63,7 +59,7 @@ interface Props {
 
 export function NovoSimuladoAleatorioWizard({
   slug, form, setForm, modality, locationName, setLocationName, locationAddress, setLocationAddress,
-  classes, audience, setAudience, pdfLayout, setPdfLayout,
+  classes, audience, setAudience,
   simuladoFormat, brandTextColor, onClose, onReviewAndCreate,
 }: Props) {
   const isConcurso = simuladoFormat === 'concurso';
@@ -97,13 +93,11 @@ export function NovoSimuladoAleatorioWizard({
   const steps: WizardStepperStep[] = [
     { key: 'titulo', label: 'Título' },
     { key: 'banca', label: isConcurso ? 'Banca e cargo' : 'Banca' },
-    ...((FORMATS_BY_BANK[form.bank]?.length ?? 0) > 1 ? [{ key: 'formato', label: 'Formato' }] : []),
-    { key: 'quantidade', label: 'Quantidade' },
-    { key: 'dificuldade', label: 'Dificuldade' },
+    { key: 'quantidade', label: 'Quantidade e dificuldade' },
     ...(WEIGHT_KEYS_BY_BANK[form.bank]?.length ? [{ key: 'pesos', label: 'Pesos' }] : []),
     { key: 'regras', label: 'Regras' },
-    ...(modality !== 'online' ? [{ key: 'local', label: 'Local' }] : []),
-    { key: 'detalhes', label: 'Detalhes' },
+    { key: 'publico', label: 'Público' },
+    { key: 'instrucoes', label: 'Instruções' },
     { key: 'agendamento', label: 'Agendamento' },
   ];
   const currentIndex = steps.findIndex((s) => s.key === wizardStep);
@@ -113,35 +107,7 @@ export function NovoSimuladoAleatorioWizard({
     if (next) setWizardStep(next.key as StepKey);
   }
 
-  // `form` já chega com defaults sensatos (bank: 'ENEM', difficulty: 'misto',
-  // qty: 10) pra que os próprios controles tenham um valor pra exibir — mas
-  // isso não significa que o founder já "escolheu" aquilo. O resumo lateral
-  // só deve revelar um campo depois que o founder passou pela tela dele;
-  // antes disso, mostra "—" em vez do default que ainda não foi confirmado.
-  function reached(key: StepKey): boolean {
-    const idx = steps.findIndex((s) => s.key === key);
-    return idx !== -1 && currentIndex >= idx;
-  }
-
   const distributionHint = form.format === 'completo' ? buildDistributionHintLines(form.bank, form.qty) : null;
-
-  const summaryRows = [
-    { label: 'Modalidade', value: modality === 'printed' ? 'Impresso' : modality === 'hybrid' ? 'Híbrido' : 'Online' },
-    { label: 'Origem', value: isConcurso ? 'Concurso' : 'Vestibular' },
-    { label: 'Banca', value: reached('banca') ? (isConcurso ? (form.bank || '—') : (BANK_LABELS[form.bank] ?? form.bank)) : '—' },
-    ...(isConcurso
-      ? [{ label: 'Cargo', value: reached('banca') ? (form.role ? formatCargoLabel(form.role) : 'Todos os cargos') : '—' }]
-      : []),
-    ...((FORMATS_BY_BANK[form.bank]?.length ?? 0) > 1
-      ? [{ label: 'Formato', value: reached('formato') ? formatLabel(form.bank, form.format) : '—' }]
-      : []),
-    ...(form.format === 'custom' && !isConcurso
-      ? [{ label: 'Matérias', value: reached('quantidade')
-          ? (dividing && comps.length ? comps.map((c) => `${c.qty} ${c.subject}`).join(' · ') : form.subject || 'Todas')
-          : '—' }]
-      : []),
-    { label: 'Dificuldade', value: reached('dificuldade') ? (DIFFICULTY_LABELS[form.difficulty] ?? form.difficulty) : '—' },
-  ];
 
   const inputCls = 'w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-sm font-semibold text-slate-700 outline-none focus:ring-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200';
   const selectCls = `${inputCls} cursor-pointer appearance-none pr-10`;
@@ -179,29 +145,52 @@ export function NovoSimuladoAleatorioWizard({
   return (
     <div className="fixed inset-0 z-[95] overflow-y-auto bg-slate-50 px-4 py-4 dark:bg-[#080808] md:px-8 md:py-6">
       <div className="mx-auto flex max-w-5xl flex-col">
-        <header className="mb-4 flex items-start gap-3">
-          <button
-            onClick={onClose}
-            aria-label="Cancelar"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
-          >
-            <ArrowLeft size={14} />
-          </button>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 lg:text-xl">Novo Simulado — Aleatório</h1>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 lg:text-sm">
-              O sistema seleciona as questões automaticamente a partir do que você escolher aqui.
-            </p>
+        <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <button
+              onClick={onClose}
+              aria-label="Cancelar"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+            >
+              <ArrowLeft size={14} />
+            </button>
+            <div className="min-w-0 flex-1">
+              <WizardStepper steps={steps} currentIndex={currentIndex} brandTextColor={brandTextColor} showLabels={false} />
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {currentIndex > 0 && (
+              <button
+                onClick={() => goTo(-1)}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                <ArrowLeft className="h-4 w-4" /> Voltar
+              </button>
+            )}
+            {currentIndex === steps.length - 1 ? (
+              <button
+                onClick={handleFinalAdvance}
+                disabled={!form.title.trim() || (modality !== 'printed' && !form.starts_at) || invalidScheduleEnd || missingMandatorySchedule}
+                className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50"
+                style={{ background: 'var(--brand-primary)', color: brandTextColor }}
+              >
+                Avançar: Revisão <ArrowRight size={16} />
+              </button>
+            ) : (
+              <button
+                onClick={() => goTo(1)}
+                disabled={!canAdvance()}
+                className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50"
+                style={{ background: 'var(--brand-primary)', color: brandTextColor }}
+              >
+                Avançar <ArrowRight size={16} />
+              </button>
+            )}
           </div>
         </header>
 
-        <div className="mb-3">
-          <WizardStepper steps={steps} currentIndex={currentIndex} brandTextColor={brandTextColor} />
-        </div>
-
-        <div className="flex flex-col gap-3 lg:flex-row lg:gap-5">
-          <div className="min-w-0 flex-1 space-y-3">
-            <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-4">
+        <div className="mx-auto w-full max-w-3xl space-y-3">
+          <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-4">
 
               {wizardStep === 'titulo' && (
                 <div className="space-y-5">
@@ -297,35 +286,29 @@ export function NovoSimuladoAleatorioWizard({
                       <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     </div>
                   </div>
-                </div>
-              )}
-
-              {wizardStep === 'formato' && (
-                <div className="space-y-5">
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Formato</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Personalizado distribui pela matéria que você escolher depois; os demais seguem a distribuição oficial da banca.</p>
-                  </div>
-                  <div>
-                    <label className={labelCls}>Formato</label>
-                    <div className="relative">
-                      <select
-                        value={form.format}
-                        onChange={(e) => {
-                          const fmt = e.target.value;
-                          const fixed = resolveQty(form.bank, fmt);
-                          setForm((f) => ({ ...f, format: fmt, qty: fixed ?? f.qty }));
-                        }}
-                        className={selectCls}
-                        style={ringStyle}
-                      >
-                        {(FORMATS_BY_BANK[form.bank] ?? ['custom']).map((k) => (
-                          <option key={k} value={k}>{formatLabel(form.bank, k)}</option>
-                        ))}
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  {(FORMATS_BY_BANK[form.bank]?.length ?? 0) > 1 && (
+                    <div>
+                      <label className={labelCls}>Formato</label>
+                      <p className="mb-1.5 -mt-1 text-[11px] text-slate-400 dark:text-slate-500">Personalizado distribui pela matéria que você escolher depois; os demais seguem a distribuição oficial da banca.</p>
+                      <div className="relative">
+                        <select
+                          value={form.format}
+                          onChange={(e) => {
+                            const fmt = e.target.value;
+                            const fixed = resolveQty(form.bank, fmt);
+                            setForm((f) => ({ ...f, format: fmt, qty: fixed ?? f.qty }));
+                          }}
+                          className={selectCls}
+                          style={ringStyle}
+                        >
+                          {(FORMATS_BY_BANK[form.bank] ?? ['custom']).map((k) => (
+                            <option key={k} value={k}>{formatLabel(form.bank, k)}</option>
+                          ))}
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      </div>
                     </div>
-                  </div>
+                  )}
                   {bankHasForeignLanguageBlock(form.bank, form.format, form.subject) && (
                     <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 dark:border-slate-700 dark:bg-slate-800">
                       <input
@@ -349,11 +332,11 @@ export function NovoSimuladoAleatorioWizard({
               {wizardStep === 'quantidade' && (
                 <div className="space-y-5">
                   <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{form.format === 'custom' && !isConcurso ? 'Matérias e quantidade' : 'Quantidade de questões'}</p>
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{form.format === 'custom' && !isConcurso ? 'Matérias, quantidade e dificuldade' : 'Quantidade e dificuldade'}</p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {form.format === 'custom' && !isConcurso
-                        ? 'Escolha de quais matérias vêm as questões e quantas de cada.'
-                        : 'Escolha quantas questões o simulado vai ter.'}
+                        ? 'De quais matérias vêm as questões, quantas de cada e o nível de dificuldade.'
+                        : 'Quantas questões o simulado vai ter e o nível de dificuldade.'}
                     </p>
                   </div>
                   {form.format === 'custom' && !isConcurso && (
@@ -366,7 +349,7 @@ export function NovoSimuladoAleatorioWizard({
                         ] as const).map(([v, title, hint]) => (
                           <button key={v} type="button" role="radio" aria-checked={subjMode === v} onClick={() => pickSubjMode(v)}
                             className={`rounded-xl border-2 p-3 text-left transition-all ${subjMode === v
-                              ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                              ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-ink)]'
                               : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>
                             <span className="block text-sm font-bold">{title}</span>
                             <span className={`block text-[11px] ${subjMode === v ? 'opacity-80' : 'text-slate-500 dark:text-slate-400'}`}>{hint}</span>
@@ -461,31 +444,25 @@ export function NovoSimuladoAleatorioWizard({
                       </div>
                     </div>
                   )}
-                </div>
-              )}
-
-              {wizardStep === 'dificuldade' && (
-                <div className="space-y-5">
                   <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Dificuldade</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Escolha o nível de dificuldade das questões.</p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {Object.entries(DIFFICULTY_LABELS).map(([k, v]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        aria-pressed={form.difficulty === k}
-                        onClick={() => setForm((f) => ({ ...f, difficulty: k }))}
-                        className={`min-h-11 cursor-pointer rounded-xl border-2 p-2.5 text-xs font-bold transition-all ${
-                          form.difficulty === k
-                            ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
-                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-                        }`}
-                      >
-                        {v}
-                      </button>
-                    ))}
+                    <label className={labelCls}>Dificuldade</label>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {Object.entries(DIFFICULTY_LABELS).map(([k, v]) => (
+                        <button
+                          key={k}
+                          type="button"
+                          aria-pressed={form.difficulty === k}
+                          onClick={() => setForm((f) => ({ ...f, difficulty: k }))}
+                          className={`min-h-11 cursor-pointer rounded-xl border-2 p-2.5 text-xs font-bold transition-all ${
+                            form.difficulty === k
+                              ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-ink)]'
+                              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                          }`}
+                        >
+                          {v}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
@@ -641,83 +618,49 @@ export function NovoSimuladoAleatorioWizard({
                 </div>
               )}
 
-              {wizardStep === 'local' && (
+              {wizardStep === 'publico' && (
                 <div className="space-y-5">
                   <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Local</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {modality === 'hybrid'
-                        ? 'Onde os alunos que optarem por fazer presencialmente vão encontrar a prova.'
-                        : 'Onde a prova impressa será aplicada (opcional, só informativo).'}
-                    </p>
-                  </div>
-                  <div className="grid gap-3">
-                    <div>
-                      <label className={labelCls}><MapPin className="mr-1 inline h-3 w-3" />Local</label>
-                      <input
-                        value={locationName}
-                        onChange={(e) => setLocationName(e.target.value)}
-                        placeholder="Ex: Sala 3 — Bloco B"
-                        className={inputCls}
-                        style={ringStyle}
-                      />
-                    </div>
-                    <div>
-                      <label className={labelCls}>Endereço (opcional)</label>
-                      <input
-                        value={locationAddress}
-                        onChange={(e) => setLocationAddress(e.target.value)}
-                        placeholder="Ex: Rua das Flores, 123"
-                        className={inputCls}
-                        style={ringStyle}
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {wizardStep === 'detalhes' && (
-                <div className="space-y-5">
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Detalhes (opcional)</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{isConcurso && form.format === 'custom' ? 'Quem vê, instruções pra turma e a matéria.' : 'Quem vê o simulado e instruções pra turma.'}</p>
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Quem vê o simulado</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Escolha as turmas ou alunos que vão receber este simulado.</p>
                   </div>
                   <AudiencePicker slug={slug} classes={classes} value={audience} onChange={setAudience} />
                   {modality !== 'online' && (
-                    <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout}
-                      enemHint="Capa e caderno no padrão da banca escolhida." />
-                  )}
-                  {form.bank === 'ENEM' && pdfLayout === 'enem' && (
-                    <div>
-                      <label className={labelCls}>Título do cabeçalho no PDF (opcional)</label>
-                      <input
-                        value={form.masthead_title}
-                        onChange={(e) => setForm((f) => ({ ...f, masthead_title: e.target.value }))}
-                        placeholder='Ex: "SIMULADO GERAL"'
-                        maxLength={120}
-                        className={inputCls}
-                      />
-                      <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                        Substitui &quot;EXAME NACIONAL DO ENSINO MÉDIO&quot; na capa e no cabeçalho da prova impressa. Deixe em branco para manter o cabeçalho padrão.
+                    <div className="grid gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                        {modality === 'hybrid' ? 'Onde fazer presencialmente' : 'Local da prova (opcional)'}
                       </p>
+                      <div>
+                        <label className={labelCls}><MapPin className="mr-1 inline h-3 w-3" />Local</label>
+                        <input
+                          value={locationName}
+                          onChange={(e) => setLocationName(e.target.value)}
+                          placeholder="Ex: Sala 3 — Bloco B"
+                          className={inputCls}
+                          style={ringStyle}
+                        />
+                      </div>
+                      <div>
+                        <label className={labelCls}>Endereço (opcional)</label>
+                        <input
+                          value={locationAddress}
+                          onChange={(e) => setLocationAddress(e.target.value)}
+                          placeholder="Ex: Rua das Flores, 123"
+                          className={inputCls}
+                          style={ringStyle}
+                        />
+                      </div>
                     </div>
                   )}
+                </div>
+              )}
 
-                  {form.bank === 'ENEM' && form.format === 'custom' && (
-                    <div>
-                      <label className={labelCls}>Nome na capa e no cabeçalho do PDF (opcional)</label>
-                      <input
-                        value={form.cover_label}
-                        onChange={(e) => setForm((f) => ({ ...f, cover_label: e.target.value }))}
-                        placeholder='Ex: "Pré-Vestibular Exemplo"'
-                        maxLength={40}
-                        className={inputCls}
-                      />
-                      <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                        Substitui o nome da organização na marca &quot;{'{'}nome{'}'} {new Date().getFullYear()}&quot; que aparece em destaque na capa e no topo de cada página da prova. Deixe em branco para usar o nome da organização.
-                      </p>
-                    </div>
-                  )}
+              {wizardStep === 'instrucoes' && (
+                <div className="space-y-5">
+                  <div>
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Instruções</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{isConcurso && form.format === 'custom' ? 'Instruções pra turma e a matéria do concurso.' : 'Instruções pra turma (opcional).'}</p>
+                  </div>
                   {form.format === 'custom' && isConcurso && (
                     <div>
                       <label className={labelCls}>Matéria (opcional)</label>
@@ -814,46 +757,6 @@ export function NovoSimuladoAleatorioWizard({
                 </div>
               )}
             </div>
-
-            <div className="sticky bottom-0 flex flex-col-reverse gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900 sm:flex-row">
-              {currentIndex === 0 ? (
-                <button
-                  onClick={onClose}
-                  className="min-h-11 cursor-pointer rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  Cancelar
-                </button>
-              ) : (
-                <button
-                  onClick={() => goTo(-1)}
-                  className="min-h-11 cursor-pointer rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  Voltar
-                </button>
-              )}
-              {currentIndex === steps.length - 1 ? (
-                <button
-                  onClick={handleFinalAdvance}
-                  disabled={!form.title.trim() || (modality !== 'printed' && !form.starts_at) || invalidScheduleEnd || missingMandatorySchedule}
-                  className="flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-6 py-2.5 font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50"
-                  style={{ background: 'var(--brand-primary)', color: brandTextColor }}
-                >
-                  Avançar: Revisão <ArrowRight size={16} />
-                </button>
-              ) : (
-                <button
-                  onClick={() => goTo(1)}
-                  disabled={!canAdvance()}
-                  className="flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-6 py-2.5 font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50"
-                  style={{ background: 'var(--brand-primary)', color: brandTextColor }}
-                >
-                  Avançar <ArrowRight size={16} />
-                </button>
-              )}
-            </div>
-          </div>
-
-          <WizardSidebar rows={summaryRows} totalLabel="Total de questões" totalValue={reached('quantidade') ? String(dividing ? compsTotal : form.qty) : '—'} />
         </div>
       </div>
     </div>

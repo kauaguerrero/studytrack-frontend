@@ -5,32 +5,30 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import { useOrg } from '@/contexts/OrgContext';
-import { adaptiveBrandText, readableBrandText, onBrandText } from '@/lib/brand-color';
+import { onBrandText } from '@/lib/brand-color';
 import {
   RevealGroup, RevealItem, ElevatedCard, BrandButton,
 } from '@/components/partners/founder-ui';
 import {
-  ArrowLeft, ArrowRight, BookOpen, Eye, FileText, Layers, MapPin, PenTool, Trash2,
+  ArrowLeft, ArrowRight, Eye, FileText, Layers, LayoutList, MapPin,
 } from 'lucide-react';
 import { WizardStepper, type WizardStepperStep } from '@/components/partners/simulado/WizardStepper';
 import { DateTimeField } from '@/components/partners/simulado/DateTimeField';
 import { DurationTimerField } from '@/components/partners/simulado/DurationTimerField';
 import { formatDateTime } from '@/lib/simuladoFounderForm';
 import { QuestionBankExplorer, type QuestionBankExplorerHandle } from '@/components/assessments/QuestionBankExplorer';
-import { ManualQuestionForm } from '@/components/assessments/ManualQuestionForm';
+import { ManualQuestionForm, type QuestionType } from '@/components/assessments/ManualQuestionForm';
 import { ContestQuotaBuilder } from './ContestQuotaBuilder';
 import SimuladoPreviewModal from '@/components/partners/simulados/SimuladoPreviewModal';
 import { downloadBlobResponse } from '@/lib/download-blob';
 import { useOrgClasses } from '@/lib/org-classes';
 import { AudiencePicker } from '@/components/partners/AudiencePicker';
-import { PdfLayoutPicker, type PdfLayout } from '@/components/partners/PdfLayoutPicker';
+import type { PdfLayout } from '@/components/partners/PdfLayoutPicker';
 import { audiencePayload, EMPTY_AUDIENCE, type Audience } from '@/lib/audience';
-import type { SelectedQuestion } from '@/types/simulado-preview';
 import { toCustomQuestionSnapshot } from '@/types/simulado-preview';
 import { useQuestionPool } from '@/hooks/useQuestionPool';
 
-type Method = 'bank' | 'manual' | 'quotas';
-type Step = 'montagem' | 'detalhes' | 'revisao';
+type Step = 'titulo' | 'bancoQuestoes' | 'criarDoZero' | 'local' | 'agendamento' | 'publico' | 'instrucoes' | 'revisao';
 
 function formatDuration(secs: number): string {
   const h = Math.floor(secs / 3600);
@@ -57,96 +55,19 @@ interface Props {
   onCreatedPrinted?: (printedExamId: string) => void;
 }
 
-const methodTabs: Array<{
-  id: Method;
-  title: string;
-  icon: typeof BookOpen;
-}> = [
-  { id: 'bank', title: 'Banco de questões', icon: BookOpen },
-  { id: 'manual', title: 'Do zero', icon: PenTool },
-  { id: 'quotas', title: 'Composição por matérias e assuntos', icon: Layers },
-];
-
-// Coluna direita fixa (desktop): resumo agregado do pool + atalhos de
-// teclado — layout de referência pedido pelo founder. A lista removível de
-// questões fica abaixo (não está no mock, mas é funcionalidade que já
-// existia e não pode sumir).
-function BuilderSidebar({
-  pool, onRemove, accentColor, showBankShortcuts,
-}: {
-  pool: SelectedQuestion[];
-  onRemove: (id: string) => void;
-  accentColor: string;
-  showBankShortcuts: boolean;
-}) {
-  const subjects = [...new Set(pool.map((q) => q.subject))];
-  const topics = [...new Set(pool.map((q) => q.discipline).filter((v): v is string => Boolean(v)))];
-
-  return (
-    <aside className="min-w-0 space-y-3 lg:sticky lg:top-4 lg:self-start">
-      <ElevatedCard accentColor={accentColor} className="p-4">
-        <div className="flex items-center gap-2">
-          <FileText className="h-4 w-4 text-slate-400" />
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-white/40">Qtd de questões</p>
-        </div>
-        <p className="mt-1 text-2xl font-extrabold text-slate-900 dark:text-white">{pool.length}</p>
-      </ElevatedCard>
-      <ElevatedCard accentColor={accentColor} className="p-4">
-        <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-white/40">Assuntos</p>
-        <p className="mt-1 text-sm text-slate-700 dark:text-white/70">{subjects.length ? subjects.join(', ') : '—'}</p>
-      </ElevatedCard>
-      <ElevatedCard accentColor={accentColor} className="p-4">
-        <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-white/40">Tópicos</p>
-        <p className="mt-1 text-sm text-slate-700 dark:text-white/70">{topics.length ? topics.join(', ') : '—'}</p>
-      </ElevatedCard>
-      {showBankShortcuts && (
-        <ElevatedCard accentColor={accentColor} className="p-4">
-          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-white/40">Atalhos</p>
-          <dl className="space-y-1.5 text-xs text-slate-600 dark:text-white/60">
-            {[['←', 'volta'], ['→', 'próxima'], ['Enter', 'adiciona']].map(([key, label]) => (
-              <div key={key} className="flex items-center gap-2">
-                <kbd className="rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] dark:border-white/15 dark:bg-white/5">{key}</kbd>
-                <span>{label}</span>
-              </div>
-            ))}
-          </dl>
-        </ElevatedCard>
-      )}
-      <ElevatedCard accentColor={accentColor} className="p-4">
-        <p className="mb-2 text-sm font-semibold text-slate-900 dark:text-white">Questões selecionadas</p>
-        <div className="max-h-[40vh] space-y-2 overflow-y-auto pr-1">
-          {pool.length === 0 && (
-            <div className="rounded-2xl border border-dashed border-slate-300 p-4 text-xs text-slate-500 dark:border-white/15 dark:text-white/40">
-              Nenhuma questão adicionada ainda.
-            </div>
-          )}
-          {pool.map((question) => (
-            <div key={question.id} className={`rounded-2xl bg-slate-50 p-3 dark:bg-white/5 ${question.testletGroupId ? 'border-l-4 border-amber-300 dark:border-amber-400/60' : ''}`}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="mb-1 inline-flex rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-white/10 dark:text-white/70">{question.subject}</div>
-                  <div className="text-xs text-slate-700 dark:text-white/60">{question.alternatives_intro.slice(0, 50)}{question.alternatives_intro.length > 50 ? '...' : ''}</div>
-                </div>
-                <button type="button" onClick={() => onRemove(question.id)} className="rounded-xl p-1.5 text-slate-400 transition hover:bg-white hover:text-red-500 dark:text-white/40 dark:hover:bg-white/10 dark:hover:text-red-400">
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </ElevatedCard>
-    </aside>
-  );
-}
-
 export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, modality, simuladoFormat, onCreatedPrinted }: Props) {
   const { org } = useOrg();
-  const brandText = readableBrandText(org.brand_primary, 'var(--brand-primary)'); // chip ativo tem fundo claro
   const onBrand = onBrandText(org.brand_primary);
   const printedMode = modality === 'printed';
-  const [method, setMethod] = useState<Method>('bank');
-  const [step, setStep] = useState<Step>('montagem');
-  const { pool, setPool, addToPool, addManyToPool, removeFromPool } = useQuestionPool();
+  // "Compor por matérias e assuntos" é um jeito alternativo de preencher o
+  // banco de questões (só pra concurso) — fica dentro da etapa "Banco de
+  // questões", trocado por um botão, não é um método/aba separado.
+  const [showQuotas, setShowQuotas] = useState(false);
+  // Etapa "Criar do zero": null = ainda não decidiu o tipo (tela de
+  // one-decision Tradicional/Testlet); depois disso mostra o formulário certo.
+  const [zeroType, setZeroType] = useState<QuestionType | null>(null);
+  const [step, setStep] = useState<Step>('titulo');
+  const { pool, setPool, addToPool, addManyToPool } = useQuestionPool();
   const [contest, setContest] = useState<{ bank: string; role: string } | null>(null);
   const [title, setTitle] = useState('');
   const [startsAt, setStartsAt] = useState('');
@@ -165,7 +86,10 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
   const [locationAddress, setLocationAddress] = useState('');
   // Quem vê (turmas/alunos/oculto/data) e formato do PDF impresso.
   const [audience, setAudience] = useState<Audience>(EMPTY_AUDIENCE);
-  const [pdfLayout, setPdfLayout] = useState<PdfLayout>('enem');
+  // Formato do PDF deixou de ser uma decisão do founder: o backend já usa
+  // ENEM como padrão sempre (ver feat(provas): padronizar PDF no layout
+  // ENEM) — "lista simples" era só o fallback legado, abandonado.
+  const pdfLayout: PdfLayout = 'enem';
   // Nivelamento (fase 5b): só online/híbrido — o impresso não passa pelo envio do app.
   const [isLeveling, setIsLeveling] = useState(false);
   const { classes: orgClasses } = useOrgClasses(slug);
@@ -180,7 +104,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
   const bankRef = useRef<QuestionBankExplorerHandle>(null);
 
   useEffect(() => {
-    if (step !== 'detalhes' || pool.length === 0) return;
+    if (step !== 'instrucoes' || pool.length === 0) return;
     const controller = new AbortController();
     (async () => {
       try {
@@ -204,17 +128,41 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
   }, [step, pool.length, contest?.bank, durationSecs, slug]);
 
   const steps: WizardStepperStep[] = [
-    { key: 'montagem', label: 'Questões' },
-    { key: 'detalhes', label: 'Detalhes' },
+    { key: 'titulo', label: 'Título' },
+    { key: 'bancoQuestoes', label: 'Banco de questões' },
+    { key: 'criarDoZero', label: 'Criar do zero' },
+    ...(modality !== 'online' ? [{ key: 'local', label: 'Local' }] : []),
+    { key: 'agendamento', label: 'Agendamento' },
+    { key: 'publico', label: 'Público' },
+    { key: 'instrucoes', label: 'Instruções' },
     { key: 'revisao', label: 'Revisão' },
   ];
   const currentIndex = steps.findIndex((s) => s.key === step);
 
-  // Atalhos de teclado reais só fazem sentido na aba "Banco de Questões"
+  function goTo(delta: number) {
+    const next = steps[currentIndex + delta];
+    if (next) setStep(next.key as Step);
+  }
+
+  function canAdvance(): boolean {
+    if (step === 'titulo') return title.trim().length > 0;
+    if (step === 'bancoQuestoes') return !showQuotas;
+    if (step === 'agendamento') return printedMode || (Boolean(startsAt) && !invalidScheduleEnd && !missingMandatorySchedule);
+    return true;
+  }
+
+  function audienceSummary(a: Audience): string {
+    if (a.hidden) return 'Oculto';
+    if (a.visible_user_ids.length) return `${a.visible_user_ids.length} aluno(s)`;
+    if (a.visible_class_ids.length) return `${a.visible_class_ids.length} turma(s)`;
+    return 'Todos';
+  }
+
+  // Atalhos de teclado reais só fazem sentido na etapa "Banco de questões"
   // (navegação questão-a-questão) — ignora quando o foco está num campo de
   // texto (ex.: a busca do próprio explorador) pra não atrapalhar digitação.
   useEffect(() => {
-    if (step !== 'montagem' || method !== 'bank') return;
+    if (step !== 'bancoQuestoes' || showQuotas) return;
     function onKeyDown(e: KeyboardEvent) {
       const tag = (document.activeElement?.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
@@ -224,7 +172,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [step, method]);
+  }, [step, showQuotas]);
 
   async function handleDownloadPdfPreview() {
     if (pool.length === 0) return;
@@ -395,61 +343,41 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
   }
 
   const modalityLabel = modality === 'printed' ? 'Impresso' : modality === 'hybrid' ? 'Híbrido' : 'Online';
-  const methodLabel = methodTabs.find((m) => m.id === method)?.title ?? '—';
   const concursosEnabled = org.permissions?.concursos_enabled === true;
-  const visibleTabs = methodTabs.filter((item) => item.id !== 'quotas');
 
-  const toolContent = useMemo(() => {
-    if (method === 'quotas') {
+  const bancoContent = useMemo(() => {
+    if (showQuotas) {
       return (
         <ContestQuotaBuilder
           slug={slug}
           simuladoFormat={simuladoFormat}
           brandTextColor={onBrand}
-          onExit={() => setMethod('bank')}
+          onExit={() => setShowQuotas(false)}
           onGenerated={(questions, bank, role) => {
             setPool([]);
             addManyToPool(questions);
             setContest({ bank, role });
-            setStep('detalhes');
+            // Composição já gera o pool inteiro de uma vez — pula direto pra
+            // "Local" (se não for online) ou "Agendamento", sem passar por
+            // "Criar do zero". Calculado aqui (não com goTo) porque este
+            // callback vive dentro de um useMemo sem `currentIndex` nas deps.
+            setStep(modality !== 'online' ? 'local' : 'agendamento');
           }}
         />
       );
     }
-    if (method === 'bank') {
-      return <>
-        {concursosEnabled && <button type="button" onClick={() => setMethod('quotas')} className="mb-3 inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"><Layers className="h-4 w-4" /> Compor por matérias e assuntos</button>}
-        <QuestionBankExplorer ref={bankRef} slug={slug} selectedIds={pool.map((item) => item.id)} onSelectQuestion={addToPool} lockedQuestionType={simuladoFormat} />
-      </>;
-    }
-    if (method === 'manual') {
-      return <ManualQuestionForm slug={slug} onSuccess={addManyToPool} />;
-    }
-    return null;
+    return <>
+      {concursosEnabled && <button type="button" onClick={() => setShowQuotas(true)} className="mb-3 inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"><Layers className="h-4 w-4" /> Compor por matérias e assuntos</button>}
+      <QuestionBankExplorer ref={bankRef} slug={slug} selectedIds={pool.map((item) => item.id)} onSelectQuestion={addToPool} lockedQuestionType={simuladoFormat} compact />
+    </>;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [method, pool, slug, concursosEnabled]);
-
-  function handleAdvanceFromDetalhes() {
-    if (!title.trim() || (!printedMode && !startsAt)) {
-      toast.error(printedMode ? 'Título é obrigatório.' : 'Título e data de início são obrigatórios.');
-      return;
-    }
-    if (invalidScheduleEnd) {
-      toast.error('O fim deve ser depois do início.');
-      return;
-    }
-    if (missingMandatorySchedule) {
-      toast.error('Data de encerramento e duração da prova são obrigatórias.');
-      return;
-    }
-    setStep('revisao');
-  }
+  }, [showQuotas, pool, slug, concursosEnabled]);
 
   return (
     <div className="fixed inset-0 z-[95] overflow-y-auto bg-slate-50 dark:bg-slate-950">
       <div className="mx-auto flex min-h-full w-full max-w-7xl flex-col p-4 md:p-6">
-        <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
+        <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <button
               onClick={onClose}
               aria-label="Cancelar"
@@ -458,10 +386,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
               <ArrowLeft size={14} />
             </button>
             <div className="min-w-0 flex-1">
-              <h1 className="text-lg font-bold text-slate-900 dark:text-white lg:text-xl">Novo Simulado — Personalizado</h1>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50 lg:text-sm">
-                Monte o simulado com questões do banco ou crie do zero.
-              </p>
+              <WizardStepper steps={steps} currentIndex={currentIndex} brandTextColor={onBrand} showLabels={false} />
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -474,22 +399,21 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
               <Eye className="h-4 w-4" />
               Ver preview
             </button>
-            {step === 'montagem' && (
+            {currentIndex > 0 && (
               <button
                 type="button"
-                onClick={() => setStep('detalhes')}
-                disabled={pool.length < 5 || (method === 'quotas')}
-                className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50"
-                style={{ background: org.brand_primary, color: onBrand }}
+                onClick={() => goTo(-1)}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/5"
               >
-                Próxima etapa <ArrowRight size={16} />
+                <ArrowLeft className="h-4 w-4" /> Voltar
               </button>
             )}
-            {step === 'detalhes' && (
+            {step !== 'revisao' && (
               <button
                 type="button"
-                onClick={handleAdvanceFromDetalhes}
-                className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-all"
+                onClick={() => goTo(1)}
+                disabled={!canAdvance()}
+                className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50"
                 style={{ background: org.brand_primary, color: onBrand }}
               >
                 Próxima etapa <ArrowRight size={16} />
@@ -503,54 +427,13 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           </div>
         </header>
 
-        <div className="mb-4">
-          <WizardStepper steps={steps} currentIndex={currentIndex} brandTextColor={onBrand} />
-        </div>
-
         <div className="flex-1 space-y-4">
-          {step === 'montagem' && (
-            <>
-              <div className="flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 dark:border-white/10 dark:bg-white/5">
-                {visibleTabs.map((tab) => {
-                  const Icon = tab.icon;
-                  const active = method === tab.id || (tab.id === 'bank' && method === 'quotas');
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setMethod(tab.id)}
-                      className="flex-1 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors"
-                      style={active ? { background: `color-mix(in srgb, ${org.brand_primary} 14%, white)`, color: brandText } : undefined}
-                    >
-                      <span className={`inline-flex items-center gap-2 ${active ? '' : 'text-slate-500 dark:text-white/50'}`}>
-                        <Icon className="h-4 w-4" />
-                        {tab.title}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-                <RevealGroup className="min-w-0 space-y-4">
-                  <RevealItem>{toolContent}</RevealItem>
-                </RevealGroup>
-                <BuilderSidebar
-                  pool={pool}
-                  onRemove={removeFromPool}
-                  accentColor={org.brand_primary}
-                  showBankShortcuts={method === 'bank'}
-                />
-              </div>
-            </>
-          )}
-
-          {step === 'detalhes' && (
-            <ElevatedCard accentColor={org.brand_primary} className="max-w-3xl p-4 md:p-6">
-              <p className="text-sm font-bold text-slate-900 dark:text-white">Detalhes do simulado</p>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">{pool.length} questões selecionadas, mesmo caderno pra toda a turma.</p>
-              <div className="mt-5 space-y-5">
-                <div>
+          {step === 'titulo' && (
+            <div className="mx-auto w-full max-w-3xl">
+              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-5 md:p-8">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">Título do simulado</p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Dê um nome para identificar este simulado na lista da turma.</p>
+                <div className="mt-5">
                   <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">Título</label>
                   <input
                     value={title}
@@ -559,95 +442,190 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                     className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
                   />
                 </div>
+              </ElevatedCard>
+            </div>
+          )}
 
-                {modality !== 'online' && (
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">
-                        <MapPin className="mr-1 inline h-3 w-3" />Local
-                      </label>
-                      <input
-                        value={locationName}
-                        onChange={(e) => setLocationName(e.target.value)}
-                        placeholder="Ex: Sala 3 — Bloco B"
-                        className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">Endereço (opcional)</label>
-                      <input
-                        value={locationAddress}
-                        onChange={(e) => setLocationAddress(e.target.value)}
-                        placeholder="Ex: Rua das Flores, 123"
-                        className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-                      />
-                    </div>
-                  </div>
-                )}
+          {step === 'bancoQuestoes' && (
+            <div className="w-full space-y-3">
+              {!showQuotas && (
+                <p className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-slate-400 dark:text-white/40">
+                  <span>{pool.length} questão(ões) selecionada(s) até agora — veja em &quot;Ver preview&quot;.</span>
+                  <span>
+                    <kbd className="rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono dark:border-white/15 dark:bg-white/5">←</kbd>
+                    {' '}/{' '}
+                    <kbd className="rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono dark:border-white/15 dark:bg-white/5">→</kbd> navega ·{' '}
+                    <kbd className="rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono dark:border-white/15 dark:bg-white/5">Enter</kbd> adiciona
+                  </span>
+                </p>
+              )}
+              <RevealGroup className="w-full space-y-4">
+                <RevealItem>{bancoContent}</RevealItem>
+              </RevealGroup>
+            </div>
+          )}
 
-                {!printedMode && (
-                  <div className="space-y-5">
-                    <DateTimeField
-                      label="Data de início"
-                      allowDayOnly="start"
-                      dayOnly={startsDayOnly}
-                      onDayOnlyChange={setStartsDayOnly}
-                      value={startsAt}
-                      onChange={setStartsAt}
-                      labelClassName="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40"
-                      inputClassName="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-                    />
-                    <DateTimeField
-                      label="Data de fim"
-                      allowDayOnly="end"
-                      dayOnly={endsDayOnly}
-                      onDayOnlyChange={setEndsDayOnly}
-                      value={endsAt}
-                      minDateTime={startsAt}
-                      onChange={setEndsAt}
-                      labelClassName="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40"
-                      inputClassName="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-                    />
-                  </div>
-                )}
-
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">
-                    Duração da prova
-                    {printedMode && <span className="ml-1 normal-case font-normal text-slate-400">(opcional)</span>}
-                  </label>
-                  <DurationTimerField
-                    label="Duração da prova"
-                    value={durationSecs}
-                    onChange={setDurationSecs}
-                    labelClassName="sr-only"
-                    inputClassName="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-                  />
-                </div>
-                {missingMandatorySchedule && (
-                  <p role="status" className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                    Data de encerramento e duração da prova são obrigatórias pra simulados online/híbridos.
+          {step === 'criarDoZero' && (
+            <div className="w-full">
+              {zeroType === null ? (
+                <div className="mx-auto max-w-3xl">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">Criar questão do zero</p>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">
+                    Que tipo de questão? ({pool.length} selecionada(s) até agora — se não quiser criar nenhuma, só avance.)
                   </p>
-                )}
+                  <div className="mt-5 grid gap-3 md:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => setZeroType('traditional')}
+                      className="rounded-3xl border border-slate-200 bg-white p-5 text-left transition hover:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5"
+                    >
+                      <FileText className="h-5 w-5 text-slate-500 dark:text-white/50" />
+                      <h3 className="mt-3 text-base font-bold text-slate-900 dark:text-white">Questão Tradicional</h3>
+                      <p className="mt-1 text-sm text-slate-500 dark:text-white/50">Uma única questão com enunciado, 5 alternativas e gabarito.</p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setZeroType('testlet')}
+                      className="rounded-3xl border border-slate-200 bg-white p-5 text-left transition hover:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5"
+                    >
+                      <LayoutList className="h-5 w-5 text-slate-500 dark:text-white/50" />
+                      <h3 className="mt-3 text-base font-bold text-slate-900 dark:text-white">Questão Testlet</h3>
+                      <p className="mt-1 text-sm text-slate-500 dark:text-white/50">Um texto-base (ex.: um texto de interpretação) compartilhado por várias perguntas relacionadas a ele.</p>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="w-full">
+                  <button
+                    type="button"
+                    onClick={() => setZeroType(null)}
+                    className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-white/50 dark:hover:text-white"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" /> Trocar tipo
+                  </button>
+                  <ManualQuestionForm slug={slug} onSuccess={addManyToPool} questionType={zeroType} />
+                </div>
+              )}
+            </div>
+          )}
 
+          {step === 'local' && (
+            <div className="mx-auto w-full max-w-3xl">
+              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-5 md:p-8">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">Local da prova</p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Onde a turma vai fazer a prova presencialmente.</p>
+                <div className="mt-5 grid gap-4 md:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">
+                      <MapPin className="mr-1 inline h-3 w-3" />Local
+                    </label>
+                    <input
+                      value={locationName}
+                      onChange={(e) => setLocationName(e.target.value)}
+                      placeholder="Ex: Sala 3 — Bloco B"
+                      className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">Endereço (opcional)</label>
+                    <input
+                      value={locationAddress}
+                      onChange={(e) => setLocationAddress(e.target.value)}
+                      placeholder="Ex: Rua das Flores, 123"
+                      className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                    />
+                  </div>
+                </div>
+              </ElevatedCard>
+            </div>
+          )}
+
+          {step === 'agendamento' && (
+            <div className="mx-auto w-full max-w-3xl">
+              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-5 md:p-8">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">Agendamento</p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">
+                  {printedMode ? 'Tempo limite e datas são opcionais pra prova impressa.' : 'Quando o simulado abre, fecha, e por quanto tempo cada aluno tem pra responder.'}
+                </p>
+                <div className="mt-5 space-y-5">
+                  {!printedMode && (
+                    <div className="space-y-5">
+                      <DateTimeField
+                        label="Data de início"
+                        allowDayOnly="start"
+                        dayOnly={startsDayOnly}
+                        onDayOnlyChange={setStartsDayOnly}
+                        value={startsAt}
+                        onChange={setStartsAt}
+                        labelClassName="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40"
+                        inputClassName="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                      />
+                      <DateTimeField
+                        label="Data de fim"
+                        allowDayOnly="end"
+                        dayOnly={endsDayOnly}
+                        onDayOnlyChange={setEndsDayOnly}
+                        value={endsAt}
+                        minDateTime={startsAt}
+                        onChange={setEndsAt}
+                        labelClassName="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40"
+                        inputClassName="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">
+                      Duração da prova
+                      {printedMode && <span className="ml-1 normal-case font-normal text-slate-400">(opcional)</span>}
+                    </label>
+                    <DurationTimerField
+                      label="Duração da prova"
+                      value={durationSecs}
+                      onChange={setDurationSecs}
+                      labelClassName="sr-only"
+                      inputClassName="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                    />
+                  </div>
+                  {missingMandatorySchedule && (
+                    <p role="status" className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                      Data de encerramento e duração da prova são obrigatórias pra simulados online/híbridos.
+                    </p>
+                  )}
+                </div>
+              </ElevatedCard>
+            </div>
+          )}
+
+          {step === 'publico' && (
+            <div className="mx-auto w-full max-w-3xl">
+              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 space-y-5 p-5 md:p-8">
+                <div>
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">Quem vê o simulado</p>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Escolha as turmas ou alunos que vão receber este simulado.</p>
+                </div>
                 <AudiencePicker slug={slug} classes={orgClasses} value={audience} onChange={setAudience} />
-                {modality !== 'online' && (
-                  <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa e caderno no padrão da banca escolhida." />
-                )}
-
                 {!printedMode && (
-                  <label className="flex items-start gap-2 rounded-xl border border-slate-200 p-3 text-xs text-slate-700 dark:border-white/10 dark:text-white/80">
+                  <label className="flex items-start gap-2 text-xs text-slate-500 dark:text-white/50">
                     <input type="checkbox" className="mt-0.5" checked={isLeveling} onChange={(e) => setIsLeveling(e.target.checked)} />
-                    <span><span className="font-semibold">É um nivelamento</span>
-                      <span className="block text-[11px] text-slate-500 dark:text-white/50">Cada aluno recebe uma faixa por matéria (Básico, Intermediário…) e você vê a matriz da turma.</span>
-                    </span>
+                    <span>É um nivelamento (cada aluno recebe uma faixa por matéria)</span>
                   </label>
                 )}
+              </ElevatedCard>
+            </div>
+          )}
 
+          {step === 'instrucoes' && (
+            <div className="mx-auto w-full max-w-3xl">
+              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 space-y-5 p-5 md:p-8">
+                <div>
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">Instruções</p>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Instruções pra turma (opcional).</p>
+                </div>
                 {standardInstructionItems.length > 0 && (
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 dark:border-white/10 dark:bg-white/5">
-                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">Instruções padrão desta banca (somente leitura)</p>
-                    <ol className="list-inside list-decimal space-y-1 text-xs text-slate-600 dark:text-white/60">
+                  <details className="rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 dark:border-white/10 dark:bg-white/5">
+                    <summary className="cursor-pointer text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">Instruções padrão da banca</summary>
+                    <ol className="mt-1.5 list-inside list-decimal space-y-1 text-xs text-slate-600 dark:text-white/60">
                       {standardInstructionItems.map((item, idx) => (
                         <li key={idx}>
                           {item.text}
@@ -659,16 +637,10 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                         </li>
                       ))}
                     </ol>
-                    <p className="mt-1.5 text-[11px] text-slate-400 dark:text-white/30">
-                      Geradas automaticamente a partir da banca/formato/tempo — não editáveis aqui. Aparecem na capa do PDF e na tela de instruções do aluno antes da prova.
-                    </p>
-                  </div>
+                  </details>
                 )}
-
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">
-                    Item {standardInstructionItems.length + 1} — Instrução Adicional (opcional)
-                  </label>
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">Instrução adicional (opcional)</label>
                   <textarea
                     value={instructions}
                     onChange={(e) => setInstructions(e.target.value)}
@@ -677,30 +649,22 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                     className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
                   />
                 </div>
-              </div>
-              <div className="mt-6">
-                <button
-                  onClick={() => setStep('montagem')}
-                  className="min-h-11 cursor-pointer rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/5"
-                >
-                  Voltar
-                </button>
-              </div>
-            </ElevatedCard>
+              </ElevatedCard>
+            </div>
           )}
 
           {step === 'revisao' && (
-            <ElevatedCard accentColor={org.brand_primary} className="max-w-3xl p-4 md:p-6">
+            <ElevatedCard accentColor={org.brand_primary} className="mx-auto max-w-3xl p-4 md:p-6">
               <p className="text-sm font-bold text-slate-900 dark:text-white">Revisão do simulado</p>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Confira os detalhes antes de publicar.</p>
               <dl className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/10 dark:border-white/10">
                 {[
                   { label: 'Modalidade', value: modalityLabel },
-                  { label: 'Método', value: methodLabel },
                   { label: 'Questões', value: String(pool.length) },
                   ...(modality !== 'online' ? [{ label: 'Local', value: locationName.trim() || '—' }] : []),
                   ...(!printedMode ? [{ label: 'Início', value: startsAt ? formatScheduleBR(startsAt, startsDayOnly, '2-digit') : '—' }, { label: 'Fim', value: endsAt ? formatScheduleBR(endsAt, endsDayOnly, '2-digit') : '—' }] : []),
                   { label: 'Duração', value: durationSecs ? formatDuration(durationSecs) : 'Sem limite' },
+                  { label: 'Público', value: audienceSummary(audience) },
                 ].map((row) => (
                   <div key={row.label} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                     <dt className="text-slate-500 dark:text-white/50">{row.label}</dt>
@@ -708,6 +672,11 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                   </div>
                 ))}
               </dl>
+              {pool.length < 5 && (
+                <p role="status" className="mt-3 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                  Faltam {5 - pool.length} questão(ões) — o simulado precisa de pelo menos 5 pra ser criado.
+                </p>
+              )}
               <div className="mt-4 flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -725,14 +694,6 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                 >
                   <FileText className="h-3.5 w-3.5" />
                   {downloadingPreviewPdf ? 'Gerando PDF...' : 'Baixar PDF'}
-                </button>
-              </div>
-              <div className="mt-6">
-                <button
-                  onClick={() => setStep('detalhes')}
-                  className="min-h-11 cursor-pointer rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/5"
-                >
-                  Voltar
                 </button>
               </div>
             </ElevatedCard>
