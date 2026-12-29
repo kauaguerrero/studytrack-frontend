@@ -1,7 +1,7 @@
 'use client';
 
 import { ChartEmptyState } from '@/components/partners/ChartEmptyState';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion, useAnimation } from 'framer-motion';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -21,7 +21,7 @@ import {
 } from '@/components/partners/founder-ui';
 import {
   Users, BookOpen, FileText, ArrowUpRight,
-  Video, Target, Zap, Calendar, Wallet, UserX, UserMinus, Armchair, ClipboardList, Layers, Eye,
+  Video, Target, Zap, Calendar, Wallet, UserX, UserMinus, Armchair, ClipboardList, Layers, Eye, GraduationCap, ChevronDown,
 } from 'lucide-react';
 import {
   Area, AreaChart, XAxis, YAxis,
@@ -307,8 +307,8 @@ export default function FounderDashboardClient({
   const isVideoToolEnabled = org.permissions?.video_lessons_enabled === true;
 
   const [stats, setStats] = useState<OrgStats | null>(initialStats);
-  const [students, setStudents] = useState<Student[]>(filterOutTestAccounts(initialStudents));
-  const [rankingStudents, setRankingStudents] = useState<Student[]>(filterOutTestAccounts(initialStudents));
+  const [allStudents, setStudents] = useState<Student[]>(filterOutTestAccounts(initialStudents));
+  const [allRankingStudents, setRankingStudents] = useState<Student[]>(filterOutTestAccounts(initialStudents));
   const [essaysCounts, setEssaysCounts] = useState(initialEssaysCounts);
   const [metricWindow, setMetricWindow] = useState<MetricWindow>('month');
   const [associatesCount, setAssociatesCount] = useState<number | null>(null);
@@ -318,6 +318,72 @@ export default function FounderDashboardClient({
   const [analyticsData, setAnalyticsData] = useState<AnalyticsData | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
   const [revenue, setRevenue] = useState<RevenueSummary | null>(null);
+  // Filtro de turma: '' = escola toda. Os números da turma vêm do backend
+  // (?class_id=) e a lista de alunos é recortada aqui pelos membros ativos.
+  const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
+  const [classId, setClassId] = useState('');
+  const [classMembers, setClassMembers] = useState<Set<string> | null>(null);
+  const students = classMembers ? allStudents.filter((s) => classMembers.has(s.id)) : allStudents;
+  const rankingStudents = classMembers ? allRankingStudents.filter((s) => classMembers.has(s.id)) : allRankingStudents;
+  const classQs = classId ? `class_id=${encodeURIComponent(classId)}` : '';
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data: { session } } = await createClient().auth.getSession();
+        if (!session) return;
+        const api = (process.env.NEXT_PUBLIC_API_URL || 'https://studytrack-backend.fly.dev').replace(/\/$/, '');
+        const res = await fetch(`${api}/api/partners/${slug}/classes`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        const list = (Array.isArray(data?.classes) ? data.classes : [])
+          .filter((c: { archived_at?: string | null }) => !c.archived_at)
+          .map((c: { id: string; name: string }) => ({ id: c.id, name: c.name }))
+          .sort((a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'pt-BR'));
+        setClasses(list);
+      } catch {
+        // sem filtro de turma
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [slug, fetch]);
+
+  const firstClassRun = useRef(true);
+  // Trocou a turma: membros + KPIs e redações recortados (o resto já depende de classId).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data: { session } } = await createClient().auth.getSession();
+        if (!session) return;
+        const headers = { Authorization: `Bearer ${session.access_token}` };
+        const api = (process.env.NEXT_PUBLIC_API_URL || 'https://studytrack-backend.fly.dev').replace(/\/$/, '');
+        if (!classId) {
+          setClassMembers(null);
+        } else {
+          const r = await fetch(`${api}/api/partners/${slug}/classes/${classId}/members`, { headers });
+          const d = r.ok ? await r.json() : { members: [] };
+          if (cancelled) return;
+          setClassMembers(new Set((d.members ?? []).map((m: { user_id: string }) => m.user_id)));
+        }
+        // Na abertura (escola toda) os números já vieram do servidor ou de fetchMissing.
+        if (firstClassRun.current) { firstClassRun.current = false; if (!classId) return; }
+        const q = classQs ? `?${classQs}` : '';
+        const [rs, re] = await Promise.all([
+          fetch(`${api}/api/partners/${slug}/stats${q}`, { headers }),
+          fetch(`${api}/api/partners/${slug}/essays/count${q}`, { headers }),
+        ]);
+        if (cancelled) return;
+        if (rs.ok) setStats(await rs.json());
+        if (re.ok) setEssaysCounts(await re.json());
+      } catch {
+        // mantém os números anteriores
+      }
+    })();
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug, classId]);
 
   // Renda do mês: o backend decide quem vê (gestor escolhe em Configurações).
   useEffect(() => {
@@ -440,7 +506,7 @@ export default function FounderDashboardClient({
         if (!session) return;
         const api = (process.env.NEXT_PUBLIC_API_URL || 'https://studytrack-backend.fly.dev').replace(/\/$/, '');
         const res = await fetch(
-          `${api}/api/partners/${slug}/analytics?window=${metricWindow}`,
+          `${api}/api/partners/${slug}/analytics?window=${metricWindow}${classQs ? `&${classQs}` : ''}`,
           { headers: { Authorization: `Bearer ${session.access_token}` } },
         );
         if (res.ok) setAnalyticsData(await res.json());
@@ -452,7 +518,7 @@ export default function FounderDashboardClient({
     }
     fetchAnalytics();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug, metricWindow]);
+  }, [slug, metricWindow, classQs]);
 
   // ── Derived ─────────────────────────────────────────────────────────────────
 
@@ -545,8 +611,8 @@ export default function FounderDashboardClient({
   const sevenDaysAgoBrt = toBrtDateKey(new Date(Date.now() - 7 * 86_400_000));
   const inactive7d = students.filter((s) => s.last_activity_date && s.last_activity_date < sevenDaysAgoBrt).length;
   const neverAccessed = students.filter((s) => !s.last_activity_date).length;
-  const freeSeats = Math.max(0, (org.max_students ?? 0) - students.length);
-  const seatsPct = org.max_students ? Math.min(100, Math.round((students.length / org.max_students) * 100)) : 0;
+  const freeSeats = Math.max(0, (org.max_students ?? 0) - allStudents.length);
+  const seatsPct = org.max_students ? Math.min(100, Math.round((allStudents.length / org.max_students) * 100)) : 0;
   const perActive = (n: number) => (activeValue > 0 ? (n / activeValue) : 0);
   const fmtRate = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
   const subjectsStudied = (analyticsData?.subjects ?? []).filter((x) => x.total > 0).length;
@@ -648,6 +714,25 @@ export default function FounderDashboardClient({
           <Calendar className="h-4 w-4 text-slate-400 dark:text-white/40" />
           <span className="text-[12px] font-semibold text-slate-500 dark:text-white/50">Período:</span>
           <Segmented options={PERIOD_SEGMENTS} value={metricWindow} onChange={setMetricWindow} hex={org.brand_primary} />
+          {classes.length > 0 && (
+            <>
+              <span className="mx-1 hidden h-5 w-px bg-slate-300 sm:block dark:bg-white/15" aria-hidden />
+              <GraduationCap className="h-4 w-4 text-slate-400 dark:text-white/40" />
+              <label htmlFor="dash-turma" className="text-[12px] font-semibold text-slate-500 dark:text-white/50">Turma:</label>
+              <div className="relative">
+                <select
+                  id="dash-turma"
+                  value={classId}
+                  onChange={(e) => setClassId(e.target.value)}
+                  className="h-[34px] max-w-[240px] appearance-none truncate rounded-full border-0 bg-slate-200/70 py-0 pl-3.5 pr-8 text-[12px] font-bold text-slate-700 outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] dark:bg-white/10 dark:text-white/85"
+                >
+                  <option value="">Todas as turmas</option>
+                  {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500 dark:text-white/50" />
+              </div>
+            </>
+          )}
         </RevealItem>
 
         {/* ── Bento grid: coluna principal + trilha lateral ─────────────────── */}
@@ -663,7 +748,9 @@ export default function FounderDashboardClient({
               <KpiCard
                 title={`Alunos ativos · ${metricLabel}`}
                 value={`${activeValue ?? '—'}/${students.length}`}
-                subtitle={`${activeRate}% ativos · ${students.length} de ${org.max_students} vagas`}
+                subtitle={classId
+                  ? `${activeRate}% ativos · ${students.length} alunos na turma`
+                  : `${activeRate}% ativos · ${students.length} de ${org.max_students} vagas`}
                 icon={Users}
                 href={`/partners/${org.slug}/alunos`}
                 loading={loading}
@@ -1012,6 +1099,8 @@ export default function FounderDashboardClient({
                         <div key={i} className="h-10 w-full animate-pulse rounded-lg bg-slate-200 dark:bg-white/10" />
                       ))}
                     </div>
+                  ) : students.length === 0 && classId ? (
+                    <p className="py-8 text-center text-sm text-slate-400 dark:text-white/30">Nenhum aluno nesta turma ainda.</p>
                   ) : students.length === 0 ? (
                     <p className="py-8 text-center text-sm text-slate-400 dark:text-white/30">
                       Nenhum aluno cadastrado ainda.{' '}
