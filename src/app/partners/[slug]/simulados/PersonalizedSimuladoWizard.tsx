@@ -13,6 +13,7 @@ import {
   ArrowLeft, ArrowRight, BookOpen, Eye, FileText, Layers, MapPin, PenTool, Trash2,
 } from 'lucide-react';
 import { WizardStepper, type WizardStepperStep } from '@/components/partners/simulado/WizardStepper';
+import { WizardSidebar } from '@/components/partners/simulado/WizardSidebar';
 import { DateTimeField } from '@/components/partners/simulado/DateTimeField';
 import { DurationTimerField } from '@/components/partners/simulado/DurationTimerField';
 import { formatDateTime } from '@/lib/simuladoFounderForm';
@@ -30,7 +31,7 @@ import { toCustomQuestionSnapshot } from '@/types/simulado-preview';
 import { useQuestionPool } from '@/hooks/useQuestionPool';
 
 type Method = 'bank' | 'manual' | 'quotas';
-type Step = 'montagem' | 'detalhes' | 'revisao';
+type Step = 'titulo' | 'montagem' | 'local' | 'agendamento' | 'publico' | 'formatoPdf' | 'instrucoes' | 'revisao';
 
 function formatDuration(secs: number): string {
   const h = Math.floor(secs / 3600);
@@ -89,7 +90,7 @@ function BuilderSidebar({
           <FileText className="h-4 w-4 text-slate-400" />
           <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-white/40">Qtd de questões</p>
         </div>
-        <p className="mt-1 text-2xl font-extrabold text-slate-900 dark:text-white">{pool.length}</p>
+        <p className="mt-1 text-2xl font-extrabold text-slate-900 dark:text-white">{pool.length > 0 ? pool.length : '—'}</p>
       </ElevatedCard>
       <ElevatedCard accentColor={accentColor} className="p-4">
         <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-white/40">Assuntos</p>
@@ -145,7 +146,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
   const onBrand = onBrandText(org.brand_primary);
   const printedMode = modality === 'printed';
   const [method, setMethod] = useState<Method>('bank');
-  const [step, setStep] = useState<Step>('montagem');
+  const [step, setStep] = useState<Step>('titulo');
   const { pool, setPool, addToPool, addManyToPool, removeFromPool } = useQuestionPool();
   const [contest, setContest] = useState<{ bank: string; role: string } | null>(null);
   const [title, setTitle] = useState('');
@@ -180,7 +181,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
   const bankRef = useRef<QuestionBankExplorerHandle>(null);
 
   useEffect(() => {
-    if (step !== 'detalhes' || pool.length === 0) return;
+    if (step !== 'instrucoes' || pool.length === 0) return;
     const controller = new AbortController();
     (async () => {
       try {
@@ -204,11 +205,42 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
   }, [step, pool.length, contest?.bank, durationSecs, slug]);
 
   const steps: WizardStepperStep[] = [
+    { key: 'titulo', label: 'Título' },
     { key: 'montagem', label: 'Questões' },
-    { key: 'detalhes', label: 'Detalhes' },
+    ...(modality !== 'online' ? [{ key: 'local', label: 'Local' }] : []),
+    { key: 'agendamento', label: 'Agendamento' },
+    { key: 'publico', label: 'Público' },
+    ...(modality !== 'online' ? [{ key: 'formatoPdf', label: 'Formato do PDF' }] : []),
+    { key: 'instrucoes', label: 'Instruções' },
     { key: 'revisao', label: 'Revisão' },
   ];
   const currentIndex = steps.findIndex((s) => s.key === step);
+
+  function goTo(delta: number) {
+    const next = steps[currentIndex + delta];
+    if (next) setStep(next.key as Step);
+  }
+
+  function canAdvance(): boolean {
+    if (step === 'titulo') return title.trim().length > 0;
+    if (step === 'montagem') return pool.length >= 5 && method !== 'quotas';
+    if (step === 'agendamento') return printedMode || (Boolean(startsAt) && !invalidScheduleEnd && !missingMandatorySchedule);
+    return true;
+  }
+
+  // Resumo lateral (etapas fora de "Questões", que já tem seu próprio painel
+  // rico — BuilderSidebar) — só revela um campo depois que o founder passou
+  // pela etapa dele, igual ao wizard Aleatório.
+  function reached(key: Step): boolean {
+    const idx = steps.findIndex((s) => s.key === key);
+    return idx !== -1 && currentIndex >= idx;
+  }
+  function audienceSummary(a: Audience): string {
+    if (a.hidden) return 'Oculto';
+    if (a.visible_user_ids.length) return `${a.visible_user_ids.length} aluno(s)`;
+    if (a.visible_class_ids.length) return `${a.visible_class_ids.length} turma(s)`;
+    return 'Todos';
+  }
 
   // Atalhos de teclado reais só fazem sentido na aba "Banco de Questões"
   // (navegação questão-a-questão) — ignora quando o foco está num campo de
@@ -398,6 +430,14 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
   const methodLabel = methodTabs.find((m) => m.id === method)?.title ?? '—';
   const concursosEnabled = org.permissions?.concursos_enabled === true;
   const visibleTabs = methodTabs.filter((item) => item.id !== 'quotas');
+  const sidebarRows = [
+    { label: 'Modalidade', value: modalityLabel },
+    { label: 'Método', value: methodLabel },
+    { label: 'Público', value: reached('publico') ? audienceSummary(audience) : '—' },
+    ...(modality !== 'online'
+      ? [{ label: 'Formato do PDF', value: reached('formatoPdf') ? (pdfLayout === 'enem' ? 'ENEM' : 'Lista simples') : '—' }]
+      : []),
+  ];
 
   const toolContent = useMemo(() => {
     if (method === 'quotas') {
@@ -411,7 +451,10 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
             setPool([]);
             addManyToPool(questions);
             setContest({ bank, role });
-            setStep('detalhes');
+            // Depois de "Questões" vem "Local" (se não for online) ou direto
+            // "Agendamento" — calculado aqui (em vez de goTo(1)) porque este
+            // callback vive dentro de um useMemo sem `currentIndex` nas deps.
+            setStep(modality !== 'online' ? 'local' : 'agendamento');
           }}
         />
       );
@@ -429,22 +472,6 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [method, pool, slug, concursosEnabled]);
 
-  function handleAdvanceFromDetalhes() {
-    if (!title.trim() || (!printedMode && !startsAt)) {
-      toast.error(printedMode ? 'Título é obrigatório.' : 'Título e data de início são obrigatórios.');
-      return;
-    }
-    if (invalidScheduleEnd) {
-      toast.error('O fim deve ser depois do início.');
-      return;
-    }
-    if (missingMandatorySchedule) {
-      toast.error('Data de encerramento e duração da prova são obrigatórias.');
-      return;
-    }
-    setStep('revisao');
-  }
-
   return (
     <div className="fixed inset-0 z-[95] overflow-y-auto bg-slate-50 dark:bg-slate-950">
       <div className="mx-auto flex min-h-full w-full max-w-7xl flex-col p-4 md:p-6">
@@ -457,6 +484,12 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
             >
               <ArrowLeft size={14} />
             </button>
+            <div
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+              style={{ background: `color-mix(in srgb, ${org.brand_primary} 16%, white)`, color: brandText }}
+            >
+              <PenTool className="h-5 w-5" />
+            </div>
             <div className="min-w-0 flex-1">
               <h1 className="text-lg font-bold text-slate-900 dark:text-white lg:text-xl">Novo Simulado — Personalizado</h1>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50 lg:text-sm">
@@ -474,22 +507,21 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
               <Eye className="h-4 w-4" />
               Ver preview
             </button>
-            {step === 'montagem' && (
+            {currentIndex > 0 && (
               <button
                 type="button"
-                onClick={() => setStep('detalhes')}
-                disabled={pool.length < 5 || (method === 'quotas')}
-                className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50"
-                style={{ background: org.brand_primary, color: onBrand }}
+                onClick={() => goTo(-1)}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/5"
               >
-                Próxima etapa <ArrowRight size={16} />
+                <ArrowLeft className="h-4 w-4" /> Voltar
               </button>
             )}
-            {step === 'detalhes' && (
+            {step !== 'revisao' && (
               <button
                 type="button"
-                onClick={handleAdvanceFromDetalhes}
-                className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-all"
+                onClick={() => goTo(1)}
+                disabled={!canAdvance()}
+                className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50"
                 style={{ background: org.brand_primary, color: onBrand }}
               >
                 Próxima etapa <ArrowRight size={16} />
@@ -508,6 +540,25 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
         </div>
 
         <div className="flex-1 space-y-4">
+          {step === 'titulo' && (
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-4 md:p-6">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">Título do simulado</p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Dê um nome para identificar este simulado na lista da turma.</p>
+                <div className="mt-5">
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">Título</label>
+                  <input
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Ex: Simulado Personalizado — Semana 4"
+                    className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                  />
+                </div>
+              </ElevatedCard>
+              <WizardSidebar rows={sidebarRows} totalLabel="Questões" totalValue={reached('montagem') ? String(pool.length) : '—'} />
+            </div>
+          )}
+
           {step === 'montagem' && (
             <>
               <div className="flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 dark:border-white/10 dark:bg-white/5">
@@ -545,109 +596,139 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
             </>
           )}
 
-          {step === 'detalhes' && (
-            <ElevatedCard accentColor={org.brand_primary} className="max-w-3xl p-4 md:p-6">
-              <p className="text-sm font-bold text-slate-900 dark:text-white">Detalhes do simulado</p>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">{pool.length} questões selecionadas, mesmo caderno pra toda a turma.</p>
-              <div className="mt-5 space-y-5">
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">Título</label>
-                  <input
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="Ex: Simulado Personalizado — Semana 4"
-                    className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-                  />
-                </div>
-
-                {modality !== 'online' && (
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">
-                        <MapPin className="mr-1 inline h-3 w-3" />Local
-                      </label>
-                      <input
-                        value={locationName}
-                        onChange={(e) => setLocationName(e.target.value)}
-                        placeholder="Ex: Sala 3 — Bloco B"
-                        className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">Endereço (opcional)</label>
-                      <input
-                        value={locationAddress}
-                        onChange={(e) => setLocationAddress(e.target.value)}
-                        placeholder="Ex: Rua das Flores, 123"
-                        className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {!printedMode && (
-                  <div className="space-y-5">
-                    <DateTimeField
-                      label="Data de início"
-                      allowDayOnly="start"
-                      dayOnly={startsDayOnly}
-                      onDayOnlyChange={setStartsDayOnly}
-                      value={startsAt}
-                      onChange={setStartsAt}
-                      labelClassName="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40"
-                      inputClassName="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-                    />
-                    <DateTimeField
-                      label="Data de fim"
-                      allowDayOnly="end"
-                      dayOnly={endsDayOnly}
-                      onDayOnlyChange={setEndsDayOnly}
-                      value={endsAt}
-                      minDateTime={startsAt}
-                      onChange={setEndsAt}
-                      labelClassName="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40"
-                      inputClassName="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+          {step === 'local' && (
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-4 md:p-6">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">Local da prova</p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Onde a turma vai fazer a prova presencialmente.</p>
+                <div className="mt-5 grid gap-4 md:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">
+                      <MapPin className="mr-1 inline h-3 w-3" />Local
+                    </label>
+                    <input
+                      value={locationName}
+                      onChange={(e) => setLocationName(e.target.value)}
+                      placeholder="Ex: Sala 3 — Bloco B"
+                      className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
                     />
                   </div>
-                )}
-
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">
-                    Duração da prova
-                    {printedMode && <span className="ml-1 normal-case font-normal text-slate-400">(opcional)</span>}
-                  </label>
-                  <DurationTimerField
-                    label="Duração da prova"
-                    value={durationSecs}
-                    onChange={setDurationSecs}
-                    labelClassName="sr-only"
-                    inputClassName="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
-                  />
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">Endereço (opcional)</label>
+                    <input
+                      value={locationAddress}
+                      onChange={(e) => setLocationAddress(e.target.value)}
+                      placeholder="Ex: Rua das Flores, 123"
+                      className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                    />
+                  </div>
                 </div>
-                {missingMandatorySchedule && (
-                  <p role="status" className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                    Data de encerramento e duração da prova são obrigatórias pra simulados online/híbridos.
-                  </p>
-                )}
+              </ElevatedCard>
+              <WizardSidebar rows={sidebarRows} totalLabel="Questões" totalValue={String(pool.length)} />
+            </div>
+          )}
 
+          {step === 'agendamento' && (
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-4 md:p-6">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">Agendamento</p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">
+                  {printedMode ? 'Tempo limite e datas são opcionais pra prova impressa.' : 'Quando o simulado abre, fecha, e por quanto tempo cada aluno tem pra responder.'}
+                </p>
+                <div className="mt-5 space-y-5">
+                  {!printedMode && (
+                    <div className="space-y-5">
+                      <DateTimeField
+                        label="Data de início"
+                        allowDayOnly="start"
+                        dayOnly={startsDayOnly}
+                        onDayOnlyChange={setStartsDayOnly}
+                        value={startsAt}
+                        onChange={setStartsAt}
+                        labelClassName="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40"
+                        inputClassName="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                      />
+                      <DateTimeField
+                        label="Data de fim"
+                        allowDayOnly="end"
+                        dayOnly={endsDayOnly}
+                        onDayOnlyChange={setEndsDayOnly}
+                        value={endsAt}
+                        minDateTime={startsAt}
+                        onChange={setEndsAt}
+                        labelClassName="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40"
+                        inputClassName="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">
+                      Duração da prova
+                      {printedMode && <span className="ml-1 normal-case font-normal text-slate-400">(opcional)</span>}
+                    </label>
+                    <DurationTimerField
+                      label="Duração da prova"
+                      value={durationSecs}
+                      onChange={setDurationSecs}
+                      labelClassName="sr-only"
+                      inputClassName="h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
+                    />
+                  </div>
+                  {missingMandatorySchedule && (
+                    <p role="status" className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                      Data de encerramento e duração da prova são obrigatórias pra simulados online/híbridos.
+                    </p>
+                  )}
+                </div>
+              </ElevatedCard>
+              <WizardSidebar rows={sidebarRows} totalLabel="Questões" totalValue={String(pool.length)} />
+            </div>
+          )}
+
+          {step === 'publico' && (
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 space-y-5 p-4 md:p-6">
+                <div>
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">Quem vê o simulado</p>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Escolha as turmas ou alunos que vão receber este simulado.</p>
+                </div>
                 <AudiencePicker slug={slug} classes={orgClasses} value={audience} onChange={setAudience} />
-                {modality !== 'online' && (
-                  <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa e caderno no padrão da banca escolhida." />
-                )}
-
                 {!printedMode && (
-                  <label className="flex items-start gap-2 rounded-xl border border-slate-200 p-3 text-xs text-slate-700 dark:border-white/10 dark:text-white/80">
+                  <label className="flex items-start gap-2 text-xs text-slate-500 dark:text-white/50">
                     <input type="checkbox" className="mt-0.5" checked={isLeveling} onChange={(e) => setIsLeveling(e.target.checked)} />
-                    <span><span className="font-semibold">É um nivelamento</span>
-                      <span className="block text-[11px] text-slate-500 dark:text-white/50">Cada aluno recebe uma faixa por matéria (Básico, Intermediário…) e você vê a matriz da turma.</span>
-                    </span>
+                    <span>É um nivelamento (cada aluno recebe uma faixa por matéria)</span>
                   </label>
                 )}
+              </ElevatedCard>
+              <WizardSidebar rows={sidebarRows} totalLabel="Questões" totalValue={String(pool.length)} />
+            </div>
+          )}
 
+          {step === 'formatoPdf' && (
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-4 md:p-6">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">Formato do PDF</p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Como a prova vai ser impressa.</p>
+                <div className="mt-5">
+                  <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa e caderno no padrão da banca escolhida." />
+                </div>
+              </ElevatedCard>
+              <WizardSidebar rows={sidebarRows} totalLabel="Questões" totalValue={String(pool.length)} />
+            </div>
+          )}
+
+          {step === 'instrucoes' && (
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 space-y-5 p-4 md:p-6">
+                <div>
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">Instruções</p>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Instruções pra turma (opcional).</p>
+                </div>
                 {standardInstructionItems.length > 0 && (
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 dark:border-white/10 dark:bg-white/5">
-                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">Instruções padrão desta banca (somente leitura)</p>
-                    <ol className="list-inside list-decimal space-y-1 text-xs text-slate-600 dark:text-white/60">
+                  <details className="rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 dark:border-white/10 dark:bg-white/5">
+                    <summary className="cursor-pointer text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">Instruções padrão da banca</summary>
+                    <ol className="mt-1.5 list-inside list-decimal space-y-1 text-xs text-slate-600 dark:text-white/60">
                       {standardInstructionItems.map((item, idx) => (
                         <li key={idx}>
                           {item.text}
@@ -659,16 +740,10 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                         </li>
                       ))}
                     </ol>
-                    <p className="mt-1.5 text-[11px] text-slate-400 dark:text-white/30">
-                      Geradas automaticamente a partir da banca/formato/tempo — não editáveis aqui. Aparecem na capa do PDF e na tela de instruções do aluno antes da prova.
-                    </p>
-                  </div>
+                  </details>
                 )}
-
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">
-                    Item {standardInstructionItems.length + 1} — Instrução Adicional (opcional)
-                  </label>
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-white/40">Instrução adicional (opcional)</label>
                   <textarea
                     value={instructions}
                     onChange={(e) => setInstructions(e.target.value)}
@@ -677,16 +752,9 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                     className="w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white"
                   />
                 </div>
-              </div>
-              <div className="mt-6">
-                <button
-                  onClick={() => setStep('montagem')}
-                  className="min-h-11 cursor-pointer rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/5"
-                >
-                  Voltar
-                </button>
-              </div>
-            </ElevatedCard>
+              </ElevatedCard>
+              <WizardSidebar rows={sidebarRows} totalLabel="Questões" totalValue={String(pool.length)} />
+            </div>
           )}
 
           {step === 'revisao' && (
@@ -701,6 +769,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                   ...(modality !== 'online' ? [{ label: 'Local', value: locationName.trim() || '—' }] : []),
                   ...(!printedMode ? [{ label: 'Início', value: startsAt ? formatScheduleBR(startsAt, startsDayOnly, '2-digit') : '—' }, { label: 'Fim', value: endsAt ? formatScheduleBR(endsAt, endsDayOnly, '2-digit') : '—' }] : []),
                   { label: 'Duração', value: durationSecs ? formatDuration(durationSecs) : 'Sem limite' },
+                  { label: 'Público', value: audienceSummary(audience) },
                 ].map((row) => (
                   <div key={row.label} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                     <dt className="text-slate-500 dark:text-white/50">{row.label}</dt>
@@ -725,14 +794,6 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                 >
                   <FileText className="h-3.5 w-3.5" />
                   {downloadingPreviewPdf ? 'Gerando PDF...' : 'Baixar PDF'}
-                </button>
-              </div>
-              <div className="mt-6">
-                <button
-                  onClick={() => setStep('detalhes')}
-                  className="min-h-11 cursor-pointer rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/5"
-                >
-                  Voltar
                 </button>
               </div>
             </ElevatedCard>

@@ -20,7 +20,7 @@ import {
 
 type StepKey =
   | 'titulo' | 'banca' | 'formato' | 'quantidade' | 'dificuldade' | 'pesos'
-  | 'regras' | 'local' | 'detalhes' | 'agendamento';
+  | 'regras' | 'local' | 'publico' | 'formatoPdf' | 'instrucoes' | 'agendamento';
 
 // "Todas" vira o próprio "" do form.subject (nenhum filtro de matéria) —
 // mesma lista usada pelo MateriasComposicaoStep do aluno, pra não ter uma
@@ -103,7 +103,9 @@ export function NovoSimuladoAleatorioWizard({
     ...(WEIGHT_KEYS_BY_BANK[form.bank]?.length ? [{ key: 'pesos', label: 'Pesos' }] : []),
     { key: 'regras', label: 'Regras' },
     ...(modality !== 'online' ? [{ key: 'local', label: 'Local' }] : []),
-    { key: 'detalhes', label: 'Detalhes' },
+    { key: 'publico', label: 'Público' },
+    ...(modality !== 'online' ? [{ key: 'formatoPdf', label: 'Formato do PDF' }] : []),
+    { key: 'instrucoes', label: 'Instruções' },
     { key: 'agendamento', label: 'Agendamento' },
   ];
   const currentIndex = steps.findIndex((s) => s.key === wizardStep);
@@ -366,7 +368,7 @@ export function NovoSimuladoAleatorioWizard({
                         ] as const).map(([v, title, hint]) => (
                           <button key={v} type="button" role="radio" aria-checked={subjMode === v} onClick={() => pickSubjMode(v)}
                             className={`rounded-xl border-2 p-3 text-left transition-all ${subjMode === v
-                              ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                              ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-ink)]'
                               : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>
                             <span className="block text-sm font-bold">{title}</span>
                             <span className={`block text-[11px] ${subjMode === v ? 'opacity-80' : 'text-slate-500 dark:text-slate-400'}`}>{hint}</span>
@@ -479,7 +481,7 @@ export function NovoSimuladoAleatorioWizard({
                         onClick={() => setForm((f) => ({ ...f, difficulty: k }))}
                         className={`min-h-11 cursor-pointer rounded-xl border-2 p-2.5 text-xs font-bold transition-all ${
                           form.difficulty === k
-                            ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                            ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-ink)]'
                             : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
                         }`}
                       >
@@ -676,48 +678,33 @@ export function NovoSimuladoAleatorioWizard({
                 </div>
               )}
 
-              {wizardStep === 'detalhes' && (
+              {wizardStep === 'publico' && (
                 <div className="space-y-5">
                   <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Detalhes (opcional)</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{isConcurso && form.format === 'custom' ? 'Quem vê, instruções pra turma e a matéria.' : 'Quem vê o simulado e instruções pra turma.'}</p>
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Quem vê o simulado</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Escolha as turmas ou alunos que vão receber este simulado.</p>
                   </div>
                   <AudiencePicker slug={slug} classes={classes} value={audience} onChange={setAudience} />
-                  {modality !== 'online' && (
-                    <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout}
-                      enemHint="Capa e caderno no padrão da banca escolhida." />
-                  )}
-                  {form.bank === 'ENEM' && pdfLayout === 'enem' && (
-                    <div>
-                      <label className={labelCls}>Título do cabeçalho no PDF (opcional)</label>
-                      <input
-                        value={form.masthead_title}
-                        onChange={(e) => setForm((f) => ({ ...f, masthead_title: e.target.value }))}
-                        placeholder='Ex: "SIMULADO GERAL"'
-                        maxLength={120}
-                        className={inputCls}
-                      />
-                      <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                        Substitui &quot;EXAME NACIONAL DO ENSINO MÉDIO&quot; na capa e no cabeçalho da prova impressa. Deixe em branco para manter o cabeçalho padrão.
-                      </p>
-                    </div>
-                  )}
+                </div>
+              )}
 
-                  {form.bank === 'ENEM' && form.format === 'custom' && (
-                    <div>
-                      <label className={labelCls}>Nome na capa e no cabeçalho do PDF (opcional)</label>
-                      <input
-                        value={form.cover_label}
-                        onChange={(e) => setForm((f) => ({ ...f, cover_label: e.target.value }))}
-                        placeholder='Ex: "Pré-Vestibular Exemplo"'
-                        maxLength={40}
-                        className={inputCls}
-                      />
-                      <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                        Substitui o nome da organização na marca &quot;{'{'}nome{'}'} {new Date().getFullYear()}&quot; que aparece em destaque na capa e no topo de cada página da prova. Deixe em branco para usar o nome da organização.
-                      </p>
-                    </div>
-                  )}
+              {wizardStep === 'formatoPdf' && (
+                <div className="space-y-5">
+                  <div>
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Formato do PDF</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Como a prova vai ser impressa.</p>
+                  </div>
+                  <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout}
+                    enemHint="Capa e caderno no padrão da banca escolhida." />
+                </div>
+              )}
+
+              {wizardStep === 'instrucoes' && (
+                <div className="space-y-5">
+                  <div>
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Instruções</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{isConcurso && form.format === 'custom' ? 'Instruções pra turma e a matéria do concurso.' : 'Instruções pra turma (opcional).'}</p>
+                  </div>
                   {form.format === 'custom' && isConcurso && (
                     <div>
                       <label className={labelCls}>Matéria (opcional)</label>

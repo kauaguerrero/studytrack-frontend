@@ -1177,31 +1177,6 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 />
               </div>
 
-              {form.bank === 'ENEM' && (
-                <div>
-                  <label className={labelCls}>Título do cabeçalho no PDF (opcional)</label>
-                  <input
-                    value={form.masthead_title ?? ''}
-                    onChange={(e) => setForm((f) => ({ ...f, masthead_title: e.target.value }))}
-                    placeholder='Ex: "SIMULADO GERAL"'
-                    maxLength={120}
-                    className="h-10 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-[var(--brand-primary)]"
-                  />
-                </div>
-              )}
-
-              {form.bank === 'ENEM' && form.format === 'custom' && (
-                <div>
-                  <label className={labelCls}>Nome na capa e no cabeçalho do PDF (opcional)</label>
-                  <input
-                    value={form.cover_label ?? ''}
-                    onChange={(e) => setForm((f) => ({ ...f, cover_label: e.target.value }))}
-                    placeholder='Ex: "Pré-Vestibular Exemplo"'
-                    maxLength={40}
-                    className="h-10 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-[var(--brand-primary)]"
-                  />
-                </div>
-              )}
               {modality !== 'online' && (
                 <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa e caderno no padrão da banca escolhida." />
               )}

@@ -241,13 +241,26 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
             <option value="all">Todos os cargos</option>{roles.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>}
         </div>}
-        {questionType === 'concurso' && <div className="mb-3 grid gap-3 md:grid-cols-3">
-          {([
-            ['Instituição', institution, setInstitution, unique(roleFacets.map((item) => item.institution))],
-            ['Área', area, setArea, unique(roleFacets.map((item) => item.area))],
-            ['Região', region, setRegion, unique(roleFacets.map((item) => item.region))],
-          ] as const).map(([label, value, setter, options]) => options.length > 0 && <select key={label} aria-label={label} value={value} onChange={(e) => { setter(e.target.value); setSubject('all'); }} className="h-11 rounded-2xl border border-slate-300 bg-white px-3 text-sm dark:bg-slate-900 dark:border-white/15"><option value="all">{label}: todas</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>)}
-        </div>}
+        {questionType === 'concurso' && (institution !== 'all' || area !== 'all' || region !== 'all' ? (
+          <div className="mb-3 grid gap-3 md:grid-cols-3">
+            {([
+              ['Instituição', institution, setInstitution, unique(roleFacets.map((item) => item.institution))],
+              ['Área', area, setArea, unique(roleFacets.map((item) => item.area))],
+              ['Região', region, setRegion, unique(roleFacets.map((item) => item.region))],
+            ] as const).map(([label, value, setter, options]) => options.length > 0 && <select key={label} aria-label={label} value={value} onChange={(e) => { setter(e.target.value); setSubject('all'); }} className="h-11 rounded-2xl border border-slate-300 bg-white px-3 text-sm dark:bg-slate-900 dark:border-white/15"><option value="all">{label}: todas</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>)}
+          </div>
+        ) : (
+          <details className="mb-3">
+            <summary className="cursor-pointer text-xs font-semibold text-slate-500 dark:text-slate-400">Mais filtros (instituição, área, região)</summary>
+            <div className="mt-2 grid gap-3 md:grid-cols-3">
+              {([
+                ['Instituição', institution, setInstitution, unique(roleFacets.map((item) => item.institution))],
+                ['Área', area, setArea, unique(roleFacets.map((item) => item.area))],
+                ['Região', region, setRegion, unique(roleFacets.map((item) => item.region))],
+              ] as const).map(([label, value, setter, options]) => options.length > 0 && <select key={label} aria-label={label} value={value} onChange={(e) => { setter(e.target.value); setSubject('all'); }} className="h-11 rounded-2xl border border-slate-300 bg-white px-3 text-sm dark:bg-slate-900 dark:border-white/15"><option value="all">{label}: todas</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select>)}
+            </div>
+          </details>
+        ))}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <label className="relative sm:col-span-2">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -362,7 +375,7 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
           <div className="p-5 sm:p-6">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                <span className="rounded-full bg-slate-900 px-2.5 py-1 text-white dark:bg-white/15">{current.subject}</span>
+                <span className="rounded-full px-2.5 py-1 font-semibold text-[var(--brand-ink)]" style={{ background: 'color-mix(in srgb, var(--brand-primary) 16%, white)' }}>{current.subject}</span>
                 {current.discipline && <span className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-white/10">{current.discipline}</span>}
                 {current.difficulty && <span className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-white/10">{canonicalQuestionDifficulty(current.difficulty)}</span>}
                 {current.is_frequent && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"><Flame className="h-3 w-3" /> Aparece frequentemente</span>}
