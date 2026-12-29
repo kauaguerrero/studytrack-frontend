@@ -4,7 +4,8 @@
 // cada escola na métrica escolhida e no período do painel (Dia … Total), mais a
 // legenda com valor e porcentagem. A cor acompanha a escola (ordem alfabética),
 // não a posição, para não trocar quando a métrica muda a ordem. Acima de 6
-// escolas, as menores viram "Outras".
+// escolas, as menores viram "Outras". Embaixo, a faixa com os cinco números do
+// período (todas as escolas, ou a escola em foco ao passar o mouse/tocar).
 
 import { useMemo, useState } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
@@ -63,9 +64,14 @@ export function PartnerUsageChart<P extends string>({ rows, loading, periods, pe
   const foco = data.find((r) => r.id === ativo) ?? null;
   const pct = (v: number) => `${((v / (total || 1)) * 100).toLocaleString('pt-BR', { maximumFractionDigits: v / (total || 1) < 0.1 ? 1 : 0 })}%`;
   const label = METRICS.find((m) => m.key === metric)!.label;
+  const somaRows = useMemo(() => rows.reduce(
+    (a, r) => ({ active: a.active + r.active, questions: a.questions + r.questions, simulados: a.simulados + r.simulados, essays: a.essays + r.essays, ai_brl: a.ai_brl + r.ai_brl }),
+    { active: 0, questions: 0, simulados: 0, essays: 0, ai_brl: 0 },
+  ), [rows]);
+  const faixa = foco?.row ?? somaRows;
 
   return (
-    <McCard accent="indigo" hover={false} padding="p-4 sm:p-5" className="h-full">
+    <McCard accent="indigo" hover={false} padding="p-4 sm:p-5" className="flex h-full flex-col">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-mono text-[10.5px] font-bold uppercase tracking-[0.16em]" style={{ color: MC.textSecondary }}>Uso dos parceiros</p>
@@ -75,19 +81,7 @@ export function PartnerUsageChart<P extends string>({ rows, loading, periods, pe
         </div>
         <McSegmented options={periods} value={period} onChange={onPeriod} />
       </div>
-      <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Métrica">
-        {METRICS.map((m) => (
-          <button key={m.key} type="button" aria-pressed={metric === m.key} onClick={() => setMetric(m.key)}
-            className="rounded-full px-2.5 py-1 text-[11.5px] font-bold transition-colors"
-            style={metric === m.key
-              ? { background: `color-mix(in srgb, ${MC.indigo} 16%, transparent)`, color: MC.indigo }
-              : { color: MC.textSecondary, background: MC.wash(0.04) }}>
-            {m.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-4">
+      <div className="mt-4 flex flex-1 flex-col justify-center">
         {loading ? (
           <div className="h-[200px] animate-pulse rounded-xl" style={{ background: MC.wash(0.06) }} />
         ) : !data.length || total === 0 ? (
@@ -96,16 +90,16 @@ export function PartnerUsageChart<P extends string>({ rows, loading, periods, pe
             <p className="text-[13px] font-semibold" style={{ color: MC.textSecondary }}>Nenhum uso neste período</p>
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-4 sm:flex-row sm:gap-8">
-            <div className="relative h-[170px] w-[170px] shrink-0 sm:h-[200px] sm:w-[200px]">
+          <div className="flex flex-col items-center gap-5 sm:flex-row sm:gap-8">
+            <div className="relative h-[180px] w-[180px] shrink-0 sm:h-[210px] sm:w-[210px]">
               {/* Total no centro fica atrás do gráfico (e do tooltip) */}
               <div className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center text-center">
-                <p className="text-[18px] font-bold tabular-nums" style={{ color: MC.textPrimary }}>{formatMetric(metric, total)}</p>
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em]" style={{ color: MC.textMuted }}>Total</p>
+                <p className="text-[22px] font-bold tabular-nums" style={{ color: MC.textPrimary }}>{formatMetric(metric, foco ? foco.value : total)}</p>
+                <p className="max-w-[110px] truncate text-[10.5px] font-semibold uppercase tracking-[0.08em]" style={{ color: MC.textMuted }}>{foco ? foco.name : 'Total'}</p>
               </div>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={data} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="100%" startAngle={90} endAngle={-270}
+                  <Pie data={data} dataKey="value" nameKey="name" innerRadius="64%" outerRadius="100%" startAngle={90} endAngle={-270}
                     stroke={MC.surface} strokeWidth={2} isAnimationActive={false}
                     onMouseEnter={(_, i) => setAtivo(data[i]?.id ?? null)} onMouseLeave={() => setAtivo(null)}>
                     {data.map((r) => <Cell key={r.id} fill={colorOf(r.id)} fillOpacity={ativo && ativo !== r.id ? 0.35 : 1} style={{ outline: 'none' }} />)}
@@ -113,29 +107,45 @@ export function PartnerUsageChart<P extends string>({ rows, loading, periods, pe
                 </PieChart>
               </ResponsiveContainer>
             </div>
-            <div className="w-full min-w-0 flex-1">
-            <ul className="space-y-1" data-testid="usage-legend">
+            <ul className="w-full min-w-0 flex-1 space-y-2" data-testid="usage-legend">
               {data.map((r) => (
-                <li key={r.id} className="flex cursor-default items-center gap-2.5 rounded-lg px-2 py-1 text-[12.5px] transition-colors"
-                  style={{ background: ativo === r.id ? MC.wash(0.05) : undefined }}
+                <li key={r.id} className="cursor-default rounded-xl px-3 py-2 transition-colors"
+                  style={{ background: ativo === r.id ? MC.wash(0.06) : MC.wash(0.025) }}
                   onMouseEnter={() => setAtivo(r.id)} onMouseLeave={() => setAtivo(null)} onClick={() => setAtivo(ativo === r.id ? null : r.id)}>
-                  <i className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: colorOf(r.id) }} />
-                  <span className="min-w-0 flex-1 truncate font-semibold" style={{ color: MC.textPrimary }}>{r.name}</span>
-                  <span className="font-mono tabular-nums" style={{ color: MC.textPrimary }}>{formatMetric(metric, r.value)}</span>
-                  <span className="w-12 text-right font-mono tabular-nums" style={{ color: MC.textMuted }}>{pct(r.value)}</span>
+                  <div className="flex items-center gap-2.5 text-[12.5px]">
+                    <i className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: colorOf(r.id) }} />
+                    <span className="min-w-0 flex-1 truncate font-semibold" style={{ color: MC.textPrimary }}>{r.name}</span>
+                    <span className="font-mono font-bold tabular-nums" style={{ color: MC.textPrimary }}>{formatMetric(metric, r.value)}</span>
+                    <span className="w-12 text-right font-mono tabular-nums" style={{ color: MC.textMuted }}>{pct(r.value)}</span>
+                  </div>
+                  <div className="mt-1.5 h-1 overflow-hidden rounded-full" style={{ background: MC.wash(0.07) }}>
+                    <div className="h-full rounded-full" style={{ width: `${(r.value / (total || 1)) * 100}%`, background: colorOf(r.id) }} />
+                  </div>
                 </li>
               ))}
             </ul>
-            {/* Detalhe da escola em foco: fica dentro do card (balão flutuante era cortado pela borda) */}
-            <p className="mt-2 min-h-[2.5em] px-2 text-[11.5px] leading-snug" style={{ color: MC.textSecondary }} data-testid="usage-detalhe">
-              {foco?.row
-                ? `${foco.name}: Ativos ${foco.row.active.toLocaleString('pt-BR')} · Questões ${foco.row.questions.toLocaleString('pt-BR')} · Simulados ${foco.row.simulados} · Redações ${foco.row.essays} · IA ${brl(foco.row.ai_brl)}`
-                : foco ? `${foco.name}: ${formatMetric(metric, foco.value)}` : 'Passe o mouse ou toque numa escola para ver os detalhes.'}
-            </p>
-            </div>
           </div>
         )}
       </div>
+
+      {/* Os cinco números do período: todas as escolas, ou a escola em foco */}
+      {!loading && (
+        <div className="mt-4 border-t pt-3" style={{ borderColor: MC.border }} data-testid="usage-detalhe">
+          <p className="mb-2 text-[11px] font-semibold" style={{ color: MC.textMuted }}>
+            {foco?.row ? foco.name : foco ? `${foco.name}: ${formatMetric(metric, foco.value)}` : 'Todas as escolas · passe o mouse numa escola para ver só ela'}
+          </p>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" role="group" aria-label="Métrica">
+            {METRICS.map((m) => (
+              <button key={m.key} type="button" aria-pressed={metric === m.key} onClick={() => setMetric(m.key)}
+                className="min-w-0 rounded-lg px-2.5 py-1.5 text-left transition-colors"
+                style={{ background: metric === m.key ? `color-mix(in srgb, ${MC.indigo} 12%, transparent)` : MC.wash(0.03) }}>
+                <p className="truncate text-[10.5px] font-semibold" style={{ color: MC.textMuted }}>{m.label}</p>
+                <p className="truncate text-[14px] font-bold tabular-nums" style={{ color: MC.textPrimary }}>{formatMetric(m.key, faixa[m.key])}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </McCard>
   );
 }

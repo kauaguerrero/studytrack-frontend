@@ -15,9 +15,9 @@ describe('PartnerUsageChart', () => {
   it('CT-ADM01 soma a métrica escolhida', () => {
     render(<PartnerUsageChart rows={ROWS} periods={PERIODS} period="all" onPeriod={() => {}} />);
     expect(screen.getByTestId('usage-total')).toHaveTextContent('Alunos ativos: 10');
-    fireEvent.click(screen.getByRole('button', { name: 'Custo IA' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Custo IA/ }));
     expect(screen.getByTestId('usage-total')).toHaveTextContent('Custo IA: R$ 22,38');
-    expect(screen.getByRole('button', { name: 'Custo IA' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Custo IA/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('CT-ADM01b legenda da pizza com valor e porcentagem de cada escola', () => {
@@ -25,8 +25,10 @@ describe('PartnerUsageChart', () => {
     const itens = within(screen.getByTestId('usage-legend')).getAllByRole('listitem');
     expect(itens[0]).toHaveTextContent('Escola Alfa660%');
     expect(itens[1]).toHaveTextContent('Colégio Beta440%');
+    // faixa de baixo: todas as escolas, e só a escola em foco ao passar o mouse
+    expect(screen.getByTestId('usage-detalhe')).toHaveTextContent('Alunos ativos10Questões420Simulados2Redações6Custo IAR$ 22,38');
     fireEvent.mouseEnter(itens[1]);
-    expect(screen.getByTestId('usage-detalhe')).toHaveTextContent('Colégio Beta: Ativos 4 · Questões 120 · Simulados 0 · Redações 1 · IA R$ 6,66');
+    expect(screen.getByTestId('usage-detalhe')).toHaveTextContent('Colégio BetaAlunos ativos4Questões120Simulados0Redações1Custo IAR$ 6,66');
   });
 
   it('CT-ADM02 período muda pelo seletor e vazio tem frase', () => {
