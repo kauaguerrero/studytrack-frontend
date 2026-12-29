@@ -153,7 +153,7 @@ export function useLiveClassJoin(slug: string) {
       // retroativa no BBB, então quem entra precisa saber que, se a
       // gravação for ligada (automática ou pelo moderador), só vale dali
       // pra frente.
-      toast.info('Esta aula pode ser gravada. A gravação só capta a partir do momento em que for ligada.');
+      toast.info('Esta aula pode ser gravada. A gravação só capta a partir do momento em que for ligada e, quando a aula terminar, é publicada sozinha em Aulas ao Vivo - Gravadas.');
     }
     clearPoll();
     setJoinError(null);

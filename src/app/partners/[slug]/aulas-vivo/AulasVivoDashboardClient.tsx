@@ -20,6 +20,7 @@ import {
 import { ParticipationTimelineChart, type ParticipationTimelinePoint } from './ParticipationTimelineChart';
 import { InteractionsBarChart, type InteractionBreakdownItem } from './InteractionsBarChart';
 import { useLiveClassJoin } from './useLiveClassJoin';
+import { ClassAttendanceCard } from './ClassAttendanceCard';
 
 // ── Tipos (espelham live_class_analytics_service.get_founder_dashboard) ───────
 
@@ -441,8 +442,8 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
           </ElevatedCard>
         </div>
 
-        {/* ── Top participantes + insights ─────────────────────────────────── */}
-        <div className="grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-2">
+        {/* ── Top participantes + tempo por turma + insights ───────────────── */}
+        <div className="grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-3">
           <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
             <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
               <SectionTitle kicker="Ranking" title="Alunos mais participativos" hex={org.brand_primary} />
@@ -476,6 +477,12 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
               </div>
             </div>
           </ElevatedCard>
+          <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
+            <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
+              <SectionTitle kicker="Presença" title="Tempo em aula por turma" hex={org.brand_primary} />
+              <ClassAttendanceCard slug={slug} brandPrimary={brandPrimary} refreshKey={dashboard?.reference_class?.id} />
+            </div>
+          </ElevatedCard>
           <ElevatedCard accentColor="var(--brand-secondary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
             <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
               <SectionTitle kicker="Automático" title="Principais insights" hex={org.brand_primary} />
@@ -485,10 +492,10 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                     title={dashboard?.has_history ? 'Nada fora do normal' : 'Insights depois da aula'}
                     hint={dashboard?.has_history ? 'Nenhum ponto de atenção apareceu nessa aula.' : 'Queda de presença, instabilidade de conexão e adesão a quizzes e enquetes aparecem aqui sozinhos.'} />
                 ) : (
-                  <ul className="space-y-1.5">
+                  <ul className="space-y-2.5">
                     {dashboard.insights.map((insight, i) => (
-                      <li key={i} className="flex items-start gap-2 text-[12.5px] text-slate-600 dark:text-white/65">
-                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: 'var(--brand-primary)' }} />
+                      <li key={i} className="flex items-start gap-3 rounded-xl bg-slate-50 px-3.5 py-3 text-[15px] font-medium leading-snug text-slate-700 dark:bg-white/5 dark:text-white/80">
+                        <Lightbulb className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--brand-primary)' }} />
                         {insight}
                       </li>
                     ))}

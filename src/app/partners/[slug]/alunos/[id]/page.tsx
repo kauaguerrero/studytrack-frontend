@@ -18,8 +18,9 @@ import {
 } from '@/components/ui/select';
 import {
   BookOpen, CalendarDays, Calendar, ChevronLeft, ClipboardCheck, FileText, Flame, PenLine, Target,
-  TrendingUp, TrendingDown, BarChart2, UserRound,
+  TrendingUp, TrendingDown, BarChart2, UserRound, Radio,
 } from 'lucide-react';
+import { formatMinutes } from '../../aulas-vivo/ClassAttendanceCard';
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
@@ -265,6 +266,7 @@ export default function StudentProfilePage() {
   const { org, userProfile } = useOrg();
   const canManageStudents = userProfile.role === 'founder' || userProfile.role === 'admin';
   const showEssays = org.permissions?.redacoes_enabled !== false;
+  const showLive = org.permissions?.live_classes_enabled === true;
   const params = useParams<{ slug: string; id: string }>();
   const studentId = params.id;
 
@@ -276,6 +278,7 @@ export default function StudentProfilePage() {
   const [refreshing, setRefreshing] = useState(false);
   const [updatingPlan, setUpdatingPlan] = useState(false);
   const requestSeq = useRef(0);
+  const [liveTime, setLiveTime] = useState<{ minutes: number; total_minutes: number; classes_attended: number; classes_count: number } | null>(null);
 
   const api = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
 
@@ -284,6 +287,21 @@ export default function StudentProfilePage() {
     const { data: { session } } = await supabase.auth.getSession();
     return session ? { Authorization: `Bearer ${session.access_token}` } : null;
   }, []);
+
+  // Tempo em aula ao vivo (todas as aulas que já aconteceram — não segue o período).
+  useEffect(() => {
+    if (!showLive || !UUID_RE.test(studentId)) return;
+    let cancelled = false;
+    (async () => {
+      const headers = await authHeaders();
+      if (!headers) return;
+      try {
+        const res = await fetch(`${api}/api/partners/${org.slug}/live-classes/attendance/students/${studentId}`, { headers, cache: 'no-store' });
+        if (res.ok && !cancelled) setLiveTime(await res.json());
+      } catch { /* card fica vazio */ }
+    })();
+    return () => { cancelled = true; };
+  }, [showLive, studentId, api, org.slug, authHeaders]);
 
   // Ficha do aluno: refaz a cada troca de período (o resto da página não depende dele).
   useEffect(() => {
@@ -532,7 +550,7 @@ export default function StudentProfilePage() {
         </RevealItem>
 
         {/* ── KPIs do período ─────────────────────────────────────────────── */}
-        <RevealItem className={`grid grid-cols-2 gap-3 lg:gap-4 ${showEssays ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} ${refreshing && !loading ? 'opacity-60 transition-opacity' : ''}`}>
+        <RevealItem className={`grid grid-cols-2 gap-3 lg:gap-4 ${['', '', '', '', 'lg:grid-cols-4', 'lg:grid-cols-5', 'lg:grid-cols-6'][4 + (showEssays ? 1 : 0) + (showLive ? 1 : 0)]} ${refreshing && !loading ? 'opacity-60 transition-opacity' : ''}`}>
           <KpiCard
             title="Questões respondidas"
             value={(cur?.questions ?? 0).toLocaleString('pt-BR')}
@@ -588,6 +606,17 @@ export default function StudentProfilePage() {
               delta={diff(cur?.essays_sent, prev?.essays_sent)}
               deltaLabel={compareLabel}
               empty={!loading && !cur?.essays_sent ? { text: `Nenhuma redação ${phrase}` } : null}
+            />
+          )}
+          {showLive && (
+            <KpiCard
+              title="Tempo em aula ao vivo"
+              value={liveTime ? formatMinutes(liveTime.minutes) : '—'}
+              subtitle={liveTime ? `de ${formatMinutes(liveTime.total_minutes)} · ${liveTime.classes_attended} de ${liveTime.classes_count} ${liveTime.classes_count === 1 ? 'aula' : 'aulas'}` : 'desde a primeira aula'}
+              icon={Radio}
+              loading={loading}
+              accentColor="#e11d48"
+              empty={!loading && liveTime && liveTime.classes_count === 0 ? { text: 'Nenhuma aula ao vivo ainda' } : null}
             />
           )}
         </RevealItem>
