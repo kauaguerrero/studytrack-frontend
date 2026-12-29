@@ -283,29 +283,10 @@ function PromptPreview() {
   );
 }
 
-function MetricsGhostPreview({ competencies }: { competencies: string[] }) {
-  // Estrutura do gráfico (eixo de barras + linhas do ranking) em baixa opacidade,
-  // sem valores fictícios — só a "moldura" do que vai aparecer com dados reais.
-  return (
-    <div className="space-y-5">
-      <div className="space-y-2">
-        {competencies.slice(0, 4).map((name, i) => (
-          <div key={name} className="flex items-center gap-3 opacity-50">
-            <span className="w-5 shrink-0 text-xs font-black text-slate-300 dark:text-slate-700">C{i + 1}</span>
-            <div className="h-2 flex-1 rounded-full bg-slate-100 dark:bg-slate-800" />
-          </div>
-        ))}
-      </div>
-      <div className="space-y-2.5">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className={cn(PREVIEW_CARD, 'flex items-center gap-3 opacity-50')}>
-            <span className="h-9 w-9 shrink-0 rounded-full bg-slate-100 dark:bg-white/10" />
-            <span className="block h-1.5 w-1/2 rounded-full bg-slate-100 dark:bg-white/10" />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+// Métrica ainda incalculável: mostra como se houvesse dado, só que "apagado"
+// (mesmo tamanho/posição do valor real) em vez de uma frase explicativa.
+function KpiGhostDash() {
+  return <span className="text-slate-300 dark:text-white/15" aria-hidden>—</span>;
 }
 
 const EMPTY_PRIMARY_BTN ='inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[14px] font-bold text-white shadow-sm transition-transform hover:scale-[1.02] [background:var(--brand-primary)]';
@@ -1248,9 +1229,6 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
   }, [correctedEssays, statusFilter, matchesSearch, studentFilterId, scoreRange]);
 
   const hasCompetencyScores = !metricsLoading && metrics.competency_scores.some((c) => c.avg !== null);
-  // Sem nenhuma redação corrigida no filtro: a aba Métricas mostra um estado vazio em vez de traços.
-  const noMetrics = !metricsLoading && metrics.avg_score === null && metrics.ranking.length === 0
-    && !hasCompetencyScores;
 
   const weakestCompetency = useMemo(() => {
     const scored = metrics.competency_scores
@@ -1682,12 +1660,11 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
             <div className="grow basis-[190px] min-w-[150px]">
               <KpiCard
                 title="Nota média geral"
-                value={metricsLoading ? '...' : avgScoreLabel}
+                value={metricsLoading ? '...' : metrics.avg_score === null ? <KpiGhostDash /> : avgScoreLabel}
                 icon={TrendingUp}
                 accentColor="var(--brand-accent)"
                 accentHex={org.brand_accent}
                 loading={metricsLoading}
-                empty={!metricsLoading && metrics.avg_score === null ? { text: 'Nenhuma nota ainda' } : null}
                 footer={
                   activeTypeFilter === 'all' && scoreRefType && !metricsLoading
                     ? <BancaReferenceNote typeLabel={ESSAY_TYPE_CONFIGS[scoreRefType as EssayType]?.label ?? scoreRefType.toUpperCase()} />
@@ -1698,12 +1675,17 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
             <div className="grow basis-[190px] min-w-[150px]">
               <KpiCard
                 title="Intervalo de notas"
-                value={metricsLoading ? '...' : rangeLabel}
+                value={
+                  metricsLoading
+                    ? '...'
+                    : metrics.lowest_score === null || metrics.highest_score === null
+                      ? <KpiGhostDash />
+                      : rangeLabel
+                }
                 icon={BarChart2}
                 accentColor="#8b5cf6"
                 accentHex="#8b5cf6"
                 loading={metricsLoading}
-                empty={!metricsLoading && (metrics.lowest_score === null || metrics.highest_score === null) ? { text: 'Sem notas registradas' } : null}
               />
             </div>
             {showSecondCorrectionsCard && (
@@ -1725,7 +1707,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                   metricsLoading
                     ? '...'
                     : metrics.avg_correction_days === null
-                      ? '—'
+                      ? <KpiGhostDash />
                       : metrics.avg_correction_days === 0
                         ? '< 1 dia'
                         : metrics.avg_correction_days === 1
@@ -1737,19 +1719,17 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                 accentColor="#3b82f6"
                 accentHex="#3b82f6"
                 loading={metricsLoading}
-                empty={!metricsLoading && metrics.avg_correction_days === null ? { text: 'Nenhuma correção ainda' } : null}
               />
             </div>
             <div className="grow basis-[190px] min-w-[150px]">
               <KpiCard
                 title="Taxa de melhoria"
-                value={metricsLoading ? '...' : metrics.improvement_rate === null ? '—' : `${metrics.improvement_rate}%`}
+                value={metricsLoading ? '...' : metrics.improvement_rate === null ? <KpiGhostDash /> : `${metrics.improvement_rate}%`}
                 subtitle="Alunos que melhoraram a nota"
                 icon={Trophy}
                 accentColor={improvementRateColor}
                 accentHex={improvementRateColor}
                 loading={metricsLoading}
-                empty={!metricsLoading && metrics.improvement_rate === null ? { text: 'Dados insuficientes' } : null}
                 footer={
                   !metricsLoading && metrics.improvement_rate !== null ? (
                     <p className="text-[10px] text-slate-400 dark:text-slate-500">
@@ -1939,25 +1919,16 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
           )}
         </div>
 
-          {noMetrics ? (
-            <EssayEmpty
-              icon={TrendingUp}
-              tone="sky"
-              framed
-              title="As métricas aparecem após a primeira correção"
-              description="Desempenho por competência e ranking da turma ficam disponíveis assim que houver redações corrigidas neste período."
-              preview={<MetricsGhostPreview competencies={competencyNames} />}
-            />
-          ) : (<>
-          <div className={cn('grid gap-5 xl:items-start', hasCompetencyScores && 'xl:grid-cols-2')}>
+          <>
+          <div className="grid gap-5 xl:grid-cols-2 xl:items-start">
           {/* ── Desempenho por competência ──────────────────────────── */}
-          {!metricsLoading && metrics.competency_scores.some((c) => c.avg !== null) && (
+          {!metricsLoading && (
             <div className={SECTION_CARD_CLASS}>
               <div className="px-4 pb-2 pt-3">
                 <SectionIconTitle icon={TrendingUp} title="Desempenho da turma por competência" />
               </div>
               <div className="space-y-2.5 px-4 pb-4">
-                {metrics.competency_scores.map((c) => {
+                {(hasCompetencyScores ? metrics.competency_scores : competencyNames.map((_, i) => ({ competency: i + 1, avg: null, count: 0 }))).map((c) => {
                   const compMax = getCompetencyMax(c.competency - 1);
                   const pct = c.avg !== null ? Math.round((c.avg / compMax) * 100) : 0;
                   const isWeakest = weakestCompetency?.competency === c.competency;
@@ -2031,7 +2002,16 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
                 ))}
               </div>
             ) : metrics.ranking.length === 0 ? (
-              <EssayEmpty icon={Trophy} tone="brand" title="Ranking ainda vazio" />
+              <div className="space-y-2">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 opacity-50 dark:border-slate-800 dark:bg-slate-950">
+                    <span className="text-xs font-bold text-slate-300 dark:text-slate-700">#{i}</span>
+                    <span className="h-8 w-8 shrink-0 rounded-full bg-slate-200 dark:bg-slate-800" />
+                    <span className="h-2 max-w-[40%] flex-1 rounded-full bg-slate-200 dark:bg-slate-800" />
+                    <span className="ml-auto h-2 w-10 shrink-0 rounded-full bg-slate-200 dark:bg-slate-800" />
+                  </div>
+                ))}
+              </div>
             ) : (
               <>
                 <div className="space-y-2 md:hidden">
@@ -2172,7 +2152,7 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
             )}
           </div>
           </div>
-          </>)}
+          </>
         <div className={SECTION_CARD_CLASS}>
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
             <SectionIconTitle icon={CheckCircle2} title="Redações já corrigidas" />
