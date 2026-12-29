@@ -5,19 +5,19 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import { useOrg } from '@/contexts/OrgContext';
-import { adaptiveBrandText, readableBrandText, onBrandText } from '@/lib/brand-color';
+import { onBrandText } from '@/lib/brand-color';
 import {
   RevealGroup, RevealItem, ElevatedCard, BrandButton,
 } from '@/components/partners/founder-ui';
 import {
-  ArrowLeft, ArrowRight, BookOpen, Eye, FileText, Layers, MapPin, PenTool, Trash2,
+  ArrowLeft, ArrowRight, Eye, FileText, Layers, LayoutList, MapPin,
 } from 'lucide-react';
 import { WizardStepper, type WizardStepperStep } from '@/components/partners/simulado/WizardStepper';
 import { DateTimeField } from '@/components/partners/simulado/DateTimeField';
 import { DurationTimerField } from '@/components/partners/simulado/DurationTimerField';
 import { formatDateTime } from '@/lib/simuladoFounderForm';
 import { QuestionBankExplorer, type QuestionBankExplorerHandle } from '@/components/assessments/QuestionBankExplorer';
-import { ManualQuestionForm } from '@/components/assessments/ManualQuestionForm';
+import { ManualQuestionForm, type QuestionType } from '@/components/assessments/ManualQuestionForm';
 import { ContestQuotaBuilder } from './ContestQuotaBuilder';
 import SimuladoPreviewModal from '@/components/partners/simulados/SimuladoPreviewModal';
 import { downloadBlobResponse } from '@/lib/download-blob';
@@ -28,8 +28,7 @@ import { audiencePayload, EMPTY_AUDIENCE, type Audience } from '@/lib/audience';
 import { toCustomQuestionSnapshot } from '@/types/simulado-preview';
 import { useQuestionPool } from '@/hooks/useQuestionPool';
 
-type Method = 'bank' | 'manual' | 'quotas';
-type Step = 'titulo' | 'montagem' | 'local' | 'agendamento' | 'publico' | 'formatoPdf' | 'instrucoes' | 'revisao';
+type Step = 'titulo' | 'bancoQuestoes' | 'criarDoZero' | 'local' | 'agendamento' | 'publico' | 'formatoPdf' | 'instrucoes' | 'revisao';
 
 function formatDuration(secs: number): string {
   const h = Math.floor(secs / 3600);
@@ -56,24 +55,19 @@ interface Props {
   onCreatedPrinted?: (printedExamId: string) => void;
 }
 
-const methodTabs: Array<{
-  id: Method;
-  title: string;
-  icon: typeof BookOpen;
-}> = [
-  { id: 'bank', title: 'Banco de questões', icon: BookOpen },
-  { id: 'manual', title: 'Do zero', icon: PenTool },
-  { id: 'quotas', title: 'Composição por matérias e assuntos', icon: Layers },
-];
-
 export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, modality, simuladoFormat, onCreatedPrinted }: Props) {
   const { org } = useOrg();
-  const brandText = readableBrandText(org.brand_primary, 'var(--brand-primary)'); // chip ativo tem fundo claro
   const onBrand = onBrandText(org.brand_primary);
   const printedMode = modality === 'printed';
-  const [method, setMethod] = useState<Method>('bank');
+  // "Compor por matérias e assuntos" é um jeito alternativo de preencher o
+  // banco de questões (só pra concurso) — fica dentro da etapa "Banco de
+  // questões", trocado por um botão, não é um método/aba separado.
+  const [showQuotas, setShowQuotas] = useState(false);
+  // Etapa "Criar do zero": null = ainda não decidiu o tipo (tela de
+  // one-decision Tradicional/Testlet); depois disso mostra o formulário certo.
+  const [zeroType, setZeroType] = useState<QuestionType | null>(null);
   const [step, setStep] = useState<Step>('titulo');
-  const { pool, setPool, addToPool, addManyToPool, removeFromPool } = useQuestionPool();
+  const { pool, setPool, addToPool, addManyToPool } = useQuestionPool();
   const [contest, setContest] = useState<{ bank: string; role: string } | null>(null);
   const [title, setTitle] = useState('');
   const [startsAt, setStartsAt] = useState('');
@@ -132,7 +126,8 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
 
   const steps: WizardStepperStep[] = [
     { key: 'titulo', label: 'Título' },
-    { key: 'montagem', label: 'Questões' },
+    { key: 'bancoQuestoes', label: 'Banco de questões' },
+    { key: 'criarDoZero', label: 'Criar do zero' },
     ...(modality !== 'online' ? [{ key: 'local', label: 'Local' }] : []),
     { key: 'agendamento', label: 'Agendamento' },
     { key: 'publico', label: 'Público' },
@@ -149,7 +144,8 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
 
   function canAdvance(): boolean {
     if (step === 'titulo') return title.trim().length > 0;
-    if (step === 'montagem') return pool.length >= 5 && method !== 'quotas';
+    if (step === 'bancoQuestoes') return !showQuotas;
+    if (step === 'criarDoZero') return pool.length >= 5;
     if (step === 'agendamento') return printedMode || (Boolean(startsAt) && !invalidScheduleEnd && !missingMandatorySchedule);
     return true;
   }
@@ -161,11 +157,11 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
     return 'Todos';
   }
 
-  // Atalhos de teclado reais só fazem sentido na aba "Banco de Questões"
+  // Atalhos de teclado reais só fazem sentido na etapa "Banco de questões"
   // (navegação questão-a-questão) — ignora quando o foco está num campo de
   // texto (ex.: a busca do próprio explorador) pra não atrapalhar digitação.
   useEffect(() => {
-    if (step !== 'montagem' || method !== 'bank') return;
+    if (step !== 'bancoQuestoes' || showQuotas) return;
     function onKeyDown(e: KeyboardEvent) {
       const tag = (document.activeElement?.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
@@ -175,7 +171,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [step, method]);
+  }, [step, showQuotas]);
 
   async function handleDownloadPdfPreview() {
     if (pool.length === 0) return;
@@ -346,48 +342,41 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
   }
 
   const modalityLabel = modality === 'printed' ? 'Impresso' : modality === 'hybrid' ? 'Híbrido' : 'Online';
-  const methodLabel = methodTabs.find((m) => m.id === method)?.title ?? '—';
   const concursosEnabled = org.permissions?.concursos_enabled === true;
-  const visibleTabs = methodTabs.filter((item) => item.id !== 'quotas');
 
-  const toolContent = useMemo(() => {
-    if (method === 'quotas') {
+  const bancoContent = useMemo(() => {
+    if (showQuotas) {
       return (
         <ContestQuotaBuilder
           slug={slug}
           simuladoFormat={simuladoFormat}
           brandTextColor={onBrand}
-          onExit={() => setMethod('bank')}
+          onExit={() => setShowQuotas(false)}
           onGenerated={(questions, bank, role) => {
             setPool([]);
             addManyToPool(questions);
             setContest({ bank, role });
-            // Depois de "Questões" vem "Local" (se não for online) ou direto
-            // "Agendamento" — calculado aqui (em vez de goTo(1)) porque este
+            // Composição já gera o pool inteiro de uma vez — pula direto pra
+            // "Local" (se não for online) ou "Agendamento", sem passar por
+            // "Criar do zero". Calculado aqui (não com goTo) porque este
             // callback vive dentro de um useMemo sem `currentIndex` nas deps.
             setStep(modality !== 'online' ? 'local' : 'agendamento');
           }}
         />
       );
     }
-    if (method === 'bank') {
-      return <>
-        {concursosEnabled && <button type="button" onClick={() => setMethod('quotas')} className="mb-3 inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"><Layers className="h-4 w-4" /> Compor por matérias e assuntos</button>}
-        <QuestionBankExplorer ref={bankRef} slug={slug} selectedIds={pool.map((item) => item.id)} onSelectQuestion={addToPool} lockedQuestionType={simuladoFormat} />
-      </>;
-    }
-    if (method === 'manual') {
-      return <ManualQuestionForm slug={slug} onSuccess={addManyToPool} />;
-    }
-    return null;
+    return <>
+      {concursosEnabled && <button type="button" onClick={() => setShowQuotas(true)} className="mb-3 inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"><Layers className="h-4 w-4" /> Compor por matérias e assuntos</button>}
+      <QuestionBankExplorer ref={bankRef} slug={slug} selectedIds={pool.map((item) => item.id)} onSelectQuestion={addToPool} lockedQuestionType={simuladoFormat} compact />
+    </>;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [method, pool, slug, concursosEnabled]);
+  }, [showQuotas, pool, slug, concursosEnabled]);
 
   return (
     <div className="fixed inset-0 z-[95] overflow-y-auto bg-slate-50 dark:bg-slate-950">
       <div className="mx-auto flex min-h-full w-full max-w-7xl flex-col p-4 md:p-6">
-        <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
+        <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <button
               onClick={onClose}
               aria-label="Cancelar"
@@ -395,17 +384,8 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
             >
               <ArrowLeft size={14} />
             </button>
-            <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
-              style={{ background: `color-mix(in srgb, ${org.brand_primary} 16%, white)`, color: brandText }}
-            >
-              <PenTool className="h-5 w-5" />
-            </div>
             <div className="min-w-0 flex-1">
-              <h1 className="text-lg font-bold text-slate-900 dark:text-white lg:text-xl">Novo Simulado — Personalizado</h1>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50 lg:text-sm">
-                Monte o simulado com questões do banco ou crie do zero.
-              </p>
+              <WizardStepper steps={steps} currentIndex={currentIndex} brandTextColor={onBrand} showLabels={false} />
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -446,10 +426,6 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           </div>
         </header>
 
-        <div className="mb-4">
-          <WizardStepper steps={steps} currentIndex={currentIndex} brandTextColor={onBrand} />
-        </div>
-
         <div className="flex-1 space-y-4">
           {step === 'titulo' && (
             <div className="mx-auto w-full max-w-3xl">
@@ -469,77 +445,66 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
             </div>
           )}
 
-          {step === 'montagem' && (
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-              <div className="min-w-0 space-y-3">
-                <div className="flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 dark:border-white/10 dark:bg-white/5">
-                  {visibleTabs.map((tab) => {
-                    const Icon = tab.icon;
-                    const active = method === tab.id || (tab.id === 'bank' && method === 'quotas');
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setMethod(tab.id)}
-                        className="flex-1 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors"
-                        style={active ? { background: `color-mix(in srgb, ${org.brand_primary} 14%, white)`, color: brandText } : undefined}
-                      >
-                        <span className={`inline-flex items-center gap-2 ${active ? '' : 'text-slate-500 dark:text-white/50'}`}>
-                          <Icon className="h-4 w-4" />
-                          {tab.title}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {method === 'bank' && (
-                  <p className="px-1 text-[11px] text-slate-400 dark:text-white/40">
+          {step === 'bancoQuestoes' && (
+            <div className="w-full space-y-3">
+              {!showQuotas && (
+                <p className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-slate-400 dark:text-white/40">
+                  <span>{pool.length} questão(ões) selecionada(s) até agora — veja em &quot;Ver preview&quot;.</span>
+                  <span>
                     <kbd className="rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono dark:border-white/15 dark:bg-white/5">←</kbd>
                     {' '}/{' '}
                     <kbd className="rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono dark:border-white/15 dark:bg-white/5">→</kbd> navega ·{' '}
                     <kbd className="rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono dark:border-white/15 dark:bg-white/5">Enter</kbd> adiciona
+                  </span>
+                </p>
+              )}
+              <RevealGroup className="w-full space-y-4">
+                <RevealItem>{bancoContent}</RevealItem>
+              </RevealGroup>
+            </div>
+          )}
+
+          {step === 'criarDoZero' && (
+            <div className="w-full">
+              {zeroType === null ? (
+                <div className="mx-auto max-w-3xl">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">Criar questão do zero</p>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">
+                    Que tipo de questão? ({pool.length} selecionada(s) até agora — se não quiser criar nenhuma, só avance.)
                   </p>
-                )}
-
-                <RevealGroup className="min-w-0 space-y-4">
-                  <RevealItem>{toolContent}</RevealItem>
-                </RevealGroup>
-              </div>
-
-              <aside className="min-w-0 lg:sticky lg:top-4 lg:self-start">
-                <ElevatedCard accentColor={org.brand_primary} className="p-4">
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">Selecionadas</p>
-                    <span
-                      className="rounded-full px-2.5 py-0.5 text-xs font-black text-[var(--brand-ink)]"
-                      style={{ background: 'color-mix(in srgb, var(--brand-primary) 16%, white)' }}
+                  <div className="mt-5 grid gap-3 md:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => setZeroType('traditional')}
+                      className="rounded-3xl border border-slate-200 bg-white p-5 text-left transition hover:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5"
                     >
-                      {pool.length}
-                    </span>
+                      <FileText className="h-5 w-5 text-slate-500 dark:text-white/50" />
+                      <h3 className="mt-3 text-base font-bold text-slate-900 dark:text-white">Questão Tradicional</h3>
+                      <p className="mt-1 text-sm text-slate-500 dark:text-white/50">Uma única questão com enunciado, 5 alternativas e gabarito.</p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setZeroType('testlet')}
+                      className="rounded-3xl border border-slate-200 bg-white p-5 text-left transition hover:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5"
+                    >
+                      <LayoutList className="h-5 w-5 text-slate-500 dark:text-white/50" />
+                      <h3 className="mt-3 text-base font-bold text-slate-900 dark:text-white">Questão Testlet</h3>
+                      <p className="mt-1 text-sm text-slate-500 dark:text-white/50">Um texto-base (ex.: um texto de interpretação) compartilhado por várias perguntas relacionadas a ele.</p>
+                    </button>
                   </div>
-                  <div className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
-                    {pool.length === 0 && (
-                      <div className="rounded-2xl border border-dashed border-slate-300 p-4 text-xs text-slate-500 dark:border-white/15 dark:text-white/40">
-                        Nenhuma questão adicionada ainda.
-                      </div>
-                    )}
-                    {pool.map((question) => (
-                      <div key={question.id} className={`rounded-2xl bg-slate-50 p-3 dark:bg-white/5 ${question.testletGroupId ? 'border-l-4 border-amber-300 dark:border-amber-400/60' : ''}`}>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="mb-1 inline-flex rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-white/10 dark:text-white/70">{question.subject}</div>
-                            <div className="text-xs text-slate-700 dark:text-white/60">{question.alternatives_intro.slice(0, 50)}{question.alternatives_intro.length > 50 ? '...' : ''}</div>
-                          </div>
-                          <button type="button" onClick={() => removeFromPool(question.id)} className="rounded-xl p-1.5 text-slate-400 transition hover:bg-white hover:text-red-500 dark:text-white/40 dark:hover:bg-white/10 dark:hover:text-red-400">
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </ElevatedCard>
-              </aside>
+                </div>
+              ) : (
+                <div className="w-full">
+                  <button
+                    type="button"
+                    onClick={() => setZeroType(null)}
+                    className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-white/50 dark:hover:text-white"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" /> Trocar tipo
+                  </button>
+                  <ManualQuestionForm slug={slug} onSuccess={addManyToPool} questionType={zeroType} />
+                </div>
+              )}
             </div>
           )}
 
@@ -706,7 +671,6 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
               <dl className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/10 dark:border-white/10">
                 {[
                   { label: 'Modalidade', value: modalityLabel },
-                  { label: 'Método', value: methodLabel },
                   { label: 'Questões', value: String(pool.length) },
                   ...(modality !== 'online' ? [{ label: 'Local', value: locationName.trim() || '—' }] : []),
                   ...(!printedMode ? [{ label: 'Início', value: startsAt ? formatScheduleBR(startsAt, startsDayOnly, '2-digit') : '—' }, { label: 'Fim', value: endsAt ? formatScheduleBR(endsAt, endsDayOnly, '2-digit') : '—' }] : []),

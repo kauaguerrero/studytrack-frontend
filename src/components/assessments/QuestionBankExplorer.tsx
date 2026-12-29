@@ -38,6 +38,11 @@ interface Props {
   // curador) — só fazem sentido pro builder do Caderno de Questões; o
   // wizard de simulado não passa isso, então os chips somem lá.
   showRelevanceFilters?: boolean;
+  // Layout enxuto pro wizard de Simulado Personalizado: Anterior/Próxima
+  // viram setas pequenas junto do contador (em vez de uma barra inteira
+  // embaixo), e "Adicionar" vira um botão flutuante — menos scroll pra
+  // adicionar uma questão numa tela que já aproveita a largura toda.
+  compact?: boolean;
 }
 
 interface Facet { bank: string | null; subject: string | null; discipline: string | null; role: string | null; institution: string | null; area: string | null; region: string | null }
@@ -52,7 +57,7 @@ export interface QuestionBankExplorerHandle {
 }
 
 export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props>(function QuestionBankExplorer(
-  { onSelectQuestion, selectedIds, slug, lockedQuestionType, showRelevanceFilters },
+  { onSelectQuestion, selectedIds, slug, lockedQuestionType, showRelevanceFilters, compact },
   ref,
 ) {
   const fetch = useOrgFetch();
@@ -381,7 +386,21 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
                 {current.is_frequent && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"><Flame className="h-3 w-3" /> Aparece frequentemente</span>}
                 {current.is_high_relevance && <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300"><Star className="h-3 w-3" /> Conteúdo relevante</span>}
               </div>
-              <span className="text-xs font-semibold text-slate-400">Questão {index + 1} de {count}</span>
+              {compact ? (
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-400">
+                  <button type="button" onClick={handlePrev} disabled={index === 0} aria-label="Questão anterior"
+                    className="rounded-full p-1 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-white/10">
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <span>Questão {index + 1} de {count}</span>
+                  <button type="button" onClick={() => void handleNext()} disabled={isLast || loading} aria-label="Próxima questão"
+                    className="rounded-full p-1 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-white/10">
+                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ChevronRight className="h-4 w-4" />}
+                  </button>
+                </div>
+              ) : (
+                <span className="text-xs font-semibold text-slate-400">Questão {index + 1} de {count}</span>
+              )}
             </div>
 
             {current.context && <QuestionRichText text={current.context} className="mb-3 text-sm text-slate-600 dark:text-slate-300" />}
@@ -397,49 +416,80 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
               </div>
             )}
 
-            <div className="mt-5 flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={selectedIds.includes(current.id)}
-                onClick={() => { onSelectQuestion(current); void handleNext(); }}
-                className="inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-300"
-                style={{ backgroundColor: selectedIds.includes(current.id) ? undefined : 'var(--brand-primary)' }}
-              >
-                {selectedIds.includes(current.id) ? <CheckCircle2 className="h-4 w-4" /> : <PlusCircle className="h-4 w-4" />}
-                {selectedIds.includes(current.id) ? 'Adicionada' : 'Adicionar'}
-              </button>
-              {aiEnabled && <button
-                type="button"
-                onClick={() => void handleGenerateVariation(current)}
-                disabled={varyingId === current.id}
-                className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 dark:border-white/15"
-              >
-                {varyingId === current.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                Gerar variação via IA
-              </button>}
-            </div>
+            {!compact && (
+              <div className="mt-5 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={selectedIds.includes(current.id)}
+                  onClick={() => { onSelectQuestion(current); void handleNext(); }}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-300"
+                  style={{ backgroundColor: selectedIds.includes(current.id) ? undefined : 'var(--brand-primary)' }}
+                >
+                  {selectedIds.includes(current.id) ? <CheckCircle2 className="h-4 w-4" /> : <PlusCircle className="h-4 w-4" />}
+                  {selectedIds.includes(current.id) ? 'Adicionada' : 'Adicionar'}
+                </button>
+                {aiEnabled && <button
+                  type="button"
+                  onClick={() => void handleGenerateVariation(current)}
+                  disabled={varyingId === current.id}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 dark:border-white/15"
+                >
+                  {varyingId === current.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                  Gerar variação via IA
+                </button>}
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3 sm:px-6 dark:bg-white/5 dark:border-white/5">
+          {!compact && (
+            <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3 sm:px-6 dark:bg-white/5 dark:border-white/5">
+              <button
+                type="button"
+                onClick={handlePrev}
+                disabled={index === 0}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-900 dark:text-slate-200 dark:border-white/15"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Anterior
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleNext()}
+                disabled={isLast || loading}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-900 dark:text-slate-200 dark:border-white/15"
+              >
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Próxima'}
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {compact && current && (
+        <div className="fixed bottom-5 right-5 z-40 flex items-center gap-2">
+          {aiEnabled && (
             <button
               type="button"
-              onClick={handlePrev}
-              disabled={index === 0}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-900 dark:text-slate-200 dark:border-white/15"
+              onClick={() => void handleGenerateVariation(current)}
+              disabled={varyingId === current.id}
+              aria-label="Gerar variação via IA"
+              title="Gerar variação via IA"
+              className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-lg transition hover:bg-slate-50 dark:border-white/15 dark:bg-slate-900 dark:text-slate-200"
             >
-              <ChevronLeft className="h-4 w-4" />
-              Anterior
+              {varyingId === current.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             </button>
-            <button
-              type="button"
-              onClick={() => void handleNext()}
-              disabled={isLast || loading}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-900 dark:text-slate-200 dark:border-white/15"
-            >
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Próxima'}
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
+          )}
+          <button
+            type="button"
+            disabled={selectedIds.includes(current.id)}
+            onClick={() => { onSelectQuestion(current); void handleNext(); }}
+            className="inline-flex min-h-12 items-center gap-2 rounded-full px-5 text-sm font-bold text-white shadow-lg disabled:cursor-not-allowed disabled:bg-slate-300"
+            style={{ backgroundColor: selectedIds.includes(current.id) ? undefined : 'var(--brand-primary)' }}
+          >
+            {selectedIds.includes(current.id) ? <CheckCircle2 className="h-4 w-4" /> : <PlusCircle className="h-4 w-4" />}
+            {selectedIds.includes(current.id) ? 'Adicionada' : 'Adicionar'}
+          </button>
         </div>
       )}
     </div>
