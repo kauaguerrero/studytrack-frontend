@@ -78,7 +78,7 @@ export function createDemoTransport(org: Pick<OrgBranding, 'id' | 'slug'>, now =
       return json({ ...row, [singular]: row, ok: true });
     };
 
-    if (isTracks) return json({ tracks: ['vestibular'] });
+    if (isTracks) return json({ exam_tracks: ['vestibular'], source: 'turma' });
     if (isBank || path.startsWith('/assessment/questions/')) {
       if (path.endsWith('/generate')) return unsupported();
       if (path.endsWith('/facets')) return json({ data: questions.map((q) => ({ ...q, year: q.exam_year, role: null, institution: null, area: null, region: null })) });

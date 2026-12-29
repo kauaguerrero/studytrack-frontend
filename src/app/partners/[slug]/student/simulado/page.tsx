@@ -15,7 +15,7 @@ import {
   Timer, ArrowRight, ArrowLeft, ArrowUp, CheckCircle2, Play, RotateCcw,
   Trophy, BookOpen, History, Brain, ChevronDown, ChevronLeft, TrendingUp,
   Medal, BarChart3, Plus, Clock, Zap, Flag, Target, ClipboardList,
-  Loader2, Sparkles,
+  Loader2, Sparkles, Eye, EyeOff,
 } from 'lucide-react'
 import { toBrtDateKeyFromIso } from '@/lib/brt-date'
 import { formatDayBR, totalResult, type ExternalSimulado } from '@/lib/external-simulados'
@@ -47,10 +47,13 @@ import { ModuleGuard } from '@/components/partners/ModuleGuard'
 import { RevealGroup, RevealItem, ElevatedCard, SectionTitle, KpiCard } from '@/components/partners/founder-ui'
 import { NovoSimuladoWizard } from '@/components/partners/simulado/NovoSimuladoWizard'
 import { dayOnlyFlags, formatScheduleBR } from '@/lib/schedule-date'
-import { DateTile, DeltaChip, RecordsPodium, ScoreRing, type Tone } from '@/components/partners/simulado/SimuladoPanels'
+import { BankPerfGrid, DateTile, DeltaChip, RecentTrend, RecordsPodium, ScoreRing, type Tone } from '@/components/partners/simulado/SimuladoPanels'
 import { type ApiComposition, type Composicao, composicaoToApiCompositions } from '@/lib/simuladoComposicao'
 import { VESTIBULAR_BANK_OPTIONS as BANK_OPTIONS } from '@/lib/simuladoBanks'
 import { deepLinkComposicao, parseSimuladoDeepLink } from '@/lib/cronograma'
+import { simuladoFormats, type ExamTrack } from '@/lib/exam-tracks'
+import { buildSimuladoInsights, topicsSentToMyErrors, type MyErrorsTopic, type SimuladoInsights } from '@/lib/simuladoInsights'
+import { MyErrorsCard, QuestionTimeline, ResultKpis, TopicsCard } from '@/components/partners/simulado/ResultInsights'
 import { MOCK_SIMULADO_RANKING_STUDENT, MOCK_SCHEDULED_SIMULADOS_STUDENT } from '../../../../../../studytrack-tutorial-mock'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -561,6 +564,13 @@ export default function SimuladoPage() {
   // Simulado aberto pelo card do Cronograma (ENEM): sem a opção de concurso, e o card é
   // concluído ao finalizar.
   const [fromCronograma, setFromCronograma] = useState(false)
+  // Vestibular/concurso do aluno (turma > plano > perfil; ver core/exam_tracks no backend).
+  // Define quais formatos aparecem no "Novo simulado" e no seletor do painel.
+  const [examTracks, setExamTracks] = useState<ExamTrack[] | null>(null)
+  const concursosEnabled = !!org.permissions?.concursos_enabled
+  const studentFormats = useMemo(() => simuladoFormats(concursosEnabled, examTracks), [concursosEnabled, examTracks])
+  // Vindo do Cronograma Inteligente a composição é de vestibular: sem escolha.
+  const wizardFormats = useMemo<ExamTrack[]>(() => (fromCronograma ? ['vestibular'] : studentFormats), [fromCronograma, studentFormats])
   const planItemRef = useRef<string | null>(null)
 
   // Config
@@ -607,6 +617,11 @@ export default function SimuladoPage() {
   const [isScheduledSession, setIsScheduledSession] = useState(false)
   const startTimeRef = useRef<number>(0)
   const [finishResult, setFinishResult] = useState<FinishResult | null>(null)
+  // Números extras do resultado (gabarito só vem depois de finalizar): ver lib/simuladoInsights.
+  const [resultInsights, setResultInsights] = useState<SimuladoInsights | null>(null)
+  const [myErrorsTopics, setMyErrorsTopics] = useState<MyErrorsTopic[] | null>(null)
+  const [insightsLoading, setInsightsLoading] = useState(false)
+  const finishTimesRef = useRef<Record<string, number>>({})
   const [submitting, setSubmitting] = useState(false)
   const [reportDialogOpen, setReportDialogOpen] = useState(false)
   const [reportQuestionId, setReportQuestionId] = useState<string | null>(null)
@@ -616,6 +631,15 @@ export default function SimuladoPage() {
   const [accessToken, setAccessToken] = useState<string | null>(null)
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [finishDialogOpen, setFinishDialogOpen] = useState(false)
+  // Esconder o timer durante a prova (fica salvo no aparelho). Na zona crítica ele volta sozinho.
+  const [timerHidden, setTimerHidden] = useState(false)
+  useEffect(() => {
+    try { setTimerHidden(window.localStorage.getItem('simulado-timer-hidden') === '1') } catch { /* sem storage */ }
+  }, [])
+  const toggleTimerHidden = () => setTimerHidden((v) => {
+    try { window.localStorage.setItem('simulado-timer-hidden', v ? '0' : '1') } catch { /* sem storage */ }
+    return !v
+  })
 
   // Dashboard data
   const [sessions, setSessions] = useState<SimuladoSession[]>([])
@@ -736,6 +760,59 @@ export default function SimuladoPage() {
     }
     init()
   }, [])
+
+  // Vestibular/concurso do aluno. Escola sem concursos nem pergunta: é só vestibular.
+  useEffect(() => {
+    if (!accessToken || !concursosEnabled) return
+    let cancelled = false
+    fetch(`${apiUrl.replace(/\/$/, '')}/api/account/exam-tracks`, {
+      headers: { Authorization: `Bearer ${accessToken}` }, cache: 'no-store',
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => { if (!cancelled) setExamTracks((data?.exam_tracks ?? null) as ExamTrack[] | null) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [accessToken, concursosEnabled, apiUrl, fetch])
+
+  // Formato fora do que o aluno pode criar (ex.: aluno de concurso, padrão vestibular):
+  // passa para o primeiro permitido. O painel segue o mesmo tipo quando só há um.
+  const onlyStudentFormat = studentFormats.length === 1 ? studentFormats[0] : null
+  useEffect(() => {
+    if (!wizardFormats.includes(simuladoFormat)) setSimuladoFormat(wizardFormats[0])
+  }, [wizardFormats, simuladoFormat])
+  useEffect(() => {
+    if (onlyStudentFormat) setDashboardType(onlyStudentFormat)
+  }, [onlyStudentFormat])
+
+  // Resultado: com o simulado finalizado, o detalhe da sessão já traz o gabarito por questão.
+  // Junto vem "Meus erros", para mostrar os assuntos que entraram lá. Falhou? A tela fica
+  // só com o placar e as matérias, como antes.
+  useEffect(() => {
+    const sid = finishResult?.session_id
+    if (step !== 'result' || !sid || !accessToken) return
+    let cancelled = false
+    setInsightsLoading(true)
+    setResultInsights(null)
+    setMyErrorsTopics(null)
+    const headers = { Authorization: `Bearer ${accessToken}` }
+    const getJson = (url: string) => fetch(url, { headers, cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    Promise.all([getJson(`${apiUrl}/api/simulado/${sid}`), getJson(`${apiUrl}/api/student/analytics/my-errors`)])
+      .then(([detail, errors]) => {
+        if (cancelled) return
+        if (Array.isArray(detail?.questions) && detail.questions.length > 0) {
+          setResultInsights(buildSimuladoInsights({
+            questions: detail.questions,
+            answers: detail.answers ?? {},
+            annulledIds: finishResult?.annulled_question_ids ?? detail.annulled_question_ids ?? [],
+            questionTimes: finishTimesRef.current,
+            timeTakenSecs: finishResult?.time_taken_secs ?? null,
+          }))
+        }
+        setMyErrorsTopics(Array.isArray(errors?.topics) ? errors.topics : null)
+      })
+      .finally(() => { if (!cancelled) setInsightsLoading(false) })
+    return () => { cancelled = true }
+  }, [step, finishResult, accessToken, apiUrl, fetch])
 
   // Deep-link do Cronograma Inteligente (?cronograma=1&subject=X&topic=Y&qty=N):
   // abre a configuração já com a composição da matéria do dia — o aluno só confirma.
@@ -1487,8 +1564,10 @@ export default function SimuladoPage() {
       const token = freshSession?.access_token || accessToken
       const timeTaken = Math.floor((Date.now() - startTimeRef.current) / 1000)
       let lastErrorMessage = 'Não foi possível salvar o simulado no servidor. Tente enviar novamente.'
+      const questionTimes = getQuestionTimesSnapshot()
+      finishTimesRef.current = questionTimes
       for (let attempt = 0; attempt < 3 && !finishSucceeded; attempt += 1) {
-        const res = await fetch(`${apiUrl}/api/simulado/${sessionId}/finish`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ answers, time_taken_secs: timeTaken, question_times: getQuestionTimesSnapshot() }) })
+        const res = await fetch(`${apiUrl}/api/simulado/${sessionId}/finish`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ answers, time_taken_secs: timeTaken, question_times: questionTimes }) })
         const data = await res.json().catch(() => ({}))
         if (res.ok) {
           finishSucceeded = true
@@ -1903,7 +1982,7 @@ export default function SimuladoPage() {
         <NovoSimuladoWizard
           slug={slug}
           apiUrl={apiUrl}
-          concursosEnabled={!!org.permissions?.concursos_enabled && !fromCronograma}
+          formats={wizardFormats}
           brandTextColor={brandTextColor}
           accessToken={accessToken}
           onClose={() => { setShowConfigModal(false); planItemRef.current = null; setFromCronograma(false) }}
@@ -1981,7 +2060,7 @@ export default function SimuladoPage() {
               </div>
             </div>
           )}
-          <RevealGroup className="relative mx-auto max-w-6xl space-y-5 pb-8">
+          <RevealGroup className="relative mx-auto max-w-6xl space-y-5 pb-8 xl:max-w-7xl 2xl:max-w-[110rem]">
             {/* Hero */}
             <RevealItem className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
@@ -1993,7 +2072,7 @@ export default function SimuladoPage() {
                 <div className="flex items-center justify-between gap-3">
                   <h1 className="font-display text-[28px] font-black leading-tight text-slate-900 dark:text-white sm:text-[32px]">Simulados</h1>
                   <div className="flex shrink-0 items-center gap-1.5 sm:hidden" aria-label="Filtros dos simulados">
-                    {org.permissions?.concursos_enabled && (
+                    {studentFormats.length > 1 && (
                       <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 dark:border-white/10 dark:bg-white/[0.05]" role="group" aria-label="Modalidade">
                         {([['vestibular', 'Vestibular'], ['concurso', 'Concursos']] as const).map(([type, label]) => (
                           <button key={type} type="button" aria-label={label} aria-pressed={dashboardType === type} onClick={() => { if (dashboardType !== type) { setDashboardType(type); setPageBankFilter('Todas'); } }} className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition-colors ${dashboardType === type ? 'bg-slate-100 text-slate-900 dark:bg-white/10 dark:text-white' : 'text-slate-500 hover:text-slate-800 dark:text-white/60 dark:hover:text-white'}`}>{type === 'vestibular' ? 'Vest.' : 'Conc.'}</button>
@@ -2013,7 +2092,7 @@ export default function SimuladoPage() {
               </div>
               <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:items-end">
                 <div className="hidden flex-wrap items-center justify-start gap-2 sm:flex sm:justify-end" aria-label="Filtros dos simulados">
-                  {org.permissions?.concursos_enabled && (
+                  {studentFormats.length > 1 && (
                     <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 dark:border-white/10 dark:bg-white/[0.05]" role="group" aria-label="Modalidade">
                       {([['vestibular', 'Vestibular'], ['concurso', 'Concursos']] as const).map(([type, label]) => (
                         <button key={type} type="button" aria-pressed={dashboardType === type} onClick={() => { if (dashboardType !== type) { setDashboardType(type); setPageBankFilter('Todas'); } }} className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${dashboardType === type ? 'bg-slate-100 text-slate-900 dark:bg-white/10 dark:text-white' : 'text-slate-500 hover:text-slate-800 dark:text-white/60 dark:hover:text-white'}`}>{label}</button>
@@ -2617,30 +2696,7 @@ export default function SimuladoPage() {
               <ElevatedCard accentColor="var(--brand-accent)">
               <div className="p-6">
                 <SectionTitle kicker="Por banca" title="Desempenho por Banca" hex={org.brand_accent} />
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {bankPerfData.map((entry) => (
-                    <div key={entry.bank} className="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] p-4">
-                      <div className="flex items-center justify-between gap-3">
-                        <div>
-                          <p className="text-xs font-bold uppercase tracking-wide text-slate-400 dark:text-white/40">
-                            {entry.bank}
-                            {entry.bank === 'Externos' && (
-                              <span className="ml-1.5 normal-case font-semibold tracking-normal">· feitos fora da plataforma</span>
-                            )}
-                          </p>
-                          <p className={`font-display mt-1 text-2xl font-black ${scoreColor(entry.pct)}`}>{entry.pct}%</p>
-                        </div>
-                        <div className="text-right text-xs text-slate-400 dark:text-white/40">
-                          <p>{entry.sessions} {entry.sessions === 1 ? 'Simulado' : 'Simulados'}</p>
-                          <p>{entry.total} {entry.total === 1 ? 'Questão' : 'Questões'}</p>
-                        </div>
-                      </div>
-                      <div className="mt-3 h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
-                        <div className="h-2 rounded-full" style={{ width: `${entry.pct}%`, backgroundColor: scoreBarColor(entry.pct) }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <BankPerfGrid data={bankPerfData} colorFor={scoreRingColor} />
               </div>
               </ElevatedCard>
               </RevealItem>
@@ -2652,20 +2708,28 @@ export default function SimuladoPage() {
               <RevealItem>
               <ElevatedCard>
               <div className="p-6">
-                <div className="flex items-center justify-between mb-3">
+                <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
                   <SectionTitle kicker="Histórico" title="Últimos Simulados" hex={org.brand_primary} />
-                  <Link href={`/partners/${slug}/student/simulado/historico`} className="text-xs font-bold text-slate-400 dark:text-white/40 hover:text-slate-700 dark:hover:text-white/70 transition-colors">Ver todos →</Link>
+                  <div className="flex items-end gap-4">
+                    <RecentTrend pcts={recentPcts.slice(0, 5)} colorFor={scoreRingColor} />
+                    <Link href={`/partners/${slug}/student/simulado/historico`}
+                      className="mb-0.5 shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-opacity hover:opacity-80"
+                      style={{ color: 'var(--brand-ink, var(--brand-primary))', background: 'color-mix(in srgb, var(--brand-primary) 10%, transparent)' }}>
+                      Ver todos →
+                    </Link>
+                  </div>
                 </div>
-                <ul className="divide-y divide-slate-100 dark:divide-white/5">
+                <ul className="space-y-2.5">
                   {recentEntries.slice(0, 5).map((entry, idx) => {
                     if (entry.kind === 'external') {
                       const ext = entry.ext
                       const result = totalResult(ext)
                       const pct = result ? Math.round(result.pct) : null
                       return (
-                        <li key={entry.key} className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
+                        <li key={entry.key} className="group relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-slate-100 bg-slate-50/50 p-3.5 pl-4 transition-colors hover:border-slate-200 hover:bg-white dark:border-white/5 dark:bg-white/[0.02] dark:hover:bg-white/[0.04] sm:flex-row sm:items-center">
                           <div className="flex min-w-0 flex-1 items-center gap-4">
-                            <ScoreRing pct={pct} color={pct != null ? scoreRingColor(pct) : '#94a3b8'} />
+                            <span className="absolute inset-y-0 left-0 w-1" style={{ background: pct != null ? scoreRingColor(pct) : '#94a3b8' }} />
+                            <ScoreRing pct={pct} color={pct != null ? scoreRingColor(pct) : '#94a3b8'} size={56} />
                             <div className="min-w-0 flex-1">
                               <div className="flex min-w-0 flex-wrap items-center gap-2">
                                 <span className="truncate text-[14.5px] font-bold text-slate-900 dark:text-slate-100">{ext.title}</span>
@@ -2689,26 +2753,36 @@ export default function SimuladoPage() {
                     const session = entry.session
                     const pct = getSessionScopedStats(session, pageBankFilter)?.percentage ?? session.percentage ?? 0
                     return (
-                      <li key={session.id} className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
+                      <li key={session.id} className="group relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-slate-100 bg-slate-50/50 p-3.5 pl-4 transition-colors hover:border-slate-200 hover:bg-white dark:border-white/5 dark:bg-white/[0.02] dark:hover:bg-white/[0.04] sm:flex-row sm:items-center">
                         <div className="flex min-w-0 flex-1 items-center gap-4">
-                          <ScoreRing pct={pct} color={scoreRingColor(pct)} />
+                          <span className="absolute inset-y-0 left-0 w-1" style={{ background: scoreRingColor(pct) }} />
+                          <ScoreRing pct={pct} color={scoreRingColor(pct)} size={56} />
                           <div className="min-w-0 flex-1">
-                            <div className="flex min-w-0 flex-wrap items-center gap-2">
-                              <span className="truncate text-[14.5px] font-bold text-slate-900 dark:text-slate-100">{getConfigLabel(session)}</span>
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span className="min-w-0 truncate text-[14.5px] font-bold text-slate-900 dark:text-slate-100" title={getConfigLabel(session)}>{getConfigLabel(session)}</span>
                               <DeltaChip delta={recentDelta(idx)} />
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-400">
                               <span className="flex items-center gap-1"><Clock size={11} />{formatDate(session.started_at)}</span>
                               {session.total_questions > 0 && <span>{session.score ?? 0}/{session.total_questions} acertos</span>}
                               {session.time_taken_secs > 0 && <span className="flex items-center gap-1"><Zap size={11} />{formatDuration(session.time_taken_secs)}</span>}
+                              {session.total_questions > 0 && session.time_taken_secs > 0 && (
+                                <span>{formatDuration(Math.round(session.time_taken_secs / session.total_questions))}/questão</span>
+                              )}
                             </div>
+                            {session.total_questions > 0 && (
+                              <div className="mt-2 flex h-1.5 max-w-xs gap-0.5 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10" role="img"
+                                aria-label={`${session.score ?? 0} de ${session.total_questions} acertos`}>
+                                <div className="h-full rounded-full bg-emerald-500" style={{ width: `${((session.score ?? 0) / session.total_questions) * 100}%` }} />
+                              </div>
+                            )}
                           </div>
                         </div>
                         <Link href={(session.config as { question_type?: string } | undefined)?.question_type === 'gabarito' && (session as { scheduled_simulado_id?: string | null }).scheduled_simulado_id
                             ? `/partners/${slug}/student/simulado/gabarito/${(session as { scheduled_simulado_id?: string | null }).scheduled_simulado_id}`
                             : `/partners/${slug}/student/simulado/${session.id}/revisao`}
-                          className="shrink-0 flex items-center gap-1.5 text-xs font-bold px-4 py-3 sm:px-3 sm:py-2 rounded-lg transition-colors min-h-[44px] sm:min-h-0 justify-center hover:opacity-80"
-                          style={{ color: 'var(--brand-ink, var(--brand-primary))', background: 'color-mix(in srgb, var(--brand-primary) 10%, transparent)' }}>
+                          className="shrink-0 flex items-center gap-1.5 text-xs font-bold px-4 py-3 sm:py-2.5 rounded-xl transition-transform min-h-[44px] sm:min-h-0 justify-center shadow-sm hover:-translate-y-px"
+                          style={{ background: 'var(--brand-primary)', color: brandTextColor }}>
                           <Brain size={13} /> Revisar
                         </Link>
                       </li>
@@ -2759,8 +2833,8 @@ export default function SimuladoPage() {
           fica sempre visível, sem exigir rolar até o fim. */}
       {step === 'instructions' && preQuizInstructions && (
         <div className="fixed inset-0 z-50 bg-[#F5F5F7] dark:bg-slate-950 flex flex-col">
-          <div className="flex-1 overflow-y-auto px-4 py-6 md:py-10">
-            <ElevatedCard accentColor="var(--brand-primary)" className="mx-auto max-w-xl p-5 md:p-7">
+          <div className="flex-1 overflow-y-auto px-4 py-6 md:py-10 lg:px-8">
+            <ElevatedCard accentColor="var(--brand-primary)" className="mx-auto max-w-xl p-5 md:p-7 lg:max-w-5xl lg:p-9 xl:max-w-6xl 2xl:max-w-7xl">
               <div className="flex items-start gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800">
                   <ClipboardList className="h-5 w-5" style={{ color: 'var(--brand-ink, var(--brand-primary))' }} />
@@ -2771,7 +2845,7 @@ export default function SimuladoPage() {
                 </div>
               </div>
 
-              <ol className="mt-5 space-y-4">
+              <ol className="mt-5 space-y-4 lg:mt-7 lg:grid lg:grid-cols-2 lg:gap-x-10 lg:gap-y-5 lg:space-y-0">
                 {preQuizInstructions.items.map((item, idx) => (
                   <li key={idx} className="flex gap-3">
                     <span
@@ -2805,7 +2879,7 @@ export default function SimuladoPage() {
             </ElevatedCard>
           </div>
           <div className="shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3">
-            <div className="mx-auto max-w-xl flex items-center justify-between gap-3">
+            <div className="mx-auto max-w-xl flex items-center justify-between gap-3 lg:max-w-5xl xl:max-w-6xl 2xl:max-w-7xl">
               <p className="hidden sm:block text-xs text-slate-400 dark:text-slate-500">Leia com atenção antes de começar.</p>
               <button
                 type="button"
@@ -2829,7 +2903,18 @@ export default function SimuladoPage() {
           <div className="shrink-0">
             <div className="bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 px-4 py-2 shadow-sm flex justify-between items-center gap-3">
 
-              {/* Left: question counter + per-question timer */}
+              {/* Left: logo da escola + contador + tempo da questão */}
+              <div className="flex min-w-0 items-center gap-3">
+              {org.logo_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={org.logo_url} alt={org.name} className="h-8 w-auto max-w-[7.5rem] shrink-0 object-contain sm:h-9 sm:max-w-[10rem]" />
+              ) : (
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-black"
+                  style={{ background: 'var(--brand-primary)', color: brandTextColor }} aria-label={org.name}>
+                  {org.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}
+                </span>
+              )}
+              <span className="hidden h-7 w-px shrink-0 bg-slate-200 dark:bg-slate-700 sm:block" aria-hidden />
               <div className="shrink-0 flex flex-col items-start gap-0.5">
                 <div className="text-xs sm:text-sm font-extrabold text-slate-500 dark:text-slate-400 tabular-nums leading-none">
                   {currentIdx + 1}
@@ -2837,14 +2922,21 @@ export default function SimuladoPage() {
                 </div>
                 <div className="flex items-center gap-1 text-[10px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums leading-none">
                   <Timer className="w-3 h-3" />
-                  {formatTime(questionElapsed)} nesta questão
+                  {timerHidden && !isTimeCritical ? 'Tempo oculto' : `${formatTime(questionElapsed)} nesta questão`}
                 </div>
+              </div>
               </div>
 
               {/* Right: global timer + Finalizar */}
               <div className="flex items-center gap-2 shrink-0">
+                <button type="button" onClick={toggleTimerHidden}
+                  aria-label={timerHidden ? 'Mostrar o tempo' : 'Esconder o tempo'} aria-pressed={timerHidden}
+                  title={timerHidden ? 'Mostrar o tempo' : 'Esconder o tempo'}
+                  className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200">
+                  {timerHidden ? <Eye className="h-5 w-5" /> : <EyeOff className="h-5 w-5" />}
+                </button>
                 {/* Global timer — shakes when entering critical zone */}
-                <motion.div animate={timerShakeControls}>
+                <motion.div animate={timerShakeControls} className={timerHidden && !isTimeCritical ? 'hidden' : undefined}>
                   <div className={`flex flex-col items-center font-mono font-black tabular-nums px-3 py-1.5 rounded-xl border-2 transition-all ${
                     isTimeCritical
                       ? 'bg-red-50 dark:bg-red-900/40 text-red-600 dark:text-red-400 border-red-400 dark:border-red-800 animate-pulse scale-110'
@@ -2878,7 +2970,7 @@ export default function SimuladoPage() {
 
           {/* Question — único elemento que scrolla */}
           <main ref={quizMainRef} className="flex-1 overflow-y-auto overscroll-y-contain">
-            <div className="max-w-3xl mx-auto w-full px-4 py-6">
+            <div className="max-w-3xl mx-auto w-full px-4 py-6 lg:px-8 lg:max-w-6xl xl:max-w-7xl 2xl:max-w-[110rem] lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start lg:gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
             <div ref={questionTopRef} className="bg-white dark:bg-slate-900 p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
               {/* Tags — matéria/banca/ano/dificuldade/tópico ficam só na revisão
                   pós-simulado (ver [session_id]/revisao/page.tsx), não aqui:
@@ -3038,8 +3130,15 @@ export default function SimuladoPage() {
               </div>
             </div>
 
-              {/* Question navigator */}
-              <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-5 mt-6">
+              {/* Question navigator — embaixo no celular; no desktop vira o painel fixo ao lado */}
+              <div className="mt-6 lg:sticky lg:top-6 lg:mt-0 lg:rounded-2xl lg:border lg:border-slate-100 lg:bg-white lg:p-4 lg:shadow-sm dark:lg:border-slate-800 dark:lg:bg-slate-900">
+              <div className="mb-4 hidden items-baseline justify-between lg:flex">
+                <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">Questões</p>
+                <p className="text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">
+                  {questions.filter((q) => userAnswers[q.id]).length} de {questions.length} respondidas
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-5 lg:justify-start">
               {questionGroups.map((group) => (
                   <div key={group.key} className={`relative flex flex-wrap items-center justify-center gap-2 rounded-2xl ${group.label ? 'border border-amber-200 dark:border-amber-800/40 bg-amber-50/60 dark:bg-amber-900/10 px-2 py-1' : ''}`}>
                     {group.label && (
@@ -3060,12 +3159,14 @@ export default function SimuladoPage() {
                 ))}
             </div>
             </div>
+            </div>
           </main>
 
           {/* Nav bar — shrink-0 flex child, nunca scrolla */}
           <div className="shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-100 dark:border-slate-800 p-4"
             style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}>
-            <div className="max-w-3xl mx-auto w-full flex items-center gap-3">
+            <div className="max-w-3xl mx-auto w-full lg:px-4 lg:max-w-6xl xl:max-w-7xl 2xl:max-w-[110rem] lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start lg:gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
+            <div className="flex w-full items-center gap-3">
               <button onClick={() => (isCurrentGroupTestlet ? goToPreviousTestletQuestionOrGroup() : goToQuestionIndex(currentIdx - 1))} disabled={currentIdx === 0}
                 className="flex-1 px-4 py-3 text-slate-500 dark:text-slate-400 disabled:opacity-30 font-bold flex items-center justify-center gap-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer min-h-[44px]">
                 <ArrowLeft size={16} /> <span className="hidden sm:inline">Anterior</span>
@@ -3084,6 +3185,7 @@ export default function SimuladoPage() {
                 </button>
               )}
             </div>
+            </div>
           </div>
         </div>
       )}
@@ -3092,7 +3194,7 @@ export default function SimuladoPage() {
       {step === 'result' && (
         <div className="min-h-dvh bg-[#F5F5F7] dark:bg-slate-950/50 p-4 md:p-8">
           <motion.div
-            className="max-w-3xl mx-auto space-y-5 pb-20"
+            className="mx-auto grid max-w-3xl grid-cols-1 items-start gap-5 pb-20 lg:max-w-6xl lg:grid-cols-12 lg:items-stretch xl:max-w-7xl 2xl:max-w-[110rem]"
             variants={shouldReduce ? {} : CONTAINER_VARIANTS}
             initial="hidden"
             animate="show"
@@ -3100,7 +3202,7 @@ export default function SimuladoPage() {
             {/* ── Hero result card ── */}
             <motion.div
               variants={shouldReduce ? {} : { hidden: { opacity: 0, scale: 0.92 }, show: { opacity: 1, scale: 1, transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] } } }}
-              className="bg-white dark:bg-slate-900 rounded-[2rem] shadow-xl overflow-hidden border border-slate-100 dark:border-slate-800 relative"
+              className="bg-white dark:bg-slate-900 rounded-[2rem] shadow-xl overflow-hidden border border-slate-100 dark:border-slate-800 relative lg:col-span-5 xl:col-span-4"
             >
               {/* Colored top stripe */}
               <div className="h-1.5 w-full" style={{ background: `linear-gradient(90deg, var(--brand-primary), ${scoreRingColor(displayPct)})` }} />
@@ -3259,6 +3361,27 @@ export default function SimuladoPage() {
               </div>
             </motion.div>
 
+            {/* Ao lado do placar: números e ritmo da prova (alturas parecidas, sem sobra). */}
+            <div className="flex min-w-0 flex-col gap-5 lg:col-span-7 xl:col-span-8">
+            {resultInsights && (
+              <motion.div variants={shouldReduce ? {} : ITEM_VARIANTS}>
+                <ResultKpis insights={resultInsights} />
+              </motion.div>
+            )}
+            {insightsLoading && !resultInsights && (
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+                {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className={`h-28 rounded-2xl ${i === 0 ? 'col-span-2 xl:col-span-3' : ''}`} />)}
+              </div>
+            )}
+            {resultInsights && (
+              <motion.div variants={shouldReduce ? {} : ITEM_VARIANTS}>
+                <QuestionTimeline insights={resultInsights} />
+              </motion.div>
+            )}
+            </div>
+
+            {/* Embaixo, em mosaico: cada card ocupa só a altura dele, sem buraco ao lado. */}
+            <div className="min-w-0 columns-1 gap-5 md:columns-2 lg:col-span-12 2xl:columns-3 [&>*]:mb-5 [&>*]:break-inside-avoid">
             {/* Subject breakdown */}
             {finishResult?.results_by_subject && Object.keys(finishResult.results_by_subject).length > 0 && (
               <motion.div variants={shouldReduce ? {} : ITEM_VARIANTS} className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
@@ -3286,6 +3409,22 @@ export default function SimuladoPage() {
                     </div>
                   ))}
                 </div>
+              </motion.div>
+            )}
+
+            {resultInsights && (
+              <motion.div variants={shouldReduce ? {} : ITEM_VARIANTS}>
+                <TopicsCard insights={resultInsights} />
+              </motion.div>
+            )}
+            {(resultInsights || insightsLoading) && (
+              <motion.div variants={shouldReduce ? {} : ITEM_VARIANTS}>
+                <MyErrorsCard
+                  loading={insightsLoading}
+                  topics={resultInsights ? topicsSentToMyErrors(resultInsights, myErrorsTopics) : []}
+                  href={`/partners/${slug}/student/meus-erros`}
+                  brandTextColor={brandTextColor}
+                />
               </motion.div>
             )}
 
@@ -3342,6 +3481,7 @@ export default function SimuladoPage() {
                 </div>
               </motion.div>
             )}
+            </div>
 
           </motion.div>
         </div>

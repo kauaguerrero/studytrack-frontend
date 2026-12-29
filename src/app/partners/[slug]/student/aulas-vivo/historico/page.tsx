@@ -67,7 +67,7 @@ function HistoricoContent() {
   }, [api, slug, fetch]);
 
   return (
-    <RevealGroup className="mx-auto max-w-3xl space-y-4 px-4 py-5 md:px-6 md:py-8 md:space-y-5">
+    <RevealGroup className="mx-auto max-w-3xl space-y-4 px-4 py-5 md:px-6 md:py-8 md:space-y-5 lg:max-w-5xl xl:max-w-6xl 2xl:max-w-7xl">
       <RevealItem className="flex items-center gap-3">
         <Link
           href={`/partners/${slug}/student/aulas-vivo`}
@@ -106,9 +106,9 @@ function HistoricoContent() {
         <RevealItem>
           <SectionTitle kicker={`${history.length} aulas`} title="Todas as aulas" hex={org.brand_primary} />
           <ElevatedCard accentColor="var(--brand-primary)">
-            <ul className="divide-y divide-slate-100 dark:divide-white/5">
+            <ul className="grid divide-y divide-slate-100 dark:divide-white/5 lg:grid-cols-2 lg:divide-y-0">
               {history.map((c) => (
-                <li key={c.live_class_id} className="flex items-center justify-between gap-3 p-4">
+                <li key={c.live_class_id} className="flex items-center justify-between gap-3 p-4 lg:border-b lg:border-slate-100 lg:odd:border-r lg:dark:border-white/5">
                   <div className="min-w-0">
                     <p className="truncate font-display text-[14px] font-bold text-slate-900 dark:text-white">{c.title}</p>
                     <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-slate-400 dark:text-white/35">

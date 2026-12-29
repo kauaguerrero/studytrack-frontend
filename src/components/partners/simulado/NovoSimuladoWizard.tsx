@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft, ArrowRight, ChevronDown, Clock, GraduationCap, Layers,
   Navigation, Play, Shield, SlidersHorizontal, Target,
@@ -8,7 +8,9 @@ import {
 import { WizardStepper, type WizardStepperStep } from '@/components/partners/simulado/WizardStepper'
 import { WizardSidebar } from '@/components/partners/simulado/WizardSidebar'
 import { MateriasComposicaoStep } from '@/components/partners/simulado/MateriasComposicaoStep'
-import { useConcursoFacets } from '@/components/partners/simulado/ConcursoSteps'
+import { useConcursoFacets, useVestibularFacets } from '@/components/partners/simulado/ConcursoSteps'
+import { facetSubjectCounts, facetYears } from '@/lib/vestibularFacets'
+import { CUSTOM_SUBJECTS } from '@/lib/simuladoSubjects'
 import {
   type ApiComposition, type AvailabilityBySlot, type Composicao, type SubjectComposicao,
   composicaoDistinctSubjects, composicaoDistinctTopics, composicaoSlotId, composicaoToApiCompositions, composicaoTotalQty,
@@ -92,7 +94,9 @@ type WizardStepKey =
 export interface NovoSimuladoWizardProps {
   slug: string
   apiUrl: string
-  concursosEnabled: boolean
+  // Formatos que o aluno pode criar (ver simuladoFormats em lib/exam-tracks): a escola
+  // define o que existe e a turma define o que o aluno faz. Um só = sem a escolha.
+  formats: readonly ('vestibular' | 'concurso')[]
   brandTextColor: string
   accessToken: string | null
   onClose: () => void
@@ -147,7 +151,7 @@ export interface NovoSimuladoWizardProps {
 
 export function NovoSimuladoWizard(props: NovoSimuladoWizardProps) {
   const {
-    slug, apiUrl, concursosEnabled, brandTextColor, accessToken, onClose,
+    slug, apiUrl, formats, brandTextColor, accessToken, onClose,
     wizardStep, setWizardStep, simuladoFormat, setSimuladoFormat,
     concursoSelection, setConcursoSelection,
     mode, setMode, bank, setBank, bankOptions, year, setYear, years,
@@ -170,7 +174,35 @@ export function NovoSimuladoWizard(props: NovoSimuladoWizardProps) {
   const [concursoComposicao, setConcursoComposicao] = useState<Composicao>([])
   const [concursoIncludeAnswered, setConcursoIncludeAnswered] = useState(false)
   const [concursoBlocoValue, setConcursoBlocoValue] = useState(PMMG_BLOCKS[0]?.value ?? '')
-  const { facets: concursoFacets, loading: concursoCatalogLoading, error: concursoCatalogError, retry: retryConcursoCatalog } = useConcursoFacets(slug)
+  const { facets: concursoFacets, loading: concursoCatalogLoading, error: concursoCatalogError, retry: retryConcursoCatalog } = useConcursoFacets(slug, formats.includes('concurso') && simuladoFormat === 'concurso')
+  const showFormatChoice = formats.length > 1
+
+  // Vestibular: só ano e matéria que existem no banco para a banca escolhida.
+  const vestFacets = useVestibularFacets(simuladoFormat !== 'concurso')
+  const yearOptions = useMemo(
+    () => (vestFacets ? ['Todos', ...facetYears(vestFacets, bank)] : years),
+    [vestFacets, bank, years],
+  )
+  const presetYearOptions = useMemo(
+    () => (vestFacets ? ['Todos', ...facetYears(vestFacets, presetBank)] : years),
+    [vestFacets, presetBank, years],
+  )
+  useEffect(() => {
+    const active = mode === 'preset' ? presetYearOptions : yearOptions
+    if (vestFacets && year !== 'Todos' && !active.includes(year)) setYear('Todos')
+  }, [vestFacets, year, yearOptions, presetYearOptions, mode, setYear])
+  const vestSubjects = useMemo(() => {
+    const catalog = CUSTOM_SUBJECTS.filter((s) => s.value !== 'Todas')
+    if (!vestFacets) return undefined
+    const counts = facetSubjectCounts(vestFacets, bank, year, catalog.map((s) => s.value))
+    return catalog.filter((s) => counts[s.value] > 0).map((s) => ({ ...s, qty: counts[s.value] }))
+  }, [vestFacets, bank, year])
+  // Matéria escolhida que deixou de existir com a banca/ano novos sai da composição.
+  useEffect(() => {
+    if (!vestSubjects) return
+    const ok = new Set(vestSubjects.map((s) => s.value))
+    if (composicao.some((c) => !ok.has(c.subject))) setComposicao(composicao.filter((c) => ok.has(c.subject)))
+  }, [vestSubjects, composicao, setComposicao])
 
   // Catálogo de matérias/assuntos do concurso (pré-carregado via facets,
   // escopado pela banca/cargo já escolhidos) — alimenta o MateriasComposicaoStep
@@ -287,7 +319,7 @@ export function NovoSimuladoWizard(props: NovoSimuladoWizardProps) {
 
   return (
     <section className="relative min-h-screen -m-4 bg-slate-50 px-4 py-4 dark:bg-slate-950 md:-m-8 md:px-8 md:py-6 lg:flex lg:h-full lg:min-h-0 lg:flex-col">
-      <div className="mx-auto flex max-w-5xl flex-col lg:min-h-0 lg:w-full lg:flex-1">
+      <div className="mx-auto flex max-w-5xl flex-col lg:min-h-0 lg:w-full lg:max-w-6xl lg:flex-1 xl:max-w-7xl 2xl:max-w-[110rem]">
         <header className="mb-2 flex shrink-0 items-start gap-3">
           <button
             onClick={onClose}
@@ -326,6 +358,7 @@ export function NovoSimuladoWizard(props: NovoSimuladoWizardProps) {
             <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-4">
               {wizardStep === 'formato' && (
                 <div className="space-y-2">
+                  {showFormatChoice && (
                   <div>
                     <p className="mb-0.5 text-sm font-bold text-slate-900 dark:text-slate-100">Escolha o formato</p>
                     <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">Defina o tipo de simulado que deseja criar.</p>
@@ -338,18 +371,17 @@ export function NovoSimuladoWizard(props: NovoSimuladoWizardProps) {
                         brandTextColor={brandTextColor}
                         onClick={() => setSimuladoFormat('vestibular')}
                       />
-                      {concursosEnabled && (
-                        <FormatCard
-                          active={simuladoFormat === 'concurso'}
-                          icon={<Shield size={18} />}
-                          title="Concurso Público"
-                          description="Provas de concursos e seleções."
-                          brandTextColor={brandTextColor}
-                          onClick={() => setSimuladoFormat('concurso')}
-                        />
-                      )}
+                      <FormatCard
+                        active={simuladoFormat === 'concurso'}
+                        icon={<Shield size={18} />}
+                        title="Concurso Público"
+                        description="Provas de concursos e seleções."
+                        brandTextColor={brandTextColor}
+                        onClick={() => setSimuladoFormat('concurso')}
+                      />
                     </div>
                   </div>
+                  )}
 
                   <div>
                     <p className="mb-0.5 text-sm font-bold text-slate-900 dark:text-slate-100">Como deseja montar?</p>
@@ -480,7 +512,7 @@ export function NovoSimuladoWizard(props: NovoSimuladoWizardProps) {
                         value={year}
                         onChange={(e) => setYear(e.target.value)}
                       >
-                        {years.map((value) => (
+                        {yearOptions.map((value) => (
                           <option key={value} value={value}>{value === 'Todos' ? 'Todos os anos' : value}</option>
                         ))}
                       </select>
@@ -632,7 +664,7 @@ export function NovoSimuladoWizard(props: NovoSimuladoWizardProps) {
                         value={year}
                         onChange={(e) => setYear(e.target.value)}
                       >
-                        {years.map((value) => (
+                        {presetYearOptions.map((value) => (
                           <option key={value} value={value}>{value === 'Todos' ? 'Todos os anos' : value}</option>
                         ))}
                       </select>
@@ -872,6 +904,7 @@ export function NovoSimuladoWizard(props: NovoSimuladoWizardProps) {
                   setComposicao={setComposicao}
                   includeAnswered={includeAnswered}
                   setIncludeAnswered={setIncludeAnswered}
+                  subjects={vestSubjects}
                 />
               )}
 

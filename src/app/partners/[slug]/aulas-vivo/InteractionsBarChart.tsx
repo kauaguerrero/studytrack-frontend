@@ -1,7 +1,9 @@
 'use client';
 
 import { Bar, BarChart, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { MessageSquare } from 'lucide-react';
 import { CHART_TOOLTIP_STYLE_DARK } from '@/components/partners/founder-ui';
+import { ChartEmptyState } from '@/components/partners/ChartEmptyState';
 
 export interface InteractionBreakdownItem {
   key: string;
@@ -24,9 +26,9 @@ export function InteractionsBarChart({ data }: InteractionsBarChartProps) {
   const hasData = data.some((d) => d.value > 0);
   if (!hasData) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-1.5 text-slate-400 dark:text-white/30">
-        <p className="text-xs">Sem interações registradas nessa aula.</p>
-      </div>
+      <ChartEmptyState icon={MessageSquare} preview="hbars" color="#7c3aed"
+        title="Sem interações ainda"
+        hint="Chat, enquetes, reações e mãos levantadas da aula aparecem aqui, por recurso." />
     );
   }
 

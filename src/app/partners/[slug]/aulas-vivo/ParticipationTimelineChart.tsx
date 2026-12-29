@@ -3,7 +3,9 @@
 import {
   Area, AreaChart, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
 } from 'recharts';
+import { Users } from 'lucide-react';
 import { CHART_TOOLTIP_STYLE_DARK } from '@/components/partners/founder-ui';
+import { ChartEmptyState } from '@/components/partners/ChartEmptyState';
 
 export interface ParticipationTimelinePoint {
   label: string;
@@ -19,9 +21,9 @@ interface ParticipationTimelineChartProps {
 export function ParticipationTimelineChart({ data, brandPrimary }: ParticipationTimelineChartProps) {
   if (data.length === 0) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-1.5 text-slate-400 dark:text-white/30">
-        <p className="text-xs">Sem dados de participação registrados.</p>
-      </div>
+      <ChartEmptyState icon={Users} preview="area" color={brandPrimary}
+        title="Sem participação registrada"
+        hint="Quando a aula acontecer, você vê aqui quantos alunos estavam na sala e ativos a cada momento." />
     );
   }
 

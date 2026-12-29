@@ -14,3 +14,15 @@ export function bankQuestionTypes(concursosEnabled: boolean, tracks: ExamTrack[]
   if (t.size === 1 && t.has('vestibular')) return { showSelector: false, initial: 'vestibular' };
   return { showSelector: true, initial: 'todos' };
 }
+
+/**
+ * Formatos que o aluno pode escolher ao criar um simulado. A escola define o que existe
+ * (concurso só com `concursos_enabled`); a turma/plano define o que o aluno faz.
+ * Um formato só = a tela de criação nem mostra a escolha.
+ */
+export function simuladoFormats(concursosEnabled: boolean, tracks: ExamTrack[] | null | undefined): ExamTrack[] {
+  if (!concursosEnabled) return ['vestibular'];
+  const t = new Set(tracks ?? []);
+  if (t.size === 1) return [...t];
+  return ['vestibular', 'concurso'];
+}

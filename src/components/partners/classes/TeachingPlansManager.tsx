@@ -3,7 +3,7 @@
 // Planejamento dos professores na gestão (página Turmas): lista por semana (recolhível),
 // filtro por turma, editar/excluir e criar um por vez com seleção de semanas no calendário. A importação por planilha fica no PlanImportSheet.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { BookOpenText, CalendarRange, ChevronDown, Loader2, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
@@ -53,6 +53,14 @@ export function TeachingPlansManager({ slug, classes, hex, plans, onChanged, onI
   }, [plans, classes]);
   const shown = plans.filter((p) => filter === 'all' || (p.class_id ?? 'school') === filter);
   const weeks = groupByWeek(shown);
+  // A semana atual abre sozinha; rola a lista até ela (só a lista, não a página).
+  const listRef = useRef<HTMLDivElement>(null);
+  const currentKey = currentWeekKey(weeks, isoOf(new Date()));
+  useEffect(() => {
+    const box = listRef.current;
+    const el = currentKey ? box?.querySelector<HTMLElement>(`[data-week="${CSS.escape(currentKey)}"]`) : null;
+    if (box && el) box.scrollTop = el.offsetTop - box.offsetTop;
+  }, [currentKey, plans.length]);
   const targetName = (p: TeachingPlan) => (p.class_id ? p.class_name ?? 'Turma arquivada' : 'Escola toda');
   // Começa com a semana atual (ou a próxima) aberta; as demais ficam recolhidas.
   const isOpen = (key: string) => (openWeeks ?? new Set([currentWeekKey(weeks, isoOf(new Date())) ?? ''])).has(key);
@@ -134,12 +142,13 @@ export function TeachingPlansManager({ slug, classes, hex, plans, onChanged, onI
                 ))}
               </div>
             )}
-            <div className="mt-4 space-y-2">
+            {/* Lista com altura limitada: 30+ semanas esticavam a coluna lateral até o fim da página. */}
+            <div ref={listRef} className="mt-4 max-h-[min(34rem,65vh)] space-y-2 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin]">
               {weeks.map((w) => {
                 const open = isOpen(w.key);
                 const subjectsOfWeek = [...new Set(w.items.map((p) => p.subject))];
                 return (
-                  <div key={w.key} className="overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10">
+                  <div key={w.key} data-week={w.key} className="overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10">
                     <button type="button" aria-expanded={open} onClick={() => toggleWeek(w.key)}
                       className="flex w-full items-center gap-3 bg-slate-50 px-3.5 py-2.5 text-left hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10">
                       <CalendarRange className="h-4 w-4 shrink-0 text-slate-400" />

@@ -300,7 +300,7 @@ export default function NovaRedacaoPage() {
   return (
     <>
       <div className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-        <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 md:px-6 md:py-8">
+        <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 md:px-6 md:py-8 xl:max-w-7xl 2xl:max-w-[110rem]">
         <header className="space-y-2">
           <Link
             href={`/partners/${slug}/student/redacoes`}
@@ -369,7 +369,9 @@ export default function NovaRedacaoPage() {
           })}
         </div>
 
-        <div className="space-y-4">
+        {/* Tela larga: tema/proposta à esquerda, escrita (ou foto) à direita. */}
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] xl:items-start">
+        <div className="min-w-0 space-y-4">
           {promptLoading && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
               Carregando coletânea...
@@ -590,6 +592,7 @@ export default function NovaRedacaoPage() {
             </button>
           </div>
         </form>}
+        </div>
         </>
         )}
         </div>

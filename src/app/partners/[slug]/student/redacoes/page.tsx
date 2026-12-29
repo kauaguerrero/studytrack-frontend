@@ -427,7 +427,7 @@ export default function StudentRedacoesPage() {
   return (
     <ModuleGuard permKey="redacoes_enabled">
     <div className="relative min-h-screen -m-4 md:-m-8 px-4 py-5 md:px-8 md:py-8 bg-slate-50 dark:bg-slate-950">
-      <RevealGroup className="relative mx-auto max-w-6xl space-y-5 pb-8">
+      <RevealGroup className="relative mx-auto max-w-6xl space-y-5 pb-8 xl:max-w-7xl 2xl:max-w-[110rem]">
 
         {/* ── Header ────────────────────────────────────────────────────── */}
         <RevealItem className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -745,7 +745,7 @@ export default function StudentRedacoesPage() {
           </RevealItem>
         ) : (
           <RevealItem>
-          <div ref={essaysListRef} className="grid gap-4">
+          <div ref={essaysListRef} className="grid items-start gap-4 xl:grid-cols-2">
             {filteredAndSorted.slice(page * 5, page * 5 + 5).map((essay) => {
               const isCorrected = isEssayCorrected(essay.status);
               const isSecondCorrected = essay.status === 'second_corrected';

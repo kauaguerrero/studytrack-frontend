@@ -304,7 +304,7 @@ export default function CorrigirGabaritoPage() {
   return (
     <PartnerLayout>
       <div className="min-h-full -mx-4 -mt-4 px-4 pt-2 pb-10 md:-mx-8 md:-mt-8 md:px-8 md:pt-3">
-        <RevealGroup className="mx-auto max-w-7xl space-y-3">
+        <RevealGroup className="mx-auto max-w-7xl space-y-3 2xl:max-w-[110rem]">
           <RevealItem>
             <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft" className="p-3 lg:p-3.5">
               <Link href={`/partners/${slug}/simulados`} className="mb-2 flex w-fit items-center gap-1 text-xs font-semibold text-white/60 hover:text-white">

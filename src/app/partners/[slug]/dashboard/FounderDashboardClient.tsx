@@ -1,5 +1,6 @@
 'use client';
 
+import { ChartEmptyState } from '@/components/partners/ChartEmptyState';
 import { useEffect, useState } from 'react';
 import { motion, useReducedMotion, useAnimation } from 'framer-motion';
 import Link from 'next/link';
@@ -26,36 +27,6 @@ import {
   Area, AreaChart, XAxis, YAxis,
   Tooltip, ResponsiveContainer,
 } from 'recharts';
-
-// ─── Estado vazio dos gráficos ────────────────────────────────────────────────
-
-/** Gráfico sem pontos — mesma linguagem do EmptyState de Materiais (ícone no quadrado
- * tingido, brilho suave, título forte + frase curta), em versão compacta para caber no card.
- * Atrás, uma prévia esmaecida das barras mostra o que vai aparecer ali. Mantém a altura do
- * gráfico para o card não pular ao trocar de período. */
-function ChartEmptyState({ icon: Icon, title, hint, color, height, dark = false }: {
-  icon: React.ElementType; title: string; hint: string; color: string; height: number; dark?: boolean;
-}) {
-  const tint = `color-mix(in srgb, ${color} ${dark ? 22 : 13}%, transparent)`;
-  const bars = [34, 52, 40, 66, 48, 74, 58, 82, 62];
-  return (
-    <div className="relative flex items-center justify-center overflow-hidden rounded-xl" style={{ height }}>
-      <div className="pointer-events-none absolute -left-10 -top-12 h-40 w-40 rounded-full blur-3xl" style={{ background: tint }} />
-      <div aria-hidden className="pointer-events-none absolute inset-x-3 bottom-0 flex h-[70%] items-end gap-1.5 opacity-60 [mask-image:linear-gradient(0deg,transparent,#000_70%)]">
-        {bars.map((h, i) => (
-          <span key={i} className="flex-1 rounded-t-md" style={{ height: `${h}%`, background: `color-mix(in srgb, ${color} ${dark ? 18 : 10}%, transparent)` }} />
-        ))}
-      </div>
-      <div className="relative flex flex-col items-center px-4 text-center">
-        <div className="flex h-11 w-11 items-center justify-center rounded-[16px]" style={{ background: tint }}>
-          <Icon className="h-5 w-5" style={{ color }} />
-        </div>
-        <p className={`font-display mt-2.5 text-[15px] font-black leading-tight ${dark ? 'text-white' : 'text-slate-900 dark:text-white'}`}>{title}</p>
-        <p className={`mt-1 max-w-[230px] text-[12px] leading-snug ${dark ? 'text-white/55' : 'text-slate-500 dark:text-slate-400'}`}>{hint}</p>
-      </div>
-    </div>
-  );
-}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

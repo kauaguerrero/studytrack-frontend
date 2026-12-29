@@ -725,7 +725,7 @@ export default function BancoDeQuestoes() {
       />
 
       {isMenuOpen ? (
-        <section className="mx-auto max-w-6xl px-4 pb-24 pt-5 sm:px-6 lg:px-10">
+        <section className="mx-auto max-w-6xl px-4 pb-24 pt-5 sm:px-6 lg:px-10 xl:max-w-7xl 2xl:max-w-[110rem]">
           <div className="mb-5 flex items-start gap-3">
             <a href={`/partners/${org.slug}/student/dashboard`} aria-label="Voltar ao início" className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"><ArrowLeft size={19} /></a>
             <div><h1 className="text-2xl font-bold text-slate-900 dark:text-white">Banco de Questões</h1><p className="mt-1 text-sm text-slate-500 sm:text-base">Configure os filtros e comece a resolver questões</p></div>
@@ -772,7 +772,7 @@ export default function BancoDeQuestoes() {
 
         </section>
       ) : (
-        <header className="mx-auto flex max-w-4xl items-center justify-between gap-3 border-b border-slate-200 px-4 py-5 dark:border-slate-800"><div className="flex items-center gap-3">{fromErrors ? <a href={errorsHref} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><ArrowLeft size={17} /> Meus erros</a> : <button onClick={handleOpenFilters} aria-label="Voltar aos filtros" className="rounded-xl p-2 text-slate-700 dark:text-slate-200"><ArrowLeft size={20} /></button>}<h1 className="text-xl font-bold text-slate-900 dark:text-white">{fromErrors && isDeepLink ? 'Refazer erros' : 'Banco de Questões'}</h1></div>{!(fromErrors && isDeepLink) && <button onClick={handleOpenFilters} aria-label={activeFilterCount ? `Filtros (${activeFilterCount} ativos)` : 'Filtros'} className="relative inline-flex items-center gap-2 rounded-xl border border-[var(--brand-ink,var(--brand-primary))] px-3.5 py-2 text-sm font-bold text-[var(--brand-ink,var(--brand-primary))] transition hover:bg-[color-mix(in_srgb,var(--brand-primary)_8%,transparent)] dark:border-[color-mix(in_srgb,var(--brand-primary)_45%,white)] dark:text-[color-mix(in_srgb,var(--brand-primary)_45%,white)]"><SlidersHorizontal size={16} />Filtros{activeFilterCount > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-black tabular-nums" style={{ background: 'var(--brand-primary)', color: brandTextColor }}>{activeFilterCount}</span>}</button>}</header>
+        <header className="mx-auto flex max-w-4xl xl:max-w-5xl 2xl:max-w-6xl items-center justify-between gap-3 border-b border-slate-200 px-4 py-5 dark:border-slate-800"><div className="flex items-center gap-3">{fromErrors ? <a href={errorsHref} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><ArrowLeft size={17} /> Meus erros</a> : <button onClick={handleOpenFilters} aria-label="Voltar aos filtros" className="rounded-xl p-2 text-slate-700 dark:text-slate-200"><ArrowLeft size={20} /></button>}<h1 className="text-xl font-bold text-slate-900 dark:text-white">{fromErrors && isDeepLink ? 'Refazer erros' : 'Banco de Questões'}</h1></div>{!(fromErrors && isDeepLink) && <button onClick={handleOpenFilters} aria-label={activeFilterCount ? `Filtros (${activeFilterCount} ativos)` : 'Filtros'} className="relative inline-flex items-center gap-2 rounded-xl border border-[var(--brand-ink,var(--brand-primary))] px-3.5 py-2 text-sm font-bold text-[var(--brand-ink,var(--brand-primary))] transition hover:bg-[color-mix(in_srgb,var(--brand-primary)_8%,transparent)] dark:border-[color-mix(in_srgb,var(--brand-primary)_45%,white)] dark:text-[color-mix(in_srgb,var(--brand-primary)_45%,white)]"><SlidersHorizontal size={16} />Filtros{activeFilterCount > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-black tabular-nums" style={{ background: 'var(--brand-primary)', color: brandTextColor }}>{activeFilterCount}</span>}</button>}</header>
       )}
 
       {planItem && !isMenuOpen && (
@@ -780,7 +780,7 @@ export default function BancoDeQuestoes() {
       )}
 
       {/* ── Main Content ─────────────────────────────────────────────────────── */}
-      <main className={`max-w-4xl mx-auto px-4 py-5 w-full ${isMenuOpen ? 'hidden' : ''}`}>
+      <main className={`max-w-4xl xl:max-w-5xl 2xl:max-w-6xl mx-auto px-4 py-5 w-full ${isMenuOpen ? 'hidden' : ''}`}>
 
         {loading && page === 1 ? (
 

@@ -290,7 +290,7 @@ export default function MyReportsPage() {
           </RevealItem>
 
           {/* Conteúdo */}
-          <div className="relative z-20 mx-auto -mt-12 w-full max-w-5xl space-y-5 p-4 md:p-8">
+          <div className="relative z-20 mx-auto -mt-12 w-full max-w-5xl space-y-5 p-4 md:p-8 xl:max-w-7xl 2xl:max-w-[110rem]">
 
             {/* Voltar */}
             <RevealItem>
@@ -344,7 +344,7 @@ export default function MyReportsPage() {
 
             {/* Lista */}
             {loading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
                 {[...Array(4)].map((_, i) => (
                   <div key={i} className="h-36 rounded-2xl bg-white dark:bg-slate-800 animate-pulse border border-slate-100 dark:border-slate-700" />
                 ))}
@@ -365,7 +365,7 @@ export default function MyReportsPage() {
                 </div>
               </ElevatedCard>
             ) : (
-              <RevealItem className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <RevealItem className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
                 {reports.map((report) => (
                   <ReportCard
                     key={report.id}

@@ -280,7 +280,7 @@ export default function AssociadoDetailPage() {
   return (
     <PartnerLayout variant="founder">
       <div className="min-h-full -mx-4 -mt-4 px-4 pt-4 pb-12 md:-mx-8 md:-mt-8 md:px-8 md:pt-8">
-        <RevealGroup className="mx-auto max-w-5xl space-y-5">
+        <RevealGroup className="mx-auto max-w-5xl space-y-5 xl:max-w-7xl 2xl:max-w-[110rem]">
 
           {/* ── Back button ─────────────────────────────────────────────── */}
           <RevealItem>

@@ -1,5 +1,6 @@
 'use client';
 
+import { ChartEmptyState } from '@/components/partners/ChartEmptyState';
 import { useOrgFetch } from '@/components/demo/DemoApiProvider';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -14,7 +15,7 @@ import { ScheduleLiveClassDialog, type SchedulableLiveClass } from '@/components
 import { MarkQuizDialog } from '@/components/partners/aulas-vivo/MarkQuizDialog';
 import {
   Radio, Loader2, Users, Timer, Zap, ListChecks, GraduationCap,
-  Lightbulb, X, Pencil, Copy, Plus,
+  Lightbulb, X, Pencil, Copy, Plus, Trophy,
 } from 'lucide-react';
 import { ParticipationTimelineChart, type ParticipationTimelinePoint } from './ParticipationTimelineChart';
 import { InteractionsBarChart, type InteractionBreakdownItem } from './InteractionsBarChart';
@@ -447,7 +448,9 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
               <SectionTitle kicker="Ranking" title="Alunos mais participativos" hex={org.brand_primary} />
               <div className="min-h-0 flex-1 overflow-y-auto">
                 {!dashboard?.top_participants?.length ? (
-                  <p className="py-4 text-center text-[12.5px] text-slate-400 dark:text-white/30">Sem participantes registrados.</p>
+                  <ChartEmptyState icon={Trophy} preview="rows" color="#f59e0b"
+                    title="Ranking ainda vazio"
+                    hint="Os alunos com mais presença, quizzes e interações aparecem aqui depois da aula." />
                 ) : (
                   <table className="w-full text-left text-[12.5px]">
                     <thead>
@@ -478,7 +481,9 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
               <SectionTitle kicker="Automático" title="Principais insights" hex={org.brand_primary} />
               <div className="min-h-0 flex-1 overflow-y-auto">
                 {!dashboard?.insights?.length ? (
-                  <p className="py-4 text-center text-[12.5px] text-slate-400 dark:text-white/30">Nada de relevante detectado nessa aula.</p>
+                  <ChartEmptyState icon={Lightbulb} preview="list" color={brandPrimary}
+                    title={dashboard?.has_history ? 'Nada fora do normal' : 'Insights depois da aula'}
+                    hint={dashboard?.has_history ? 'Nenhum ponto de atenção apareceu nessa aula.' : 'Queda de presença, instabilidade de conexão e adesão a quizzes e enquetes aparecem aqui sozinhos.'} />
                 ) : (
                   <ul className="space-y-1.5">
                     {dashboard.insights.map((insight, i) => (

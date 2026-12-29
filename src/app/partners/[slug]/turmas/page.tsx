@@ -218,7 +218,7 @@ export default function TurmasPage() {
         <PlanImportSheet key={`plano-${sheetKey}`} open={planImportOpen} onOpenChange={setPlanImportOpen} slug={slug}
           classes={activeClasses} hex={org.brand_primary} onImported={loadPlans}
           onManual={() => { setPlanImportOpen(false); setPlanNewRequest((n) => n + 1); }} />
-        <RevealGroup className="mx-auto max-w-7xl space-y-5">
+        <RevealGroup className="mx-auto max-w-7xl space-y-5 2xl:max-w-[110rem]">
           <RevealItem>
             <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -322,7 +322,7 @@ export default function TurmasPage() {
                 {imports.length > 0 && (
                   <RevealItem>
                     <SectionTitle kicker="Horários" title="Grades importadas" hex={org.brand_primary} />
-                    <ImportedSchedules slug={slug} imports={imports} classes={classes} onChanged={loadImports} />
+                    <ImportedSchedules slug={slug} imports={imports} classes={classes} onChanged={loadImports} hex={org.brand_primary} />
                   </RevealItem>
                 )}
 

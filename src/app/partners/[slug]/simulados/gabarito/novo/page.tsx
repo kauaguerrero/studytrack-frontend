@@ -108,7 +108,7 @@ function NovoInner() {
 
   return (
     <div className="min-h-full -mx-4 -mt-4 px-4 pt-4 pb-10 md:-mx-8 md:-mt-8 md:px-8 md:pt-8">
-      <RevealGroup className="mx-auto max-w-6xl space-y-5">
+      <RevealGroup className="mx-auto max-w-6xl space-y-5 xl:max-w-7xl 2xl:max-w-[110rem]">
         <RevealItem>
           <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft">
             <Link href={`/partners/${slug}/simulados`} className="mb-2 flex w-fit items-center gap-1 text-xs font-semibold text-white/60 hover:text-white">

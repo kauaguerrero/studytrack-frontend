@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bankQuestionTypes } from '@/lib/exam-tracks';
+import { bankQuestionTypes, simuladoFormats } from '@/lib/exam-tracks';
 
 describe('banco de questões por perfil', () => {
   it('CT-E01 escola sem concursos: só vestibular, sem seleção', () => {
@@ -13,5 +13,20 @@ describe('banco de questões por perfil', () => {
     expect(bankQuestionTypes(true, ['vestibular', 'concurso'])).toEqual({ showSelector: true, initial: 'todos' });
     expect(bankQuestionTypes(true, null)).toEqual({ showSelector: true, initial: 'todos' });
     expect(bankQuestionTypes(true, [])).toEqual({ showSelector: true, initial: 'todos' });
+  });
+});
+
+describe('formatos do novo simulado', () => {
+  it('CT-E04 escola sem concursos: só vestibular, mesmo que o aluno seja de concurso', () => {
+    expect(simuladoFormats(false, null)).toEqual(['vestibular']);
+    expect(simuladoFormats(false, ['concurso'])).toEqual(['vestibular']);
+  });
+  it('CT-E05 turma de vestibular / de concurso: só o formato da turma', () => {
+    expect(simuladoFormats(true, ['vestibular'])).toEqual(['vestibular']);
+    expect(simuladoFormats(true, ['concurso'])).toEqual(['concurso']);
+  });
+  it('CT-E06 os dois ou não informado: escolha entre os dois', () => {
+    expect(simuladoFormats(true, ['vestibular', 'concurso'])).toEqual(['vestibular', 'concurso']);
+    expect(simuladoFormats(true, null)).toEqual(['vestibular', 'concurso']);
   });
 });

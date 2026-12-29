@@ -359,7 +359,7 @@ export default function ImportarRedacaoPage() {
   return (
     <ModuleGuard permKey="redacoes_enabled">
       <PartnerLayout>
-        <RevealGroup className="mx-auto -mt-4 max-w-7xl space-y-3 pt-2 md:-mt-8 md:pt-3">
+        <RevealGroup className="mx-auto -mt-4 max-w-7xl space-y-3 pt-2 md:-mt-8 md:pt-3 2xl:max-w-[110rem]">
           <RevealItem>
             <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft" className="p-3 lg:p-3.5">
               <div className="flex items-center justify-between gap-3">
