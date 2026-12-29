@@ -16,7 +16,11 @@ import { getUsdBrl } from '@/lib/fx';
  * - `ai_by_org`: custo estimado de IA por escola no período pedido (?period=).
  * - `infra`: uso do Supabase (banco, arquivos, usuários ativos no mês).
  * - `pj`: conta PJ no mês atual (empresa_resumo_mes, vindo do Profit pelo backend): situação da mensalidade de cada
- *   escola que fatura, o saldo da conta e o gasto no cartão de crédito da empresa. null enquanto não houver dado do mês.
+ *   escola que fatura, o saldo da conta, o gasto no cartão de crédito da empresa e os custos (cartão PJ + Google +
+ *   Anthropic) por quem recebeu. null enquanto não houver dado do mês.
+ * - `pj_meses`: o mesmo resumo para cada mês com dado, do mais novo ao mais antigo (seletor de período do card).
+ * - `custos_mes_passado`: custos do mês anterior, para o lucro líquido do card de MRR (MRR − custos do mês passado).
+ *   null enquanto o mês anterior não tiver os custos coletados.
  */
 
 type Period = 'day' | 'week' | 'month' | 'semester' | 'year' | 'all';
@@ -25,7 +29,8 @@ const PERIOD_DAYS: Record<Period, number | null> = { day: 1, week: 7, month: 30,
 const LIMITS = { db_bytes: 500 * 1024 ** 2, storage_bytes: 1024 ** 3, mau: 50_000 };
 
 interface LogRow { created_at: string; model_name: string | null; cost_usd: number | string | null; input_tokens: number | null; output_tokens: number | null; user_id: string | null; metadata: Record<string, unknown> | null }
-interface PjRow { mes: string; saldo: number | string | null; entradas: number | string | null; saidas: number | string | null; pagamentos: { organization_id: string; recebido: number | string; ultimo_pagamento: string | null }[] | null; cartao_total: number | string; cartao_categorias: { nome: string; total: number | string }[] | null; atualizado_em: string }
+interface PjCustoRow { nome: string; origem: 'cartao' | 'google' | 'anthropic'; total: number | string; quantidade: number | null; ultimo: string | null }
+interface PjRow { mes: string; saldo: number | string | null; entradas: number | string | null; saidas: number | string | null; pagamentos: { organization_id: string; recebido: number | string; ultimo_pagamento: string | null }[] | null; cartao_total: number | string; cartao_categorias: { nome: string; total: number | string }[] | null; custos_total?: number | string | null; custos_itens?: PjCustoRow[] | null; atualizado_em: string }
 interface PjOrg { id: string; name: string; monthly_value: number | string | null; payer_names: string[] | null; billing_starts_on: string | null; billing_enabled: boolean; is_active: boolean | null; is_mock: boolean | null }
 
 const n = (v: unknown) => { const x = typeof v === 'string' ? parseFloat(v) : Number(v); return Number.isFinite(x) ? x : 0; };
@@ -89,6 +94,9 @@ export async function GET(req: NextRequest) {
     const pjRows = pjRes?.error ? [] : ((pjRes?.data ?? []) as PjRow[]);
     const conta = new Map(pjRows.filter((r) => r.entradas != null).map((r) => [r.mes.slice(0, 7), r]));
     const pjAtual = pjRows.find((r) => r.mes.slice(0, 7) === months[months.length - 1]) ?? null;
+    const pjPassado = pjRows.find((r) => r.mes.slice(0, 7) === months[months.length - 2]) ?? null;
+    const pjOrgs = (pjOrgsRes?.data ?? []) as PjOrg[];
+    const pjOk = !pjRes?.error && !pjOrgsRes?.error;
 
     // Só meses com dado real da conta PJ: entrou na conta × gasto no cartão da empresa
     const series = months.filter((m) => conta.has(m)).map((m) => {
@@ -109,9 +117,11 @@ export async function GET(req: NextRequest) {
       },
       ai_by_org: Object.fromEntries([...aiByOrg].map(([k, v]) => [k, v * fx.rate])),
       infra: infra ? { ...infra, limits: LIMITS } : null,
-      pj: pjRes?.error || pjOrgsRes?.error || !pjAtual
-        ? null
-        : pjSummary(pjAtual, (pjOrgsRes.data ?? []) as PjOrg[], months[months.length - 1]),
+      pj: pjOk && pjAtual ? pjSummary(pjAtual, pjOrgs) : null,
+      pj_meses: pjOk ? [...pjRows].reverse().map((r) => pjSummary(r, pjOrgs)) : [],
+      custos_mes_passado: pjPassado?.custos_total != null
+        ? { mes: months[months.length - 2], total_brl: n(pjPassado.custos_total) }
+        : null,
     });
   } catch (e) {
     console.error('[admin/finance]', e);
@@ -119,7 +129,8 @@ export async function GET(req: NextRequest) {
   }
 }
 
-function pjSummary(row: PjRow, orgs: PjOrg[], mes: string) {
+function pjSummary(row: PjRow, orgs: PjOrg[]) {
+  const mes = row.mes.slice(0, 7);
   const pagos = new Map((row.pagamentos ?? []).map((p) => [p.organization_id, p]));
   const escolas = orgs
     .filter((o) => !o.is_mock && o.is_active !== false && o.billing_enabled && n(o.monthly_value) > 0)
@@ -146,6 +157,10 @@ function pjSummary(row: PjRow, orgs: PjOrg[], mes: string) {
     saldo_brl: row.saldo == null ? null : n(row.saldo),
     escolas,
     cartao_total_brl: n(row.cartao_total),
-    cartao_categorias: (row.cartao_categorias ?? []).map((c) => ({ nome: String(c.nome), total_brl: n(c.total) })),
+    // Custos = cartão PJ + Google + Anthropic. null em linha coletada antes do detalhamento (29/12/2026)
+    custos_total_brl: row.custos_total == null ? null : n(row.custos_total),
+    custos: (row.custos_itens ?? []).map((c) => ({
+      nome: String(c.nome), origem: c.origem, total_brl: n(c.total), quantidade: Number(c.quantidade) || 0, ultimo: c.ultimo ?? null,
+    })),
   };
 }

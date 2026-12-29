@@ -164,6 +164,8 @@ interface FinanceData {
   ai_by_org: Record<string, number>;
   infra: InfraUsage | null;
   pj: PjSummary | null;
+  pj_meses: PjSummary[];
+  custos_mes_passado: { mes: string; total_brl: number } | null;
 }
 
 // ── /api/admin/stats/distribution (Flask) ────────────────────────────────────
@@ -814,15 +816,17 @@ export default function SuperAdminDashboard() {
   // faturando — vem do Supabase (via /api/admin/b2b/organizations), não do
   // financial.mrr_brl do Flask (esse é uma estimativa legada da era B2C,
   // baseada em assinaturas pro/elite individuais que não refletem o negócio
-  // atual). Lucro líquido é calculado aqui em cima do MRR real; só fica
-  // disponível quando o custo de IA do Flask também está (período offline
-  // mostra "—" em vez de inventar um número).
+  // atual). Lucro líquido = faturamento bruto esperado (MRR) − custos do mês
+  // passado na conta PJ (cartão PJ + Google + Anthropic, vindos do Profit);
+  // sem os custos coletados mostra "—" em vez de inventar um número.
   const monthlyRevenue = activeOrgs.reduce((sum, o) => sum + (Number(o.monthly_value) || 0), 0);
   // Custo de IA dos últimos 30 dias: Google + Anthropic (estimado pelos registros,
   // com o dólar do dia), não mais o número do Flask (só Gemini, dólar fixo em 6).
   const aiCost30 = finance?.ai_30d.total_brl ?? null;
-  const netProfit = aiCost30 != null ? monthlyRevenue - aiCost30 : null;
+  const custosPassado = finance?.custos_mes_passado ?? null;
+  const netProfit = custosPassado != null ? monthlyRevenue - custosPassado.total_brl : null;
   const avgTicket = activeOrgs.length > 0 ? monthlyRevenue / activeOrgs.length : null;
+  const mesCurtoMin = (m: string) => ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][+m.slice(5, 7) - 1];
   const brl0 = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
   const usageRows: PartnerUsageRow[] = activeOrgs.map((o) => {
     const st = b2bStats?.per_org.find((p) => p.org_id === o.id);
@@ -1005,7 +1009,7 @@ export default function SuperAdminDashboard() {
               }}
               footer={
                 <p className="text-[11px]" style={{ color: 'var(--mc-text-muted)' }}>
-                  {activeOrgs.length} parceiro{activeOrgs.length === 1 ? '' : 's'} faturando · Ticket médio {avgTicket != null ? brl0(avgTicket) : '—'} · Custo de IA {aiCost30 != null ? brl0(aiCost30) : '—'} em 30 dias
+                  {activeOrgs.length} parceiro{activeOrgs.length === 1 ? '' : 's'} faturando · Ticket médio {avgTicket != null ? brl0(avgTicket) : '—'} · Custos de {custosPassado ? mesCurtoMin(custosPassado.mes) : 'mês passado'} {custosPassado ? brl0(custosPassado.total_brl) : '—'}
                 </p>
               }
             />
@@ -1050,7 +1054,7 @@ export default function SuperAdminDashboard() {
           <div className="lg:col-span-2">
             <RevenueCostChart months={finance?.months ?? []} loading={loadingFinance} />
           </div>
-          <ContaPjCard pj={finance?.pj ?? null} loading={loadingFinance} />
+          <ContaPjCard meses={finance?.pj_meses ?? []} loading={loadingFinance} />
         </div>
         </div>
         <div className="mt-3 grid grid-cols-1 gap-3 lg:mt-4 lg:gap-4 min-[1800px]:grid-cols-2">
