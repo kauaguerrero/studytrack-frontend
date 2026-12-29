@@ -106,6 +106,32 @@ export async function deleteImport(slug: string, id: string): Promise<void> {
   await request(slug, `/imports/${id}`, { method: 'DELETE' });
 }
 
+/** Uma linha da semana-modelo: as cópias iguais (turmas × períodos) da mesma aula. */
+export interface ImportLessonRow {
+  /** Vazio = aula nova (entra em todas as turmas e períodos da grade). */
+  slot_ids: string[];
+  weekday: number;
+  starts_at: string;
+  ends_at: string;
+  subject: string;
+  teacher: string | null;
+  title: string | null;
+}
+
+export interface ImportDetail {
+  import: ScheduleImport;
+  lessons: ImportLessonRow[];
+  periods: { valid_from: string | null; valid_until: string | null }[];
+}
+
+export async function getImport(slug: string, id: string): Promise<ImportDetail> {
+  return (await request(slug, `/imports/${id}`)).json();
+}
+
+export async function updateImport(slug: string, id: string, payload: { name: string; lessons: ImportLessonRow[] }): Promise<ImportDetail> {
+  return (await request(slug, `/imports/${id}`, { method: 'PUT', body: JSON.stringify(payload) })).json();
+}
+
 // ─── Datas e semanas ─────────────────────────────────────────────────────────
 
 const pad = (n: number) => String(n).padStart(2, '0');

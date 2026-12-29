@@ -138,7 +138,7 @@ export default function StudentSuportePage() {
           </RevealItem>
 
           {/* Content */}
-          <div className="relative z-20 mx-auto -mt-12 w-full max-w-5xl space-y-5 p-4 md:p-8">
+          <div className="relative z-20 mx-auto -mt-12 w-full max-w-5xl space-y-5 p-4 md:p-8 xl:max-w-6xl 2xl:max-w-7xl">
 
             {/* Action cards — 3 em linha */}
             <RevealItem className="grid grid-cols-1 gap-5 sm:grid-cols-3">
@@ -228,7 +228,7 @@ export default function StudentSuportePage() {
                   </div>
                 </ElevatedCard>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-3 xl:columns-2 xl:gap-4 xl:space-y-0 xl:[&>*]:mb-3 xl:[&>*]:break-inside-avoid">
                   {filteredFaqs.map((faq, idx) => {
                     const isExpanded = expandedIndex === idx;
                     return (

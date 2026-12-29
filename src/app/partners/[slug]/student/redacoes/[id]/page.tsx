@@ -420,7 +420,7 @@ export default function RedacaoDetailPage() {
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 md:px-6 md:py-8">
+      <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 md:px-6 md:py-8 xl:max-w-7xl 2xl:max-w-[110rem]">
         <header className="space-y-3">
           <Link
             href={`/partners/${slug}/student/redacoes`}
@@ -471,9 +471,11 @@ export default function RedacaoDetailPage() {
           </div>
         </header>
 
+        {/* Tela larga com correção: texto à esquerda, notas e comentário à direita. */}
+        <div className={showCorrectionPanels ? 'space-y-6 xl:grid xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:items-start xl:gap-6 xl:space-y-0' : 'space-y-6'}>
         {showCorrectionPanels && orderedScores.length > 0 && !isDualCorrection &&
           (!essay.is_historical || (essay.competency_scores || []).length > 0) && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5 dark:border-slate-800 dark:bg-slate-900">
+          <section className="xl:col-start-2 xl:row-start-1 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5 dark:border-slate-800 dark:bg-slate-900">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Notas por competência</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">Soma: {scoreSum} / {typeConfig.total_max}</p>
@@ -531,7 +533,7 @@ export default function RedacaoDetailPage() {
         )}
 
         {showCorrectionPanels && isDualCorrection && (
-          <section className="rounded-2xl border border-indigo-200 bg-white p-4 shadow-sm md:p-5 dark:border-indigo-500/30 dark:bg-slate-900">
+          <section className="xl:col-start-2 xl:row-start-1 rounded-2xl border border-indigo-200 bg-white p-4 shadow-sm md:p-5 dark:border-indigo-500/30 dark:bg-slate-900">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Comparativo de notas — duas correções</h2>
               <div className="flex items-center gap-2 text-xs">
@@ -601,7 +603,7 @@ export default function RedacaoDetailPage() {
           </section>
         )}
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5 dark:border-slate-800 dark:bg-slate-900">
+        <section className="xl:col-start-1 xl:row-start-1 xl:row-span-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
               <PenLine className="h-4 w-4" />
@@ -736,7 +738,7 @@ export default function RedacaoDetailPage() {
         )}
 
         {showCorrectionPanels && isDualCorrection && (round1?.general_comment || round2?.general_comment) && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5 dark:border-slate-800 dark:bg-slate-900">
+          <section className="xl:col-start-2 xl:row-start-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5 dark:border-slate-800 dark:bg-slate-900">
             <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
               <MessageSquare className="h-4 w-4" />
               Comentários gerais
@@ -763,7 +765,7 @@ export default function RedacaoDetailPage() {
         )}
 
         {showCorrectionPanels && !isDualCorrection && essay.general_comment && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5 dark:border-slate-800 dark:bg-slate-900">
+          <section className="xl:col-start-2 xl:row-start-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5 dark:border-slate-800 dark:bg-slate-900">
             <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
               <MessageSquare className="h-4 w-4" />
               Comentário geral do professor
@@ -784,6 +786,7 @@ export default function RedacaoDetailPage() {
             </div>
           </section>
         )}
+        </div>
       </div>
     </div>
   );

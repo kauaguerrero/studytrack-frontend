@@ -13,6 +13,7 @@ import {
     splitQuestionContextSegments,
 } from '@/components/questions/rendering'
 import { createClient } from '@/lib/supabase/client'
+import { useOrg } from '@/contexts/OrgContext'
 import {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog'
@@ -119,10 +120,28 @@ function buildReviewQuestionGroups(entries: VisibleEntry[]): QuestionGroup[] {
     return groups
 }
 
+// Cor do texto sobre a cor da escola (mesma regra da tela do simulado).
+function contrastText(hex: string | null | undefined): string {
+    const c = (hex || '').replace('#', '')
+    if (c.length < 6) return '#ffffff'
+    const lin = (v: number) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16) / 255)
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) > 0.179 ? '#1e293b' : '#ffffff'
+}
+
+const RESULT_OPTIONS = [
+    { value: 'all', label: 'Todas' },
+    { value: 'right', label: 'Certas' },
+    { value: 'wrong', label: 'Erradas' },
+    { value: 'annulled', label: 'Anuladas' },
+] as const
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function RevisaoPage() {
     const fetch = useOrgFetch();
+    const { org } = useOrg()
+    const brandText = contrastText(org.brand_primary)
     const router = useRouter()
     const params = useParams()
     const sessionId = params.session_id as string
@@ -331,21 +350,89 @@ export default function RevisaoPage() {
     }, [filtersOpen, safeViewIdx, visibleEntries.length])
 
     const showNav = !loading && !error && current
+    const counts = useMemo(() => ({
+        all: questions.length,
+        right: questions.filter((q) => q.is_correct && !q.is_annulled).length,
+        wrong: questions.filter((q) => !q.is_correct && !q.is_annulled).length,
+        annulled: questions.filter((q) => q.is_annulled).length,
+    }), [questions])
+    const extraFilterCount = [yearFilter !== 'all', subjectFilter !== 'all', difficultyFilter !== 'all', bankFilter !== 'all'].filter(Boolean).length
+    const hasExtraFilters = yearOptions.length > 1 || subjectOptions.length > 1 || difficultyOptions.length > 1 || bankOptions.length > 1
+
+    // Mapa de questões. `mobile`: faixa única com rolagem horizontal (um ENEM de 180
+    // questões viraria uma parede de bolinhas); é o único que recebe as refs da rolagem
+    // automática. No desktop fica no painel ao lado, quebrando linha.
+    const renderNavigator = (variant: 'mobile' | 'desktop') => (
+        <div
+            ref={variant === 'mobile' ? navScrollRef : undefined}
+            className={variant === 'mobile'
+                ? 'mt-6 -mx-4 overflow-x-auto px-4 pb-2 pt-5 custom-scrollbar sm:mx-0 sm:overflow-visible sm:px-0 lg:hidden'
+                : 'pt-4'}
+        >
+            <div className={variant === 'mobile'
+                ? 'mx-auto flex w-max items-center gap-2 sm:w-auto sm:flex-wrap sm:justify-center sm:gap-y-5'
+                : 'flex flex-wrap items-center gap-2 gap-y-5'}>
+                {questionGroups.map((group) => (
+                    <div
+                        key={group.key}
+                        className={`relative flex flex-wrap items-center gap-2 rounded-2xl ${group.label ? 'border border-amber-200 dark:border-amber-800/40 bg-amber-50/60 dark:bg-amber-900/10 px-2 py-1' : ''}`}
+                    >
+                        {group.label && (
+                            <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                                {group.label}
+                            </span>
+                        )}
+                        {group.items.map((entry) => {
+                            const isCurrent = entry.visibleIndex === safeViewIdx
+                            return (
+                                <button
+                                    key={entry.q.id}
+                                    ref={isCurrent && variant === 'mobile' ? activeBubbleRef : undefined}
+                                    onClick={() => setViewIdx(entry.visibleIndex)}
+                                    title={`Ir para a questão ${entry.originalIndex + 1}`}
+                                    aria-current={isCurrent ? 'true' : undefined}
+                                    className={`w-7 h-7 sm:w-8 sm:h-8 shrink-0 rounded-full text-xs font-extrabold transition-all cursor-pointer ${
+                                        isCurrent
+                                            ? 'scale-110 shadow-md ring-2 ring-offset-2 ring-[var(--brand-primary)] dark:ring-offset-slate-900'
+                                            : entry.q.is_annulled
+                                                ? 'bg-amber-400 text-white'
+                                                : entry.q.is_correct
+                                                    ? 'bg-green-500 text-white'
+                                                    : 'bg-red-400 text-white'
+                                    }`}
+                                    style={isCurrent ? { background: 'var(--brand-primary)', color: brandText } : {}}
+                                >
+                                    {entry.originalIndex + 1}
+                                </button>
+                            )
+                        })}
+                    </div>
+                ))}
+            </div>
+        </div>
+    )
+
+    const passed = summary ? (summary.passed ?? (summary.pct >= (summary.passingScorePct ?? APPROVAL_THRESHOLD_PCT))) : false
 
     return (
         <div className="min-h-screen bg-[#F5F5F7] dark:bg-slate-950/50 font-sans">
-            <div className={`max-w-3xl mx-auto p-4 md:p-8 ${showNav ? 'pb-28' : ''}`}>
+            <div className={`mx-auto max-w-3xl p-4 md:p-8 lg:max-w-6xl xl:max-w-7xl 2xl:max-w-[110rem] ${showNav ? 'pb-28' : ''}`}>
                 {/* Header */}
-                <div className="flex items-center gap-4 mb-6">
+                <div className="mb-6 flex items-center gap-3">
                     <button
                         onClick={() => router.back()}
-                        className="p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors text-slate-500 dark:text-slate-400"
+                        aria-label="Voltar"
+                        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full shadow-sm transition-transform hover:scale-105 active:scale-95"
+                        style={{ background: 'var(--brand-primary)', color: brandText }}
                     >
-                        <ArrowLeft size={20} />
+                        <ArrowLeft size={18} />
                     </button>
-                    <div className="flex items-center gap-2">
-                        <Brain size={22} style={{ color: 'var(--brand-ink, var(--brand-primary))' }} />
-                        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Revisão</h1>
+                    <div className="min-w-0">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--brand-ink, var(--brand-primary))' }}>Simulado</p>
+                        <h1 className="flex items-center gap-2 text-2xl font-black leading-tight text-slate-900 dark:text-slate-100">
+                            <Brain size={22} style={{ color: 'var(--brand-ink, var(--brand-primary))' }} />
+                            Revisão
+                        </h1>
                     </div>
                 </div>
 
@@ -368,8 +455,8 @@ export default function RevisaoPage() {
                         <p className="text-red-600 dark:text-red-400 font-semibold">{error}</p>
                         <button
                             onClick={fetchReview}
-                            className="mt-4 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-colors hover:opacity-90"
-                            style={{ background: 'var(--brand-primary)' }}
+                            className="mt-4 px-5 py-2.5 rounded-xl font-bold text-sm transition-colors hover:opacity-90"
+                            style={{ background: 'var(--brand-primary)', color: brandText }}
                         >
                             Tentar novamente
                         </button>
@@ -378,79 +465,131 @@ export default function RevisaoPage() {
 
                 {/* Review content */}
                 {!loading && !error && questions.length > 0 && (
-                    <>
-                        {/* Summary */}
-                        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm mb-4">
-                            {summary && (
-                                <div className="flex flex-wrap items-center gap-3">
-                                    <div>
-                                        <span className={`text-3xl font-black ${scoreColor(summary.pct)}`}>
-                                            {summary.score}/{summary.total}
-                                        </span>
-                                        <span className={`ml-2 text-base font-bold ${scoreColor(summary.pct)}`}>
-                                            ({summary.pct}%)
-                                        </span>
-                                    </div>
-                                    {(summary.passed ?? (summary.pct >= (summary.passingScorePct ?? APPROVAL_THRESHOLD_PCT))) ? (
-                                        <span className="inline-flex items-center gap-1.5 rounded-full bg-green-100 dark:bg-green-900/30 px-3 py-1 text-xs font-bold text-green-700 dark:text-green-300">
-                                            <CheckCircle2 size={14} />
-                                            Aprovado
-                                        </span>
-                                    ) : (
-                                        <span className="inline-flex items-center gap-1.5 rounded-full bg-red-100 dark:bg-red-900/30 px-3 py-1 text-xs font-bold text-red-700 dark:text-red-300">
-                                            <XCircle size={14} />
-                                            Reprovado
-                                        </span>
+                    <div className="lg:grid lg:grid-cols-[19rem_minmax(0,1fr)] lg:items-start lg:gap-6 xl:grid-cols-[21rem_minmax(0,1fr)]">
+                        {/* Painel: placar, busca, filtros e (no desktop) o mapa de questões */}
+                        <aside className="mb-4 space-y-4 lg:sticky lg:top-6 lg:mb-0 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto lg:pb-1 custom-scrollbar">
+                            <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                                <div className="h-1.5 w-full" style={{ background: 'linear-gradient(90deg, var(--brand-primary), var(--brand-accent, var(--brand-primary)))' }} />
+                                <div className="p-5">
+                                    {summary && (
+                                        <>
+                                            <div className="flex items-end justify-between gap-3">
+                                                <div>
+                                                    <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">Resultado</p>
+                                                    <p className="mt-1 leading-none">
+                                                        <span className={`font-display text-4xl font-black tabular-nums ${scoreColor(summary.pct)}`}>{summary.pct}%</span>
+                                                    </p>
+                                                    <p className="mt-1 text-sm font-semibold text-slate-500 dark:text-slate-400">
+                                                        {summary.score} de {summary.total} acertos
+                                                        {typeof summary.pointsEarned === 'number' && typeof summary.totalPoints === 'number' && ` · ${summary.pointsEarned}/${summary.totalPoints} pontos`}
+                                                    </p>
+                                                </div>
+                                                {passed ? (
+                                                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700 dark:bg-green-900/30 dark:text-green-300">
+                                                        <CheckCircle2 size={14} /> Aprovado
+                                                    </span>
+                                                ) : (
+                                                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700 dark:bg-red-900/30 dark:text-red-300">
+                                                        <XCircle size={14} /> Reprovado
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="mt-4 flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" role="img"
+                                                aria-label={`${counts.right} certas, ${counts.wrong} erradas, ${counts.annulled} anuladas`}>
+                                                {counts.right > 0 && <div className="h-full bg-green-500" style={{ width: `${(counts.right / counts.all) * 100}%` }} />}
+                                                {counts.wrong > 0 && <div className="h-full bg-red-400" style={{ width: `${(counts.wrong / counts.all) * 100}%` }} />}
+                                                {counts.annulled > 0 && <div className="h-full bg-amber-400" style={{ width: `${(counts.annulled / counts.all) * 100}%` }} />}
+                                            </div>
+                                        </>
                                     )}
-                                    {typeof summary.pointsEarned === 'number' && typeof summary.totalPoints === 'number' && (
-                                        <span className="text-sm font-bold text-slate-500 dark:text-slate-400">
-                                            {summary.pointsEarned}/{summary.totalPoints} pontos
-                                        </span>
+                                    {annulledCount > 0 && (
+                                        <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 px-3 py-1 text-xs font-semibold text-amber-800 dark:text-amber-200">
+                                            <Flag size={12} />
+                                            {annulledCount} {annulledCount === 1 ? 'anulada' : 'anuladas'} por report
+                                        </div>
                                     )}
-                                </div>
-                            )}
-                            {annulledCount > 0 && (
-                                <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 px-3 py-1 text-xs font-semibold text-amber-800 dark:text-amber-200">
-                                    <Flag size={12} />
-                                    {annulledCount} {annulledCount === 1 ? 'anulada' : 'anuladas'} por report
-                                </div>
-                            )}
 
-                            {/* Busca + filtros */}
-                            <div className="mt-4 flex gap-2">
-                                <div className="relative flex-1 min-w-0">
-                                    <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
-                                    <input
-                                        type="text"
-                                        value={search}
-                                        onChange={(e) => { setSearch(e.target.value); resetView() }}
-                                        placeholder="Buscar por conteúdo da questão..."
-                                        className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-9 pr-3 py-2 text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/40"
-                                    />
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => setFiltersOpen(true)}
-                                    className="relative shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-                                >
-                                    <SlidersHorizontal size={15} />
-                                    <span className="hidden sm:inline">Filtros</span>
+                                    {/* Resultado: atalhos com contagem, na cor da escola */}
+                                    <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2" role="group" aria-label="Filtrar por resultado">
+                                        {RESULT_OPTIONS.filter((o) => o.value !== 'annulled' || counts.annulled > 0).map((opt) => {
+                                            const active = resultFilter === opt.value
+                                            return (
+                                                <button
+                                                    key={opt.value}
+                                                    type="button"
+                                                    aria-pressed={active}
+                                                    onClick={() => { setResultFilter(opt.value); resetView() }}
+                                                    className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition-all ${active
+                                                        ? 'border-transparent shadow-sm'
+                                                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'}`}
+                                                    style={active ? { background: 'var(--brand-primary)', color: brandText } : undefined}
+                                                >
+                                                    {opt.label}
+                                                    <span className={`rounded-full px-1.5 tabular-nums ${active ? 'bg-white/25' : 'bg-white text-slate-500 dark:bg-slate-900 dark:text-slate-400'}`}>
+                                                        {counts[opt.value]}
+                                                    </span>
+                                                </button>
+                                            )
+                                        })}
+                                    </div>
+
+                                    {/* Busca + mais filtros */}
+                                    <div className="mt-3 flex gap-2">
+                                        <div className="relative min-w-0 flex-1">
+                                            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+                                            <input
+                                                type="text"
+                                                value={search}
+                                                onChange={(e) => { setSearch(e.target.value); resetView() }}
+                                                placeholder="Buscar na questão..."
+                                                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-9 pr-3 py-2 text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/40"
+                                            />
+                                        </div>
+                                        {hasExtraFilters && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setFiltersOpen(true)}
+                                                className="relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-bold transition-opacity hover:opacity-90"
+                                                style={extraFilterCount > 0
+                                                    ? { background: 'var(--brand-primary)', color: brandText, borderColor: 'transparent' }
+                                                    : { color: 'var(--brand-ink, var(--brand-primary))', borderColor: 'color-mix(in srgb, var(--brand-primary) 35%, transparent)', background: 'color-mix(in srgb, var(--brand-primary) 8%, transparent)' }}
+                                            >
+                                                <SlidersHorizontal size={15} />
+                                                <span className="hidden sm:inline">Filtros</span>
+                                                {extraFilterCount > 0 && (
+                                                    <span className="ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-white/25 px-1 text-[10px] font-bold">
+                                                        {extraFilterCount}
+                                                    </span>
+                                                )}
+                                            </button>
+                                        )}
+                                    </div>
                                     {activeFilterCount > 0 && (
-                                        <span
-                                            className="ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white"
-                                            style={{ background: 'var(--brand-primary)' }}
-                                        >
-                                            {activeFilterCount}
-                                        </span>
+                                        <button type="button" onClick={clearFilters}
+                                            className="mt-2 cursor-pointer text-xs font-bold underline-offset-2 hover:underline"
+                                            style={{ color: 'var(--brand-ink, var(--brand-primary))' }}>
+                                            Limpar filtros
+                                        </button>
                                     )}
-                                </button>
+                                </div>
                             </div>
-                        </div>
+
+                            {current && (
+                                <div className="hidden rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:block">
+                                    <div className="flex items-baseline justify-between">
+                                        <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">Questões</p>
+                                        <p className="text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">{safeViewIdx + 1} de {visibleEntries.length}</p>
+                                    </div>
+                                    {renderNavigator('desktop')}
+                                </div>
+                            )}
+                        </aside>
 
                         {/* Question viewer */}
+                        <div className="min-w-0">
                         {current ? (
                             <>
-                                <p className="mb-2 text-center text-xs font-semibold text-slate-400 dark:text-slate-500">
+                                <p className="mb-2 text-center text-xs font-semibold text-slate-400 dark:text-slate-500 lg:text-left">
                                     Mostrando {safeViewIdx + 1} de {visibleEntries.length}
                                     {(search.trim() || activeFilterCount > 0) && ' (com filtro aplicado)'}
                                 </p>
@@ -622,57 +761,15 @@ export default function RevisaoPage() {
                                     )
                                 })()}
 
-                                {/* Question navigator — no mobile, faixa única com scroll horizontal
-                                    (um simulado grande, ex. ENEM com 180 questões, viraria uma parede
-                                    de bolinhas enorme se quebrasse linha numa tela estreita). No
-                                    desktop (sm:+), quebra em várias linhas como na tela de prova em
-                                    andamento — tem espaço de sobra, não precisa rolar. */}
-                                <div ref={navScrollRef} className="mt-6 -mx-4 overflow-x-auto px-4 pb-2 pt-5 custom-scrollbar sm:mx-0 sm:overflow-visible sm:px-0">
-                                    <div className="mx-auto flex w-max items-center gap-2 sm:w-auto sm:flex-wrap sm:justify-center sm:gap-y-5">
-                                        {questionGroups.map((group) => (
-                                            <div
-                                                key={group.key}
-                                                className={`relative flex flex-wrap items-center gap-2 rounded-2xl ${group.label ? 'border border-amber-200 dark:border-amber-800/40 bg-amber-50/60 dark:bg-amber-900/10 px-2 py-1' : ''}`}
-                                            >
-                                                {group.label && (
-                                                    <span className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">
-                                                        {group.label}
-                                                    </span>
-                                                )}
-                                                {group.items.map((entry) => {
-                                                    const isCurrent = entry.visibleIndex === safeViewIdx
-                                                    return (
-                                                        <button
-                                                            key={entry.q.id}
-                                                            ref={isCurrent ? activeBubbleRef : undefined}
-                                                            onClick={() => setViewIdx(entry.visibleIndex)}
-                                                            title={`Ir para a questão ${entry.originalIndex + 1}`}
-                                                            className={`w-7 h-7 sm:w-8 sm:h-8 shrink-0 rounded-full text-xs font-extrabold transition-all cursor-pointer ${
-                                                                isCurrent
-                                                                    ? 'scale-110 shadow-sm'
-                                                                    : entry.q.is_annulled
-                                                                        ? 'bg-amber-400 text-white'
-                                                                        : entry.q.is_correct
-                                                                            ? 'bg-green-500 text-white'
-                                                                            : 'bg-red-400 text-white'
-                                                            }`}
-                                                            style={isCurrent ? { background: 'var(--brand-primary)', color: '#fff' } : {}}
-                                                        >
-                                                            {entry.originalIndex + 1}
-                                                        </button>
-                                                    )
-                                                })}
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
+                                {renderNavigator('mobile')}
                             </>
                         ) : (
-                            <div className="text-center py-12 text-slate-400 dark:text-slate-500">
+                            <div className="rounded-2xl border border-dashed border-slate-200 bg-white py-12 text-center text-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-500">
                                 Nenhuma questão neste filtro.
                             </div>
                         )}
-                    </>
+                        </div>
+                    </div>
                 )}
             </div>
 
@@ -684,7 +781,7 @@ export default function RevisaoPage() {
                     className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-4"
                     style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
                 >
-                    <div className="max-w-3xl mx-auto flex items-center gap-3">
+                    <div className="mx-auto flex max-w-3xl items-center gap-3 lg:max-w-6xl lg:pl-[calc(19rem+3.5rem)] lg:pr-8 xl:max-w-7xl xl:pl-[calc(21rem+3.5rem)] 2xl:max-w-[110rem]">
                         <button
                             type="button"
                             onClick={goPrev}
@@ -698,7 +795,7 @@ export default function RevisaoPage() {
                             onClick={goNext}
                             disabled={safeViewIdx >= visibleEntries.length - 1}
                             className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold disabled:opacity-30 transition-colors"
-                            style={{ background: 'var(--brand-primary)', color: '#fff' }}
+                            style={{ background: 'var(--brand-primary)', color: brandText }}
                         >
                             Próxima <ArrowRight size={16} />
                         </button>
@@ -712,36 +809,11 @@ export default function RevisaoPage() {
                     <DialogHeader>
                         <DialogTitle className="dark:text-slate-100">Filtros</DialogTitle>
                         <DialogDescription className="dark:text-slate-400">
-                            Filtre as questões desta revisão por resultado, ano, disciplina, dificuldade ou banca.
+                            Filtre as questões desta revisão por ano, disciplina, dificuldade ou banca.
                         </DialogDescription>
                     </DialogHeader>
 
                     <div className="space-y-4">
-                        <div>
-                            <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Resultado</p>
-                            <div className="flex flex-wrap gap-2">
-                                {([
-                                    { value: 'all', label: 'Todas' },
-                                    { value: 'right', label: 'Certas' },
-                                    { value: 'wrong', label: 'Erradas' },
-                                    { value: 'annulled', label: 'Anuladas' },
-                                ] as const).map(opt => (
-                                    <button
-                                        key={opt.value}
-                                        type="button"
-                                        onClick={() => { setResultFilter(opt.value); resetView() }}
-                                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-                                            resultFilter === opt.value
-                                                ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
-                                                : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
-                                        }`}
-                                    >
-                                        {opt.label}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-
                         {yearOptions.length > 1 && (
                             <div>
                                 <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Ano</p>
@@ -810,8 +882,8 @@ export default function RevisaoPage() {
                         <button
                             type="button"
                             onClick={() => setFiltersOpen(false)}
-                            className="rounded-xl px-4 py-2 text-sm font-bold text-white transition-opacity hover:opacity-90"
-                            style={{ background: 'var(--brand-primary)' }}
+                            className="rounded-xl px-4 py-2 text-sm font-bold transition-opacity hover:opacity-90"
+                            style={{ background: 'var(--brand-primary)', color: brandText }}
                         >
                             Aplicar
                         </button>

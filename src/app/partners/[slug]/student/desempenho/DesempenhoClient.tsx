@@ -518,7 +518,7 @@ function KPI({
 function LoadingState() {
   return (
     <div className="min-h-screen bg-slate-50 px-4 py-6 dark:bg-slate-950 md:px-6">
-      <div className="mx-auto max-w-7xl space-y-6 animate-pulse">
+      <div className="space-y-6 animate-pulse">
         <div className="h-40 rounded-[32px] bg-slate-200 dark:bg-slate-800" />
         <div className="grid gap-4 lg:grid-cols-12">
           {Array.from({ length: 5 }).map((_, index) => (

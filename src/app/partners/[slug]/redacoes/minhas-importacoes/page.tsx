@@ -58,7 +58,7 @@ export default function MinhasImportacoesPage() {
   return (
     <ModuleGuard permKey="redacoes_enabled">
       <PartnerLayout>
-        <div className="mx-auto max-w-4xl space-y-6">
+        <div className="mx-auto max-w-4xl space-y-6 xl:max-w-6xl 2xl:max-w-7xl">
           {/* Header */}
           <div className="flex items-center gap-3">
             <Link

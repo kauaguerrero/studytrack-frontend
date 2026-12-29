@@ -1225,22 +1225,38 @@ export function DashboardClient({
           {levelUp !== null && (
             <RevealItem>
               <ElevatedCard accentColor="#8b5cf6">
-                <div className="relative flex items-center gap-4 p-5 pr-12">
+                <div className="relative flex flex-col gap-4 p-5 pr-12 sm:flex-row sm:items-center">
                   <button onClick={dismissLevelUp} aria-label="Fechar aviso de nível"
                     className="absolute right-4 top-4 rounded-full p-1 text-slate-400 transition-colors hover:text-slate-700 dark:text-white/30 dark:hover:text-white/70">
                     <X className="h-4 w-4" />
                   </button>
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300">
-                    <Zap className="h-6 w-6" fill="currentColor" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-violet-600 dark:text-violet-300">Subiu de nível</p>
-                    <p className="font-display text-[17px] font-bold text-slate-900 dark:text-white">Você chegou ao nível {levelUp}!</p>
-                    <p className="text-[12.5px] text-slate-500 dark:text-white/55">
-                      Faltam {xpToNextLevel.toLocaleString('pt-BR')} XP para o nível {accountLevel.level + 1}.{' '}
-                      <Link href={`/partners/${slug}/student/conquistas`} onClick={dismissLevelUp} className="font-bold text-violet-600 hover:underline dark:text-violet-300">Ver conquistas</Link>
-                    </p>
+                  <div className="flex min-w-0 flex-1 items-center gap-4">
+                    <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300">
+                      <Zap className="h-6 w-6" fill="currentColor" />
+                      <span className="absolute -bottom-1.5 -right-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-violet-600 px-1 text-[11px] font-black text-white ring-2 ring-white dark:ring-slate-900">{levelUp}</span>
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-violet-600 dark:text-violet-300">Subiu de nível</p>
+                      <p className="font-display text-[17px] font-bold text-slate-900 dark:text-white">Você chegou ao nível {levelUp}!</p>
+                      <div className="mt-2 max-w-md">
+                        <div className="h-1.5 overflow-hidden rounded-full bg-violet-100 dark:bg-white/10"
+                          role="progressbar" aria-valuemin={0} aria-valuemax={accountLevel.xpForNextLevel} aria-valuenow={accountLevel.xpIntoLevel}
+                          aria-label={`Progresso para o nível ${accountLevel.level + 1}`}>
+                          <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500"
+                            style={{ width: `${Math.min(100, Math.max(4, (accountLevel.xpIntoLevel / Math.max(1, accountLevel.xpForNextLevel)) * 100))}%` }} />
+                        </div>
+                        <p className="mt-1 text-[12px] text-slate-500 dark:text-white/55">
+                          Faltam <span className="font-semibold text-slate-700 dark:text-white/80">{xpToNextLevel.toLocaleString('pt-BR')} XP</span> para o nível {accountLevel.level + 1}
+                        </p>
+                      </div>
+                    </div>
                   </div>
+                  <Link href={`/partners/${slug}/student/conquistas`} onClick={dismissLevelUp}
+                    className="group inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-full bg-violet-600 px-4 py-2.5 text-[13px] font-bold text-white shadow-sm shadow-violet-600/25 transition hover:bg-violet-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 sm:self-center dark:bg-violet-500 dark:hover:bg-violet-400">
+                    <Trophy className="h-4 w-4" />
+                    Ver conquistas
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  </Link>
                 </div>
               </ElevatedCard>
             </RevealItem>

@@ -375,7 +375,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
 
   return (
     <div className="fixed inset-0 z-[95] overflow-y-auto bg-slate-50 dark:bg-slate-950">
-      <div className="mx-auto flex min-h-full w-full max-w-7xl flex-col p-4 md:p-6">
+      <div className="mx-auto flex min-h-full w-full max-w-7xl flex-col p-4 md:p-6 2xl:max-w-[110rem]">
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <button
@@ -429,7 +429,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
 
         <div className="flex-1 space-y-4">
           {step === 'titulo' && (
-            <div className="mx-auto w-full max-w-3xl">
+            <div className="mx-auto w-full max-w-3xl xl:max-w-4xl 2xl:max-w-5xl">
               <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-5 md:p-8">
                 <p className="text-sm font-bold text-slate-900 dark:text-white">Título do simulado</p>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Dê um nome para identificar este simulado na lista da turma.</p>
@@ -468,7 +468,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           {step === 'criarDoZero' && (
             <div className="w-full">
               {zeroType === null ? (
-                <div className="mx-auto max-w-3xl">
+                <div className="mx-auto max-w-3xl xl:max-w-4xl 2xl:max-w-5xl">
                   <p className="text-sm font-bold text-slate-900 dark:text-white">Criar questão do zero</p>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">
                     Que tipo de questão? ({pool.length} selecionada(s) até agora — se não quiser criar nenhuma, só avance.)
@@ -510,7 +510,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           )}
 
           {step === 'local' && (
-            <div className="mx-auto w-full max-w-3xl">
+            <div className="mx-auto w-full max-w-3xl xl:max-w-4xl 2xl:max-w-5xl">
               <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-5 md:p-8">
                 <p className="text-sm font-bold text-slate-900 dark:text-white">Local da prova</p>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Onde a turma vai fazer a prova presencialmente.</p>
@@ -541,7 +541,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           )}
 
           {step === 'agendamento' && (
-            <div className="mx-auto w-full max-w-3xl">
+            <div className="mx-auto w-full max-w-3xl xl:max-w-4xl 2xl:max-w-5xl">
               <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-5 md:p-8">
                 <p className="text-sm font-bold text-slate-900 dark:text-white">Agendamento</p>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">
@@ -598,7 +598,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           )}
 
           {step === 'publico' && (
-            <div className="mx-auto w-full max-w-3xl">
+            <div className="mx-auto w-full max-w-3xl xl:max-w-4xl 2xl:max-w-5xl">
               <ElevatedCard accentColor={org.brand_primary} className="min-w-0 space-y-5 p-5 md:p-8">
                 <div>
                   <p className="text-sm font-bold text-slate-900 dark:text-white">Quem vê o simulado</p>
@@ -616,7 +616,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           )}
 
           {step === 'instrucoes' && (
-            <div className="mx-auto w-full max-w-3xl">
+            <div className="mx-auto w-full max-w-3xl xl:max-w-4xl 2xl:max-w-5xl">
               <ElevatedCard accentColor={org.brand_primary} className="min-w-0 space-y-5 p-5 md:p-8">
                 <div>
                   <p className="text-sm font-bold text-slate-900 dark:text-white">Instruções</p>
@@ -654,7 +654,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           )}
 
           {step === 'revisao' && (
-            <ElevatedCard accentColor={org.brand_primary} className="mx-auto max-w-3xl p-4 md:p-6">
+            <ElevatedCard accentColor={org.brand_primary} className="mx-auto max-w-3xl p-4 md:p-6 xl:max-w-4xl 2xl:max-w-5xl">
               <p className="text-sm font-bold text-slate-900 dark:text-white">Revisão do simulado</p>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Confira os detalhes antes de publicar.</p>
               <dl className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/10 dark:border-white/10">

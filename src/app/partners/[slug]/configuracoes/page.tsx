@@ -508,7 +508,7 @@ export default function ConfiguracoesPage() {
   return (
     <PartnerLayout>
       <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
-        <RevealGroup className="edificar-page-frame mx-auto w-full max-w-6xl p-3 md:p-4">
+        <RevealGroup className="edificar-page-frame mx-auto w-full max-w-6xl p-3 md:p-4 xl:max-w-7xl 2xl:max-w-[110rem]">
 
         <RevealItem className="mb-3">
           <Button variant="ghost" size="sm" asChild className="gap-1.5 -ml-2">

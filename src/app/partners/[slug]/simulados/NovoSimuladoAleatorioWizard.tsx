@@ -144,7 +144,7 @@ export function NovoSimuladoAleatorioWizard({
 
   return (
     <div className="fixed inset-0 z-[95] overflow-y-auto bg-slate-50 px-4 py-4 dark:bg-[#080808] md:px-8 md:py-6">
-      <div className="mx-auto flex max-w-5xl flex-col">
+      <div className="mx-auto flex max-w-5xl flex-col xl:max-w-6xl 2xl:max-w-7xl">
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <button
@@ -189,7 +189,7 @@ export function NovoSimuladoAleatorioWizard({
           </div>
         </header>
 
-        <div className="mx-auto w-full max-w-3xl space-y-3">
+        <div className="mx-auto w-full max-w-3xl space-y-3 xl:max-w-4xl 2xl:max-w-5xl">
           <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-4">
 
               {wizardStep === 'titulo' && (

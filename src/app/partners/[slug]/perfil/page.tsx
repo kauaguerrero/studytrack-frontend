@@ -106,7 +106,7 @@ export default function PartnerProfilePage() {
 
   return (
     <PartnerLayout>
-      <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 md:px-6">
+      <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 md:px-6 lg:max-w-6xl xl:max-w-7xl">
         <header>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Meu Perfil</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -114,6 +114,7 @@ export default function PartnerProfilePage() {
           </p>
         </header>
 
+        <div className="grid items-start gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
@@ -220,6 +221,7 @@ export default function PartnerProfilePage() {
             </div>
           </form>
         </section>
+        </div>
       </main>
     </PartnerLayout>
   );

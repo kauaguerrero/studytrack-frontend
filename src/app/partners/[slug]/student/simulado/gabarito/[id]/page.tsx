@@ -85,7 +85,7 @@ function Sheet() {
   const blank = data.items.filter((i) => !i.annulled && !answers[String(i.number)]).length;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:py-8">
+    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:py-8 lg:max-w-5xl xl:max-w-7xl 2xl:max-w-[110rem]">
       <Link href={`/partners/${slug}/student/simulado`} className="mb-2 flex w-fit items-center gap-1 text-xs font-semibold text-slate-400 hover:text-slate-600">
         <ChevronLeft size={14} /> Simulados
       </Link>
@@ -125,7 +125,7 @@ function Sheet() {
           O cartão-resposta abre em {formatScheduleBR(sim.starts_at, sim.starts_day_only === true)}.
         </p>
       ) : (
-        <ol className="mt-5 grid gap-1.5 sm:grid-cols-2">
+        <ol className="mt-5 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
           {data.items.map((i) => {
             const g = graded.get(i.number);
             const mine = answers[String(i.number)];

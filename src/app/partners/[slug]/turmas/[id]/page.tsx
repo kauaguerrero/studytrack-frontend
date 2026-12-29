@@ -417,7 +417,7 @@ function ScheduleEditor({ slug, classId, classes, hex, startAdding = false, onSt
       {imports.length > 0 && (
         <RevealItem>
           <SectionTitle kicker="Planilhas" title="Grades importadas" hex={hex} />
-          <ImportedSchedules slug={slug} imports={imports} classes={classes} onChanged={() => void load()} />
+          <ImportedSchedules slug={slug} imports={imports} classes={classes} onChanged={() => void load()} hex={hex} />
         </RevealItem>
       )}
       <RevealItem>

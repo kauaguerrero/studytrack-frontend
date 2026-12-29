@@ -202,7 +202,7 @@ export default function ConvidarAlunosPage() {
   return (
     <PartnerLayout>
       <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
-        <RevealGroup className="edificar-page-frame mx-auto w-full max-w-4xl p-3 md:p-4">
+        <RevealGroup className="edificar-page-frame mx-auto w-full max-w-4xl p-3 md:p-4 lg:max-w-6xl xl:max-w-7xl">
 
         <RevealItem className="mb-4">
           <StudentsTabs />
@@ -221,7 +221,7 @@ export default function ConvidarAlunosPage() {
           </BrandHero>
         </RevealItem>
 
-        <div className="flex flex-col gap-5">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
 
         {/* Um aluno só */}
         <RevealItem>
@@ -276,7 +276,7 @@ export default function ConvidarAlunosPage() {
         </RevealItem>
 
         {/* Importar planilha */}
-        <RevealItem>
+        <RevealItem className="lg:col-span-2">
         <ElevatedCard accentColor="var(--brand-secondary)" className="edificar-major-surface">
           <div className="p-5">
             <SectionTitle kicker="Importação" title="Importar alunos" hex={org.brand_secondary} />

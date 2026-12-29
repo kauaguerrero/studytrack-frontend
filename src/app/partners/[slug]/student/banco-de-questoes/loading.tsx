@@ -3,7 +3,7 @@ export default function BancoQuestoesLoading() {
     <div className="min-h-dvh bg-[#F5F5F7] flex flex-col">
       {/* Header skeleton */}
       <div className="bg-white/95 border-b border-slate-100 shadow-sm px-4 py-3 animate-pulse dark:border-white/5">
-        <div className="max-w-4xl mx-auto space-y-3">
+        <div className="max-w-4xl xl:max-w-5xl 2xl:max-w-6xl mx-auto space-y-3">
           <div className="flex items-center justify-between">
             <div className="h-5 w-40 rounded-lg bg-slate-200" />
             <div className="flex gap-2">
@@ -24,7 +24,7 @@ export default function BancoQuestoesLoading() {
       </div>
 
       {/* Content skeleton */}
-      <div className="max-w-4xl mx-auto px-4 py-5 w-full animate-pulse">
+      <div className="max-w-4xl xl:max-w-5xl 2xl:max-w-6xl mx-auto px-4 py-5 w-full animate-pulse">
         <div className="flex justify-between items-center mb-5">
           <div className="h-5 w-28 rounded-lg bg-slate-200" />
           <div className="h-5 w-24 rounded-lg bg-slate-200" />

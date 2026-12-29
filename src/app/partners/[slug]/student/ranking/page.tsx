@@ -1142,7 +1142,7 @@ export default function RankingPage() {
   return (
     <ModuleGuard permKey="ranking_enabled">
     <div className="relative min-h-screen -m-4 md:-m-8 px-4 py-5 md:px-8 md:py-8 bg-slate-50 dark:bg-slate-950">
-      <RevealGroup className="relative mx-auto max-w-[900px] space-y-5 pb-8">
+      <RevealGroup className="relative mx-auto max-w-[900px] space-y-5 pb-8 xl:max-w-6xl 2xl:max-w-7xl">
 
         {/* ── Header — switch Ranking (org) / Ranking Nacional ────────────── */}
         <RevealItem className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -1457,6 +1457,8 @@ export default function RankingPage() {
           </RevealItem>
         )}
 
+        {/* Tela larga: Top 5 e histórico lado a lado. */}
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] xl:items-start">
         {/* ── Full ranking list ─────────────────────────────────────────── */}
         <RevealItem>
           <ElevatedCard>
@@ -1558,6 +1560,7 @@ export default function RankingPage() {
             </button>
           </RevealItem>
         )}
+        </div>
 
         {historyModalOpen && (
           <HistoryModal

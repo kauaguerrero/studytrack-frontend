@@ -249,7 +249,7 @@ export default function FounderRankingPage() {
     <ModuleGuard permKey="ranking_enabled">
       <PartnerLayout>
         <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-4 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
-          <RevealGroup className="mx-auto max-w-[1000px] space-y-5 pb-8">
+          <RevealGroup className="mx-auto max-w-[1000px] space-y-5 pb-8 xl:max-w-7xl 2xl:max-w-[110rem]">
 
             {/* Hero: mês + números + pódio no mesmo bloco */}
             <RevealItem>
@@ -325,7 +325,7 @@ export default function FounderRankingPage() {
                       ))}
                     </div>
                   ) : (
-                    <ol className="space-y-0.5 p-2 sm:p-3">
+                    <ol className="space-y-0.5 p-2 sm:p-3 xl:columns-2 xl:gap-6 [&>*]:break-inside-avoid">
                       {visibleList.map((entry, i) => (
                         <RankRow key={entry.user_id} entry={entry} index={i} accent={accent}
                           leaderPoints={leader?.monthly_points ?? 0} isPrize={entry.rank <= topCutoff} />

@@ -894,7 +894,7 @@ export default function PerfilPage() {
 
   return (
     <div className="min-h-screen bg-slate-50/30 dark:bg-slate-950/50">
-      <div className="mx-auto max-w-[1400px] px-4 py-5 md:py-12 lg:px-8">
+      <div className="mx-auto max-w-[1400px] px-4 py-5 md:py-12 lg:px-8 2xl:max-w-[110rem]">
         <RevealGroup>
 
         {/* Header */}
