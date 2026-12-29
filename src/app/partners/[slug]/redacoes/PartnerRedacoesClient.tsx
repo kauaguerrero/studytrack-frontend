@@ -1498,8 +1498,8 @@ export default function PartnerRedacoesClient({ slug, initialOverview }: Partner
 
   return (
     <PartnerLayout>
-      <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-2 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-3 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
-        <RevealGroup className="edificar-page-frame space-y-5 p-3 md:p-4">
+      <div className="edificar-page-canvas min-h-full -mx-4 -mt-4 px-4 pt-1 pb-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-2 [--partner-surface-base:#ffffff] dark:[--partner-surface-base:#0f172a]">
+        <RevealGroup className="edificar-page-frame space-y-5 px-3 pb-3 pt-0 md:px-4 md:pb-4 md:pt-0">
         {/* ── Hero ── */}
         <RevealItem>
           <BrandHero smokeColorHex={org.brand_primary ?? undefined} halftone={false} padding="compact" shadow="soft">
