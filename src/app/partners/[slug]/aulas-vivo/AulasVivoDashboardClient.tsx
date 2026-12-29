@@ -12,6 +12,7 @@ import {
 } from '@/components/partners/founder-ui';
 import { ModuleGuard } from '@/components/partners/ModuleGuard';
 import { ScheduleLiveClassDialog, type SchedulableLiveClass } from '@/components/partners/aulas-vivo/ScheduleLiveClassDialog';
+import { useOrgClasses } from '@/lib/org-classes';
 import { MarkQuizDialog } from '@/components/partners/aulas-vivo/MarkQuizDialog';
 import {
   Radio, Loader2, Users, Timer, Zap, ListChecks, GraduationCap,
@@ -34,6 +35,7 @@ interface FocusClass {
   creator_name?: string | null;
   auto_start_recording?: boolean;
   max_participants?: number | null;
+  visible_class_ids?: string[] | null;
 }
 
 interface ReferenceClass {
@@ -175,6 +177,14 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
 
   const brandPrimary = org.brand_primary || '#2563eb';
   const focusClass = dashboard?.focus_class ?? null;
+  const { classes } = useOrgClasses(slug);
+  const audienceLabel = (() => {
+    const ids = focusClass?.visible_class_ids;
+    if (!ids?.length) return null;
+    const names = classes.filter((c) => ids.includes(c.id)).map((c) => c.name);
+    if (ids.length === 1) return names[0] ?? '1 turma';
+    return `${ids.length} turmas`;
+  })();
   const isLive = focusClass?.status === 'live';
   const isScheduled = focusClass?.status === 'scheduled';
   const startsAtMs = focusClass ? new Date(focusClass.starts_at).getTime() : null;
@@ -239,6 +249,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
       duration_minutes: focusClass.duration_minutes,
       auto_start_recording: focusClass.auto_start_recording,
       max_participants: focusClass.max_participants,
+      visible_class_ids: focusClass.visible_class_ids ?? null,
     });
     setScheduleDialogOpen(true);
   }
@@ -310,6 +321,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                   <p className="mt-1 truncate text-[12.5px] text-white/60">
                     {focusClass?.creator_name ? `Prof. ${focusClass.creator_name} · ` : ''}
                     {focusClass && formatDateTime(focusClass.starts_at)} · {focusClass?.duration_minutes} min
+                    {audienceLabel ? ` · ${audienceLabel}` : ''}
                   </p>
                 </div>
 

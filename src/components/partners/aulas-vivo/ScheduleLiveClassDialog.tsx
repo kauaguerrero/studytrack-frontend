@@ -10,7 +10,10 @@ import {
 import { BrandButton } from '@/components/partners/founder-ui';
 import { LiveClassDateTimePicker } from '@/components/partners/aulas-vivo/LiveClassDateTimePicker';
 import { useOrg } from '@/contexts/OrgContext';
-import { Loader2, Users, Video } from 'lucide-react';
+import { ClassVisibilityPicker } from '@/components/partners/ClassVisibilityPicker';
+import { useOrgClasses } from '@/lib/org-classes';
+import { cn } from '@/lib/utils';
+import { Loader2, School, Users, UsersRound, Video } from 'lucide-react';
 
 // Criar/editar/cancelar aula ao vivo — antes vivia na página separada
 // `aulas-vivo/gerenciar` (lista completa); virou popup porque o dashboard
@@ -24,6 +27,8 @@ export interface SchedulableLiveClass {
   duration_minutes: number;
   auto_start_recording?: boolean;
   max_participants?: number | null;
+  /** null/ausente = a escola toda; lista = só essas turmas. */
+  visible_class_ids?: string[] | null;
 }
 
 // Acima disso a aula sobe num servidor maior (mesmo corte do backend:
@@ -46,10 +51,13 @@ interface FormState {
   durationMinutes: string;
   autoStartRecording: boolean;
   largeClass: boolean;
+  audience: 'all' | 'classes';
+  classIds: string[];
 }
 
 const EMPTY_FORM: FormState = {
   title: '', description: '', startsAtLocal: '', durationMinutes: '90', autoStartRecording: false, largeClass: false,
+  audience: 'all', classIds: [],
 };
 
 // Mesmo valor de MIN_SCHEDULE_LEAD_MINUTES no backend
@@ -87,6 +95,7 @@ export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass
   const [submitting, setSubmitting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { classes, loading: classesLoading } = useOrgClasses(slug, { enabled: open });
 
   const api = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:5000';
   const isEditing = Boolean(editingClass);
@@ -107,6 +116,8 @@ export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass
             durationMinutes: String(editingClass.duration_minutes ?? 90),
             autoStartRecording: Boolean(editingClass.auto_start_recording),
             largeClass: (editingClass.max_participants ?? 0) > DEFAULT_MAX_PARTICIPANTS,
+            audience: editingClass.visible_class_ids?.length ? 'classes' : 'all',
+            classIds: editingClass.visible_class_ids ?? [],
           }
         : EMPTY_FORM,
     );
@@ -136,6 +147,11 @@ export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass
       return;
     }
 
+    if (form.audience === 'classes' && form.classIds.length === 0) {
+      setError('Escolha pelo menos uma turma, ou deixe a aula para todos.');
+      return;
+    }
+
     const body = {
       title,
       description: form.description.trim() || null,
@@ -143,6 +159,7 @@ export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass
       duration_minutes: durationMinutes,
       auto_start_recording: recordingAvailable && form.autoStartRecording,
       large_class: form.largeClass,
+      visible_class_ids: form.audience === 'classes' ? form.classIds : null,
     };
 
     setSubmitting(true);
@@ -298,6 +315,58 @@ export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass
             <p className="mt-1.5 text-[11px] text-slate-400 dark:text-white/40">
               Pelo menos {MIN_SCHEDULE_LEAD_MINUTES} min de antecedência.
             </p>
+
+            <div className="mt-5 space-y-2">
+              <p className="text-xs font-bold text-slate-500 dark:text-white/50">Para quem é essa aula?</p>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Para quem é essa aula?">
+                {([
+                  { key: 'all', icon: School, label: 'Todos', hint: 'Todos os alunos da escola.' },
+                  { key: 'classes', icon: UsersRound, label: 'Turma específica', hint: 'Só alunos das turmas escolhidas.' },
+                ] as const).map((o) => {
+                  const on = form.audience === o.key;
+                  return (
+                    <button
+                      key={o.key}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setForm((f) => ({ ...f, audience: o.key }))}
+                      className={cn(
+                        'flex items-start gap-2 rounded-xl border px-3 py-2.5 text-left transition',
+                        on
+                          ? 'border-[color:var(--brand-primary)] bg-[color:var(--brand-primary)]/5 ring-1 ring-[color:var(--brand-primary)]'
+                          : 'border-slate-200 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5',
+                      )}
+                    >
+                      <o.icon className="mt-0.5 h-4 w-4 shrink-0 text-slate-500 dark:text-white/60" />
+                      <span className="min-w-0">
+                        <span className="block text-[13px] font-bold text-slate-700 dark:text-white/85">{o.label}</span>
+                        <span className="block text-[11.5px] text-slate-500 dark:text-white/50">{o.hint}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {form.audience === 'classes' && (
+                classes.length ? (
+                  <ClassVisibilityPicker
+                    variant="select"
+                    hideLabel
+                    allOption={false}
+                    label="Turmas da aula"
+                    placeholder="Escolha uma ou mais turmas"
+                    hint="Quem não está nessas turmas não vê a aula nem consegue entrar."
+                    classes={classes}
+                    value={form.classIds}
+                    onChange={(ids) => setForm((f) => ({ ...f, classIds: ids }))}
+                  />
+                ) : (
+                  <p className="text-[11.5px] text-slate-500 dark:text-white/50">
+                    {classesLoading ? 'Carregando turmas…' : 'A escola ainda não tem turmas. Crie uma em Turmas, ou deixe a aula para todos.'}
+                  </p>
+                )
+              )}
+            </div>
           </div>
           </div>
 
