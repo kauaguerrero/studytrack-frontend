@@ -31,6 +31,7 @@ interface FocusClass {
   status: 'scheduled' | 'provisioning' | 'live' | 'exporting' | 'ended' | 'failed' | 'cancelled';
   creator_name?: string | null;
   auto_start_recording?: boolean;
+  max_participants?: number | null;
 }
 
 interface ReferenceClass {
@@ -235,6 +236,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
       starts_at: focusClass.starts_at,
       duration_minutes: focusClass.duration_minutes,
       auto_start_recording: focusClass.auto_start_recording,
+      max_participants: focusClass.max_participants,
     });
     setScheduleDialogOpen(true);
   }
