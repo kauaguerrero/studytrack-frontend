@@ -23,12 +23,12 @@ import SimuladoPreviewModal from '@/components/partners/simulados/SimuladoPrevie
 import { downloadBlobResponse } from '@/lib/download-blob';
 import { useOrgClasses } from '@/lib/org-classes';
 import { AudiencePicker } from '@/components/partners/AudiencePicker';
-import { PdfLayoutPicker, type PdfLayout } from '@/components/partners/PdfLayoutPicker';
+import type { PdfLayout } from '@/components/partners/PdfLayoutPicker';
 import { audiencePayload, EMPTY_AUDIENCE, type Audience } from '@/lib/audience';
 import { toCustomQuestionSnapshot } from '@/types/simulado-preview';
 import { useQuestionPool } from '@/hooks/useQuestionPool';
 
-type Step = 'titulo' | 'bancoQuestoes' | 'criarDoZero' | 'local' | 'agendamento' | 'publico' | 'formatoPdf' | 'instrucoes' | 'revisao';
+type Step = 'titulo' | 'bancoQuestoes' | 'criarDoZero' | 'local' | 'agendamento' | 'publico' | 'instrucoes' | 'revisao';
 
 function formatDuration(secs: number): string {
   const h = Math.floor(secs / 3600);
@@ -86,7 +86,10 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
   const [locationAddress, setLocationAddress] = useState('');
   // Quem vê (turmas/alunos/oculto/data) e formato do PDF impresso.
   const [audience, setAudience] = useState<Audience>(EMPTY_AUDIENCE);
-  const [pdfLayout, setPdfLayout] = useState<PdfLayout>('enem');
+  // Formato do PDF deixou de ser uma decisão do founder: o backend já usa
+  // ENEM como padrão sempre (ver feat(provas): padronizar PDF no layout
+  // ENEM) — "lista simples" era só o fallback legado, abandonado.
+  const pdfLayout: PdfLayout = 'enem';
   // Nivelamento (fase 5b): só online/híbrido — o impresso não passa pelo envio do app.
   const [isLeveling, setIsLeveling] = useState(false);
   const { classes: orgClasses } = useOrgClasses(slug);
@@ -131,7 +134,6 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
     ...(modality !== 'online' ? [{ key: 'local', label: 'Local' }] : []),
     { key: 'agendamento', label: 'Agendamento' },
     { key: 'publico', label: 'Público' },
-    ...(modality !== 'online' ? [{ key: 'formatoPdf', label: 'Formato do PDF' }] : []),
     { key: 'instrucoes', label: 'Instruções' },
     { key: 'revisao', label: 'Revisão' },
   ];
@@ -609,18 +611,6 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                     <span>É um nivelamento (cada aluno recebe uma faixa por matéria)</span>
                   </label>
                 )}
-              </ElevatedCard>
-            </div>
-          )}
-
-          {step === 'formatoPdf' && (
-            <div className="mx-auto w-full max-w-3xl">
-              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-5 md:p-8">
-                <p className="text-sm font-bold text-slate-900 dark:text-white">Formato do PDF</p>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Como a prova vai ser impressa.</p>
-                <div className="mt-5">
-                  <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa e caderno no padrão da banca escolhida." />
-                </div>
               </ElevatedCard>
             </div>
           )}

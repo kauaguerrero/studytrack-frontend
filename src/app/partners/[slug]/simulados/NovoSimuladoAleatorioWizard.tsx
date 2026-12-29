@@ -10,7 +10,6 @@ import { useFounderConcursoFacets } from '@/hooks/useFounderConcursoFacets';
 import { CUSTOM_SUBJECTS } from '@/lib/simuladoSubjects';
 import type { OrgClass } from '@/lib/org-classes';
 import { AudiencePicker } from '@/components/partners/AudiencePicker';
-import { PdfLayoutPicker, type PdfLayout } from '@/components/partners/PdfLayoutPicker';
 import type { Audience } from '@/lib/audience';
 import {
   BANK_LABELS, DIFFICULTY_LABELS, FORMATS_BY_BANK, resolveQty, isQtyLocked,
@@ -19,8 +18,8 @@ import {
 } from '@/lib/simuladoFounderForm';
 
 type StepKey =
-  | 'titulo' | 'banca' | 'formato' | 'quantidade' | 'dificuldade' | 'pesos'
-  | 'regras' | 'local' | 'publico' | 'formatoPdf' | 'instrucoes' | 'agendamento';
+  | 'titulo' | 'banca' | 'quantidade' | 'pesos'
+  | 'regras' | 'publico' | 'instrucoes' | 'agendamento';
 
 // "Todas" vira o próprio "" do form.subject (nenhum filtro de matéria) —
 // mesma lista usada pelo MateriasComposicaoStep do aluno, pra não ter uma
@@ -44,11 +43,9 @@ interface Props {
   locationAddress: string;
   setLocationAddress: (v: string) => void;
   classes: OrgClass[];
-  // Quem vê (turmas/alunos/oculto/data) e formato do PDF impresso.
+  // Quem vê (turmas/alunos/oculto/data).
   audience: Audience;
   setAudience: (a: Audience) => void;
-  pdfLayout: PdfLayout;
-  setPdfLayout: (v: PdfLayout) => void;
   // Vestibular/Concurso também já foi decidido antes deste wizard (Etapa 1
   // do seletor, anterior até à modalidade) — só muda o que a etapa "Banca"
   // pergunta e de onde vem o catálogo de matérias.
@@ -63,7 +60,7 @@ interface Props {
 
 export function NovoSimuladoAleatorioWizard({
   slug, form, setForm, modality, locationName, setLocationName, locationAddress, setLocationAddress,
-  classes, audience, setAudience, pdfLayout, setPdfLayout,
+  classes, audience, setAudience,
   simuladoFormat, brandTextColor, onClose, onReviewAndCreate,
 }: Props) {
   const isConcurso = simuladoFormat === 'concurso';
@@ -97,14 +94,10 @@ export function NovoSimuladoAleatorioWizard({
   const steps: WizardStepperStep[] = [
     { key: 'titulo', label: 'Título' },
     { key: 'banca', label: isConcurso ? 'Banca e cargo' : 'Banca' },
-    ...((FORMATS_BY_BANK[form.bank]?.length ?? 0) > 1 ? [{ key: 'formato', label: 'Formato' }] : []),
-    { key: 'quantidade', label: 'Quantidade' },
-    { key: 'dificuldade', label: 'Dificuldade' },
+    { key: 'quantidade', label: 'Quantidade e dificuldade' },
     ...(WEIGHT_KEYS_BY_BANK[form.bank]?.length ? [{ key: 'pesos', label: 'Pesos' }] : []),
     { key: 'regras', label: 'Regras' },
-    ...(modality !== 'online' ? [{ key: 'local', label: 'Local' }] : []),
     { key: 'publico', label: 'Público' },
-    ...(modality !== 'online' ? [{ key: 'formatoPdf', label: 'Formato do PDF' }] : []),
     { key: 'instrucoes', label: 'Instruções' },
     { key: 'agendamento', label: 'Agendamento' },
   ];
@@ -135,14 +128,14 @@ export function NovoSimuladoAleatorioWizard({
       ? [{ label: 'Cargo', value: reached('banca') ? (form.role ? formatCargoLabel(form.role) : 'Todos os cargos') : '—' }]
       : []),
     ...((FORMATS_BY_BANK[form.bank]?.length ?? 0) > 1
-      ? [{ label: 'Formato', value: reached('formato') ? formatLabel(form.bank, form.format) : '—' }]
+      ? [{ label: 'Formato', value: reached('banca') ? formatLabel(form.bank, form.format) : '—' }]
       : []),
     ...(form.format === 'custom' && !isConcurso
       ? [{ label: 'Matérias', value: reached('quantidade')
           ? (dividing && comps.length ? comps.map((c) => `${c.qty} ${c.subject}`).join(' · ') : form.subject || 'Todas')
           : '—' }]
       : []),
-    { label: 'Dificuldade', value: reached('dificuldade') ? (DIFFICULTY_LABELS[form.difficulty] ?? form.difficulty) : '—' },
+    { label: 'Dificuldade', value: reached('quantidade') ? (DIFFICULTY_LABELS[form.difficulty] ?? form.difficulty) : '—' },
   ];
 
   const inputCls = 'w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-sm font-semibold text-slate-700 outline-none focus:ring-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200';
@@ -299,35 +292,29 @@ export function NovoSimuladoAleatorioWizard({
                       <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     </div>
                   </div>
-                </div>
-              )}
-
-              {wizardStep === 'formato' && (
-                <div className="space-y-5">
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Formato</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Personalizado distribui pela matéria que você escolher depois; os demais seguem a distribuição oficial da banca.</p>
-                  </div>
-                  <div>
-                    <label className={labelCls}>Formato</label>
-                    <div className="relative">
-                      <select
-                        value={form.format}
-                        onChange={(e) => {
-                          const fmt = e.target.value;
-                          const fixed = resolveQty(form.bank, fmt);
-                          setForm((f) => ({ ...f, format: fmt, qty: fixed ?? f.qty }));
-                        }}
-                        className={selectCls}
-                        style={ringStyle}
-                      >
-                        {(FORMATS_BY_BANK[form.bank] ?? ['custom']).map((k) => (
-                          <option key={k} value={k}>{formatLabel(form.bank, k)}</option>
-                        ))}
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  {(FORMATS_BY_BANK[form.bank]?.length ?? 0) > 1 && (
+                    <div>
+                      <label className={labelCls}>Formato</label>
+                      <p className="mb-1.5 -mt-1 text-[11px] text-slate-400 dark:text-slate-500">Personalizado distribui pela matéria que você escolher depois; os demais seguem a distribuição oficial da banca.</p>
+                      <div className="relative">
+                        <select
+                          value={form.format}
+                          onChange={(e) => {
+                            const fmt = e.target.value;
+                            const fixed = resolveQty(form.bank, fmt);
+                            setForm((f) => ({ ...f, format: fmt, qty: fixed ?? f.qty }));
+                          }}
+                          className={selectCls}
+                          style={ringStyle}
+                        >
+                          {(FORMATS_BY_BANK[form.bank] ?? ['custom']).map((k) => (
+                            <option key={k} value={k}>{formatLabel(form.bank, k)}</option>
+                          ))}
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      </div>
                     </div>
-                  </div>
+                  )}
                   {bankHasForeignLanguageBlock(form.bank, form.format, form.subject) && (
                     <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 dark:border-slate-700 dark:bg-slate-800">
                       <input
@@ -351,11 +338,11 @@ export function NovoSimuladoAleatorioWizard({
               {wizardStep === 'quantidade' && (
                 <div className="space-y-5">
                   <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{form.format === 'custom' && !isConcurso ? 'Matérias e quantidade' : 'Quantidade de questões'}</p>
+                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{form.format === 'custom' && !isConcurso ? 'Matérias, quantidade e dificuldade' : 'Quantidade e dificuldade'}</p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {form.format === 'custom' && !isConcurso
-                        ? 'Escolha de quais matérias vêm as questões e quantas de cada.'
-                        : 'Escolha quantas questões o simulado vai ter.'}
+                        ? 'De quais matérias vêm as questões, quantas de cada e o nível de dificuldade.'
+                        : 'Quantas questões o simulado vai ter e o nível de dificuldade.'}
                     </p>
                   </div>
                   {form.format === 'custom' && !isConcurso && (
@@ -463,31 +450,25 @@ export function NovoSimuladoAleatorioWizard({
                       </div>
                     </div>
                   )}
-                </div>
-              )}
-
-              {wizardStep === 'dificuldade' && (
-                <div className="space-y-5">
                   <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Dificuldade</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Escolha o nível de dificuldade das questões.</p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {Object.entries(DIFFICULTY_LABELS).map(([k, v]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        aria-pressed={form.difficulty === k}
-                        onClick={() => setForm((f) => ({ ...f, difficulty: k }))}
-                        className={`min-h-11 cursor-pointer rounded-xl border-2 p-2.5 text-xs font-bold transition-all ${
-                          form.difficulty === k
-                            ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-ink)]'
-                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-                        }`}
-                      >
-                        {v}
-                      </button>
-                    ))}
+                    <label className={labelCls}>Dificuldade</label>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {Object.entries(DIFFICULTY_LABELS).map(([k, v]) => (
+                        <button
+                          key={k}
+                          type="button"
+                          aria-pressed={form.difficulty === k}
+                          onClick={() => setForm((f) => ({ ...f, difficulty: k }))}
+                          className={`min-h-11 cursor-pointer rounded-xl border-2 p-2.5 text-xs font-bold transition-all ${
+                            form.difficulty === k
+                              ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 text-[var(--brand-ink)]'
+                              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                          }`}
+                        >
+                          {v}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
@@ -643,41 +624,6 @@ export function NovoSimuladoAleatorioWizard({
                 </div>
               )}
 
-              {wizardStep === 'local' && (
-                <div className="space-y-5">
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Local</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {modality === 'hybrid'
-                        ? 'Onde os alunos que optarem por fazer presencialmente vão encontrar a prova.'
-                        : 'Onde a prova impressa será aplicada (opcional, só informativo).'}
-                    </p>
-                  </div>
-                  <div className="grid gap-3">
-                    <div>
-                      <label className={labelCls}><MapPin className="mr-1 inline h-3 w-3" />Local</label>
-                      <input
-                        value={locationName}
-                        onChange={(e) => setLocationName(e.target.value)}
-                        placeholder="Ex: Sala 3 — Bloco B"
-                        className={inputCls}
-                        style={ringStyle}
-                      />
-                    </div>
-                    <div>
-                      <label className={labelCls}>Endereço (opcional)</label>
-                      <input
-                        value={locationAddress}
-                        onChange={(e) => setLocationAddress(e.target.value)}
-                        placeholder="Ex: Rua das Flores, 123"
-                        className={inputCls}
-                        style={ringStyle}
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
               {wizardStep === 'publico' && (
                 <div className="space-y-5">
                   <div>
@@ -685,17 +631,33 @@ export function NovoSimuladoAleatorioWizard({
                     <p className="text-xs text-slate-500 dark:text-slate-400">Escolha as turmas ou alunos que vão receber este simulado.</p>
                   </div>
                   <AudiencePicker slug={slug} classes={classes} value={audience} onChange={setAudience} />
-                </div>
-              )}
-
-              {wizardStep === 'formatoPdf' && (
-                <div className="space-y-5">
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Formato do PDF</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Como a prova vai ser impressa.</p>
-                  </div>
-                  <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout}
-                    enemHint="Capa e caderno no padrão da banca escolhida." />
+                  {modality !== 'online' && (
+                    <div className="grid gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                        {modality === 'hybrid' ? 'Onde fazer presencialmente' : 'Local da prova (opcional)'}
+                      </p>
+                      <div>
+                        <label className={labelCls}><MapPin className="mr-1 inline h-3 w-3" />Local</label>
+                        <input
+                          value={locationName}
+                          onChange={(e) => setLocationName(e.target.value)}
+                          placeholder="Ex: Sala 3 — Bloco B"
+                          className={inputCls}
+                          style={ringStyle}
+                        />
+                      </div>
+                      <div>
+                        <label className={labelCls}>Endereço (opcional)</label>
+                        <input
+                          value={locationAddress}
+                          onChange={(e) => setLocationAddress(e.target.value)}
+                          placeholder="Ex: Rua das Flores, 123"
+                          className={inputCls}
+                          style={ringStyle}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

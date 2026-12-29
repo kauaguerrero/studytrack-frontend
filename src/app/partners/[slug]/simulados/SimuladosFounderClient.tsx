@@ -39,7 +39,7 @@ import { ExternalResultDialog } from '@/components/plurall/ExternalResultsManage
 import { useExternalResultsApi } from '@/lib/demo/external-results';
 import type { BatchSummary } from '@/lib/plurall-results';
 import { AudiencePicker, AudienceBadges } from '@/components/partners/AudiencePicker';
-import { PdfLayoutPicker, type PdfLayout } from '@/components/partners/PdfLayoutPicker';
+import type { PdfLayout } from '@/components/partners/PdfLayoutPicker';
 import { audienceFromRow, audiencePayload, EMPTY_AUDIENCE, type Audience } from '@/lib/audience';
 import { toCustomQuestionSnapshot, toSelectedQuestion } from '@/types/simulado-preview';
 import type { RawPreviewQuestion, SelectedQuestion } from '@/types/simulado-preview';
@@ -1177,9 +1177,6 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 />
               </div>
 
-              {modality !== 'online' && (
-                <PdfLayoutPicker value={pdfLayout} onChange={setPdfLayout} enemHint="Capa e caderno no padrão da banca escolhida." />
-              )}
               </div>
 
               {editSection === 'questoes' && bankHasForeignLanguageBlock(form.bank, form.format, form.subject) && (
@@ -1704,8 +1701,6 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
               classes={orgClasses}
               audience={audience}
               setAudience={setAudience}
-              pdfLayout={pdfLayout}
-              setPdfLayout={setPdfLayout}
               simuladoFormat={simuladoFormat}
               brandTextColor={onBrand}
               onClose={() => { setShowAleatorioWizard(false); setForm(EMPTY_FORM); setPreviewQuestions(null); }}
