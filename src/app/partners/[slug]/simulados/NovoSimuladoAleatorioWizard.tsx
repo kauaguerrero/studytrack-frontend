@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronDown, MapPin, Plus, Trash2 } from 'lucide-react';
 import { WizardStepper, type WizardStepperStep } from '@/components/partners/simulado/WizardStepper';
-import { WizardSidebar } from '@/components/partners/simulado/WizardSidebar';
 import { DateTimeField } from '@/components/partners/simulado/DateTimeField';
 import { DurationTimerField } from '@/components/partners/simulado/DurationTimerField';
 import { useFounderConcursoFacets } from '@/hooks/useFounderConcursoFacets';
@@ -108,35 +107,7 @@ export function NovoSimuladoAleatorioWizard({
     if (next) setWizardStep(next.key as StepKey);
   }
 
-  // `form` já chega com defaults sensatos (bank: 'ENEM', difficulty: 'misto',
-  // qty: 10) pra que os próprios controles tenham um valor pra exibir — mas
-  // isso não significa que o founder já "escolheu" aquilo. O resumo lateral
-  // só deve revelar um campo depois que o founder passou pela tela dele;
-  // antes disso, mostra "—" em vez do default que ainda não foi confirmado.
-  function reached(key: StepKey): boolean {
-    const idx = steps.findIndex((s) => s.key === key);
-    return idx !== -1 && currentIndex >= idx;
-  }
-
   const distributionHint = form.format === 'completo' ? buildDistributionHintLines(form.bank, form.qty) : null;
-
-  const summaryRows = [
-    { label: 'Modalidade', value: modality === 'printed' ? 'Impresso' : modality === 'hybrid' ? 'Híbrido' : 'Online' },
-    { label: 'Origem', value: isConcurso ? 'Concurso' : 'Vestibular' },
-    { label: 'Banca', value: reached('banca') ? (isConcurso ? (form.bank || '—') : (BANK_LABELS[form.bank] ?? form.bank)) : '—' },
-    ...(isConcurso
-      ? [{ label: 'Cargo', value: reached('banca') ? (form.role ? formatCargoLabel(form.role) : 'Todos os cargos') : '—' }]
-      : []),
-    ...((FORMATS_BY_BANK[form.bank]?.length ?? 0) > 1
-      ? [{ label: 'Formato', value: reached('banca') ? formatLabel(form.bank, form.format) : '—' }]
-      : []),
-    ...(form.format === 'custom' && !isConcurso
-      ? [{ label: 'Matérias', value: reached('quantidade')
-          ? (dividing && comps.length ? comps.map((c) => `${c.qty} ${c.subject}`).join(' · ') : form.subject || 'Todas')
-          : '—' }]
-      : []),
-    { label: 'Dificuldade', value: reached('quantidade') ? (DIFFICULTY_LABELS[form.difficulty] ?? form.difficulty) : '—' },
-  ];
 
   const inputCls = 'w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-sm font-semibold text-slate-700 outline-none focus:ring-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200';
   const selectCls = `${inputCls} cursor-pointer appearance-none pr-10`;
@@ -174,29 +145,52 @@ export function NovoSimuladoAleatorioWizard({
   return (
     <div className="fixed inset-0 z-[95] overflow-y-auto bg-slate-50 px-4 py-4 dark:bg-[#080808] md:px-8 md:py-6">
       <div className="mx-auto flex max-w-5xl flex-col">
-        <header className="mb-4 flex items-start gap-3">
-          <button
-            onClick={onClose}
-            aria-label="Cancelar"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
-          >
-            <ArrowLeft size={14} />
-          </button>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 lg:text-xl">Novo Simulado — Aleatório</h1>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 lg:text-sm">
-              O sistema seleciona as questões automaticamente a partir do que você escolher aqui.
-            </p>
+        <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <button
+              onClick={onClose}
+              aria-label="Cancelar"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+            >
+              <ArrowLeft size={14} />
+            </button>
+            <div className="min-w-0 flex-1">
+              <WizardStepper steps={steps} currentIndex={currentIndex} brandTextColor={brandTextColor} showLabels={false} />
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {currentIndex > 0 && (
+              <button
+                onClick={() => goTo(-1)}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                <ArrowLeft className="h-4 w-4" /> Voltar
+              </button>
+            )}
+            {currentIndex === steps.length - 1 ? (
+              <button
+                onClick={handleFinalAdvance}
+                disabled={!form.title.trim() || (modality !== 'printed' && !form.starts_at) || invalidScheduleEnd || missingMandatorySchedule}
+                className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50"
+                style={{ background: 'var(--brand-primary)', color: brandTextColor }}
+              >
+                Avançar: Revisão <ArrowRight size={16} />
+              </button>
+            ) : (
+              <button
+                onClick={() => goTo(1)}
+                disabled={!canAdvance()}
+                className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50"
+                style={{ background: 'var(--brand-primary)', color: brandTextColor }}
+              >
+                Avançar <ArrowRight size={16} />
+              </button>
+            )}
           </div>
         </header>
 
-        <div className="mb-3">
-          <WizardStepper steps={steps} currentIndex={currentIndex} brandTextColor={brandTextColor} />
-        </div>
-
-        <div className="flex flex-col gap-3 lg:flex-row lg:gap-5">
-          <div className="min-w-0 flex-1 space-y-3">
-            <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-4">
+        <div className="mx-auto w-full max-w-3xl space-y-3">
+          <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-4">
 
               {wizardStep === 'titulo' && (
                 <div className="space-y-5">
@@ -763,46 +757,6 @@ export function NovoSimuladoAleatorioWizard({
                 </div>
               )}
             </div>
-
-            <div className="sticky bottom-0 flex flex-col-reverse gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900 sm:flex-row">
-              {currentIndex === 0 ? (
-                <button
-                  onClick={onClose}
-                  className="min-h-11 cursor-pointer rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  Cancelar
-                </button>
-              ) : (
-                <button
-                  onClick={() => goTo(-1)}
-                  className="min-h-11 cursor-pointer rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  Voltar
-                </button>
-              )}
-              {currentIndex === steps.length - 1 ? (
-                <button
-                  onClick={handleFinalAdvance}
-                  disabled={!form.title.trim() || (modality !== 'printed' && !form.starts_at) || invalidScheduleEnd || missingMandatorySchedule}
-                  className="flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-6 py-2.5 font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50"
-                  style={{ background: 'var(--brand-primary)', color: brandTextColor }}
-                >
-                  Avançar: Revisão <ArrowRight size={16} />
-                </button>
-              ) : (
-                <button
-                  onClick={() => goTo(1)}
-                  disabled={!canAdvance()}
-                  className="flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-6 py-2.5 font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50"
-                  style={{ background: 'var(--brand-primary)', color: brandTextColor }}
-                >
-                  Avançar <ArrowRight size={16} />
-                </button>
-              )}
-            </div>
-          </div>
-
-          <WizardSidebar rows={summaryRows} totalLabel="Total de questões" totalValue={reached('quantidade') ? String(dividing ? compsTotal : form.qty) : '—'} />
         </div>
       </div>
     </div>
