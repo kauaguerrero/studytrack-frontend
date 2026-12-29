@@ -145,7 +145,6 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
   function canAdvance(): boolean {
     if (step === 'titulo') return title.trim().length > 0;
     if (step === 'bancoQuestoes') return !showQuotas;
-    if (step === 'criarDoZero') return pool.length >= 5;
     if (step === 'agendamento') return printedMode || (Boolean(startsAt) && !invalidScheduleEnd && !missingMandatorySchedule);
     return true;
   }
@@ -683,6 +682,11 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
                   </div>
                 ))}
               </dl>
+              {pool.length < 5 && (
+                <p role="status" className="mt-3 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                  Faltam {5 - pool.length} questão(ões) — o simulado precisa de pelo menos 5 pra ser criado.
+                </p>
+              )}
               <div className="mt-4 flex flex-wrap gap-2">
                 <button
                   type="button"

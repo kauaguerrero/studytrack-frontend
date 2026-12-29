@@ -6,6 +6,8 @@ import { createClient } from '@/lib/supabase/client';
 import { reportError } from '@/lib/reportError';
 import { canonicalQuestionDifficulty } from '@/lib/questionDifficulty';
 import { QuestionRichText } from '@/components/questions/QuestionRichText';
+import { AlternativeImages, QuestionContentBlocks, QuestionSupportImages } from '@/components/questions/QuestionMedia';
+import { extractAlternativeImageUrls, extractDetachedQuestionImageUrls, getQuestionContentBlocks, splitQuestionContextSegments } from '@/components/questions/rendering';
 import { useOrg } from '@/contexts/OrgContext';
 import { CheckCircle2, ChevronLeft, ChevronRight, Flame, Loader2, PlusCircle, Search, Sparkles, Star } from 'lucide-react';
 import { toast } from 'sonner';
@@ -17,13 +19,61 @@ interface QuestionItem {
   difficulty?: string | null;
   context?: string | null;
   alternatives_intro?: string | null;
-  alternatives?: Array<{ letter: string; text: string }>;
+  alternatives?: Array<{ letter: string; text: string; image?: string | string[] | null; file?: string | string[] | null }>;
   correct_alternative?: string | null;
   explanation?: string | null;
   ai_reasoning?: { thought?: string } | null;
+  images?: unknown;
   metadata?: Record<string, unknown> | null;
   is_frequent?: boolean;
   is_high_relevance?: boolean;
+}
+
+// Mesma renderização que o aluno vê (QuestionDisplay/SimuladoPreviewModal):
+// imagens soltas de contexto, blocos de conteúdo estruturado e imagens por
+// alternativa — o card daqui não tinha nada disso, só o texto puro.
+function QuestionBody({ question }: { question: QuestionItem }) {
+  const contextSegments = splitQuestionContextSegments(question.context);
+  const hasContentBlocks = getQuestionContentBlocks(question.metadata).length > 0;
+  const supportImages = extractDetachedQuestionImageUrls(question.images, question.context, question.alternatives_intro);
+
+  return (
+    <>
+      {hasContentBlocks ? (
+        <QuestionContentBlocks metadata={question.metadata} className="mb-3" />
+      ) : (
+        <>
+          {contextSegments.map((segment, i) => (
+            <QuestionRichText
+              key={i}
+              text={segment.text}
+              className={segment.type === 'source'
+                ? 'mb-2 text-xs text-slate-500 dark:text-slate-400'
+                : 'mb-3 border-l-4 border-blue-200 pl-4 py-1 text-sm leading-relaxed text-slate-700 dark:border-blue-700 dark:text-slate-300'}
+            />
+          ))}
+          {supportImages.length > 0 && <QuestionSupportImages images={supportImages} metadata={question.metadata} className="mb-3" />}
+        </>
+      )}
+      <QuestionRichText text={question.alternatives_intro || ''} className="text-base font-medium text-slate-900 dark:text-white" />
+      {question.alternatives && question.alternatives.length > 0 && (
+        <div className="mt-4 space-y-2 text-sm text-slate-700 dark:text-slate-200">
+          {question.alternatives.map((alt) => {
+            const altImages = extractAlternativeImageUrls(alt);
+            return (
+              <div key={alt.letter} className="rounded-xl border border-slate-200 px-3 py-2.5 dark:border-white/10">
+                <strong>{alt.letter}.</strong>{' '}
+                {altImages.length > 0 && <AlternativeImages images={altImages} metadata={question.metadata} letter={alt.letter} />}
+                {alt.text ? <QuestionRichText text={alt.text} className="inline" /> : altImages.length === 0 && (
+                  <span className="italic text-slate-400 dark:text-slate-500">(Imagem indisponível)</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
 }
 
 interface Props {
@@ -329,15 +379,7 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
               {preview.discipline && <span className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-white/10">{preview.discipline}</span>}
               {preview.difficulty && <span className="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-white/10">{canonicalQuestionDifficulty(preview.difficulty)}</span>}
             </div>
-            {preview.context && <QuestionRichText text={preview.context} className="text-sm text-slate-600 dark:text-slate-300" />}
-            <QuestionRichText text={preview.alternatives_intro || ''} className="text-sm font-medium text-slate-900 dark:text-white" />
-            <div className="space-y-2 text-sm text-slate-700 dark:text-slate-200">
-              {(preview.alternatives || []).map((alt) => (
-                <div key={alt.letter} className="rounded-xl border border-slate-200 px-3 py-2 dark:border-white/10">
-                  <strong>{alt.letter}.</strong> <QuestionRichText text={alt.text} className="inline" />
-                </div>
-              ))}
-            </div>
+            <QuestionBody question={preview} />
             <div className="flex gap-3">
               <button
                 type="button"
@@ -403,18 +445,7 @@ export const QuestionBankExplorer = forwardRef<QuestionBankExplorerHandle, Props
               )}
             </div>
 
-            {current.context && <QuestionRichText text={current.context} className="mb-3 text-sm text-slate-600 dark:text-slate-300" />}
-            <QuestionRichText text={current.alternatives_intro || ''} className="text-base font-medium text-slate-900 dark:text-white" />
-
-            {current.alternatives && current.alternatives.length > 0 && (
-              <div className="mt-4 space-y-2 text-sm text-slate-700 dark:text-slate-200">
-                {current.alternatives.map((alt) => (
-                  <div key={alt.letter} className="rounded-xl border border-slate-200 px-3 py-2.5 dark:border-white/10">
-                    <strong>{alt.letter}.</strong> <QuestionRichText text={alt.text} className="inline" />
-                  </div>
-                ))}
-              </div>
-            )}
+            <QuestionBody question={current} />
 
             {!compact && (
               <div className="mt-5 flex flex-wrap gap-2">
