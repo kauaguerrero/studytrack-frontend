@@ -1028,7 +1028,8 @@ export default function SuperAdminDashboard() {
             médio foi para o card de receita. Embaixo, renda − custos e o Supabase. */}
         <div className="min-[1800px]:mt-4 min-[1800px]:grid min-[1800px]:grid-cols-2 min-[1800px]:gap-4">
         <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4 min-[1800px]:mt-0">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-1 lg:gap-4">
+          {/* lg: as duas linhas dividem a altura do gráfico ao lado, para os cards fecharem na mesma linha */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-1 lg:grid-rows-2 lg:gap-4">
             <McKpiTile title="Alunos B2B" value={b2bStats?.total_students ?? 0} icon={Users} tone="violet" loading={loadingMetrics} />
             <McKpiTile
               title="Custo IA (30d)"

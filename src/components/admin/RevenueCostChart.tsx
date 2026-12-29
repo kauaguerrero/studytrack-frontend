@@ -24,7 +24,7 @@ export function RevenueCostChart({ months, loading }: { months: FinanceMonth[]; 
   const current = months[months.length - 1];
 
   return (
-    <McCard accent="emerald" hover={false} padding="p-4 sm:p-5">
+    <McCard accent="emerald" hover={false} padding="p-4 sm:p-5" className="flex h-full flex-col">
       <p className="font-mono text-[10.5px] font-bold uppercase tracking-[0.16em]" style={{ color: MC.textSecondary }}>Renda − Custos</p>
       {current ? (
         <div className="mt-2 grid grid-cols-3 gap-2" data-testid="finance-current">
@@ -40,7 +40,7 @@ export function RevenueCostChart({ months, loading }: { months: FinanceMonth[]; 
         <Legend color={C.profit} label="Sobrou" line />
       </div>
 
-      <div className="mt-2 h-[220px] sm:h-[260px]">
+      <div className="mt-2 h-[220px] flex-1 sm:h-[260px] sm:min-h-[260px]">
         {loading ? (
           <div className="h-full animate-pulse rounded-xl" style={{ background: MC.wash(0.06) }} />
         ) : !months.length ? (

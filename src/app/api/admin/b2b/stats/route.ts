@@ -148,15 +148,18 @@ export async function GET(request: NextRequest) {
 
   const { data: b2bProfiles } = await db
     .from('profiles')
-    .select('id, organization_id, last_activity_date, must_change_password')
+    .select('id, organization_id')
     .in('organization_id', orgIds)
     .eq('role', 'student')
     .neq('plan_tier', 'b2b_test');
 
-  // Quem ainda está com a senha padrão conta no total, mas não como ativo: a
-  // last_activity_date dele é a data de criação da conta (default CURRENT_DATE).
-  const profiles: any[] = (b2bProfiles ?? []).map((p: any) =>
-    p.must_change_password ? { ...p, last_activity_date: null } : p);
+  // Aluno ativo = usou a plataforma de verdade no período: tem usage_ping (o app
+  // grava um por minuto enquanto o aluno está com ele aberto) ou respondeu
+  // questão / terminou simulado. Não usa profiles.last_activity_date: ela nasce
+  // com a data de criação da conta (default CURRENT_DATE), então conta criada
+  // pela escola e nunca acessada aparecia como ativa, e ela também não acompanha
+  // todo uso (aluno usando em dezembro com a data parada em outubro).
+  const profiles: any[] = b2bProfiles ?? [];
   const total_students = profiles.length;
   const profileIds = profiles.map((p: any) => p.id);
   const profileOrgById = new Map<string, string>();
@@ -172,18 +175,9 @@ export async function GET(request: NextRequest) {
     perOrgEssaysMap.set(orgId, 0);
   }
 
-  let active_period = 0;
-  for (const profile of profiles) {
-    const profileId = profile.id as string;
-    const orgId = profile.organization_id as string;
-    profileOrgById.set(profileId, orgId);
-    const isActive = periodStart
-      ? Boolean(profile.last_activity_date && profile.last_activity_date >= periodStart)
-      : Boolean(profile.last_activity_date);
-    if (!isActive) continue;
-    active_period += 1;
-    perOrgActiveMap.set(orgId, (perOrgActiveMap.get(orgId) ?? 0) + 1);
-  }
+  for (const profile of profiles) profileOrgById.set(profile.id as string, profile.organization_id as string);
+  const activeNow = new Set<string>();
+  const activePrev = new Set<string>();
 
   let questions_period = 0;
   let simulados_period = 0;
@@ -195,13 +189,14 @@ export async function GET(request: NextRequest) {
     selectFields: string,
     filters: (q: any) => any,
     safetyLimit: number,
+    orderBy?: string,
   ): Promise<any[]> => {
     const rows: any[] = [];
     let offset = 0;
     while (rows.length < safetyLimit) {
-      const { data: batchData } = await filters(
-        db.from(table).select(selectFields).range(offset, offset + PAGE - 1)
-      );
+      let q = db.from(table).select(selectFields);
+      if (orderBy) q = q.order(orderBy, { ascending: true });
+      const { data: batchData } = await filters(q.range(offset, offset + PAGE - 1));
       const batch = batchData ?? [];
       rows.push(...batch);
       if (batch.length < PAGE) break;
@@ -210,7 +205,25 @@ export async function GET(request: NextRequest) {
     return rows;
   };
 
+  const prevBounds = getPrevPeriodBounds(period);
+
   if (profileIds.length > 0) {
+    // usage_pings do período atual e do anterior de uma vez (ORDER BY id: paginação estável)
+    const pingsSince = prevBounds?.startUtc ?? periodStartUtc;
+    const pings = await paginateRows(
+      'usage_pings', 'user_id, created_at',
+      (q) => { let r = q.in('user_id', profileIds); if (pingsSince) r = r.gte('created_at', pingsSince); return r; },
+      300_000,
+      'id',
+    );
+    for (const ping of pings) {
+      const at = new Date(ping.created_at as string).getTime();
+      if (!periodStartUtc || at >= new Date(periodStartUtc).getTime()) activeNow.add(ping.user_id as string);
+      if (prevBounds && at >= new Date(prevBounds.startUtc).getTime() && at < new Date(prevBounds.endUtc).getTime()) {
+        activePrev.add(ping.user_id as string);
+      }
+    }
+
     // COUNT queries for exact KPI totals (no row transfer — very fast)
     let answersCountQ = db
       .from('user_answers')
@@ -243,6 +256,8 @@ export async function GET(request: NextRequest) {
       answersRowsP,
       simsRowsP,
     ]);
+
+    for (const row of [...answersRows, ...simsRows]) activeNow.add(row.user_id as string);
 
     questions_period = answersCount ?? 0;
     for (const row of answersRows) {
@@ -281,27 +296,7 @@ export async function GET(request: NextRequest) {
     perOrgEssaysMap.set(orgId, (perOrgEssaysMap.get(orgId) ?? 0) + 1);
   }
 
-  const prevBounds = getPrevPeriodBounds(period);
-
-  // Ativos período anterior (global + per-org — grátis, profiles já carregados)
   const perOrgPrevActiveMap = new Map<string, number>(orgIds.map((id: string) => [id, 0]));
-  const prev_active_period = prevBounds
-    ? (() => {
-        let count = 0;
-        for (const p of profiles) {
-          if (
-            p.last_activity_date &&
-            p.last_activity_date >= prevBounds.startDate &&
-            p.last_activity_date < prevBounds.endDate
-          ) {
-            count++;
-            const orgId = p.organization_id as string;
-            perOrgPrevActiveMap.set(orgId, (perOrgPrevActiveMap.get(orgId) ?? 0) + 1);
-          }
-        }
-        return count;
-      })()
-    : 0;
 
   // Questões e simulados período anterior (global count + per-org rows)
   let prev_questions_period = 0;
@@ -327,6 +322,8 @@ export async function GET(request: NextRequest) {
       prevAnswersRowsP,
       prevSimsRowsP,
     ]);
+
+    for (const row of [...prevAnswersRows, ...prevSimsRows]) activePrev.add(row.user_id as string);
 
     prev_questions_period = prevAnswersCount ?? 0;
     for (const row of prevAnswersRows) {
@@ -363,6 +360,20 @@ export async function GET(request: NextRequest) {
       perOrgPrevEssaysMap.set(orgId, (perOrgPrevEssaysMap.get(orgId) ?? 0) + 1);
     }
   }
+
+  // Ativos (atual e anterior), global e por escola
+  const contarAtivos = (ids: Set<string>, porOrg: Map<string, number>) => {
+    let total = 0;
+    for (const id of ids) {
+      const orgId = profileOrgById.get(id);
+      if (!orgId) continue;
+      total += 1;
+      porOrg.set(orgId, (porOrg.get(orgId) ?? 0) + 1);
+    }
+    return total;
+  };
+  const active_period = contarAtivos(activeNow, perOrgActiveMap);
+  const prev_active_period = prevBounds ? contarAtivos(activePrev, perOrgPrevActiveMap) : 0;
 
   const per_org = orgIds.map((org_id: string) => ({
     org_id,

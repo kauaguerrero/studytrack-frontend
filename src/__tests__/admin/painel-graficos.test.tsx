@@ -85,7 +85,7 @@ describe('ContaPjCard', () => {
     custos_total_brl: 530.9,
     custos: [
       { nome: 'FLY.IO', origem: 'cartao', total_brl: 438.9, quantidade: 1, ultimo: '2027-02-01' },
-      { nome: 'DLOCAL', origem: 'google', total_brl: 44, quantidade: 2, ultimo: '2027-02-08' },
+      { nome: 'DLOCAL', origem: 'marketing', total_brl: 44, quantidade: 2, ultimo: '2027-02-08' },
       { nome: 'ANTHROPIC', origem: 'anthropic', total_brl: 48, quantidade: 1, ultimo: '2027-02-05' },
     ],
     escolas: [
@@ -109,18 +109,24 @@ describe('ContaPjCard', () => {
     expect(screen.getByText('Fevereiro de 2027 · Atualizado em', { exact: false })).toBeInTheDocument();
     expect(screen.getByTestId('pj-resumo')).toHaveTextContent('1 de 3 pagas');
     // recebido 550 das escolas; esperado só das já cobradas (350 + 450 + 350)
-    expect(screen.getByTestId('pj-recebido')).toHaveTextContent('R$ 550 / R$ 1.150');
+    expect(screen.getByTestId('pj-recebido')).toHaveTextContent('R$ 550');
+    expect(screen.getByTestId('pj-esperado')).toHaveTextContent('de R$ 1.150 esperados');
     expect(screen.getByTestId('pj-custos')).toHaveTextContent('R$ 530,90');
     expect(screen.getByTestId('pj-lucro')).toHaveTextContent('R$ 19,10');
+    expect(screen.getByTestId('pj-custos-origens')).toHaveTextContent('CartãoR$ 438,90Anthropic · IAR$ 48MarketingR$ 44');
     expect(screen.getByTestId('pj-escola-parcial')).toHaveTextContent('R$ 200 de R$ 450');
     expect(screen.getByTestId('pj-escola-pago')).toHaveTextContent('R$ 350 em 03/02');
     expect(screen.getByTestId('pj-escola-nao_iniciada')).toHaveTextContent('A partir de Mar/27: Nova');
     expect(screen.getByTestId('pj-saldo')).toHaveTextContent('R$ 3.210,50');
+    // detalhamento fechado até clicar
+    expect(screen.queryByTestId('pj-custo')).not.toBeInTheDocument();
+    expect(screen.getByTestId('pj-custos-toggle')).toHaveTextContent('3 itens');
+    fireEvent.click(screen.getByTestId('pj-custos-toggle'));
     const custos = screen.getAllByTestId('pj-custo');
     expect(custos[0]).toHaveTextContent('FLY.IO');
     expect(custos[0]).toHaveTextContent('Cartão');
     expect(custos[1]).toHaveTextContent('DLOCAL · 2×');
-    expect(custos[1]).toHaveTextContent('Google · IA');
+    expect(custos[1]).toHaveTextContent('Marketing');
     expect(custos[2]).toHaveTextContent('Anthropic · IA');
     expect(screen.queryByTestId('pj-periodo')).not.toBeInTheDocument();
   });
@@ -131,6 +137,12 @@ describe('ContaPjCard', () => {
     expect(screen.getByTestId('pj-saldo')).toHaveTextContent('R$ 900');
     expect(screen.getByTestId('pj-custos')).toHaveTextContent('—');
     expect(screen.getByTestId('pj-lucro')).toHaveTextContent('—');
+    expect(screen.getByTestId('pj-custos-toggle')).toHaveTextContent('Ainda não coletado');
+    fireEvent.click(screen.getByTestId('pj-custos-toggle'));
     expect(screen.getByTestId('pj-custos-pendente')).toBeInTheDocument();
+  });
+  it('CT-ADM10 mês sem mensalidade cobrada não mostra "R$ 0" de esperado', () => {
+    render(<ContaPjCard meses={[{ ...jan, escolas: [{ ...jan.escolas[0], status: 'nao_iniciada', recebido_brl: 0 }] }]} />);
+    expect(screen.getByTestId('pj-esperado')).toHaveTextContent('Sem mensalidade no mês');
   });
 });
