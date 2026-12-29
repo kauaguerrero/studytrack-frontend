@@ -10,7 +10,7 @@ import {
 import { BrandButton } from '@/components/partners/founder-ui';
 import { LiveClassDateTimePicker } from '@/components/partners/aulas-vivo/LiveClassDateTimePicker';
 import { useOrg } from '@/contexts/OrgContext';
-import { Loader2, Video } from 'lucide-react';
+import { Loader2, Users, Video } from 'lucide-react';
 
 // Criar/editar/cancelar aula ao vivo — antes vivia na página separada
 // `aulas-vivo/gerenciar` (lista completa); virou popup porque o dashboard
@@ -23,7 +23,12 @@ export interface SchedulableLiveClass {
   starts_at: string;
   duration_minutes: number;
   auto_start_recording?: boolean;
+  max_participants?: number | null;
 }
+
+// Acima disso a aula sobe num servidor maior (mesmo corte do backend:
+// MAX_PARTICIPANTS_DEFAULT em live_classes.py).
+const DEFAULT_MAX_PARTICIPANTS = 50;
 
 interface ScheduleLiveClassDialogProps {
   open: boolean;
@@ -40,10 +45,11 @@ interface FormState {
   startsAtLocal: string;
   durationMinutes: string;
   autoStartRecording: boolean;
+  largeClass: boolean;
 }
 
 const EMPTY_FORM: FormState = {
-  title: '', description: '', startsAtLocal: '', durationMinutes: '90', autoStartRecording: false,
+  title: '', description: '', startsAtLocal: '', durationMinutes: '90', autoStartRecording: false, largeClass: false,
 };
 
 // Mesmo valor de MIN_SCHEDULE_LEAD_MINUTES no backend
@@ -100,6 +106,7 @@ export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass
             startsAtLocal: toDatetimeLocalValue(editingClass.starts_at),
             durationMinutes: String(editingClass.duration_minutes ?? 90),
             autoStartRecording: Boolean(editingClass.auto_start_recording),
+            largeClass: (editingClass.max_participants ?? 0) > DEFAULT_MAX_PARTICIPANTS,
           }
         : EMPTY_FORM,
     );
@@ -135,6 +142,7 @@ export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass
       starts_at: startsAt.toISOString(),
       duration_minutes: durationMinutes,
       auto_start_recording: recordingAvailable && form.autoStartRecording,
+      large_class: form.largeClass,
     };
 
     setSubmitting(true);
@@ -256,6 +264,26 @@ export function ScheduleLiveClassDialog({ open, onOpenChange, slug, editingClass
               <span aria-hidden className="relative h-6 w-11 shrink-0 rounded-full bg-slate-300 transition peer-checked:bg-[color:var(--brand-primary)] peer-focus-visible:ring-2 peer-focus-visible:ring-[color:var(--brand-primary)]/40 dark:bg-white/20 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" />
             </label>
           )}
+
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-slate-50 px-3.5 py-3 dark:bg-white/5">
+            <span className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-slate-500 ring-1 ring-slate-200 dark:bg-white/10 dark:text-white/70 dark:ring-white/10">
+                <Users className="h-4 w-4" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[13px] font-bold text-slate-700 dark:text-white/85">Turma grande</span>
+                <span className="block text-[11.5px] text-slate-500 dark:text-white/50">Mais de {DEFAULT_MAX_PARTICIPANTS} alunos ao mesmo tempo. Usa uma sala com mais capacidade.</span>
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={form.largeClass}
+              onChange={(e) => setForm((f) => ({ ...f, largeClass: e.target.checked }))}
+              className="peer sr-only"
+            />
+            <span aria-hidden className="relative h-6 w-11 shrink-0 rounded-full bg-slate-300 transition peer-checked:bg-[color:var(--brand-primary)] peer-focus-visible:ring-2 peer-focus-visible:ring-[color:var(--brand-primary)]/40 dark:bg-white/20 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" />
+          </label>
 
           </div>
 
