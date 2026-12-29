@@ -10,7 +10,7 @@ import {
   RevealGroup, RevealItem, ElevatedCard, BrandButton,
 } from '@/components/partners/founder-ui';
 import {
-  ArrowLeft, ArrowRight, BookOpen, Eye, FileText, Layers, MapPin, PenTool, Trash2, X,
+  ArrowLeft, ArrowRight, BookOpen, Eye, FileText, Layers, MapPin, PenTool, Trash2,
 } from 'lucide-react';
 import { WizardStepper, type WizardStepperStep } from '@/components/partners/simulado/WizardStepper';
 import { DateTimeField } from '@/components/partners/simulado/DateTimeField';
@@ -25,7 +25,6 @@ import { useOrgClasses } from '@/lib/org-classes';
 import { AudiencePicker } from '@/components/partners/AudiencePicker';
 import { PdfLayoutPicker, type PdfLayout } from '@/components/partners/PdfLayoutPicker';
 import { audiencePayload, EMPTY_AUDIENCE, type Audience } from '@/lib/audience';
-import type { SelectedQuestion } from '@/types/simulado-preview';
 import { toCustomQuestionSnapshot } from '@/types/simulado-preview';
 import { useQuestionPool } from '@/hooks/useQuestionPool';
 
@@ -67,58 +66,6 @@ const methodTabs: Array<{
   { id: 'quotas', title: 'Composição por matérias e assuntos', icon: Layers },
 ];
 
-// Painel deslizante (em vez de uma coluna fixa sempre visível) com a lista
-// removível de questões do pool — aberto sob demanda pelo botão "Ver
-// selecionadas" na barra compacta acima do explorador. Menos informação
-// permanente na tela (pedido do founder: a etapa de Questões era a mais
-// espremida/carregada do fluxo).
-function PoolDrawer({
-  pool, onRemove, onClose,
-}: {
-  pool: SelectedQuestion[];
-  onRemove: (id: string) => void;
-  onClose: () => void;
-}) {
-  return (
-    <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-[1px]" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Questões selecionadas"
-        onClick={(e) => e.stopPropagation()}
-        className="absolute inset-y-0 right-0 flex w-full max-w-sm flex-col bg-white p-4 shadow-2xl dark:bg-slate-950 md:p-5"
-      >
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <p className="text-sm font-bold text-slate-900 dark:text-white">Questões selecionadas ({pool.length})</p>
-          <button type="button" onClick={onClose} aria-label="Fechar" className="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 dark:hover:bg-white/10">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="flex-1 space-y-2 overflow-y-auto pr-1">
-          {pool.length === 0 && (
-            <div className="rounded-2xl border border-dashed border-slate-300 p-4 text-xs text-slate-500 dark:border-white/15 dark:text-white/40">
-              Nenhuma questão adicionada ainda.
-            </div>
-          )}
-          {pool.map((question) => (
-            <div key={question.id} className={`rounded-2xl bg-slate-50 p-3 dark:bg-white/5 ${question.testletGroupId ? 'border-l-4 border-amber-300 dark:border-amber-400/60' : ''}`}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="mb-1 inline-flex rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-white/10 dark:text-white/70">{question.subject}</div>
-                  <div className="text-xs text-slate-700 dark:text-white/60">{question.alternatives_intro.slice(0, 50)}{question.alternatives_intro.length > 50 ? '...' : ''}</div>
-                </div>
-                <button type="button" onClick={() => onRemove(question.id)} className="rounded-xl p-1.5 text-slate-400 transition hover:bg-white hover:text-red-500 dark:text-white/40 dark:hover:bg-white/10 dark:hover:text-red-400">
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, modality, simuladoFormat, onCreatedPrinted }: Props) {
   const { org } = useOrg();
   const brandText = readableBrandText(org.brand_primary, 'var(--brand-primary)'); // chip ativo tem fundo claro
@@ -152,7 +99,6 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
   const [instructions, setInstructions] = useState('');
   const [creating, setCreating] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
-  const [showPoolDrawer, setShowPoolDrawer] = useState(false);
   const [downloadingPreviewPdf, setDownloadingPreviewPdf] = useState(false);
   // Preview somente leitura dos itens PADRÃO de instrução (banca/formato) —
   // mesma lista que vai sair na capa do PDF e na tela pré-prova do aluno
@@ -506,8 +452,8 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
 
         <div className="flex-1 space-y-4">
           {step === 'titulo' && (
-            <div className="mx-auto w-full max-w-2xl">
-              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-4 md:p-6">
+            <div className="mx-auto w-full max-w-3xl">
+              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-5 md:p-8">
                 <p className="text-sm font-bold text-slate-900 dark:text-white">Título do simulado</p>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Dê um nome para identificar este simulado na lista da turma.</p>
                 <div className="mt-5">
@@ -524,65 +470,82 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           )}
 
           {step === 'montagem' && (
-            <div className="mx-auto w-full max-w-2xl space-y-3">
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 dark:border-white/10 dark:bg-white/5">
-                <p className="text-sm text-slate-600 dark:text-white/70">
-                  <span className="font-black text-slate-900 dark:text-white">{pool.length}</span> questão(ões) selecionada(s)
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setShowPoolDrawer(true)}
-                  disabled={pool.length === 0}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-slate-200 px-3 text-xs font-bold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:text-white/70 dark:hover:bg-white/5"
-                >
-                  <FileText className="h-3.5 w-3.5" />
-                  Ver selecionadas
-                </button>
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+              <div className="min-w-0 space-y-3">
+                <div className="flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 dark:border-white/10 dark:bg-white/5">
+                  {visibleTabs.map((tab) => {
+                    const Icon = tab.icon;
+                    const active = method === tab.id || (tab.id === 'bank' && method === 'quotas');
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setMethod(tab.id)}
+                        className="flex-1 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors"
+                        style={active ? { background: `color-mix(in srgb, ${org.brand_primary} 14%, white)`, color: brandText } : undefined}
+                      >
+                        <span className={`inline-flex items-center gap-2 ${active ? '' : 'text-slate-500 dark:text-white/50'}`}>
+                          <Icon className="h-4 w-4" />
+                          {tab.title}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {method === 'bank' && (
+                  <p className="px-1 text-[11px] text-slate-400 dark:text-white/40">
+                    <kbd className="rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono dark:border-white/15 dark:bg-white/5">←</kbd>
+                    {' '}/{' '}
+                    <kbd className="rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono dark:border-white/15 dark:bg-white/5">→</kbd> navega ·{' '}
+                    <kbd className="rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono dark:border-white/15 dark:bg-white/5">Enter</kbd> adiciona
+                  </p>
+                )}
+
+                <RevealGroup className="min-w-0 space-y-4">
+                  <RevealItem>{toolContent}</RevealItem>
+                </RevealGroup>
               </div>
 
-              <div className="flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 dark:border-white/10 dark:bg-white/5">
-                {visibleTabs.map((tab) => {
-                  const Icon = tab.icon;
-                  const active = method === tab.id || (tab.id === 'bank' && method === 'quotas');
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setMethod(tab.id)}
-                      className="flex-1 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors"
-                      style={active ? { background: `color-mix(in srgb, ${org.brand_primary} 14%, white)`, color: brandText } : undefined}
+              <aside className="min-w-0 lg:sticky lg:top-4 lg:self-start">
+                <ElevatedCard accentColor={org.brand_primary} className="p-4">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">Selecionadas</p>
+                    <span
+                      className="rounded-full px-2.5 py-0.5 text-xs font-black text-[var(--brand-ink)]"
+                      style={{ background: 'color-mix(in srgb, var(--brand-primary) 16%, white)' }}
                     >
-                      <span className={`inline-flex items-center gap-2 ${active ? '' : 'text-slate-500 dark:text-white/50'}`}>
-                        <Icon className="h-4 w-4" />
-                        {tab.title}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {method === 'bank' && (
-                <p className="px-1 text-[11px] text-slate-400 dark:text-white/40">
-                  <kbd className="rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono dark:border-white/15 dark:bg-white/5">←</kbd>
-                  {' '}/{' '}
-                  <kbd className="rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono dark:border-white/15 dark:bg-white/5">→</kbd> navega ·{' '}
-                  <kbd className="rounded-md border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono dark:border-white/15 dark:bg-white/5">Enter</kbd> adiciona
-                </p>
-              )}
-
-              <RevealGroup className="min-w-0 space-y-4">
-                <RevealItem>{toolContent}</RevealItem>
-              </RevealGroup>
-
-              {showPoolDrawer && (
-                <PoolDrawer pool={pool} onRemove={removeFromPool} onClose={() => setShowPoolDrawer(false)} />
-              )}
+                      {pool.length}
+                    </span>
+                  </div>
+                  <div className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
+                    {pool.length === 0 && (
+                      <div className="rounded-2xl border border-dashed border-slate-300 p-4 text-xs text-slate-500 dark:border-white/15 dark:text-white/40">
+                        Nenhuma questão adicionada ainda.
+                      </div>
+                    )}
+                    {pool.map((question) => (
+                      <div key={question.id} className={`rounded-2xl bg-slate-50 p-3 dark:bg-white/5 ${question.testletGroupId ? 'border-l-4 border-amber-300 dark:border-amber-400/60' : ''}`}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="mb-1 inline-flex rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-white/10 dark:text-white/70">{question.subject}</div>
+                            <div className="text-xs text-slate-700 dark:text-white/60">{question.alternatives_intro.slice(0, 50)}{question.alternatives_intro.length > 50 ? '...' : ''}</div>
+                          </div>
+                          <button type="button" onClick={() => removeFromPool(question.id)} className="rounded-xl p-1.5 text-slate-400 transition hover:bg-white hover:text-red-500 dark:text-white/40 dark:hover:bg-white/10 dark:hover:text-red-400">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </ElevatedCard>
+              </aside>
             </div>
           )}
 
           {step === 'local' && (
-            <div className="mx-auto w-full max-w-2xl">
-              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-4 md:p-6">
+            <div className="mx-auto w-full max-w-3xl">
+              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-5 md:p-8">
                 <p className="text-sm font-bold text-slate-900 dark:text-white">Local da prova</p>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Onde a turma vai fazer a prova presencialmente.</p>
                 <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -612,8 +575,8 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           )}
 
           {step === 'agendamento' && (
-            <div className="mx-auto w-full max-w-2xl">
-              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-4 md:p-6">
+            <div className="mx-auto w-full max-w-3xl">
+              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-5 md:p-8">
                 <p className="text-sm font-bold text-slate-900 dark:text-white">Agendamento</p>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">
                   {printedMode ? 'Tempo limite e datas são opcionais pra prova impressa.' : 'Quando o simulado abre, fecha, e por quanto tempo cada aluno tem pra responder.'}
@@ -669,8 +632,8 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           )}
 
           {step === 'publico' && (
-            <div className="mx-auto w-full max-w-2xl">
-              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 space-y-5 p-4 md:p-6">
+            <div className="mx-auto w-full max-w-3xl">
+              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 space-y-5 p-5 md:p-8">
                 <div>
                   <p className="text-sm font-bold text-slate-900 dark:text-white">Quem vê o simulado</p>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Escolha as turmas ou alunos que vão receber este simulado.</p>
@@ -687,8 +650,8 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           )}
 
           {step === 'formatoPdf' && (
-            <div className="mx-auto w-full max-w-2xl">
-              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-4 md:p-6">
+            <div className="mx-auto w-full max-w-3xl">
+              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 p-5 md:p-8">
                 <p className="text-sm font-bold text-slate-900 dark:text-white">Formato do PDF</p>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Como a prova vai ser impressa.</p>
                 <div className="mt-5">
@@ -699,8 +662,8 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           )}
 
           {step === 'instrucoes' && (
-            <div className="mx-auto w-full max-w-2xl">
-              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 space-y-5 p-4 md:p-6">
+            <div className="mx-auto w-full max-w-3xl">
+              <ElevatedCard accentColor={org.brand_primary} className="min-w-0 space-y-5 p-5 md:p-8">
                 <div>
                   <p className="text-sm font-bold text-slate-900 dark:text-white">Instruções</p>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Instruções pra turma (opcional).</p>
@@ -737,7 +700,7 @@ export default function PersonalizedSimuladoWizard({ slug, onClose, onCreated, m
           )}
 
           {step === 'revisao' && (
-            <ElevatedCard accentColor={org.brand_primary} className="mx-auto max-w-2xl p-4 md:p-6">
+            <ElevatedCard accentColor={org.brand_primary} className="mx-auto max-w-3xl p-4 md:p-6">
               <p className="text-sm font-bold text-slate-900 dark:text-white">Revisão do simulado</p>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-white/50">Confira os detalhes antes de publicar.</p>
               <dl className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/10 dark:border-white/10">
