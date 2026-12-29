@@ -1688,7 +1688,7 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
             </div>
           )}
 
-          {showAleatorioWizard && (
+          {showAleatorioWizard && createPortal(
             <NovoSimuladoAleatorioWizard
               slug={slug}
               form={form}
@@ -1705,10 +1705,11 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
               brandTextColor={onBrand}
               onClose={() => { setShowAleatorioWizard(false); setForm(EMPTY_FORM); setPreviewQuestions(null); }}
               onReviewAndCreate={() => void handleGeneratePreview()}
-            />
+            />,
+            document.body,
           )}
 
-          {showPersonalizedWizard && (
+          {showPersonalizedWizard && createPortal(
             <PersonalizedSimuladoWizard
               slug={slug}
               onClose={() => setShowPersonalizedWizard(false)}
@@ -1723,7 +1724,8 @@ export default function SimuladosFounderClient({ slug }: { slug: string }) {
                 setPrintedExamId(id);
                 void loadSimulados();
               }}
-            />
+            />,
+            document.body,
           )}
 
           <ExternalResultDialog
