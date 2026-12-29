@@ -61,12 +61,16 @@ function QuestionBody({ question }: { question: QuestionItem }) {
           {question.alternatives.map((alt) => {
             const altImages = extractAlternativeImageUrls(alt);
             return (
-              <div key={alt.letter} className="rounded-xl border border-slate-200 px-3 py-2.5 dark:border-white/10">
-                <strong>{alt.letter}.</strong>{' '}
-                {altImages.length > 0 && <AlternativeImages images={altImages} metadata={question.metadata} letter={alt.letter} />}
-                {alt.text ? <QuestionRichText text={alt.text} className="inline" /> : altImages.length === 0 && (
-                  <span className="italic text-slate-400 dark:text-slate-500">(Imagem indisponível)</span>
-                )}
+              <div key={alt.letter} className="flex items-start gap-2.5 rounded-xl border border-slate-200 px-3 py-2.5 dark:border-white/10">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-xs font-bold text-slate-600 dark:border-white/15 dark:text-slate-300">
+                  {alt.letter}
+                </span>
+                <div className="min-w-0 flex-1">
+                  {altImages.length > 0 && <AlternativeImages images={altImages} metadata={question.metadata} letter={alt.letter} />}
+                  {alt.text ? <QuestionRichText text={alt.text} className="[&>p]:my-0" /> : altImages.length === 0 && (
+                    <span className="italic text-slate-400 dark:text-slate-500">(Imagem indisponível)</span>
+                  )}
+                </div>
               </div>
             );
           })}
