@@ -121,21 +121,29 @@ function Hero({ module, lessonId, mode, number, kicker, basePath }: {
     // e o texto desce para o fundo liso; do md para cima, cena à direita e texto por cima.
     <section className="relative isolate overflow-hidden rounded-[26px] shadow-[0_30px_60px_-30px_rgba(15,23,42,.7)] [container-type:inline-size] md:rounded-[30px]"
       style={{ background: pal.deep }}>
-      {/* fundo: cena da aula à direita, dissolvendo na cor da escola */}
+      {/* fundo (md+): a mesma cena, bem desfocada, ocupa a largura toda — o lado do
+          título não fica liso; a cena nítida fica à direita e dissolve nela */}
+      <div aria-hidden className="absolute inset-0 hidden scale-110 blur-2xl saturate-[1.15] md:block">
+        {lesson
+          ? <LessonThumb youtubeId={lesson.youtube_id} seed={lesson.id} quality="maxres" className="h-full !aspect-auto" />
+          : <ModuleCover module={module} bare className="!aspect-auto h-full opacity-60" />}
+      </div>
+      {/* cena nítida: celular no topo (16:9); md+ à direita, com a borda esquerda sumindo no desfoque */}
       {lesson && (
-        <div className="absolute inset-x-0 top-0 aspect-video md:inset-y-0 md:left-auto md:aspect-auto md:w-[68%]">
+        <div className="absolute inset-x-0 top-0 aspect-video md:inset-y-0 md:left-auto md:aspect-auto md:w-[68%] md:[mask-image:linear-gradient(90deg,transparent_0%,#000_38%)]">
           <LessonThumb youtubeId={lesson.youtube_id} seed={lesson.id} quality="maxres" className="h-full !aspect-auto" />
         </div>
       )}
       {!lesson && (
-        <div className="absolute inset-x-0 top-0 aspect-video opacity-60 md:inset-y-0 md:left-auto md:aspect-auto md:w-[60%]">
+        <div className="absolute inset-x-0 top-0 aspect-video opacity-60 md:inset-y-0 md:left-auto md:aspect-auto md:w-[60%] md:[mask-image:linear-gradient(90deg,transparent_0%,#000_38%)]">
           <ModuleCover module={module} bare className="!aspect-auto h-full" />
         </div>
       )}
       {/* celular: a cena dissolve para baixo */}
       <div className="absolute inset-x-0 top-0 h-[calc(56.25cqw+2px)] md:hidden"
         style={{ background: `linear-gradient(180deg, transparent 0%, transparent 40%, color-mix(in srgb, ${pal.deep} 75%, transparent) 78%, ${pal.deep} 100%)` }} />
-      <div className="absolute inset-0 hidden md:block" style={{ background: `linear-gradient(90deg, ${pal.deep} 0%, ${pal.deep} 28%, color-mix(in srgb, ${pal.deep} 70%, transparent) 52%, transparent 82%)` }} />
+      {/* md+: escurece da direita para a esquerda (na cor da escola) para destacar o título */}
+      <div className="absolute inset-0 hidden md:block" style={{ background: `linear-gradient(90deg, color-mix(in srgb, ${pal.deep} 94%, transparent) 0%, color-mix(in srgb, ${pal.deep} 82%, transparent) 28%, color-mix(in srgb, ${pal.deep} 45%, transparent) 52%, transparent 78%)` }} />
       <div className="absolute inset-0 hidden bg-gradient-to-t from-black/30 via-transparent to-transparent md:block" />
       <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full opacity-40 blur-3xl" style={{ background: pal.accentSoft }} />
 

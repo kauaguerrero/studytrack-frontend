@@ -1,20 +1,19 @@
 'use client';
 
-// Histórico de gravações de aula ao vivo, na própria tela de Aulas — a
-// decisão obrigatória (publicar ou descartar) já aparece sozinha como
-// pop-up (FounderPopupHost), isto aqui é só pra founder conferir o que já
-// foi publicado/descartado ou retomar uma decisão que fechou sem resolver.
+// Histórico de gravações de aula ao vivo, na própria tela de Aulas. Desde
+// 29/12/2026 a gravação é publicada sozinha no módulo "Aulas ao vivo
+// gravadas" com o nome "[aula] - DD/MM" (videos.auto_publish_live_recordings);
+// aqui a gestão só acompanha. Mover, renomear ou apagar é na própria aula.
 
 import { useCallback, useEffect, useState } from 'react';
 import { Video } from 'lucide-react';
 import { ElevatedCard } from '@/components/partners/founder-ui';
 import { videosApi, type LiveRecording } from '@/lib/video-lessons';
-import { LiveRecordingReviewPopup } from './LiveRecordingReviewPopup';
 
 const STATUS_LABEL: Record<LiveRecording['status'], string> = {
   uploading: 'Exportando a gravação...',
   processing: 'Processando no YouTube...',
-  awaiting_decision: 'Aguardando decisão',
+  awaiting_decision: 'Publicando...',
   ready: 'Publicada',
   failed: 'Falhou',
   discarded: 'Descartada',
@@ -23,7 +22,7 @@ const STATUS_LABEL: Record<LiveRecording['status'], string> = {
 const STATUS_COLOR: Record<LiveRecording['status'], string> = {
   uploading: 'text-slate-500 dark:text-white/50',
   processing: 'text-slate-500 dark:text-white/50',
-  awaiting_decision: 'text-amber-600 dark:text-amber-400',
+  awaiting_decision: 'text-slate-500 dark:text-white/50',
   ready: 'text-emerald-600 dark:text-emerald-400',
   failed: 'text-red-500 dark:text-red-400',
   discarded: 'text-slate-400 dark:text-white/30',
@@ -39,7 +38,6 @@ function formatDateTime(iso: string): string {
 
 export function LiveRecordingsPanel({ slug }: { slug: string }) {
   const [recordings, setRecordings] = useState<LiveRecording[] | null>(null);
-  const [reviewing, setReviewing] = useState<LiveRecording | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -72,27 +70,10 @@ export function LiveRecordingsPanel({ slug }: { slug: string }) {
                   {r.live_class && ` · ${formatDateTime(r.live_class.starts_at)}`}
                 </p>
               </div>
-              {r.status === 'awaiting_decision' && (
-                <button type="button" onClick={() => setReviewing(r)}
-                  className="shrink-0 rounded-full px-3 py-1.5 text-xs font-extrabold text-white"
-                  style={{ background: 'var(--brand-primary)' }}>
-                  Decidir
-                </button>
-              )}
             </div>
           ))}
         </div>
       </ElevatedCard>
-
-      {reviewing && (
-        <LiveRecordingReviewPopup
-          slug={slug}
-          uploadId={reviewing.id}
-          liveClassTitle={reviewing.live_class?.title ?? reviewing.title}
-          startsAt={reviewing.live_class?.starts_at ?? reviewing.created_at}
-          onResolved={() => { setReviewing(null); void load(); }}
-        />
-      )}
     </>
   );
 }
