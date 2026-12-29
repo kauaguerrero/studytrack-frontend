@@ -114,7 +114,7 @@ export function KpiCard({
   empty,
 }: {
   title: string;
-  value: number | string;
+  value: React.ReactNode;
   subtitle?: string;
   icon: React.ElementType;
   href?: string;
