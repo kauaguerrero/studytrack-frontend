@@ -36,6 +36,9 @@ interface MateriasComposicaoStepProps {
   // faz sentido junto com `topicsBySubject` injetado. Sem catálogo injetado,
   // a disponibilidade é sempre buscada internamente (vestibular).
   availabilityBySlot?: AvailabilityBySlot
+  // false esconde "Incluir questões já respondidas" (ex.: lista de exercícios
+  // montada pela gestão — o "você" do texto não é o aluno).
+  showIncludeAnswered?: boolean
 }
 
 const VESTIBULAR_SUBJECTS = CUSTOM_SUBJECTS.filter((s) => s.value !== 'Todas')
@@ -47,6 +50,7 @@ function normalize(value: string): string {
 export function MateriasComposicaoStep({
   apiUrl, accessToken, bank, year, difficultyLabel, qty, composicao, setComposicao, includeAnswered, setIncludeAnswered,
   subjects: subjectsProp, topicsBySubject: topicsBySubjectProp, availabilityBySlot: availabilityBySlotProp,
+  showIncludeAnswered = true,
 }: MateriasComposicaoStepProps) {
   const isCatalogInjected = topicsBySubjectProp !== undefined
   const SUBJECTS = subjectsProp ?? VESTIBULAR_SUBJECTS
@@ -181,25 +185,32 @@ export function MateriasComposicaoStep({
     setComposicao(redistributeQty(next, qty, touched, effectiveAvailability))
   }
 
-  // Modo "all" (padrão ao marcar a matéria) não marca nenhum assunto
-  // individualmente — representa o pool da matéria inteira, controlado só
-  // pelo stepper da matéria. Marcar um assunto específico tira a matéria do
-  // modo "all" e passa a tratar como seleção explícita (cada assunto com sua
-  // própria quota); desmarcar o último assunto explícito remove a matéria da
-  // composição em vez de deixar uma entrada vazia.
+  // Matéria marcada = todos os assuntos marcados (modo "all": a matéria inteira,
+  // um stepper só). Desmarcar um assunto passa para seleção explícita (modo
+  // "topics", cada assunto com sua quota); marcar de novo o que faltava volta
+  // para a matéria inteira; desmarcar o último tira a matéria da composição.
+  // Marcar um assunto de matéria ainda não marcada escolhe só esse assunto.
+  // (Antes, com a matéria marcada os assuntos apareciam desmarcados e marcar um
+  // deles *restringia* a lista — e marcar todos fazia todos parecerem desmarcados.)
   function toggleTopic(subject: string, topicName: string) {
     const current = composicao.find((s) => s.subject === subject)
     const allTopicNames = (topicsBySubject[subject] ?? []).map((t) => t.name)
-    const currentlyChecked = !current || current.mode === 'all' ? [] : current.topics.map((t) => t.topic)
+    const currentlyChecked = !current ? [] : current.mode === 'all' ? allTopicNames : current.topics.map((t) => t.topic)
     const nextChecked = currentlyChecked.includes(topicName)
       ? currentlyChecked.filter((n) => n !== topicName)
       : [...currentlyChecked, topicName]
 
     const removedTopics = currentlyChecked.filter((n) => !nextChecked.includes(n))
     let touchedNext = touched
-    if (removedTopics.length > 0) {
+    // Trocar de modo muda os slots da matéria: a quota editada do modo antigo não vale mais.
+    const switchesMode = !!current && (current.mode === 'all') !== (nextChecked.length !== allTopicNames.length)
+    if (removedTopics.length > 0 || switchesMode) {
       touchedNext = new Set(touched)
       removedTopics.forEach((t) => touchedNext.delete(composicaoSlotId(subject, t)))
+      if (switchesMode) {
+        touchedNext.delete(composicaoSlotId(subject))
+        currentlyChecked.forEach((t) => touchedNext.delete(composicaoSlotId(subject, t)))
+      }
     }
 
     if (nextChecked.length === 0) {
@@ -309,9 +320,11 @@ export function MateriasComposicaoStep({
                 >
                   <span className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">{subject.label}</span>
                   <span className="flex shrink-0 items-center gap-2">
-                    {isSelected && entry?.mode === 'topics' && (
+                    {isSelected && (
                       <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                        {entry.topics.length} selecionado(s)
+                        {entry?.mode === 'topics'
+                          ? `${entry.topics.length} de ${topics?.length ?? entry.topics.length} assuntos`
+                          : 'Todos os assuntos'}
                       </span>
                     )}
                     <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
@@ -336,13 +349,15 @@ export function MateriasComposicaoStep({
                     </p>
                   ) : topics && topics.length > 0 ? (
                     <div className="space-y-1.5">
-                      {isSelected && entry?.mode === 'all' && (
-                        <p className="mb-1 text-xs text-slate-400 dark:text-slate-500">
-                          Toda a matéria está incluída. Marque um assunto específico para restringir a composição.
-                        </p>
-                      )}
+                      <p className="mb-1 text-xs text-slate-400 dark:text-slate-500">
+                        {!isSelected
+                          ? 'Marque a matéria para incluir todos os assuntos, ou marque só os assuntos que quer.'
+                          : entry?.mode === 'all'
+                            ? 'Todos os assuntos estão incluídos. Desmarque os que não quer.'
+                            : 'Só os assuntos marcados entram, cada um com a sua quantidade.'}
+                      </p>
                       {topics.map((topic) => {
-                        const checked = isSelected && entry?.mode === 'topics' && entry.topics.some((t) => t.topic === topic.name)
+                        const checked = isSelected && (entry?.mode === 'all' || !!entry?.topics.some((t) => t.topic === topic.name))
                         const topicQty = entry?.mode === 'topics' ? entry.topics.find((t) => t.topic === topic.name)?.qty ?? 0 : 0
                         return (
                           <div key={topic.name} className="flex items-center gap-2">
@@ -350,7 +365,7 @@ export function MateriasComposicaoStep({
                               <input
                                 type="checkbox"
                                 checked={checked}
-                                onChange={() => { if (!isSelected) toggleSubject(subject.value); toggleTopic(subject.value, topic.name) }}
+                                onChange={() => toggleTopic(subject.value, topic.name)}
                                 className="h-4 w-4 shrink-0 cursor-pointer accent-[var(--brand-primary)]"
                               />
                               <span className="truncate">{topic.name}</span>
@@ -379,7 +394,7 @@ export function MateriasComposicaoStep({
         })}
       </div>
 
-      <div className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 dark:border-slate-700">
+      {showIncludeAnswered && <div className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 dark:border-slate-700">
         <div>
           <p className="text-sm font-bold text-slate-700 dark:text-slate-200">Incluir questões já respondidas</p>
           <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">Desligado: só entram questões que você ainda não respondeu.</p>
@@ -390,7 +405,7 @@ export function MateriasComposicaoStep({
           aria-label="Incluir questões já respondidas"
           style={{ ['--switch-checked' as string]: 'var(--brand-primary)' }}
         />
-      </div>
+      </div>}
     </div>
   )
 }

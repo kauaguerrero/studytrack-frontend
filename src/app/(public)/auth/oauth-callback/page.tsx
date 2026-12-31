@@ -30,6 +30,20 @@ function OAuthCallbackContent() {
   const next = safeNext(searchParams.get('next'));
 
   useEffect(() => {
+    // Conta recusada pelo Auth (ex.: aluno desativado pela escola → user_banned):
+    // o erro volta na URL. Antes a tela esperava 15 s e dizia "conexão expirou".
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const authError = hash.get('error_code') || hash.get('error_description') || hash.get('error')
+      || searchParams.get('error_code') || searchParams.get('error_description') || searchParams.get('error');
+    if (authError) {
+      const org = searchParams.get('org');
+      const desc = hash.get('error_description') || searchParams.get('error_description') || authError;
+      const reason = `${hash.get('error_code') || searchParams.get('error_code') || ''} ${desc}`.trim();
+      const base = org && /^[a-z0-9-]{1,64}$/.test(org) ? `/partners/${org}/login?next=${encodeURIComponent(next)}` : fallbackLoginUrl(next);
+      window.location.replace(`${base}&error=${encodeURIComponent(reason)}`);
+      return;
+    }
+
     const oauthClient = getGoogleOAuthClient();
     let settled = false;
 

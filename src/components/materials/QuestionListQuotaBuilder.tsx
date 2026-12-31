@@ -8,7 +8,7 @@
 // uma vez (ex.: uma leva por matéria) e ir empilhando.
 
 import { useOrgFetch } from '@/components/demo/DemoApiProvider';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
@@ -34,6 +34,15 @@ export function QuestionListQuotaBuilder({ slug, onGenerated, onExit }: {
   const [composicao, setComposicao] = useState<Composicao>([]);
   const [includeAnswered, setIncludeAnswered] = useState(true);
   const [generating, setGenerating] = useState(false);
+  // Token para a etapa de assuntos contar quantas questões existem em cada um
+  // (sem ele a tela não mostrava disponibilidade e a geração falhava no fim).
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void createClient().auth.getSession().then(({ data }) => { if (alive) setAccessToken(data.session?.access_token ?? null); });
+    return () => { alive = false; };
+  }, []);
+  const distributed = composicaoTotalQty(composicao);
   const api = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000';
 
   async function generate() {
@@ -71,7 +80,7 @@ export function QuestionListQuotaBuilder({ slug, onGenerated, onExit }: {
         <div className="space-y-5">
           <div>
             <p className="text-sm font-bold text-slate-900 dark:text-white">Composição automática</p>
-            <p className="text-xs text-slate-500 dark:text-white/50">Escolha quantas questões no total e, na próxima etapa, distribua entre matérias (e assuntos, se quiser). O sistema sorteia do banco inteiro.</p>
+            <p className="text-xs text-slate-500 dark:text-white/50">Escolha quantas questões quer. Na próxima etapa, marque as matérias (todos os assuntos entram) e desmarque os assuntos que não quer. A lista sai só com os assuntos marcados.</p>
           </div>
           <div>
             <label className={labelCls}>Banca (opcional)</label>
@@ -105,7 +114,7 @@ export function QuestionListQuotaBuilder({ slug, onGenerated, onExit }: {
       {step === 'composicao' && (
         <MateriasComposicaoStep
           apiUrl={api}
-          accessToken={null}
+          accessToken={accessToken}
           bank={bank || 'Todas'}
           year="Todos"
           difficultyLabel={null}
@@ -114,6 +123,7 @@ export function QuestionListQuotaBuilder({ slug, onGenerated, onExit }: {
           setComposicao={setComposicao}
           includeAnswered={includeAnswered}
           setIncludeAnswered={setIncludeAnswered}
+          showIncludeAnswered={false}
         />
       )}
 
@@ -130,10 +140,13 @@ export function QuestionListQuotaBuilder({ slug, onGenerated, onExit }: {
           </button>
         )}
         {step === 'composicao' && (
-          <button type="button" disabled={generating || composicaoTotalQty(composicao) !== qty} onClick={() => void generate()}
+          // Lista não é prova: dá para adicionar o que couber (ex.: o banco tem menos
+          // questões nos assuntos marcados) e rodar de novo depois.
+          <button type="button" disabled={generating || distributed === 0} onClick={() => void generate()}
             className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-6 py-2.5 font-bold text-white disabled:opacity-50"
             style={{ background: 'var(--brand-primary)' }}>
-            {generating ? 'Selecionando...' : 'Adicionar à lista'}
+            {generating ? 'Selecionando...' : distributed === 0 ? 'Marque pelo menos uma matéria'
+              : `Adicionar ${distributed} ${distributed === 1 ? 'questão' : 'questões'} à lista`}
           </button>
         )}
       </div>

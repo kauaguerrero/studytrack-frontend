@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { PasswordStrengthMeter } from '@/components/ui/password-strength';
 import { LayeredText } from '@/components/ui/layered-text';
 import { safeNextPath } from '@/lib/safe-next';
+import { DeactivatedNotice, isDeactivatedAuthError } from '@/components/students/DeactivatedNotice';
 import {
   GraduationCap, Eye, EyeOff, Loader2, Mail, Lock, CheckCircle2, ArrowRight, AlertTriangle,
 } from 'lucide-react';
@@ -46,6 +47,8 @@ interface OrgPublicInfo {
   logo_url: string | null;
   brand_primary: string;
   brand_secondary: string;
+  /** WhatsApp do financeiro (ou da escola), só dígitos: aviso do aluno desativado. */
+  whatsapp_finance?: string | null;
 }
 
 export default function PartnerLoginPage() {
@@ -65,6 +68,8 @@ export default function PartnerLoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  // Aluno desativado pela escola: o Auth recusa a conta banida.
+  const [deactivated, setDeactivated] = useState(false);
 
   useEffect(() => {
     const api = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
@@ -135,6 +140,11 @@ export default function PartnerLoginPage() {
     const errorMsg = searchParams.get('error');
     if (!errorMsg) return;
 
+    if (isDeactivatedAuthError(errorMsg)) {
+      setDeactivated(true);
+      return;
+    }
+
     if (errorMsg.includes('Flow state not found')) {
       setError('A conexão expirou. Por favor, tente fazer login novamente.');
       return;
@@ -169,6 +179,7 @@ export default function PartnerLoginPage() {
     setSubmitting(true);
     setError(null);
     setInfoMessage(null);
+    setDeactivated(false);
 
     try {
       const normalizedEmail = sanitizeEmailInput(email).toLowerCase();
@@ -233,7 +244,9 @@ export default function PartnerLoginPage() {
       window.location.href = target;
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : '';
-      if (message.includes('Invalid login credentials') || message.includes('Email not confirmed')) {
+      if (isDeactivatedAuthError(err)) {
+        setDeactivated(true);
+      } else if (message.includes('Invalid login credentials') || message.includes('Email not confirmed')) {
         setError('E-mail ou senha incorretos. Verifique suas credenciais e tente novamente.');
       } else if (message.includes('Falha ao carregar o perfil')) {
         setError('Login realizado, mas não foi possível carregar seu perfil. Tente novamente.');
@@ -257,7 +270,8 @@ export default function PartnerLoginPage() {
       const { error: oauthError } = await getGoogleOAuthClient().auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${canonicalOrigin}/auth/oauth-callback?next=${encodeURIComponent(nextPath)}`,
+          // `org`: se o Auth recusar (aluno desativado), o retorno volta para este login.
+          redirectTo: `${canonicalOrigin}/auth/oauth-callback?next=${encodeURIComponent(nextPath)}&org=${encodeURIComponent(slug)}`,
         },
       });
       if (oauthError) throw oauthError;
@@ -340,13 +354,18 @@ export default function PartnerLoginPage() {
               </div>
             </div>
 
-            {error && (
+            {deactivated && (
+              <div className="mb-4">
+                <DeactivatedNotice compact orgName={org?.name ?? 'escola'} whatsapp={org?.whatsapp_finance} />
+              </div>
+            )}
+            {error && !deactivated && (
               <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-600">
                 <AlertTriangle className="h-5 w-5 shrink-0" />
                 <span>{error}</span>
               </div>
             )}
-            {infoMessage && !error && (
+            {infoMessage && !error && !deactivated && (
               <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-700">
                 <CheckCircle2 className="h-5 w-5 shrink-0" />
                 <span>{infoMessage}</span>
