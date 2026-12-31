@@ -14,7 +14,6 @@ import {
   User,
   ListChecks,
   Flag,
-  ScanSearch,
   Github,
   Bell,
   Crown,
@@ -214,8 +213,7 @@ export function SidebarContent({
             {renderNavItem({ href: '/portal/admin/radar-comercial', icon: Radar, label: 'Radar Comercial' })}
             {renderNavItem({ href: '/portal/admin/github', icon: Github, label: 'GitHub' })}
             {renderSectionTitle('Conteúdo')}
-            {renderNavItem({ href: '/portal/admin/audit-center', icon: ScanSearch, label: 'Audit Center' })}
-            {renderNavItem({ href: '/portal/admin/questions', icon: BookOpen, label: 'Curadoria' })}
+            {renderNavItem({ href: '/portal/admin/question-center', icon: BookOpen, label: 'Question Center' })}
             {renderNavItem({ href: '/portal/admin/announcements', icon: Bell, label: 'Novidades' })}
             {renderNavItem({ href: '/portal/admin/relatorios', icon: FileText, label: 'Relatório Mensal' })}
             {renderSectionTitle('Reports')}

@@ -28,9 +28,10 @@ export function PortalLayoutWrapper({
 }: PortalLayoutWrapperProps) {
   const resolvedRole: UserRole = role;
   const pathname = usePathname();
-  // Ferramentas densas (curadoria) ocupam a altura inteira: sem padding e sem
-  // scroll do shell, quem rola é o canvas interno da própria página.
-  const isFullBleed = pathname?.startsWith('/portal/admin/questions') ?? false;
+  // Ferramentas densas (curadoria, dentro do Question Center) ocupam a
+  // altura inteira: sem padding e sem scroll do shell, quem rola é o canvas
+  // interno da própria página/aba.
+  const isFullBleed = pathname?.startsWith('/portal/admin/question-center') ?? false;
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
