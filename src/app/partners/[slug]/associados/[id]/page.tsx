@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
-import { ASSOCIATE_PERMISSIONS, type AssociatePermissions } from '@/lib/associate-permissions';
+import { associatePermissionsFor, type AssociatePermissions } from '@/lib/associate-permissions';
 import { Button } from '@/components/ui/button';
 import {
   RevealGroup,
@@ -362,7 +362,7 @@ export default function AssociadoDetailPage() {
                           </p>
                         ) : (
                         <div className="mt-2.5 flex flex-wrap gap-1.5">
-                          {ASSOCIATE_PERMISSIONS.map(({ key, label }) => {
+                          {associatePermissionsFor(org).map(({ key, label }) => {
                             const active = profile.associate_permissions[key] === true;
                             return (
                               <span

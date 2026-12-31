@@ -517,6 +517,9 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
           ...(perm('materiais_enabled', false) ? [{ href: `/partners/${org.slug}/materiais`, icon: FileText, label: 'Material', shortLabel: 'Material' }] : []),
         ]
       : []),
+    ...(associatePerms.can_manage_live && perm('live_classes_enabled', false)
+      ? [{ href: `/partners/${org.slug}/aulas-vivo`, icon: Radio, label: 'Aulas ao Vivo', shortLabel: 'Ao Vivo' }]
+      : []),
     ...(associatePerms.can_correct
       ? [{ href: `/partners/${org.slug}/redacoes`, icon: PenLine, label: 'Redações', shortLabel: 'Redações' }]
       : []),
@@ -564,7 +567,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
   ]);
 
   // Associado: só os 4 mais usados na barra de baixo; o resto fica no menu (☰) do topo.
-  const associateBottomOrder = ['chamada', 'notas', 'alunos', 'simulados', 'redacoes', 'turmas', 'aulas', 'materiais',
+  const associateBottomOrder = ['chamada', 'notas', 'alunos', 'simulados', 'redacoes', 'turmas', 'aulas-vivo', 'aulas', 'materiais',
     'alunos/convidar', 'redacoes/importar', 'redacoes/minhas-importacoes', 'plurall', 'resultados-externos', 'suporte', 'perfil']
     .map((p) => `/partners/${org.slug}/${p}`);
   const associateBottomItems = associateBottomOrder

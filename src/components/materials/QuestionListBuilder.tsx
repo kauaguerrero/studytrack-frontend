@@ -11,7 +11,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
-  ArrowRight, Check, ChevronDown, ChevronLeft, ChevronUp, Download, FileText, ListChecks, Loader2, Search, Send,
+  ArrowRight, Check, ChevronDown, ChevronLeft, ChevronUp, Download, FileText, ListChecks, Loader2, MessageSquareText, Search, Send,
   Trash2, type LucideIcon,
 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
@@ -89,6 +89,9 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [customAssets, setCustomAssets] = useState<Record<CoverPiece, boolean>>({ cover: false, 'back-cover': false, toc: false });
   const [pdfJob, setPdfJob] = useState<{ jobId: string; totalItems: number } | null>(null);
+  // Comentário do professor por questão: aparece só no card do aluno, nunca no PDF.
+  const [comments, setComments] = useState<Record<string, string>>({});
+  const [editingComment, setEditingComment] = useState<string | null>(null);
 
   useEffect(() => {
     if (isNew) return;
@@ -99,6 +102,7 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
         setSubject(r.question_list.subject ?? '');
         setDiscipline(r.question_list.discipline ?? '');
         setDescription(r.question_list.description ?? '');
+        setComments(r.question_list.question_comments ?? {});
         setAudience(audienceFromRow(r.question_list, 'is_published'));
         const layout = r.question_list.pdf_layout === 'lista' ? 'lista' : 'enem';
         setPdfLayout(layout);
@@ -138,6 +142,7 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
       visible_class_ids: audience.visible_class_ids.length ? audience.visible_class_ids : null,
       visible_user_ids: audience.visible_user_ids.length ? audience.visible_user_ids : null,
       pdf_layout: pdfLayout,
+      question_comments: Object.fromEntries(pool.map((q) => [q.id, (comments[q.id] ?? '').trim()]).filter(([, t]) => t)),
     };
     try {
       if (isNew) {
@@ -309,6 +314,9 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
                 </div>
                 <p className={cn(hint, 'text-right')}>{pool.length === 1 ? 'questão' : 'questões'}<br />na ordem do PDF</p>
               </div>
+              {pool.length > 0 && (
+                <p className={cn(hint, 'mt-2')}>O comentário do professor aparece para o aluno junto do gabarito, no card da questão. Não sai no PDF.</p>
+              )}
               <div className="mt-3 max-h-[60vh] space-y-2 overflow-y-auto pr-1">
                 {pool.length === 0 ? (
                   <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-200 px-3 py-6 text-center dark:border-white/10">
@@ -322,6 +330,20 @@ export function QuestionListBuilder({ listId }: { listId: string }) {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[11.5px] font-bold text-slate-500 dark:text-white/55">{[q.subject, q.discipline].filter(Boolean).join(' · ')}</p>
                       <p className="line-clamp-2 text-[12.5px] leading-snug text-slate-800 dark:text-white/80">{q.alternatives_intro}</p>
+                      {editingComment === q.id ? (
+                        <textarea autoFocus rows={3} maxLength={3000} value={comments[q.id] ?? ''}
+                          aria-label={`Comentário do professor da questão ${i + 1}`}
+                          placeholder="Ex.: por que a C está certa, o erro mais comum…"
+                          onChange={(e) => setComments((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                          onBlur={() => setEditingComment(null)}
+                          className="mt-2 w-full resize-y rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-[12.5px] leading-snug text-slate-800 outline-none focus:border-[var(--brand-primary)] dark:border-white/10 dark:bg-white/5 dark:text-white/85" />
+                      ) : (
+                        <button type="button" onClick={() => setEditingComment(q.id)}
+                          className="mt-1.5 inline-flex max-w-full items-center gap-1 text-left text-[11.5px] font-semibold text-slate-500 hover:text-[var(--brand-primary)] dark:text-white/50">
+                          <MessageSquareText className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{comments[q.id]?.trim() ? comments[q.id] : 'Comentário do professor'}</span>
+                        </button>
+                      )}
                     </div>
                     <div className="flex shrink-0 flex-col gap-0.5 opacity-70 transition group-hover:opacity-100">
                       <button type="button" aria-label="Mover para cima" disabled={i === 0} onClick={() => move(i, -1)} className="rounded-lg p-1 text-slate-400 hover:bg-white disabled:opacity-30 dark:hover:bg-white/10"><ChevronUp className="h-3.5 w-3.5" /></button>

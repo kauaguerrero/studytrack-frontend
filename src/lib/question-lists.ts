@@ -30,6 +30,9 @@ export interface QuestionList {
   cover_url?: string | null;
   back_cover_url?: string | null;
   toc_url?: string | null;
+  /** Comentário do professor por questão ({question_id: texto}). Aparece no card
+   * da questão para o aluno, junto do gabarito; não sai no PDF. */
+  question_comments?: Record<string, string>;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -86,6 +89,7 @@ export interface QuestionListFields {
   visible_user_ids?: string[] | null;
   release_at?: string | null;
   pdf_layout?: 'enem' | 'lista';
+  question_comments?: Record<string, string>;
 }
 
 export function createQuestionList(slug: string, fields: QuestionListFields) {
