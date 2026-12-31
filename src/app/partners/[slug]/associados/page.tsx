@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useOrg } from '@/contexts/OrgContext';
 import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import {
-  ASSOCIATE_PERMISSIONS, DEFAULT_ASSOCIATE_PERMISSIONS, hasAnyPermission, type AssociatePermissions,
+  associatePermissionsFor, DEFAULT_ASSOCIATE_PERMISSIONS, hasAnyPermission, type AssociatePermissions,
 } from '@/lib/associate-permissions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -815,7 +815,7 @@ export default function AssociadosPage() {
                               </p>
                             ) : (
                               <div className="mt-2 flex flex-wrap gap-1">
-                                {ASSOCIATE_PERMISSIONS.filter(({ key }) => perms[key]).map(({ key, label }) => (
+                                {associatePermissionsFor(org).filter(({ key }) => perms[key]).map(({ key, label }) => (
                                   <PermBadge key={key} label={label} active />
                                 ))}
                               </div>
@@ -846,7 +846,7 @@ export default function AssociadosPage() {
                                 {/* Permission toggles */}
                                 {member.active && !member.is_founder && (
                                   <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-4">
-                                    {ASSOCIATE_PERMISSIONS.map(({ key, label, hint }) => (
+                                    {associatePermissionsFor(org).map(({ key, label, hint }) => (
                                       <div key={key} className="flex items-center gap-2">
                                         <Switch
                                           id={`${member.id}-${key}`}
@@ -1014,7 +1014,7 @@ export default function AssociadosPage() {
               <fieldset className="mt-5" disabled={submitting}>
                 <legend className="text-xs font-medium text-slate-900 dark:text-white">O que essa pessoa pode fazer</legend>
                 <div className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/5 dark:border-white/10">
-                  {ASSOCIATE_PERMISSIONS.map(({ key, label, hint }) => (
+                  {associatePermissionsFor(org).map(({ key, label, hint }) => (
                     <div key={key} className="flex items-start gap-3 p-3">
                       <Switch
                         id={`new-${key}`}
