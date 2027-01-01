@@ -166,7 +166,7 @@ function StudentAulasVivoContent() {
   }
 
   return (
-    <div className="grid h-full min-h-0 grid-rows-[auto_1fr_1fr] gap-3 p-4 md:p-5 lg:p-6">
+    <div className="grid grid-cols-1 gap-3 p-4 md:p-5 lg:h-full lg:min-h-0 lg:grid-rows-[auto_1fr_1fr] lg:p-6">
       <div className="flex flex-col gap-2.5">
         <BrandHero padding="compact" smokeColorHex={org.brand_primary}>
           {!loading && !nextClass ? (
@@ -195,14 +195,14 @@ function StudentAulasVivoContent() {
                     Aula ao Vivo
                   </span>
                 </div>
-                <h1 className="font-display truncate text-lg font-black text-white lg:text-xl">{nextClass?.title}</h1>
-                <p className="mt-1 truncate text-[12.5px] text-white/60">
+                <h1 className="font-display line-clamp-2 text-lg sm:line-clamp-1 font-black text-white lg:text-xl">{nextClass?.title}</h1>
+                <p className="mt-1 text-[12.5px] text-white/60 sm:truncate">
                   {nextClass && formatDateTime(nextClass.starts_at)}
                   {nextClass?.creator_name ? ` · Prof. ${nextClass.creator_name}` : ''}
                 </p>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-end">
                 {countdown && (
                   <div className="rounded-xl bg-white/10 px-3.5 py-2 text-right">
                     <p className="text-[10px] font-bold uppercase tracking-wide text-white/50">A aula começa em</p>
@@ -248,7 +248,7 @@ function StudentAulasVivoContent() {
       </div>
 
       {/* ── Sobre a aula + participação ─────────────────────────────────── */}
-      <div className="grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:min-h-0 lg:grid-cols-2">
         <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
           <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
             <SectionTitle kicker="Detalhes" title="Sobre a aula" hex={org.brand_primary} />
@@ -286,12 +286,12 @@ function StudentAulasVivoContent() {
       </div>
 
       {/* ── Desempenho + últimas aulas ───────────────────────────────────── */}
-      <div className="grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:min-h-0 lg:grid-cols-2">
         <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
           <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between sm:gap-3">
               <SectionTitle kicker="Tendência" title="Seu desempenho nas aulas ao vivo" hex={org.brand_primary} />
-              <div className="shrink-0 text-right">
+              <div className="mb-2 flex shrink-0 flex-wrap items-baseline gap-x-2 sm:mb-0 sm:block sm:text-right">
                 <p className="font-display text-base font-black text-slate-900 dark:text-white">
                   {dashboard?.engagement_avg != null ? `${dashboard.engagement_avg}%` : '—'}
                 </p>
@@ -303,7 +303,7 @@ function StudentAulasVivoContent() {
                 )}
               </div>
             </div>
-            <div className="min-h-0 flex-1">
+            <div className="h-[200px] lg:h-auto lg:min-h-0 lg:flex-1">
               <EngagementSeriesChart data={dashboard?.engagement_trend ?? []} brandPrimary={brandPrimary} />
             </div>
           </div>
@@ -329,7 +329,7 @@ function StudentAulasVivoContent() {
                   {dashboard.recent_classes.map((c) => (
                     <li key={c.live_class_id} className="flex items-center justify-between gap-3 rounded-lg px-1 py-1">
                       <div className="min-w-0">
-                        <p className="truncate text-[12.5px] font-bold text-slate-700 dark:text-white/75">{c.title}</p>
+                        <p className="line-clamp-2 text-[12.5px] font-bold text-slate-700 dark:text-white/75">{c.title}</p>
                         <p className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-white/35">
                           <Calendar className="h-3 w-3" /> {formatDateTime(c.starts_at)}
                         </p>
