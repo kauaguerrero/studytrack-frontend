@@ -110,6 +110,8 @@ export function createDemoTransport(org: Pick<OrgBranding, 'id' | 'slug'>, now =
     if (path === '/live-classes/student-dashboard') return json(f.liveStudent());
     if (parts[0] === 'live-classes') {
       if (parts[2] === 'join') return json({ ready: false, error: 'A sala ao vivo é demonstrativa. Você pode explorar o painel, o histórico e agendar novas aulas.' }, 409);
+      if (parts[1] === 'recording-modules') return json({ modules: ['Matemática', 'Ciências da Natureza', 'Redação'].map((title, i) => ({ id: demoId(660 + i), title, is_active: true })) });
+      if (parts[2] === 'recording-module') { const c = f.liveClasses.find((c) => c.id === parts[1]); if (c) Object.assign(c, body); return json({ recording_module_id: body.recording_module_id ?? null }); }
       if (parts[2] === 'polls') return json({ polls: [{ id: demoId(650), question: 'Qual a probabilidade de um evento complementar?', poll_type: 'A/B/C/D', answers: ['1 − P(A)', 'P(A)²', 'P(A) + 1', '2 × P(A)'], is_quiz: true, correct_answer: 'A', total_responses: 21 }] });
       if (parts[1] === 'polls') return json({ ok: true });
       if (method === 'DELETE') { const c = f.liveClasses.find((c) => c.id === parts[1]); if (c) c.status = 'cancelled'; return json({ ok: true }); }

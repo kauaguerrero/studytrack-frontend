@@ -30,6 +30,8 @@ export interface JoinableLiveClass {
    * aviso é sempre "dali pra frente".
    */
   recordingMayHappen?: boolean;
+  /** Módulo em que a gravação vai entrar (só a gestão sabe; o aluno recebe o aviso sem ele). */
+  recordingModuleTitle?: string;
 }
 
 interface JoinReadyResponse {
@@ -153,7 +155,7 @@ export function useLiveClassJoin(slug: string) {
       // retroativa no BBB, então quem entra precisa saber que, se a
       // gravação for ligada (automática ou pelo moderador), só vale dali
       // pra frente.
-      toast.info('Esta aula pode ser gravada. A gravação só capta a partir do momento em que for ligada e, quando a aula terminar, é publicada sozinha em Aulas ao Vivo - Gravadas.');
+      toast.info(`Esta aula pode ser gravada. A gravação só capta a partir do momento em que for ligada e, quando a aula terminar, é publicada sozinha em ${liveClass.recordingModuleTitle ?? 'Aulas'}.`);
     }
     clearPoll();
     setJoinError(null);

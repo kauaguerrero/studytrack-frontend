@@ -1,8 +1,8 @@
 'use client';
 
 // Histórico de gravações de aula ao vivo, na própria tela de Aulas. Desde
-// 29/12/2026 a gravação é publicada sozinha no módulo "Aulas ao vivo
-// gravadas" com o nome "[aula] - DD/MM" (videos.auto_publish_live_recordings);
+// 29/12/2026 a gravação é publicada sozinha no módulo escolhido
+// para a aula (padrão: "Aulas ao Vivo - Gravadas") com o nome "[aula] - DD/MM" (videos.auto_publish_live_recordings);
 // aqui a gestão só acompanha. Mover, renomear ou apagar é na própria aula.
 
 import { useCallback, useEffect, useState } from 'react';

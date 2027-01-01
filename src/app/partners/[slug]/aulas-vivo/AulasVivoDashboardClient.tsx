@@ -12,11 +12,14 @@ import {
 } from '@/components/partners/founder-ui';
 import { ModuleGuard } from '@/components/partners/ModuleGuard';
 import { ScheduleLiveClassDialog, type SchedulableLiveClass } from '@/components/partners/aulas-vivo/ScheduleLiveClassDialog';
+import {
+  DEFAULT_RECORDING_MODULE, RecordingModuleSelect, saveRecordingModule, useRecordingModules,
+} from '@/components/partners/aulas-vivo/RecordingModuleSelect';
 import { useOrgClasses } from '@/lib/org-classes';
 import { MarkQuizDialog } from '@/components/partners/aulas-vivo/MarkQuizDialog';
 import {
   Radio, Loader2, Users, Timer, Zap, ListChecks, GraduationCap,
-  Lightbulb, X, Pencil, Copy, Plus, Trophy,
+  Lightbulb, X, Pencil, Copy, Plus, Trophy, Video,
 } from 'lucide-react';
 import { ParticipationTimelineChart, type ParticipationTimelinePoint } from './ParticipationTimelineChart';
 import { InteractionsBarChart, type InteractionBreakdownItem } from './InteractionsBarChart';
@@ -34,6 +37,7 @@ interface FocusClass {
   status: 'scheduled' | 'provisioning' | 'live' | 'exporting' | 'ended' | 'failed' | 'cancelled';
   creator_name?: string | null;
   auto_start_recording?: boolean;
+  recording_module_id?: string | null;
   max_participants?: number | null;
   visible_class_ids?: string[] | null;
 }
@@ -181,6 +185,9 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
   const focusClass = dashboard?.focus_class?.status === 'ended' ? null : dashboard?.focus_class ?? null;
   const referenceClass = dashboard?.reference_class ?? null;
   const { classes } = useOrgClasses(slug);
+  const recordingAvailable = Boolean(org?.permissions?.video_lessons_enabled);
+  const { modules: recordingModules } = useRecordingModules(slug, recordingAvailable && Boolean(focusClass));
+  const [savingModule, setSavingModule] = useState(false);
   const audienceLabel = (() => {
     const ids = focusClass?.visible_class_ids;
     if (!ids?.length) return null;
@@ -251,10 +258,27 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
       starts_at: focusClass.starts_at,
       duration_minutes: focusClass.duration_minutes,
       auto_start_recording: focusClass.auto_start_recording,
+      recording_module_id: focusClass.recording_module_id ?? null,
       max_participants: focusClass.max_participants,
       visible_class_ids: focusClass.visible_class_ids ?? null,
     });
     setScheduleDialogOpen(true);
+  }
+
+  async function changeRecordingModule(moduleId: string | null) {
+    if (!focusClass) return;
+    setSavingModule(true);
+    try {
+      await saveRecordingModule(fetch, slug, focusClass.id, moduleId);
+      setDashboard((d) => (d?.focus_class?.id === focusClass.id
+        ? { ...d, focus_class: { ...d.focus_class, recording_module_id: moduleId } } : d));
+      toast.success(`A gravação vai para ${recordingModules.find((m) => m.id === moduleId)?.title ?? DEFAULT_RECORDING_MODULE}.`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Não foi possível trocar o módulo da gravação.');
+      void loadDashboard();
+    } finally {
+      setSavingModule(false);
+    }
   }
 
   async function handleCopyLink() {
@@ -331,7 +355,8 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                 <div className="flex w-full shrink-0 flex-col gap-2 sm:w-[210px]">
                   <BrandButton
                     onClick={() => focusClass && handleJoin({
-                      ...focusClass, recordingMayHappen: Boolean(org?.permissions?.video_lessons_enabled),
+                      ...focusClass, recordingMayHappen: recordingAvailable,
+                      recordingModuleTitle: recordingModules.find((m) => m.id === focusClass.recording_module_id)?.title ?? DEFAULT_RECORDING_MODULE,
                     })}
                     disabled={!canJoin || joiningId === focusClass?.id}
                     color={HERO_ACCENT_COLOR}
@@ -364,6 +389,21 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                     </button>
                   </div>
                 </div>
+              </div>
+            )}
+            {focusClass && recordingAvailable && (
+              <div className="mt-3 flex flex-col gap-1.5 border-t border-white/10 pt-3 sm:flex-row sm:items-center sm:gap-3">
+                <label htmlFor="focus-recording-module" className="flex shrink-0 items-center gap-1.5 text-[12px] font-bold text-white/75">
+                  <Video className="h-3.5 w-3.5" /> Se gravar, salvar em
+                </label>
+                <RecordingModuleSelect
+                  id="focus-recording-module"
+                  modules={recordingModules}
+                  value={focusClass.recording_module_id ?? null}
+                  onChange={(id) => void changeRecordingModule(id)}
+                  disabled={savingModule}
+                  className="py-1.5 text-[13px] sm:max-w-xs"
+                />
               </div>
             )}
             {joinMessage && joiningId === focusClass?.id && (
