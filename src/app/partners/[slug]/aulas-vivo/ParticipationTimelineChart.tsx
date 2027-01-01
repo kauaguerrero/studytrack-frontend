@@ -19,7 +19,7 @@ interface ParticipationTimelineChartProps {
 }
 
 export function ParticipationTimelineChart({ data, brandPrimary }: ParticipationTimelineChartProps) {
-  if (data.length === 0) {
+  if (!data.some((d) => d.em_sala > 0)) {
     return (
       <ChartEmptyState icon={Users} preview="area" color={brandPrimary}
         title="Sem participação registrada"

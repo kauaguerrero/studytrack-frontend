@@ -176,7 +176,10 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
   }, []);
 
   const brandPrimary = org.brand_primary || '#2563eb';
-  const focusClass = dashboard?.focus_class ?? null;
+  // Aula encerrada não fica no hero (o backend já não manda; a guarda cobre a
+  // janela em que o front sobe antes dele). As métricas dela vêm em reference_class.
+  const focusClass = dashboard?.focus_class?.status === 'ended' ? null : dashboard?.focus_class ?? null;
+  const referenceClass = dashboard?.reference_class ?? null;
   const { classes } = useOrgClasses(slug);
   const audienceLabel = (() => {
     const ids = focusClass?.visible_class_ids;
@@ -265,14 +268,14 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="grid h-full min-h-0 grid-rows-[auto_1fr] gap-3">
+    <div className="grid grid-cols-1 gap-3 lg:h-full lg:min-h-0 lg:grid-rows-[auto_1fr]">
 
       {/* ── Hero da aula em foco, com o botão "Agendar aula" dentro ──────── */}
       <div className="flex flex-col gap-2.5">
         <div className="flex items-stretch">
           <BrandHero padding="compact" smokeColorHex={org.brand_primary} className="min-w-0 flex-1">
             {!loading && !focusClass ? (
-              <div className="flex h-full flex-wrap items-center justify-between gap-4">
+              <div className="flex h-full flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0 flex-1">
                   <div className="mb-1.5 flex items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wide text-white/70">
@@ -284,13 +287,13 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                     Agende a próxima aula para ver aqui a contagem regressiva, o botão de entrada e as métricas da turma.
                   </p>
                 </div>
-                <BrandButton onClick={openCreateDialog} color={HERO_ACCENT_COLOR} className="shrink-0 !justify-center">
+                <BrandButton onClick={openCreateDialog} color={HERO_ACCENT_COLOR} className="w-full shrink-0 !justify-center sm:w-auto">
                   <Plus className="h-4 w-4" />
                   Agendar aula
                 </BrandButton>
               </div>
             ) : (
-              <div className="flex h-full flex-wrap items-center justify-between gap-4">
+              <div className="flex h-full flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0 flex-1">
                   <div className="mb-1.5 flex items-center gap-2">
                     {canJoin ? (
@@ -304,7 +307,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                     )}
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <h1 className="font-display truncate text-lg font-black text-white lg:text-xl">
+                    <h1 className="font-display line-clamp-2 text-lg sm:line-clamp-1 font-black text-white lg:text-xl">
                       {focusClass?.title ?? (loading ? ' ' : '')}
                     </h1>
                     {isScheduled && (
@@ -318,36 +321,25 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                       </button>
                     )}
                   </div>
-                  <p className="mt-1 truncate text-[12.5px] text-white/60">
+                  <p className="mt-1 text-[12.5px] text-white/60 sm:truncate">
                     {focusClass?.creator_name ? `Prof. ${focusClass.creator_name} · ` : ''}
                     {focusClass && formatDateTime(focusClass.starts_at)} · {focusClass?.duration_minutes} min
                     {audienceLabel ? ` · ${audienceLabel}` : ''}
                   </p>
                 </div>
 
-                <div className="flex w-[190px] shrink-0 flex-col gap-2">
-                  {focusClass?.status === 'ended' ? (
-                    <BrandButton
-                      onClick={() => setMarkQuizOpen(true)}
-                      color={HERO_ACCENT_COLOR}
-                      className="w-full !justify-center"
-                    >
-                      <ListChecks className="h-4 w-4" />
-                      Marcar gabarito
-                    </BrandButton>
-                  ) : (
-                    <BrandButton
-                      onClick={() => focusClass && handleJoin({
-                        ...focusClass, recordingMayHappen: Boolean(org?.permissions?.video_lessons_enabled),
-                      })}
-                      disabled={!canJoin || joiningId === focusClass?.id}
-                      color={HERO_ACCENT_COLOR}
-                      className="w-full !justify-center"
-                    >
-                      {joiningId === focusClass?.id && <Loader2 className="h-4 w-4 animate-spin" />}
-                      {focusClass?.status === 'exporting' ? 'Aula encerrada' : 'Entrar na aula'}
-                    </BrandButton>
-                  )}
+                <div className="flex w-full shrink-0 flex-col gap-2 sm:w-[210px]">
+                  <BrandButton
+                    onClick={() => focusClass && handleJoin({
+                      ...focusClass, recordingMayHappen: Boolean(org?.permissions?.video_lessons_enabled),
+                    })}
+                    disabled={!canJoin || joiningId === focusClass?.id}
+                    color={HERO_ACCENT_COLOR}
+                    className="w-full !justify-center"
+                  >
+                    {joiningId === focusClass?.id && <Loader2 className="h-4 w-4 animate-spin" />}
+                    Entrar na aula
+                  </BrandButton>
                   {secondsUntilStart != null && (
                     <p className="text-center text-[10.5px] font-semibold leading-tight text-white/55">
                       {formatCountdownWithSeconds(secondsUntilStart)}
@@ -357,7 +349,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                     <button
                       type="button"
                       onClick={handleCopyLink}
-                      className="inline-flex items-center justify-center gap-1 rounded-full bg-white/10 px-2 py-1.5 text-[11.5px] font-bold text-white/80 transition hover:bg-white/15"
+                      className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-full bg-white/10 px-2 py-2 text-[11.5px] sm:py-1.5 font-bold text-white/80 transition hover:bg-white/15"
                     >
                       <Copy className="h-3.5 w-3.5" />
                       Copiar link
@@ -365,7 +357,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                     <button
                       type="button"
                       onClick={openCreateDialog}
-                      className="inline-flex items-center justify-center gap-1 rounded-full bg-white/10 px-2 py-1.5 text-[11.5px] font-bold text-white/80 transition hover:bg-white/15"
+                      className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-full bg-white/10 px-2 py-2 text-[11.5px] sm:py-1.5 font-bold text-white/80 transition hover:bg-white/15"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Nova aula
@@ -409,10 +401,26 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
           estrutura, mesmo sem dado nenhum ainda: cada seção mostra seu
           próprio estado vazio, nunca colapsa a página inteira num card só,
           pra o founder sempre ver o que esperar daqui. ────────────────── */}
-      <div className="grid min-h-0 grid-rows-[auto_1fr_1fr] gap-3">
+      <div className="grid min-w-0 grid-cols-1 gap-3 lg:min-h-0 lg:grid-rows-[auto_1fr_1fr]">
         {/* ── KPIs (+ aviso de dado ainda não real, quando aplicável) ──────── */}
         <div className="space-y-1.5">
-          {!dashboard?.has_history && (
+          {referenceClass && (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+              <p className="min-w-0 text-[12px] text-slate-500 dark:text-white/45">
+                Métricas da última aula: <b className="text-slate-700 dark:text-white/80">{referenceClass.title}</b>
+                {' '}· {formatDateTime(referenceClass.starts_at)}
+              </p>
+              <button
+                type="button"
+                onClick={() => setMarkQuizOpen(true)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11.5px] font-bold text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-white/70 dark:hover:bg-white/10"
+              >
+                <ListChecks className="h-3.5 w-3.5" />
+                Marcar gabarito
+              </button>
+            </div>
+          )}
+          {!loading && !dashboard?.has_history && (
             <p className="flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-white/35">
               <Lightbulb className="h-3.5 w-3.5 shrink-0" />
               {focusClass
@@ -420,7 +428,10 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                 : 'Agende uma aula pra ver as métricas reais aqui.'}
             </p>
           )}
-          <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${kpiTiles.length}, minmax(0, 1fr))` }}>
+          <div
+            className="grid grid-cols-2 gap-2.5 max-lg:[&>:last-child:nth-child(odd)]:col-span-2 lg:[grid-template-columns:repeat(var(--kpi-cols),minmax(0,1fr))]"
+            style={{ '--kpi-cols': kpiTiles.length } as React.CSSProperties}
+          >
             {kpiTiles.map((tile) => (
               <KpiCardCompact
                 key={tile.key}
@@ -435,11 +446,11 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
         </div>
 
         {/* ── Gráficos ───────────────────────────────────────────────────── */}
-        <div className="grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:min-h-0 lg:grid-cols-2">
           <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
             <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
               <SectionTitle kicker="Ao longo da aula" title="Participação ao longo da aula" hex={org.brand_primary} />
-              <div className="min-h-0 flex-1">
+              <div className="h-[220px] lg:h-auto lg:min-h-0 lg:flex-1">
                 <ParticipationTimelineChart data={dashboard?.timeline ?? []} brandPrimary={brandPrimary} />
               </div>
             </div>
@@ -447,7 +458,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
           <ElevatedCard accentColor="var(--brand-secondary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
             <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
               <SectionTitle kicker="Por recurso" title="Interações por recurso" hex={org.brand_primary} />
-              <div className="min-h-0 flex-1">
+              <div className="h-[200px] lg:h-auto lg:min-h-0 lg:flex-1">
                 <InteractionsBarChart data={dashboard?.interactions_breakdown ?? []} />
               </div>
             </div>
@@ -455,7 +466,7 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
         </div>
 
         {/* ── Top participantes + tempo por turma + insights ───────────────── */}
-        <div className="grid min-h-0 grid-cols-1 gap-3 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 lg:min-h-0 lg:grid-cols-3">
           <ElevatedCard accentColor="var(--brand-primary)" className="flex min-h-0 flex-col overflow-hidden" fillHeight>
             <div className="flex min-h-0 flex-1 flex-col p-3 lg:p-4">
               <SectionTitle kicker="Ranking" title="Alunos mais participativos" hex={org.brand_primary} />
@@ -468,9 +479,9 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
                   <table className="w-full text-left text-[12.5px]">
                     <thead>
                       <tr className="text-slate-400 dark:text-white/35">
-                        <th className="pb-1.5 font-bold">Aluno</th>
-                        <th className="pb-1.5 font-bold">Presença</th>
-                        <th className="pb-1.5 font-bold">Quizzes</th>
+                        <th className="pb-1.5 pr-2 font-bold">Aluno</th>
+                        <th className="pb-1.5 pr-2 font-bold">Presença</th>
+                        <th className="pb-1.5 pr-2 font-bold">Quizzes</th>
                         <th className="pb-1.5 font-bold">Interações</th>
                       </tr>
                     </thead>
@@ -526,13 +537,13 @@ function AulasVivoDashboardContent({ slug }: { slug: string }) {
         editingClass={editingClass}
         onSaved={loadDashboard}
       />
-      {focusClass?.status === 'ended' && (
+      {referenceClass && (
         <MarkQuizDialog
           open={markQuizOpen}
           onOpenChange={setMarkQuizOpen}
           slug={slug}
-          liveClassId={focusClass.id}
-          liveClassTitle={focusClass.title}
+          liveClassId={referenceClass.id}
+          liveClassTitle={referenceClass.title}
           onSaved={loadDashboard}
         />
       )}
