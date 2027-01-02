@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getAuthUser } from '@/lib/supabase/auth-user';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { randomInt } from 'node:crypto';
@@ -78,7 +79,7 @@ export async function POST(
   const { slug, associateId } = await context.params;
 
   const supabase = await createClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  const { user, error: authError } = await getAuthUser(supabase);
   if (authError || !user) {
     return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
   }

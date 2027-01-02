@@ -1,4 +1,5 @@
 import { NextResponse, after } from 'next/server';
+import { getAuthUser } from '@/lib/supabase/auth-user';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ESSAY_TYPE_CONFIGS, type EssayType } from '@/lib/essay-types';
@@ -298,7 +299,7 @@ async function insertEssayAnnotationsCompat(
 
 async function authorize(slug: string) {
   const supabase = await createClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  const { user, error: authError } = await getAuthUser(supabase);
   if (authError || !user) {
     return { ok: false as const, response: NextResponse.json({ error: 'Não autenticado.' }, { status: 401 }) };
   }
@@ -339,7 +340,7 @@ export async function GET(
 ) {
   const { slug, essayId } = await context.params;
   const supabase = await createClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  const { user, error: authError } = await getAuthUser(supabase);
   if (authError || !user) {
     return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
   }

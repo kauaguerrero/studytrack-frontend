@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getAuthUser } from '@/lib/supabase/auth-user';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -81,7 +82,7 @@ export async function PATCH(
 
   const { slug, id } = await params;
   const supabase = await createClient();
-  const { data: { user }, error: authErr } = await supabase.auth.getUser();
+  const { user, error: authErr } = await getAuthUser(supabase);
   if (authErr || !user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
 
   const admin = createAdminClient();
@@ -136,7 +137,7 @@ export async function DELETE(
 
   const { slug, id } = await params;
   const supabase = await createClient();
-  const { data: { user }, error: authErr } = await supabase.auth.getUser();
+  const { user, error: authErr } = await getAuthUser(supabase);
   if (authErr || !user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
 
   const admin = createAdminClient();
