@@ -24,6 +24,7 @@ import { classesFetch as productionclassesFetch, type OrgClass } from '@/lib/org
 import { ScheduleImportSheet } from '@/components/partners/classes/ScheduleImportSheet';
 import { ImportedSchedules } from '@/components/partners/classes/ImportedSchedules';
 import { happensInWeek, initialWeek, listImports, mondayOf, shortDate, type ScheduleImport } from '@/lib/schedule-import';
+import { ClassActivityReports } from '@/components/partners/classes/ClassActivityReports';
 import { ClassReportSubjects } from '@/components/partners/report-card/ClassReportSubjects';
 
 const inputCls =
@@ -92,7 +93,7 @@ type Tab = 'grade' | 'faltas' | 'boletim' | 'modulos';
 
 function TurmaInner() {
   const classesFetch = useClassesApi(productionclassesFetch);
-  const { org } = useOrg();
+  const { org, userProfile } = useOrg();
   const slug = org.slug;
   const { id } = useParams<{ id: string }>();
   const params = useSearchParams();
@@ -163,6 +164,9 @@ function TurmaInner() {
             hex={org.brand_primary}
           />
         </RevealItem>
+        {['founder', 'admin'].includes(userProfile.role) && <RevealItem>
+          <ClassActivityReports key={id} slug={slug} classId={id} hex={org.brand_primary} />
+        </RevealItem>}
         {tab === 'grade' ? <ScheduleEditor slug={slug} classId={id} classes={classes} hex={org.brand_primary} startAdding={params.get('nova') === 'aula'} onStats={setStats} />
           : tab === 'faltas' ? <AttendanceView slug={slug} classId={id} />
           : tab === 'modulos' ? (
