@@ -881,7 +881,7 @@ export default function SuperAdminDashboard() {
               { href: '/portal/admin/tasks',       icon: ClipboardList, label: 'Tasks' },
               { href: '/portal/admin/prospeccao',  icon: Target,        label: 'Prospecção' },
               { href: '/portal/admin/reports',     icon: Flag,          label: 'Reports' },
-              { href: '/portal/admin/questions',   icon: ListChecks,    label: 'Curadoria' },
+              { href: '/portal/admin/question-center?tab=curadoria', icon: ListChecks, label: 'Curadoria' },
               { href: '/portal/admin/github',      icon: Github,        label: 'GitHub' },
             ].map(({ href, icon: Icon, label }) => (
               <Link
@@ -1221,7 +1221,7 @@ export default function SuperAdminDashboard() {
                     <Flag className="w-4 h-4" /> Reports
                   </McButton>
                 </Link>
-                <Link href="/portal/admin/questions" prefetch={false}>
+                <Link href="/portal/admin/question-center?tab=curadoria" prefetch={false}>
                   <McButton variant="primary">
                     <ListChecks className="w-4 h-4" /> Mesa de Curadoria
                   </McButton>
