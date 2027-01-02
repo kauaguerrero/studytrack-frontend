@@ -46,6 +46,7 @@ import {
   CalendarDays,
   Link2,
   MessageCircle,
+  MessageCircleQuestion,
   Wallet,
   Plug,
   ArrowLeftRight,
@@ -453,6 +454,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     ...(perm('plurall_enabled', false) ? [{ section: 'Ensino', href: `/partners/${org.slug}/plurall`, icon: BookMarked, label: 'Atividades do Plurall', shortLabel: 'Plurall' }] : []),
     ...(perm('flashcards_enabled', false) ? [{ section: 'Ensino', href: `/partners/${org.slug}/flashcards`, icon: Layers, label: 'Flashcards', shortLabel: 'Cartões' }] : []),
     ...(perm('timer_enabled', false) ? [{ section: 'Ensino', href: `/partners/${org.slug}/tempo-de-estudo`, icon: Timer, label: 'Tempo de estudo', shortLabel: 'Tempo' }] : []),
+    ...(perm('duvidas_enabled', false) ? [{ section: 'Ensino', href: `/partners/${org.slug}/duvidas`, icon: MessageCircleQuestion, label: 'Dúvidas', shortLabel: 'Dúvidas' }] : []),
     // Comunicação
     { section: 'Comunicação', href: `/partners/${org.slug}/avisos`, icon: Megaphone, label: 'Avisos', shortLabel: 'Avisos' },
     ...(perm('calendario_enabled') ? [{ section: 'Comunicação', href: `/partners/${org.slug}/calendario`, icon: CalendarDays, label: 'Calendário', shortLabel: 'Agenda' }] : []),
@@ -485,6 +487,7 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
     ...(perm('banco_questoes_enabled') ? [{ section: 'Praticar', href: `/partners/${org.slug}/student/meus-erros`, icon: Flame, label: 'Meus erros', shortLabel: 'Erros' }] : []),
     ...(perm('lista_magica_enabled', false) ? [{ section: 'Praticar', href: `/partners/${org.slug}/student/lista-magica`, icon: Sparkles, label: 'Lista mágica', shortLabel: 'Lista' }] : []),
     ...(perm('flashcards_enabled', false) ? [{ section: 'Praticar', href: `/partners/${org.slug}/student/flashcards`, icon: Layers, label: 'Flashcards', shortLabel: 'Cartões' }] : []),
+    ...(perm('duvidas_enabled', false) ? [{ section: 'Praticar', href: `/partners/${org.slug}/student/duvidas`, icon: MessageCircleQuestion, label: 'Dúvidas', shortLabel: 'Dúvidas' }] : []),
     // Minha evolução
     ...(fundamental ? [{ section: 'Minha evolução', href: `/partners/${org.slug}/student/boletim`, icon: NotebookPen, label: 'Boletim', shortLabel: 'Boletim' }] : []),
     ...(perm('desempenho_enabled') ? [{ section: 'Minha evolução', href: `/partners/${org.slug}/student/desempenho`, icon: BarChart3, label: 'Meu Desempenho', shortLabel: 'Desempenho' }] : []),
@@ -537,6 +540,9 @@ export function PartnerLayout({ children, variant = 'founder', unsavedChangesGua
           { href: `/partners/${org.slug}/redacoes/minhas-importacoes`, icon: History, label: 'Minhas Importações', shortLabel: 'Importações' },
           { href: `/partners/${org.slug}/redacoes/importar`, icon: Upload, label: 'Importar', shortLabel: 'Importar' },
         ]
+      : []),
+    ...(associatePerms.can_answer_doubts && perm('duvidas_enabled', false)
+      ? [{ href: `/partners/${org.slug}/duvidas`, icon: MessageCircleQuestion, label: 'Dúvidas', shortLabel: 'Dúvidas' }]
       : []),
     ...(perm('suporte_enabled') ? [{ href: `/partners/${org.slug}/suporte`, icon: LifeBuoy, label: 'Suporte', shortLabel: 'Suporte' }] : []),
     { href: `/partners/${org.slug}/perfil`, icon: User, label: 'Perfil', shortLabel: 'Perfil' },

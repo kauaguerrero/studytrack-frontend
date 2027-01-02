@@ -7,17 +7,25 @@
 import { useClassesApi } from '@/lib/demo/hooks';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowLeft, CheckCircle2, Eye, Layers, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Eye, Layers, MessageCircleQuestion, RotateCcw, Sparkles } from 'lucide-react';
 import { HeroStat, StudentPage, pageCard, primaryBtn, secondaryBtn } from '@/components/partners/PageShell';
 import { GRADES, fcFetch as productionfcFetch, type Card, type Grade, type StudySession } from '@/lib/flashcards';
+import { useOrg } from '@/contexts/OrgContext';
+import { DoubtWizard } from '@/components/duvidas/DoubtWizard';
+import { listOrgSubjects } from '@/lib/doubts';
 
 export function StudyDeck({ slug, deckId, onExit }: { slug: string; deckId: string; onExit: () => void }) {
   const fcFetch = useClassesApi(productionfcFetch);
+  const { org } = useOrg();
+  const doubtsEnabled = org.permissions?.duvidas_enabled === true;
   const [session, setSession] = useState<StudySession | null>(null);
   const [queue, setQueue] = useState<(Card & { practice?: boolean })[]>([]);
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(0);
+  const [doubtOpen, setDoubtOpen] = useState(false);
+  const [subjects, setSubjects] = useState<string[]>([]);
+  useEffect(() => { listOrgSubjects(slug).then(setSubjects).catch(() => setSubjects([])); }, [slug]);
 
   useEffect(() => {
     fcFetch<StudySession>(slug, `/flashcards/decks/${deckId}/session`)
@@ -92,13 +100,25 @@ export function StudyDeck({ slug, deckId, onExit }: { slug: string; deckId: stri
             </div>
 
             <div className={`${pageCard} min-h-[260px] p-6 sm:p-8`}>
-              <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                card.practice ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
-                  : card.is_new ? 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300'
-                    : 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300'}`}>
-                {card.practice ? <><RotateCcw className="h-3 w-3" /> De novo, para fixar</>
-                  : card.is_new ? <><Sparkles className="h-3 w-3" /> Cartão novo</> : <><RotateCcw className="h-3 w-3" /> Revisão</>}
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                  card.practice ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+                    : card.is_new ? 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300'
+                      : 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300'}`}>
+                  {card.practice ? <><RotateCcw className="h-3 w-3" /> De novo, para fixar</>
+                    : card.is_new ? <><Sparkles className="h-3 w-3" /> Cartão novo</> : <><RotateCcw className="h-3 w-3" /> Revisão</>}
+                </span>
+                {doubtsEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => setDoubtOpen(true)}
+                    title="Tirar dúvida com o professor"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10"
+                  >
+                    <MessageCircleQuestion className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
               <p className="mt-5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-slate-400">Pergunta</p>
               <p className="mt-1 whitespace-pre-wrap text-[19px] font-bold leading-snug text-slate-900 dark:text-white">{card.front}</p>
               {shown && (
@@ -138,6 +158,15 @@ export function StudyDeck({ slug, deckId, onExit }: { slug: string; deckId: stri
           </>
         )}
       </div>
+      {doubtsEnabled && card && (
+        <DoubtWizard
+          open={doubtOpen}
+          onClose={() => setDoubtOpen(false)}
+          context={{ source: 'flashcard', referenceId: card.id }}
+          subjects={subjects}
+          slug={slug}
+        />
+      )}
     </StudentPage>
   );
 }

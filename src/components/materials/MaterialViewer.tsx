@@ -8,9 +8,11 @@ import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft, Loader2, MessageCircleQuestion } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { materialsFetch as productionmaterialsFetch, type Material } from '@/lib/materials';
+import { DoubtWizard } from '@/components/duvidas/DoubtWizard';
+import { listOrgSubjects } from '@/lib/doubts';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -30,6 +32,10 @@ export function MaterialViewer({ materialId, manage = false }: { materialId: str
   const back = fromLesson ? `/partners/${org.slug}/student/aulas/${modulo}?aula=${aula}`
     : manage ? `/partners/${org.slug}/materiais` : `/partners/${org.slug}/student/materiais`;
   const [state, setState] = useState<{ material: Material; url: string } | { error: string } | null>(null);
+  const [doubtOpen, setDoubtOpen] = useState(false);
+  const doubtsEnabled = !manage && org.permissions?.duvidas_enabled === true;
+  const [doubtSubjects, setDoubtSubjects] = useState<string[]>([]);
+  useEffect(() => { listOrgSubjects(org.slug).then(setDoubtSubjects).catch(() => setDoubtSubjects([])); }, [org.slug]);
 
   useEffect(() => {
     let alive = true;
@@ -50,11 +56,32 @@ export function MaterialViewer({ materialId, manage = false }: { materialId: str
         <p className="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-white/5 dark:text-white/70">{state.error}</p>
       ) : (
         <>
-          <h1 className="mt-2 text-xl font-black text-slate-900 dark:text-white">{state.material.title}</h1>
+          <div className="flex items-start justify-between gap-2">
+            <h1 className="mt-2 text-xl font-black text-slate-900 dark:text-white">{state.material.title}</h1>
+            {doubtsEnabled && (
+              <button
+                type="button"
+                onClick={() => setDoubtOpen(true)}
+                title="Tirar dúvida com o professor"
+                className="mt-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10"
+              >
+                <MessageCircleQuestion className="h-4 w-4" />
+              </button>
+            )}
+          </div>
           {state.material.description && <p className="mt-1 whitespace-pre-line text-sm text-slate-600 dark:text-white/65">{state.material.description}</p>}
           <div className="mt-4">
             <PdfAnnotator slug={org.slug} materialId={materialId} url={state.url} title={state.material.title} />
           </div>
+          {doubtsEnabled && (
+            <DoubtWizard
+              open={doubtOpen}
+              onClose={() => setDoubtOpen(false)}
+              context={{ source: 'material', referenceId: materialId, subject: state.material.subject ?? undefined }}
+              subjects={doubtSubjects}
+              slug={org.slug}
+            />
+          )}
         </>
       )}
     </div>

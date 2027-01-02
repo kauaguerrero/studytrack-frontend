@@ -5,10 +5,12 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useRef, useState } from 'react';
-import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, NotebookPen, Text, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, MessageCircleQuestion, NotebookPen, Text, Trash2 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { cn } from '@/lib/utils';
+import { DoubtWizard } from '@/components/duvidas/DoubtWizard';
+import { listOrgSubjects } from '@/lib/doubts';
 import {
   COMPLETION_PCT, formatLength, lessonsLabel, resumeAt, videosApi,
   type VideoLesson, type VideoModule,
@@ -47,6 +49,10 @@ export function ModuleWatch({ slug, module, number, sectionTitle, backHref, onLe
   // posição de retomada: o player só lê ao ser criado (a cada aula)
   const startAt = lesson ? resumeAt(lesson) : 0;
   const [autoPlay, setAutoPlay] = useState(false);
+  const [doubtOpen, setDoubtOpen] = useState(false);
+  const doubtsEnabled = org.permissions?.duvidas_enabled === true;
+  const [doubtSubjects, setDoubtSubjects] = useState<string[]>([]);
+  useEffect(() => { listOrgSubjects(slug).then(setDoubtSubjects).catch(() => setDoubtSubjects([])); }, [slug]);
   const lastSaved = useRef<Record<string, number>>({});
 
   const go = useCallback((l: VideoLesson, play = false) => {
@@ -127,6 +133,16 @@ export function ModuleWatch({ slug, module, number, sectionTitle, backHref, onLe
               <LessonStatus lesson={lesson} accent={pal.accent} />
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              {isStudent && doubtsEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setDoubtOpen(true)}
+                  title="Tirar dúvida com o professor"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10"
+                >
+                  <MessageCircleQuestion className="h-4 w-4" />
+                </button>
+              )}
               <NavButton disabled={!prev} onClick={() => prev && go(prev)} label="Aula anterior">
                 <ChevronLeft className="h-4 w-4" /> <span className="hidden sm:inline">Anterior</span>
               </NavButton>
@@ -176,6 +192,15 @@ export function ModuleWatch({ slug, module, number, sectionTitle, backHref, onLe
           <LessonTabs key={lesson.id} slug={slug} lesson={lesson} />
         </div>
       </div>
+      {isStudent && doubtsEnabled && (
+        <DoubtWizard
+          open={doubtOpen}
+          onClose={() => setDoubtOpen(false)}
+          context={{ source: 'aula', referenceId: lesson.id }}
+          subjects={doubtSubjects}
+          slug={slug}
+        />
+      )}
     </div>
   );
 }

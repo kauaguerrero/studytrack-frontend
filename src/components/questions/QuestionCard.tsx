@@ -7,6 +7,8 @@ import { QuestionRichText } from '@/components/questions/QuestionRichText';
 import { createClient } from '@/lib/supabase/client';
 import { getApiBaseUrl } from '@/lib/api-base';
 import { toast } from 'sonner';
+import { useOrg } from '@/contexts/OrgContext';
+import { DoubtWizard } from '@/components/duvidas/DoubtWizard';
 
 interface Alternative {
   letter: string;
@@ -48,9 +50,12 @@ interface QuestionCardProps {
 
 export function QuestionCard({ question, userId, onQuotaReached, onAnswer, onReportError, testletInfo, suppressContext = false }: QuestionCardProps) {
   const fetch = useOrgFetch();
+  const { org } = useOrg();
+  const doubtsEnabled = org.permissions?.duvidas_enabled === true;
   const [selected, setSelected] = useState<string | null>(null);
   const [showAnswer, setShowAnswer] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [doubtOpen, setDoubtOpen] = useState(false);
   // O gabarito não vem mais na listagem do banco para aluno: chega na resposta
   // de POST /answer, depois de a resposta estar salva.
   const [revealed, setRevealed] = useState<{ correct_option: string; explanation: string } | null>(null);
@@ -184,15 +189,26 @@ export function QuestionCard({ question, userId, onQuotaReached, onAnswer, onRep
   );
 
   return (
-    <QuestionDisplay
-      question={revealed ? { ...question, ...revealed } : question}
-      selected={selected}
-      showAnswer={showAnswer}
-      onSelect={handleSelect}
-      onReportError={onReportError}
-      testletInfo={testletInfo}
-      suppressContext={suppressContext}
-      footer={footer}
-    />
+    <>
+      <QuestionDisplay
+        question={revealed ? { ...question, ...revealed } : question}
+        selected={selected}
+        showAnswer={showAnswer}
+        onSelect={handleSelect}
+        onReportError={onReportError}
+        onAskDoubt={doubtsEnabled ? () => setDoubtOpen(true) : undefined}
+        testletInfo={testletInfo}
+        suppressContext={suppressContext}
+        footer={footer}
+      />
+      {doubtsEnabled && (
+        <DoubtWizard
+          open={doubtOpen}
+          onClose={() => setDoubtOpen(false)}
+          context={{ source: 'question', referenceId: question.id, subject: question.subject }}
+          subjects={[question.subject]}
+        />
+      )}
+    </>
   );
 }

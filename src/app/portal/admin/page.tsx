@@ -28,7 +28,7 @@ import {
   ExternalLink, Target, Activity, Github, TrendingUp, TrendingDown,
   Settings, Puzzle, Trophy, WalletCards, PenLine, ClipboardCheck,
   Video, LifeBuoy, BookOpen, BadgeCheck, ChevronRight, ChevronDown, Trash2, AlertTriangle,
-  EyeOff, UserPlus, Eye, Loader2, Sparkles, Radio, Terminal,
+  EyeOff, UserPlus, Eye, Loader2, Sparkles, Radio, Terminal, MessageCircleQuestion,
 } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -101,6 +101,7 @@ const MODULE_DEFS: ModuleDef[] = [
   { key: 'timer_enabled', label: 'Timer de estudo', description: 'Cronômetro por matéria que lança no diário; relatório de tempo para a coordenação.', icon: BarChart3, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
   { key: 'lista_magica_enabled', label: 'Lista mágica', description: 'Toda segunda, 10 questões inéditas dos temas em que o aluno mais errou.', icon: BarChart3, defaultEnabled: false, affectsFounder: false, affectsStudent: true },
   { key: 'live_classes_enabled', label: 'Aulas ao Vivo', description: 'Aulas síncronas com câmera, enquete e chat em tempo real.', icon: Radio, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
+  { key: 'duvidas_enabled', label: 'Dúvidas', description: 'Aluno tira dúvidas com o professor a partir de questões, flashcards, aulas, materiais ou por conta própria.', icon: MessageCircleQuestion, defaultEnabled: false, affectsFounder: true, affectsStudent: true },
 ];
 
 interface PerOrgStats {
