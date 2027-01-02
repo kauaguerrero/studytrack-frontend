@@ -1083,6 +1083,7 @@ function BatchDetailView({
   const [importing, setImporting] = useState(false);
   const [approving, setApproving] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -1122,6 +1123,19 @@ function BatchDetailView({
       toast.error(e instanceof Error ? e.message : 'Erro ao aprovar.');
     } finally {
       setApproving(false);
+    }
+  };
+
+  const gerarArquivos = async () => {
+    setRegenerating(true);
+    try {
+      await api(`/batches/${batchId}/artifacts`, { method: 'POST' });
+      toast.success('Gerando os arquivos. A aprovação será preservada.');
+      await load(true);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Erro ao gerar os arquivos.');
+    } finally {
+      setRegenerating(false);
     }
   };
 
@@ -1219,6 +1233,12 @@ function BatchDetailView({
                   ))}
                 </dl>
                 <div className="mt-4 flex flex-wrap gap-2">
+                  {batch.status === 'aprovado' && (!batch.pdf_url || !batch.manifest_url) && (
+                    <McButton variant="ghost" disabled={regenerating} onClick={() => void gerarArquivos()}>
+                      {regenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+                      Gerar PDF novamente
+                    </McButton>
+                  )}
                   {batch.pdf_url && (
                     <a href={batch.pdf_url} target="_blank" rel="noopener noreferrer">
                       <McButton variant="ghost"><Download className="h-3.5 w-3.5" /> {batch.status === 'aprovado' ? 'PDF aprovado' : 'PDF'}</McButton>
@@ -1241,6 +1261,11 @@ function BatchDetailView({
                 </div>
 
                 <div className="mt-4 border-t pt-4" style={{ borderColor: MC.border }}>
+                  {batch.status === 'aprovado' && batch.error_message && (
+                    <p role="alert" className="mb-3 text-[12px]" style={{ color: MC.rose }}>
+                      {batch.error_message}
+                    </p>
+                  )}
                   <p className="mb-2 font-mono text-[10.5px] font-bold uppercase tracking-[0.18em]"
                      style={{ color: MC.textSecondary }}>Mandar auditar</p>
                   <p className="mb-3 text-[11.5px]" style={{ color: MC.textMuted }}>
