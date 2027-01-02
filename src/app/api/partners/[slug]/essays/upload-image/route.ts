@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getAuthUser } from '@/lib/supabase/auth-user';
 import { createClient } from '@/lib/supabase/server';
 
 export const maxDuration = 120;
@@ -7,7 +8,7 @@ const BACKEND = (process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:5000').rep
 
 async function getAccessToken(): Promise<string | null> {
   const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
+  const { user, error } = await getAuthUser(supabase);
   if (error || !user) return null;
   const { data: { session } } = await supabase.auth.getSession();
   return session?.access_token ?? null;

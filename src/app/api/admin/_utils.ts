@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getAuthUser } from '@/lib/supabase/auth-user';
 import type { UserRole } from '@/types/roles';
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -91,7 +92,7 @@ export async function getTaskDetail(supabaseAdmin: AdminClient, taskId: string) 
 
 async function resolveUserRole() {
   const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
+  const { user, error } = await getAuthUser(supabase);
 
   if (error || !user) {
     return {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getAuthUser } from '@/lib/supabase/auth-user';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -74,7 +75,7 @@ function sanitizeSupportItems(items: unknown, admin: ReturnType<typeof createAdm
 
 async function getOrgAndRequester(slug: string) {
   const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
+  const { user, error } = await getAuthUser(supabase);
   if (error || !user) return { error: NextResponse.json({ error: 'Não autenticado' }, { status: 401 }) };
 
   const admin = createAdminClient();

@@ -159,7 +159,7 @@ const SEV: Record<number, { label: string; tone: McTone }> = {
   1: { label: 'Estético', tone: 'slate' },
 };
 
-const POLL_MS = 5000;
+const POLL_MS = 20000;
 
 /** Mesmo limite do backend (`STALE_RENDER_SECONDS`): o worker renova o lote
  *  a cada minuto enquanto renderiza, então um `gerando` parado há mais que
