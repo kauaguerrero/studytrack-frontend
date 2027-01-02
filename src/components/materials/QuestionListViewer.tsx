@@ -15,6 +15,7 @@ import { createClient } from '@/lib/supabase/client';
 import { QuestionCard } from '@/components/questions/QuestionCard';
 import {   type QuestionList, type QuestionListQuestion } from '@/lib/question-lists';
 import { QuestionListPdfProgressModal } from './QuestionListPdfProgressModal';
+import { TeacherAnswerKey } from './TeacherAnswerKey';
 
 export function QuestionListViewer({ listId }: { listId: string }) {
   const { getQuestionList, createQuestionListPdfJob } = useQuestionListsApi();
@@ -106,6 +107,7 @@ export function QuestionListViewer({ listId }: { listId: string }) {
                 metadata: q.metadata,
               }}
             />
+            <TeacherAnswerKey correctOption={q.correct_option} comment={list.question_comments?.[q.id]} />
             <p className="px-4 pb-3 text-right text-xs text-slate-400">Questão {i + 1} de {questions.length}</p>
           </div>
         ))}

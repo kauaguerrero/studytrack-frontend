@@ -60,3 +60,25 @@ describe('permissões do associado', () => {
     expect(associateCanOpen('/partners/cenas-2/aulas', 'cenas', only('can_manage_media'))).toBe(false);
   });
 });
+
+describe('associado de aula ao vivo (can_manage_live, 31/12/2026)', () => {
+  it('abre só as aulas ao vivo e começa por elas quando a escola tem o módulo', async () => {
+    const { associatePermissionsFor } = await import('@/lib/associate-permissions');
+    const p = only('can_manage_live');
+    expect(opens(p, '/aulas-vivo')).toBe(true);
+    for (const path of ['/aulas', '/materiais', '/alunos', '/turmas', '/dashboard', '/configuracoes']) {
+      expect(opens(p, path)).toBe(false);
+    }
+    expect(associateHome('cenas', p, { live_classes_enabled: true })).toBe('/partners/cenas/aulas-vivo');
+    expect(associateHome('cenas', p, {})).toBe('/partners/cenas/suporte');
+    expect(associatePermissionsFor({ permissions: { live_classes_enabled: true } }).some((x) => x.key === 'can_manage_live')).toBe(true);
+    expect(associatePermissionsFor({ permissions: {} }).some((x) => x.key === 'can_manage_live')).toBe(false);
+  });
+
+  it('sem a permissão nada muda: conta antiga e equipe de mídia não abrem ao vivo', () => {
+    expect(readAssociatePermissions({}).can_manage_live).toBe(false);
+    expect(opens(only('can_manage_media', 'can_add_students', 'can_manage_content'), '/aulas-vivo')).toBe(false);
+    expect(parseAssociatePermissions({ can_manage_live: 'true' }).can_manage_live).toBe(false);
+    expect(parseAssociatePermissions({ can_manage_live: true }).can_manage_live).toBe(true);
+  });
+});

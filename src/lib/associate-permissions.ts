@@ -9,6 +9,7 @@ export interface AssociatePermissions {
   can_add_students: boolean;
   can_manage_media: boolean;
   can_manage_content: boolean;
+  can_manage_live: boolean;
 }
 
 export type AssociatePermissionKey = keyof AssociatePermissions;
@@ -18,14 +19,21 @@ export const ASSOCIATE_PERMISSIONS: { key: AssociatePermissionKey; label: string
   { key: 'can_correct', label: 'Corrigir redações', hint: 'Vê a fila e corrige as redações dos alunos.' },
   { key: 'can_import', label: 'Importar redações', hint: 'Sobe redações antigas já corrigidas.' },
   { key: 'can_manage_media', label: 'Aulas e materiais', hint: 'Envia e organiza videoaulas e PDFs.' },
+  { key: 'can_manage_live', label: 'Aulas ao vivo', hint: 'Agenda, edita e cancela aulas ao vivo e entra como moderador para conduzir.' },
   { key: 'can_add_students', label: 'Adicionar alunos', hint: 'Cadastra alunos novos, um a um ou por planilha. Não edita nem exclui.' },
   { key: 'can_view_students', label: 'Ver alunos', hint: 'Abre a lista de alunos e o desempenho de cada um.' },
   { key: 'can_manage_content', label: 'Simulados e turmas', hint: 'Monta simulados e mexe em turmas, chamada e notas.' },
 ];
 
+/** Permissões que a escola pode dar: "Aulas ao vivo" só aparece com o módulo ligado. */
+export function associatePermissionsFor(org: { permissions?: Record<string, unknown> | null } | null | undefined) {
+  const live = org?.permissions?.live_classes_enabled === true;
+  return ASSOCIATE_PERMISSIONS.filter(({ key }) => key !== 'can_manage_live' || live);
+}
+
 export const DEFAULT_ASSOCIATE_PERMISSIONS: AssociatePermissions = {
   can_correct: true, can_import: false, can_view_students: false,
-  can_add_students: false, can_manage_media: false, can_manage_content: false,
+  can_add_students: false, can_manage_media: false, can_manage_content: false, can_manage_live: false,
 };
 
 /** O que está no banco. Sem a chave `can_correct` (conta antiga) = pode corrigir. */
@@ -37,6 +45,7 @@ export function readAssociatePermissions(raw: RawAssociatePermissions): Associat
     can_add_students: raw?.can_add_students === true,
     can_manage_media: raw?.can_manage_media === true,
     can_manage_content: raw?.can_manage_content === true,
+    can_manage_live: raw?.can_manage_live === true,
   };
 }
 
@@ -61,6 +70,7 @@ export function associateHome(slug: string, perms: AssociatePermissions, org: Or
   if (perms.can_import) return `${base}/redacoes/minhas-importacoes`;
   if (perms.can_manage_media && org?.video_lessons_enabled === true) return `${base}/aulas`;
   if (perms.can_manage_media && org?.materiais_enabled === true) return `${base}/materiais`;
+  if (perms.can_manage_live && org?.live_classes_enabled === true) return `${base}/aulas-vivo`;
   if (perms.can_view_students) return `${base}/alunos`;
   if (perms.can_add_students) return `${base}/alunos/convidar`;
   if (perms.can_manage_content) return `${base}/turmas`;
@@ -84,5 +94,6 @@ export function associateCanOpen(pathname: string, slug: string, perms: Associat
   if (path === '/alunos/convidar') return perms.can_add_students;
   if (path === '/alunos' || new RegExp(`^/alunos/${ID}$`).test(path)) return perms.can_view_students;
   if (path === '/aulas' || path === '/materiais' || new RegExp(`^/materiais/${ID}$`).test(path)) return perms.can_manage_media;
+  if (path === '/aulas-vivo') return perms.can_manage_live;
   return perms.can_manage_content && /^\/(simulados|turmas|chamada|notas)(\/|$)/.test(path);
 }
