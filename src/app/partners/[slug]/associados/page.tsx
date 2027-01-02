@@ -9,6 +9,7 @@ import { PartnerLayout } from '@/components/partners/PartnerLayout';
 import {
   associatePermissionsFor, DEFAULT_ASSOCIATE_PERMISSIONS, hasAnyPermission, type AssociatePermissions,
 } from '@/lib/associate-permissions';
+import { AssociateSubjectsEditor } from './AssociateSubjectsEditor';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -861,6 +862,10 @@ export default function AssociadosPage() {
                                       </div>
                                     ))}
                                   </div>
+                                )}
+
+                                {member.active && !member.is_founder && perms.can_answer_doubts && (
+                                  <AssociateSubjectsEditor associateId={member.id} />
                                 )}
 
                                 {/* Action buttons — founder só tem "Ver Análise"

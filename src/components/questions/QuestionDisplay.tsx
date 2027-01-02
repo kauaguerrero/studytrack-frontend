@@ -1,5 +1,6 @@
-import React, { ReactNode, useMemo } from 'react';
-import { ArrowUp, BookOpen, CheckCircle2, Flag, XCircle } from 'lucide-react';
+import React, { ReactNode, useMemo, useState } from 'react';
+import { ArrowUp, BookOpen, CheckCircle2, Flag, MessageCircleQuestion, MoreVertical, XCircle } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { AlternativeImages, QuestionContentBlocks, QuestionSupportImages } from '@/components/questions/QuestionMedia';
 import { QuestionRichText } from '@/components/questions/QuestionRichText';
 import { canonicalQuestionDifficulty } from '@/lib/questionDifficulty';
@@ -39,6 +40,7 @@ interface QuestionDisplayProps {
   showAnswer?: boolean;
   onSelect?: (letter: string) => void;
   onReportError?: () => void;
+  onAskDoubt?: () => void;
   testletInfo?: { position: number; total: number };
   suppressContext?: boolean;
   footer?: ReactNode;
@@ -56,6 +58,7 @@ export function QuestionDisplay({
   showAnswer = false,
   onSelect,
   onReportError,
+  onAskDoubt,
   testletInfo,
   suppressContext = false,
   footer,
@@ -64,6 +67,7 @@ export function QuestionDisplay({
   splitLayout = false,
   className = '',
 }: QuestionDisplayProps) {
+  const [actionsOpen, setActionsOpen] = useState(false);
   const supportImages = useMemo(() => {
     return extractDetachedQuestionImageUrls(
       question.images,
@@ -246,6 +250,30 @@ export function QuestionDisplay({
               <Flag className="h-3.5 w-3.5" />
               Reportar erro
             </button>
+          )}
+          {onAskDoubt && (
+            <Popover open={actionsOpen} onOpenChange={setActionsOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 data-[state=open]:bg-slate-100 data-[state=open]:text-slate-700 dark:text-white/40 dark:hover:bg-white/10 dark:hover:text-white dark:data-[state=open]:bg-white/10 dark:data-[state=open]:text-white"
+                  title="Mais ações"
+                  aria-label="Mais ações desta questão"
+                >
+                  <MoreVertical className="h-4 w-4" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-64 p-1.5">
+                <button
+                  type="button"
+                  onClick={() => { setActionsOpen(false); onAskDoubt(); }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
+                >
+                  <MessageCircleQuestion className="h-4 w-4" />
+                  Tirar dúvida com o professor
+                </button>
+              </PopoverContent>
+            </Popover>
           )}
           <span className="text-muted-foreground text-xs font-bold">
             {[question.year, canonicalQuestionDifficulty(question.difficulty)].filter(Boolean).join(' • ')}

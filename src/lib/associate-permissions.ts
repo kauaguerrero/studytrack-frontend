@@ -10,6 +10,7 @@ export interface AssociatePermissions {
   can_manage_media: boolean;
   can_manage_content: boolean;
   can_manage_live: boolean;
+  can_answer_doubts: boolean;
 }
 
 export type AssociatePermissionKey = keyof AssociatePermissions;
@@ -23,6 +24,7 @@ export const ASSOCIATE_PERMISSIONS: { key: AssociatePermissionKey; label: string
   { key: 'can_add_students', label: 'Adicionar alunos', hint: 'Cadastra alunos novos, um a um ou por planilha. Não edita nem exclui.' },
   { key: 'can_view_students', label: 'Ver alunos', hint: 'Abre a lista de alunos e o desempenho de cada um.' },
   { key: 'can_manage_content', label: 'Simulados e turmas', hint: 'Monta simulados e mexe em turmas, chamada e notas.' },
+  { key: 'can_answer_doubts', label: 'Responder dúvidas', hint: 'Vê a fila de dúvidas das matérias vinculadas a ele e responde.' },
 ];
 
 /** Permissões que a escola pode dar: "Aulas ao vivo" só aparece com o módulo ligado. */
@@ -34,6 +36,7 @@ export function associatePermissionsFor(org: { permissions?: Record<string, unkn
 export const DEFAULT_ASSOCIATE_PERMISSIONS: AssociatePermissions = {
   can_correct: true, can_import: false, can_view_students: false,
   can_add_students: false, can_manage_media: false, can_manage_content: false, can_manage_live: false,
+  can_answer_doubts: false,
 };
 
 /** O que está no banco. Sem a chave `can_correct` (conta antiga) = pode corrigir. */
@@ -46,6 +49,7 @@ export function readAssociatePermissions(raw: RawAssociatePermissions): Associat
     can_manage_media: raw?.can_manage_media === true,
     can_manage_content: raw?.can_manage_content === true,
     can_manage_live: raw?.can_manage_live === true,
+    can_answer_doubts: raw?.can_answer_doubts === true,
   };
 }
 
@@ -74,6 +78,7 @@ export function associateHome(slug: string, perms: AssociatePermissions, org: Or
   if (perms.can_view_students) return `${base}/alunos`;
   if (perms.can_add_students) return `${base}/alunos/convidar`;
   if (perms.can_manage_content) return `${base}/turmas`;
+  if (perms.can_answer_doubts && org?.duvidas_enabled === true) return `${base}/duvidas`;
   return `${base}/suporte`;
 }
 
@@ -95,5 +100,6 @@ export function associateCanOpen(pathname: string, slug: string, perms: Associat
   if (path === '/alunos' || new RegExp(`^/alunos/${ID}$`).test(path)) return perms.can_view_students;
   if (path === '/aulas' || path === '/materiais' || new RegExp(`^/materiais/${ID}$`).test(path)) return perms.can_manage_media;
   if (path === '/aulas-vivo') return perms.can_manage_live;
+  if (/^\/duvidas(\/|$)/.test(path)) return perms.can_answer_doubts;
   return perms.can_manage_content && /^\/(simulados|turmas|chamada|notas)(\/|$)/.test(path);
 }
