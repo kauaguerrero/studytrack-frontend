@@ -6,7 +6,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, MessageCircleQuestion, NotebookPen, Text, Trash2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, MessageCircleQuestion, NotebookPen, Text, Trash2 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { cn } from '@/lib/utils';
 import { DoubtWizard } from '@/components/duvidas/DoubtWizard';
@@ -109,7 +109,7 @@ export function ModuleWatch({ slug, module, number, sectionTitle, backHref, onLe
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-7">
         {/* ── coluna do vídeo ── */}
         <div className="min-w-0 space-y-5">
-          <LessonPlayer
+          {lesson.youtube_id ? <LessonPlayer
             key={lesson.id}
             youtubeId={lesson.youtube_id}
             title={lesson.title}
@@ -119,7 +119,7 @@ export function ModuleWatch({ slug, module, number, sectionTitle, backHref, onLe
             onProgress={onProgress}
             next={next ? { title: next.title, onGo: () => go(next, true) } : null}
             className="shadow-[0_30px_70px_-30px_rgba(15,23,42,.75)]"
-          />
+          /> : <NoVideoYet key={lesson.id} lesson={lesson} />}
 
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
@@ -207,6 +207,22 @@ export function ModuleWatch({ slug, module, number, sectionTitle, backHref, onLe
 
 // ── peças ─────────────────────────────────────────────────────────────────────
 
+/** Aula criada antes do vídeo: o material já está embaixo, o vídeo entra depois. */
+function NoVideoYet({ lesson }: { lesson: VideoLesson }) {
+  const hasExtras = (lesson.materials?.length ?? 0) + (lesson.links?.length ?? 0) > 0;
+  return (
+    <div className="relative flex aspect-video flex-col items-center justify-center gap-3 overflow-hidden rounded-[22px] bg-slate-900 px-6 text-center shadow-[0_30px_70px_-30px_rgba(15,23,42,.75)]">
+      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10">
+        <Clapperboard className="h-7 w-7 text-white/80" />
+      </span>
+      <p className="font-display text-[18px] font-black text-white md:text-[22px]">O vídeo desta aula ainda não foi publicado</p>
+      <p className="max-w-md text-[13.5px] text-white/60">
+        {hasExtras ? 'O material da aula já está aqui embaixo.' : 'Assim que a escola publicar, ele aparece aqui.'}
+      </p>
+    </div>
+  );
+}
+
 function BackLink({ href }: { href: string }) {
   return (
     <Link href={href} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[13px] font-bold text-slate-700 shadow-sm ring-1 ring-slate-200 transition-colors hover:bg-slate-50 dark:bg-white/5 dark:text-white/80 dark:ring-white/10 dark:hover:bg-white/10">
@@ -286,7 +302,9 @@ function EpisodeItem({ lesson, n, active, accent, onClick }: {
             active ? 'text-slate-900 dark:text-white' : 'text-slate-700 group-hover/ep:text-slate-900 dark:text-white/75 dark:group-hover/ep:text-white')}>
             {lesson.title}
           </span>
-          {active && <span className="mt-0.5 block text-[11px] font-bold text-slate-400 dark:text-white/40">Assistindo agora</span>}
+          {!lesson.youtube_id
+            ? <span className="mt-0.5 block text-[11px] font-bold text-slate-400 dark:text-white/40">Vídeo em breve</span>
+            : active && <span className="mt-0.5 block text-[11px] font-bold text-slate-400 dark:text-white/40">Assistindo agora</span>}
         </span>
       </button>
     </li>

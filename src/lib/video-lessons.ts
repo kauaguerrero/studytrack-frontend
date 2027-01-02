@@ -49,7 +49,10 @@ export interface VideoLesson extends Partial<LessonExtras> {
   module_id: string;
   title: string;
   description: string | null;
-  youtube_id: string;
+  /** null = aula criada antes do vídeo (só material por enquanto); fica fora do progresso. */
+  youtube_id: string | null;
+  /** Sem vídeo ainda, a aula não aparece ao aluno; aparece sozinha quando o vídeo entra. */
+  hide_until_video?: boolean;
   duration_secs: number | null;
   display_order: number;
   is_active: boolean;
@@ -172,9 +175,9 @@ export const videosApi = {
   },
   removeCover: (slug: string, id: string) =>
     videosFetch(slug, `/modules/${id}/cover`, { method: 'DELETE' }),
-  createLesson: (slug: string, body: { module_id: string; url: string; title?: string; description?: string } & ExtrasBody) =>
+  createLesson: (slug: string, body: { module_id: string; url?: string; title?: string; description?: string; hide_until_video?: boolean } & ExtrasBody) =>
     videosFetch<{ lesson: VideoLesson }>(slug, '/lessons', { method: 'POST', body: JSON.stringify(body) }),
-  updateLesson: (slug: string, id: string, body: { title?: string; description?: string | null; is_active?: boolean; url?: string } & ExtrasBody) =>
+  updateLesson: (slug: string, id: string, body: { title?: string; description?: string | null; is_active?: boolean; url?: string; hide_until_video?: boolean } & ExtrasBody) =>
     videosFetch<{ lesson: VideoLesson }>(slug, `/lessons/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteLesson: (slug: string, id: string) =>
     videosFetch(slug, `/lessons/${id}`, { method: 'DELETE' }),
@@ -300,9 +303,9 @@ export function continueWatching(modules: VideoModule[], limit = 12): ContinueIt
   return items.sort((a, b) => b.at - a.at).slice(0, limit);
 }
 
-/** Próxima aula a assistir no módulo: a primeira não concluída (ou a primeira). */
+/** Próxima aula a assistir no módulo: a primeira com vídeo não concluída (ou a primeira). */
 export function nextLessonOf(module: VideoModule): VideoLesson | null {
-  return module.lessons.find((l) => !l.completed) ?? module.lessons[0] ?? null;
+  return module.lessons.find((l) => l.youtube_id && !l.completed) ?? module.lessons[0] ?? null;
 }
 
 /**
