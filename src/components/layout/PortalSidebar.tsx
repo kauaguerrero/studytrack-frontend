@@ -17,7 +17,6 @@ import {
   Github,
   Bell,
   Crown,
-  FileText,
 } from 'lucide-react';
 import { UserRole } from '@/types/roles';
 import { useSidebar } from '@/contexts/SidebarContext';
@@ -215,7 +214,6 @@ export function SidebarContent({
             {renderSectionTitle('Conteúdo')}
             {renderNavItem({ href: '/portal/admin/question-center', icon: BookOpen, label: 'Question Center' })}
             {renderNavItem({ href: '/portal/admin/announcements', icon: Bell, label: 'Novidades' })}
-            {renderNavItem({ href: '/portal/admin/relatorios', icon: FileText, label: 'Relatório Mensal' })}
             {renderSectionTitle('Reports')}
             {renderNavItem({ href: '/portal/admin/reports', icon: Flag, label: 'Reports' })}
             {renderSectionTitle('Ranking')}
