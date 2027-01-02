@@ -263,6 +263,20 @@
 }
 .mc-backdrop-in { animation: mc-backdrop-in 180ms ease-out; }
 .mc-modal-in { animation: mc-modal-in 220ms cubic-bezier(0.23, 1, 0.32, 1); }
+
+/* Barra de progresso indeterminada do popup de geração de relatório (turma
+ * inteira, sem total_items pra calcular %) — bloco de 40% de largura
+ * deslizando em loop, em vez de uma barra de porcentagem sem sentido. */
+@keyframes report-progress-indeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+.report-progress-indeterminate {
+  animation: report-progress-indeterminate 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .report-progress-indeterminate { animation: none; transform: translateX(0); }
+}
 @media (prefers-reduced-motion: reduce) {
   .mc-backdrop-in, .mc-modal-in { animation: none; }
 }
