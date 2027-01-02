@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  ArrowDown, ArrowUp, Check, Eye, EyeOff, ImagePlus, Link2, Loader2, Pencil, Plus, Trash2, UploadCloud, X,
+  ArrowDown, ArrowUp, Check, Eye, EyeOff, FilePlus2, ImagePlus, Link2, Loader2, Pencil, Plus, Trash2, UploadCloud, X,
 } from 'lucide-react';
 import { useOrg } from '@/contexts/OrgContext';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
@@ -69,6 +69,7 @@ function EditorBody({ slug, module, number, sections, classes, demo, uploadEnabl
 }) {
   const { org } = useOrg();
   const [byLink, setByLink] = useState(false);
+  const [noVideo, setNoVideo] = useState(false);
   const [form, setForm] = useState({
     title: module.title,
     description: module.description ?? '',
@@ -256,11 +257,23 @@ function EditorBody({ slug, module, number, sections, classes, demo, uploadEnabl
           </div>
 
           {uploadEnabled && <UploadLesson slug={slug} moduleId={module.id} demo={demo} />}
-          {uploadEnabled && (
-            <button type="button" onClick={() => setByLink((x) => !x)} aria-expanded={byLink}
-              className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] font-bold text-slate-500 hover:text-slate-800 dark:text-white/45 dark:hover:text-white/80">
-              <Link2 className="h-3.5 w-3.5" /> {byLink ? 'Fechar link' : 'Adicionar por link'}
+          <div className={cn('flex flex-wrap gap-x-4 gap-y-1', uploadEnabled ? 'mt-2' : 'mb-2')}>
+            {uploadEnabled && (
+              <button type="button" onClick={() => setByLink((x) => !x)} aria-expanded={byLink}
+                className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-slate-500 hover:text-slate-800 dark:text-white/45 dark:hover:text-white/80">
+                <Link2 className="h-3.5 w-3.5" /> {byLink ? 'Fechar link' : 'Adicionar por link'}
+              </button>
+            )}
+            <button type="button" onClick={() => setNoVideo((x) => !x)} aria-expanded={noVideo}
+              className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-slate-500 hover:text-slate-800 dark:text-white/45 dark:hover:text-white/80">
+              <FilePlus2 className="h-3.5 w-3.5" /> {noVideo ? 'Fechar' : 'Criar aula sem vídeo (o vídeo entra depois)'}
             </button>
+          </div>
+          {noVideo && (
+            <div className="mt-2">
+              <AddLessonNoVideo slug={slug} moduleId={module.id} demo={demo} nextNumber={module.lessons.length + 1}
+                onAdded={(l) => setLessons([...module.lessons, l])} />
+            </div>
           )}
           {(!uploadEnabled || byLink) && (
             <div className={cn(uploadEnabled && 'mt-2')}>
@@ -447,6 +460,76 @@ function AddLesson({ slug, moduleId, demo, onAdded }: {
   );
 }
 
+// ── aula sem vídeo (lista em PDF agora, vídeo depois) ─────────────────────────
+
+function AddLessonNoVideo({ slug, moduleId, demo, nextNumber, onAdded }: {
+  slug: string; moduleId: string; demo: boolean; nextNumber: number; onAdded: (l: VideoLesson) => void;
+}) {
+  const { org } = useOrg();
+  const [title, setTitle] = useState(`Aula ${nextNumber}`);
+  const [description, setDescription] = useState('');
+  const [extras, setExtras] = useState(NO_EXTRAS);
+  const [hideUntilVideo, setHideUntilVideo] = useState(false);
+  const [adding, setAdding] = useState(false);
+
+  async function add() {
+    if (demo) {
+      toast.info('Na demonstração não dá para editar as aulas.');
+      return;
+    }
+    setAdding(true);
+    try {
+      const res = await videosApi.createLesson(slug, {
+        module_id: moduleId, title: title.trim(), description: description.trim() || undefined,
+        hide_until_video: hideUntilVideo,
+        ...extrasPayload(extras, org.permissions?.materiais_enabled === true),
+      });
+      onAdded(res.lesson);
+      toast.success('Aula criada. Quando o vídeo estiver pronto, envie pelo lápis da aula.');
+      setTitle(`Aula ${nextNumber + 1}`);
+      setDescription('');
+      setExtras(NO_EXTRAS);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Não foi possível criar a aula.');
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2 rounded-[18px] border-2 border-dashed border-slate-200 p-3.5 dark:border-white/10">
+      <p className="text-[12.5px] text-slate-500 dark:text-white/50">
+        O vídeo entra depois, pelo lápis da aula. Até lá, o aluno vê a aula só com o material (a lista em PDF, por exemplo).
+      </p>
+      <input value={title} maxLength={140} onChange={(e) => setTitle(e.target.value)} placeholder="Nome da aula, como Aula 1" className={inputCls} />
+      <textarea value={description} rows={2} maxLength={4000} onChange={(e) => setDescription(e.target.value)}
+        placeholder="Descrição (opcional)" className={cn(inputCls, 'resize-y')} />
+      <LessonExtrasFields slug={slug} value={extras} onChange={setExtras} />
+      <HideUntilVideo checked={hideUntilVideo} onChange={setHideUntilVideo} />
+      <div className="flex justify-end">
+        <BrandButton hex={org.brand_primary} disabled={adding || !title.trim()} onClick={() => void add()}>
+          {adding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Criar aula
+        </BrandButton>
+      </div>
+    </div>
+  );
+}
+
+function HideUntilVideo({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/[0.04]">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)}
+        className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--brand-primary)]" />
+      <span className="text-[13px] leading-snug text-slate-700 dark:text-white/80">
+        <b>Exibir ao aluno somente após o envio do vídeo</b>
+        <span className="block text-[12px] text-slate-500 dark:text-white/45">
+          A aula fica escondida e aparece sozinha quando o vídeo entrar. O PDF continua na aba Material, a menos que esteja oculto lá.
+        </span>
+      </span>
+    </label>
+  );
+}
+
 // ── linha de aula ─────────────────────────────────────────────────────────────
 
 function LessonRow({ slug, lesson, n, demo, uploadEnabled, canUp, canDown, onMove, onChange, onRemoved }: {
@@ -454,7 +537,7 @@ function LessonRow({ slug, lesson, n, demo, uploadEnabled, canUp, canDown, onMov
   onMove: (dir: -1 | 1) => void; onChange: (patch: Partial<VideoLesson>) => void; onRemoved: () => void;
 }) {
   const { org } = useOrg();
-  const [edit, setEdit] = useState<({ title: string; description: string; url: string } & LessonExtras) | null>(null);
+  const [edit, setEdit] = useState<({ title: string; description: string; url: string; hideUntilVideo: boolean } & LessonExtras) | null>(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -471,7 +554,9 @@ function LessonRow({ slug, lesson, n, demo, uploadEnabled, canUp, canDown, onMov
     }
     enqueueUpload({ slug, moduleId: lesson.module_id, lessonId: lesson.id, title: lesson.title, file });
     setEdit(null);
-    toast.success('Enviando o novo vídeo. O atual continua no ar até ele ficar pronto.');
+    toast.success(lesson.youtube_id
+      ? 'Enviando o novo vídeo. O atual continua no ar até ele ficar pronto.'
+      : 'Enviando o vídeo. Ele entra nesta aula assim que ficar pronto.');
   }
 
   const call = async (fn: () => Promise<void>) => {
@@ -499,13 +584,14 @@ function LessonRow({ slug, lesson, n, demo, uploadEnabled, canUp, canDown, onMov
     const body: Parameters<typeof videosApi.updateLesson>[2] = {
       title: edit.title.trim(), description: edit.description.trim() || null,
       ...extrasPayload(edit, org.permissions?.materiais_enabled === true),
+      ...(!lesson.youtube_id ? { hide_until_video: edit.hideUntilVideo } : {}),
     };
     const newId = edit.url.trim() ? parseYouTubeId(edit.url) : null;
     if (edit.url.trim() && !newId) throw new Error('Link do YouTube inválido.');
     if (newId && newId !== lesson.youtube_id) body.url = edit.url.trim();
     const res = await videosApi.updateLesson(slug, lesson.id, body);
     onChange({ title: res.lesson.title, description: res.lesson.description, youtube_id: res.lesson.youtube_id, duration_secs: res.lesson.duration_secs,
-      materials: res.lesson.materials, links: res.lesson.links });
+      materials: res.lesson.materials, links: res.lesson.links, hide_until_video: res.lesson.hide_until_video });
     setEdit(null);
     toast.success('Aula salva.');
   });
@@ -526,7 +612,8 @@ function LessonRow({ slug, lesson, n, demo, uploadEnabled, canUp, canDown, onMov
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 text-[13.5px] font-bold leading-snug text-slate-800 dark:text-white/90">{lesson.title}</p>
           <p className="text-[11.5px] text-slate-400 dark:text-white/35">
-            {lesson.duration_secs ? formatLength(lesson.duration_secs) : 'Duração aparece depois do 1º play'}
+            {!lesson.youtube_id ? (lesson.hide_until_video ? 'Sem vídeo ainda · escondida do aluno até o vídeo' : 'Sem vídeo ainda')
+              : lesson.duration_secs ? formatLength(lesson.duration_secs) : 'Duração aparece depois do 1º play'}
             {extrasLabel(lesson) && ` · ${extrasLabel(lesson)}`}
             {!lesson.is_active && ' · oculta'}
           </p>
@@ -540,6 +627,7 @@ function LessonRow({ slug, lesson, n, demo, uploadEnabled, canUp, canDown, onMov
           </IconBtn>
           <IconBtn label="Editar" disabled={busy} small
             onClick={() => setEdit(edit ? null : { title: lesson.title, description: lesson.description ?? '', url: '',
+              hideUntilVideo: Boolean(lesson.hide_until_video),
               materials: lesson.materials ?? [], links: lesson.links ?? [] })}>
             <Pencil className="h-3.5 w-3.5" />
           </IconBtn>
@@ -552,17 +640,21 @@ function LessonRow({ slug, lesson, n, demo, uploadEnabled, canUp, canDown, onMov
           <textarea value={edit.description} rows={2} maxLength={4000} onChange={(e) => setEdit({ ...edit, description: e.target.value })}
             placeholder="Descrição (opcional)" className={cn(inputCls, 'resize-y')} />
           <LessonExtrasFields slug={slug} value={edit} onChange={(x) => setEdit({ ...edit, ...x })} />
+          {!lesson.youtube_id && (
+            <HideUntilVideo checked={edit.hideUntilVideo} onChange={(v) => setEdit({ ...edit, hideUntilVideo: v })} />
+          )}
           {uploadEnabled ? (
             <input ref={fileRef} type="file" accept="video/*,.mkv" className="hidden"
               onChange={(e) => { swapVideo(e.target.files?.[0]); e.target.value = ''; }} />
           ) : (
             <input value={edit.url} onChange={(e) => setEdit({ ...edit, url: e.target.value })}
-              placeholder="Trocar o vídeo: cole outro link (opcional)" className={cn(inputCls, 'font-mono text-[13px]')} />
+              placeholder={lesson.youtube_id ? 'Trocar o vídeo: cole outro link (opcional)' : 'Vídeo da aula: cole o link do YouTube'}
+              className={cn(inputCls, 'font-mono text-[13px]')} />
           )}
           <div className="flex flex-wrap justify-end gap-2">
             {uploadEnabled && (
               <button type="button" onClick={() => fileRef.current?.click()} className={cn(ghostBtn, 'mr-auto')}>
-                <UploadCloud className="h-3.5 w-3.5" /> Trocar vídeo
+                <UploadCloud className="h-3.5 w-3.5" /> {lesson.youtube_id ? 'Trocar vídeo' : 'Enviar vídeo'}
               </button>
             )}
             <button type="button" onClick={() => setEdit(null)} className={ghostBtn}><X className="h-3.5 w-3.5" /> Cancelar</button>
